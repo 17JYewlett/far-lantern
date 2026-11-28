@@ -1,0 +1,467 @@
+"""The menu: the lid of a model-kit box. FREE FLIGHT or STORY, then the story picker.
+
+    app.switch("menu")                      the lid: FREE FLIGHT (1), STORY (2), Quit (Esc)
+    app.switch("menu", page="stories")      straight onto the story picker (where a story run comes back to)
+    app.switch("stories")                   the same, by scene name (`--scene stories`, tools/shots.py)
+    start_story(app, "red_dust")            begin or resume a story run (the picker and `--story NAME`)
+    start_story(app, "red_dust", resume=False)     begin it again from the top (the picker's "Start over")
+
+The lid is drawn by game/ui/menu.py. Behind it the real renderer draws the box
+art: the rocket FREE FLIGHT will fly, on its pad; on the picker, the
+highlighted story's last flight with its clock decal. Keys: the number on a
+kit, Up / Down and Enter, the mouse; Esc goes back from the picker and quits
+from the lid. A story run put down with Esc carries on when its story is
+picked; while there is one, the picker also offers "Start over" (R), which
+begins that story again from the top. Picking a kit opens the box: the lid slides off and, for free
+flight, the camera eases onto the framing the flight scene starts with, so a
+first-time player lands on the pad (the cold open, DECISIONS entry 18) and
+anyone else in the workshop, which eases in from there (entry 32). Two key
+presses reach the pad or a story's first scene. Numbers: the tuning table
+below; words: strings.py ("Menu") and game/content/story/text.py.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any
+
+import pygame
+
+from game import config
+from game.audio import AudioState
+from game.content import Discoveries, strings
+from game.content.story import stories as story_list
+from game.content.story import text as story_text
+from game.content.story.clock import format_seconds
+from game.content.story.records import StoryProgress
+from game.render import Camera, Renderer, sun_shade
+from game.scenes import flight_view as view
+from game.scenes import tuning
+from game.scenes.base import BaseScene
+from game.scenes.flight_camera import FlightCamera
+from game.sim import RocketDesign, World, generate_system, mission_designs, starter_designs
+from game.sim import clock as sim_clock
+from game.sim import parts as parts_catalog
+from game.ui.menu import MenuItem, MenuUI, MenuView
+
+Frame = tuple[float, float, float, float]       # camera x, y, zoom, rotation
+
+# --------------------------------------------------------------------------
+# Tuning
+# --------------------------------------------------------------------------
+SLIDE_S = 0.45                # the lid slides off when a kit is picked (seconds)
+EASE_S = 0.6                  # free flight: the camera eases onto the flight's first framing meanwhile
+ART_ROCKET_SHARE = 0.30       # the rocket's height as a share of the window's height
+ART_MIN_HEIGHT_M = 8.0        # a stubby rocket is framed as if it were this tall
+ART_X_SHARE = 0.36            # the pad, across the window from its left edge (room for the call-out)
+ART_GROUND_SHARE = 0.22       # the pad's ground point, up from the window's bottom edge
+ART_PALE_SKY_DEG = -6.0       # sun higher than this (degrees; civil twilight): a pale sky, so the call-out is navy ink
+NOTE_S = 3.0                  # a message (from the App, or "not ready") shows this long in the caption
+WARM_S = 0.4                  # on the lid this long: bake the stories' box art, one per frame (no hitch on 2)
+DIGITS = {getattr(pygame, f"K_{n}"): str(n) for n in range(1, 10)}       # number keys pick the kit with that key
+RESTART_KEY = pygame.K_r      # the picker's "Start over" (its key cap is strings.PICKER_RESTART_KEY)
+DIGITS.update({getattr(pygame, f"K_KP{n}"): str(n) for n in range(1, 10)})
+
+
+def _smooth(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _blend(a: Frame, b: Frame, k: float) -> Frame:
+    zoom = math.exp(math.log(a[2]) + (math.log(b[2]) - math.log(a[2])) * k)
+    return (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, zoom, a[3] + (b[3] - a[3]) * k)
+
+
+def story_mode_on() -> bool:
+    """Is story mode offered (config.STORY_MODE and at least one story)?"""
+    return bool(getattr(config, "STORY_MODE", True)) and bool(story_list.STORY_ORDER)
+
+
+def start_story(app: Any, story_id: str, seed: int | None = None, resume: bool = True) -> bool:
+    """Begin (or, with `resume`, carry on) a run of a story: the story director's ``story_flow.start_story``
+    owns the run. False, and nothing changes, when story mode is off or there is no such story."""
+    if not story_mode_on() or story_list.find(story_id) is None:
+        return False
+    from game.scenes import story_flow          # loaded only when a story is played
+    if resume:
+        story_flow.start_story(app, story_id, seed=seed)
+    else:
+        story_flow.start_story(app, story_id, seed=seed, resume=False)
+    return True
+
+
+@dataclass
+class BoxArt:
+    """One picture for the lid's window: a rocket standing on its pad (or at the Mars base)."""
+
+    world: World                  # world.system is the sky it stands under
+    t: float                      # sim time: the time of day the picture shows
+    frame: Frame                  # the camera, with the pad framed in the lid's window
+    flight_frame: Frame           # the camera the flight scene starts with
+    on_sky: bool                  # the sky is dark enough for sky ink (else navy ink)
+    label: str                    # what the call-out says about the rocket
+    target: tuple[int, int]       # screen point the call-out points at (with the box-art camera)
+
+
+def best_ending(story_id: str, rec) -> str | None:
+    """The best ending a story's record has reached (a story lists its endings best first), or None."""
+    order = story_list.get(story_id).endings
+    reached = [e for e in rec.endings if e in order]
+    return min(reached, key=order.index) if reached else rec.last_ending
+
+
+class MenuScene(BaseScene):
+    """The title (the kit-box lid) and the story picker."""
+
+    name = "menu"
+    start_page = "main"
+
+    # ------------------------------------------------------------------ set-up
+    def enter(self, app: Any, page: str | None = None, design: RocketDesign | str | None = None,
+              seed: int | None = None, **_unused: Any) -> None:
+        """page "main" (the lid) or "stories" (the picker); design and seed are passed on to free flight."""
+        super().enter(app)
+        self.renderer: Renderer = app.renderer
+        self.audio = app.audio
+        self.size = (int(app.size[0]), int(app.size[1]))
+        self.session = app.session
+        self.seed = seed
+        self.design_arg = design
+        self.ui = MenuUI(self.size)
+        self.sprites = view.SpriteCache(self.renderer)
+        self._terrain: set[str] = set()
+        self._arts: dict[str, BoxArt] = {}
+        self.cam = Camera(size=self.size)
+        self.page, self.selected = "main", 0
+        self._items: list[MenuItem] = []
+        self._paused_at: dict[str, str] = {}       # story id -> the clock of a run that was put down
+        self._leaving: MenuItem | None = None      # the kit being opened (the lid is sliding off)
+        self._leave_t = 0.0
+        self._opened = False                        # the lid is off and the kit's scene was asked for
+        self._from: Frame | None = None
+        self._note = ""
+        self._note_age = 0.0
+        self._idle = 0.0                            # seconds on the menu (the stories' art is baked after WARM_S)
+        want = page or self.start_page
+        self.set_page("stories" if want == "stories" and story_mode_on() else "main", sound=False)
+
+    def exit(self) -> None:
+        """Free the GPU sprites (the terrain stays with the renderer, keyed by world id)."""
+        self.sprites.release()
+
+    def notify(self, text: str, kind: str = "info") -> None:
+        """A message from the App, shown for a moment in the caption strip."""
+        self._note, self._note_age = text, 0.0
+
+    # ----------------------------------------------------------------- the kits
+    def items(self) -> list[MenuItem]:
+        """The choices on the current page, in order (made when the page opens)."""
+        return self._items
+
+    def _make_items(self) -> list[MenuItem]:
+        if self.page == "stories":
+            out = []
+            progress = StoryProgress.from_dict(self.session.stories)
+            run = progress.current                 # a run put down with Esc: picking its story carries it on
+            self._paused_at = {run.story: run.clock.readout()} if run is not None and not run.finished else {}
+            for i, info in enumerate(story_list.listing()):
+                rec = progress.record(info.id)
+                lines: list[str] = []
+                if info.id in self._paused_at:
+                    lines.append(strings.PICKER_PAUSED.format(label=info.clock_label, time=self._paused_at[info.id]))
+                ending = best_ending(info.id, rec)       # the best ending reached, and the best time to it
+                if ending is not None:
+                    title = story_text.ENDING_TITLES.get(ending, ending)
+                    lines.append(story_text.ENDING_REACHED_LABEL.format(title=title))
+                best = rec.best_by_ending.get(ending, rec.best) if ending is not None else rec.best
+                lines.append(story_text.BEST_TIME_LABEL.format(time=format_seconds(best))
+                             if best is not None else story_text.NO_BEST_LABEL)
+                out.append(MenuItem(f"story:{info.id}", str(i + 1), info.title, tuple(lines), info.run_time_label))
+                if info.id in self._paused_at:      # under its card: begin that run again from the top
+                    out.append(MenuItem(f"restart:{info.id}", strings.PICKER_RESTART_KEY, strings.PICKER_RESTART,
+                                        small=True))
+            out.append(MenuItem("back", strings.MENU_BACK_KEY, strings.MENU_BACK, small=True))
+            return out
+        first = self.app is not None and self.app.free_flight_scene() != "build"
+        out = [MenuItem("free", "1", strings.MENU_FREE,
+                        (strings.MENU_FREE_FIRST if first else strings.MENU_FREE_AGAIN,), strings.MENU_FREE_NOTE)]
+        if story_mode_on():
+            out.append(MenuItem("story", "2", strings.MENU_STORY, (strings.MENU_STORY_LINE,), strings.MENU_STORY_NOTE))
+        out.append(MenuItem("quit", strings.MENU_QUIT_KEY, strings.MENU_QUIT, small=True))
+        return out
+
+    def contents(self) -> tuple[str, ...]:
+        """The lid's contents list: the parts and worlds in free flight (and the flame, with the hook on)."""
+        worlds = sum(1 for b in self.art("free").world.system.bodies if not b.is_star)
+        lines = [strings.MENU_CONTENTS_TITLE,
+                 strings.MENU_CONTENTS_PARTS.format(parts=len(parts_catalog.PALETTE_ORDER), worlds=worlds)]
+        if config.HOOK_LANTERN:
+            lines.append(strings.MENU_CONTENTS_FLAME)
+        return tuple(lines)
+
+    def set_page(self, page: str, sound: bool = True) -> None:
+        self.page, self.selected = page, 0
+        self._items = self._make_items()
+        if sound:
+            self.audio.play("click")
+
+    def _art_key(self) -> str:
+        """Which picture the window shows: the free-flight rocket, or the highlighted story's."""
+        items = self.items()
+        item = items[min(self.selected, len(items) - 1)]
+        if self.page == "stories":
+            if item.id.startswith("story:"):
+                return item.id
+            if item.id.startswith("restart:"):
+                return "story:" + item.id.split(":", 1)[1]
+            return items[0].id if items[0].id.startswith("story:") else "free"     # on Back: the first story
+        return "free"
+
+    # ----------------------------------------------------------------- box art
+    def art(self, key: str | None = None) -> BoxArt:
+        """The box art for a key ("free" or "story:<id>"), built on first use."""
+        key = key or self._art_key()
+        hit = self._arts.get(key)
+        if hit is None:
+            hit = self._arts[key] = self._make_art(key)
+        return hit
+
+    def _free_design(self) -> RocketDesign:
+        if self.design_arg is not None:
+            from game.scenes.flight import pick_design      # one place knows the starter names
+            design = pick_design(self.design_arg)
+        else:
+            design = self.session.current_design().copy()
+        return design if design.parts and design.validate()[0] else starter_designs()["Starter"]
+
+    def _make_art(self, key: str) -> BoxArt:
+        seed = config.DEFAULT_SEED if self.seed is None else int(self.seed)
+        if key.startswith("story:"):
+            story = story_list.get(key.split(":", 1)[1])
+            flight = None
+            for beat in story.beats:                        # the story's last flight is its box art
+                if beat.kind == "flight" and beat.quest:
+                    flight = story.quests[beat.quest].flight
+            system = generate_system(seed, system=flight.system)
+            design = mission_designs()[flight.design]
+            t = sim_clock.start_time(system, flight.time)
+            label = story_text.DESIGN_NAMES.get(flight.design, design.name)
+        else:
+            system = generate_system(seed)
+            Discoveries(system).load(self.session.awake)    # the same sky the flight scene will show
+            design = self._free_design()
+            t = 0.0                                         # the pad as a new flight finds it
+            label = self.session.name.full if self.design_arg is None else design.name
+        world = World(system, design, start_time=t)
+        for body in system.bodies:
+            if not body.is_star and body.landable and body.id not in self._terrain:
+                self.renderer.set_terrain(body.id, body.terrain)
+                self._terrain.add(body.id)
+        cam = FlightCamera(self.size)
+        cam.update(0.0, world)
+        c = cam.camera
+        on_sky = math.degrees(sim_clock.sun_elevation(system, t)) < ART_PALE_SKY_DEG
+        frame = self._box_frame(world)
+        return BoxArt(world, t, frame, (c.x, c.y, c.zoom, c.rotation), on_sky, label, self._target(world, t, frame))
+
+    def _box_frame(self, world: World) -> Frame:
+        """A camera that stands the pad in the lid's window, the rocket filling ART_ROCKET_SHARE of it."""
+        win = self.ui.window_screen
+        x0, y0, x1, y1 = world.vessel.design.bounds()
+        height = max((y1 - y0) * config.CELL_M, ART_MIN_HEIGHT_M)
+        zoom = ART_ROCKET_SHARE * win.h / height
+        system = world.system
+        rotation = system.pad_angle - math.pi * 0.5
+        sx, sy = win.x + ART_X_SHARE * win.w, win.bottom - ART_GROUND_SHARE * win.h
+        w, h = self.size
+        rx, ry = (sx - w * 0.5) / zoom, (h * 0.5 - sy) / zoom       # the pad point, in camera axes
+        c, s = math.cos(rotation), math.sin(rotation)
+        px, py = view.pad_position(system, world.time)
+        return (px - (rx * c - ry * s), py - (rx * s + ry * c), zoom, rotation)
+
+    def _target(self, world: World, t: float, frame: Frame) -> tuple[int, int]:
+        """Screen point the call-out points at in the box art: the rocket's side, two thirds of the way up."""
+        v = world.vessel
+        x0, y0, x1, y1 = v.design.bounds()
+        lx, ly = v.grid_to_local(x1, y0 + 0.68 * (y1 - y0))
+        bx, by = v.body.position_at(t)
+        cam = Camera(x=frame[0], y=frame[1], zoom=frame[2], rotation=frame[3], size=self.size)
+        sx, sy = cam.world_to_screen(bx + lx, by + ly)
+        return (int(sx), int(sy))
+
+    # ------------------------------------------------------------------- input
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if self._leaving is not None:
+            return
+        if event.type == pygame.KEYDOWN:
+            self._key(event.key)
+        elif event.type == pygame.MOUSEMOTION:
+            hit = self.ui.item_at(event.pos)
+            if hit is not None and hit != self.selected:
+                self.selected = hit
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            hit = self.ui.item_at(event.pos)
+            if hit is not None:
+                self.selected = hit
+                self.activate()
+
+    def _key(self, key: int) -> None:
+        items = self.items()
+        digit = DIGITS.get(key)
+        if digit is not None:
+            numbered = [j for j, it in enumerate(items) if it.key == digit]
+            if numbered:
+                self.selected = numbered[0]
+                self.activate()
+        elif key in (pygame.K_UP, pygame.K_w, pygame.K_LEFT):
+            self.selected = (self.selected - 1) % len(items)
+            self.audio.play("click", 0.5)
+        elif key in (pygame.K_DOWN, pygame.K_s, pygame.K_RIGHT, pygame.K_TAB):
+            self.selected = (self.selected + 1) % len(items)
+            self.audio.play("click", 0.5)
+        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            self.activate()
+        elif key == pygame.K_BACKSPACE and self.page == "stories":
+            self.set_page("main")
+        elif key == RESTART_KEY:
+            again = [j for j, it in enumerate(items) if it.id.startswith("restart:")]
+            if again:
+                self.selected = again[0]
+                self.activate()
+
+    def on_escape(self) -> bool:
+        """Esc on the picker goes back to the lid; on the lid it is the App's (quit)."""
+        if self._leaving is not None:
+            return True
+        if self.page == "stories":
+            self.set_page("main")
+            return True
+        return False
+
+    def activate(self) -> None:
+        """Do what the selected item says."""
+        items = self.items()
+        item = items[max(0, min(self.selected, len(items) - 1))]
+        if item.id == "quit":
+            if self.app is not None:
+                self.app.quit()
+        elif item.id == "story":
+            self.set_page("stories")
+        elif item.id == "back":
+            self.set_page("main")
+        elif item.id == "free" or item.id.startswith(("story:", "restart:")):
+            self.audio.play("place")
+            self._leaving, self._leave_t = item, 0.0
+            self._from = (self.cam.x, self.cam.y, self.cam.zoom, self.cam.rotation)
+
+    def _finish(self, item: MenuItem) -> None:
+        """The lid is off: go to the scene the kit opens."""
+        app = self.app
+        if app is None:
+            return
+        if item.id == "free":
+            scene = app.free_flight_scene()
+            if scene == "build":
+                app.switch("build", design=self.design_arg, seed=self.seed)
+            else:
+                app.switch(scene, preset="pad", design=self.design_arg, seed=self.seed, intro=True)
+            return
+        sid = item.id.split(":", 1)[1]
+        started = (start_story(app, sid, seed=self.seed, resume=False) if item.id.startswith("restart:")
+                   else start_story(app, sid, seed=self.seed))
+        if not started:
+            self._leaving, self._opened = None, False      # nothing to open yet: put the lid back
+            self.notify(strings.MENU_STORY_NOT_READY)
+
+    # ------------------------------------------------------------------ update
+    def update(self, dt: float) -> None:
+        self.session.clock += dt
+        self._note_age += dt
+        art = self.art()
+        frame = art.frame
+        leaving = self._leaving
+        if leaving is not None:
+            self._leave_t += dt
+            if leaving.id == "free" and self._from is not None:
+                frame = _blend(self._from, art.flight_frame, _smooth(self._leave_t / EASE_S))
+            if self._leave_t >= (max(SLIDE_S, EASE_S) if leaving.id == "free" else SLIDE_S) and not self._opened:
+                self.cam.x, self.cam.y, self.cam.zoom, self.cam.rotation = frame
+                self._opened = True                  # once: the next scene takes over from here
+                self._finish(leaving)
+                return
+        self.cam.x, self.cam.y, self.cam.zoom, self.cam.rotation = frame
+        self._idle += dt
+        if self._idle >= WARM_S and leaving is None and story_mode_on():
+            missing = [f"story:{sid}" for sid in story_list.STORY_ORDER if f"story:{sid}" not in self._arts]
+            if missing:
+                self.art(missing[0])
+        self.audio.update(dt, AudioState())
+
+    @property
+    def slide(self) -> float:
+        """How far the lid has slid off (0..1)."""
+        return _smooth(self._leave_t / SLIDE_S) if self._leaving is not None else 0.0
+
+    # -------------------------------------------------------------------- draw
+    def view(self) -> MenuView:
+        """What the lid shows this frame (plain data for game/ui/menu.py)."""
+        items = self.items()
+        self.selected = max(0, min(self.selected, len(items) - 1))
+        item = items[self.selected]
+        art = self.art()
+        v = MenuView(items=list(items), selected=self.selected, scale=strings.MENU_SCALE, slide=self.slide,
+                     callout_on_sky=art.on_sky)
+        if self.page == "stories":
+            v.title, v.tagline = strings.PICKER_TITLE, strings.PICKER_TAGLINE
+            n = len(story_list.STORY_ORDER)
+            v.contents = (strings.MENU_CONTENTS_TITLE, strings.PICKER_CONTENTS.format(n=n), strings.PICKER_CONTENTS_JOKE)
+            sid = self._art_key().split(":", 1)[-1]
+            story = story_list.find(sid)
+            if story is not None:
+                full = format_seconds(story.clock_seconds, round_up=True)
+                again = item.id.startswith("restart:")         # starting over: the clock is full again
+                v.clock = (story.clock_label, full if again else self._paused_at.get(sid, full))
+                v.caption = story.blurb
+                if item.id.startswith("story:") or again:
+                    v.callout = ("", art.label)                 # the model's name; its key is on the card
+        else:
+            v.title, v.tagline = strings.TITLE, strings.MENU_TAGLINE
+            v.sticker = strings.MENU_STICKER
+            v.contents = self.contents()
+            if item.id == "free":
+                v.callout = ("", art.label)                     # the model's name; its key is on the card
+        if v.callout is not None:
+            v.callout_target = art.target
+        if self._note and self._note_age < NOTE_S:
+            v.caption = self._note
+        return v
+
+    def draw(self, renderer: Renderer, ui: pygame.Surface) -> None:
+        art = self.art()
+        system, t = art.world.system, art.t
+        sun = system.root.position_at(t)
+        renderer.shake = (0.0, 0.0)
+        renderer.flash = 0.0
+        renderer.begin_frame(self.cam, self.session.clock, sun)
+        renderer.draw_background()
+        view.draw_bodies(renderer, self.cam, system, t)
+        occluders = [(b.position_at(t), b.radius) for b in system.bodies if not b.is_star]
+        shade = max(tuning.SHADE_MIN, sun_shade(view.pad_position(system, t, 4.0), sun, occluders))
+        view.draw_pad(renderer, self.sprites, system, t, self.cam.zoom, shade)     # as the flight scene draws it
+        v = art.world.vessel
+        sprite = self.sprites.design(v.design)
+        if sprite is not None:
+            bx, by = v.body.position_at(t)
+            anchor = v.com_grid()
+            lx, ly = v.grid_to_local(*anchor)
+            view.draw_craft(renderer, sprite, (bx + lx, by + ly), v.angle, anchor, 1.0, shade)
+        self.ui.draw(ui, self.view())
+        renderer.end_frame(ui)
+
+
+class StoryPickerScene(MenuScene):
+    """The menu, opened on the story picker (`--scene stories`)."""
+
+    name = "stories"
+    start_page = "stories"

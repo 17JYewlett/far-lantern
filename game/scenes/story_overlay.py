@@ -1,0 +1,488 @@
+"""What a story flight draws over the flight scene, with the kit (game/ui/kit.py), and Red Dust's storm.
+
+    Overlay(director).draw(ui)       the radio strip, the objectives decal, the key call-outs
+                                     (E for the tower, C for the chute, the landing site), the hint card,
+                                     and the storm on the map
+    Storm.for_story(story, system)   Red Dust's dust storm: its front comes round Mars to the base as the
+                                     clock runs down (STORM IN), drawn as dust in the world
+
+Layout, in logical pixels on the kit's grid: the world tag sits top left and
+the clock decal top right (the HUD's); the objectives decal goes under the
+tag, the radio strip under the clock, the hint card low in the middle above
+the bottom strip. The centre belongs to the world: only call-outs, with their
+leaders, point into it; they are printed on small paper plates
+(game/ui/callouts.py) so their one ink reads on the dawn sky, the night and
+Mars alike. Everything the overlay draws is reserved on the HUD each frame
+(``Hud.reserve``): toasts and the labels on the world keep clear of it.
+Colours are theme roles; hot red only for what is acting now (the open abort
+window).
+"""
+from __future__ import annotations
+
+import math
+from typing import TYPE_CHECKING
+
+import numpy as np
+import pygame
+
+from game.content import strings
+from game.content.story import text
+from game.render.particles import SHAPE_PUFF, STORM_DUST, ParticleSystem
+from game.sim.orbit import wrap_angle
+from game.scenes.story_director import AUTO_RETRY_AFTER_S, AUTO_RETRY_REASONS, RETRY_KEY_CAP, SKIP_KEY_CAP
+from game.ui import callouts, fonts, kit
+
+if TYPE_CHECKING:
+    from game.scenes.story_director import StoryDirector
+
+# --------------------------------------------------------------------------
+# Layout (logical pixels)
+# --------------------------------------------------------------------------
+MARGIN = 8                    # from the window's edges
+TAG_H = 38                    # the HUD's world tag, top left: the objectives go under it
+OBJ_W_MAX = 196               # the objectives decal is at most this wide (labels wrap)
+OBJ_PAD = 4                   # inside the decals
+OBJ_ROW_GAP = 3
+OBJ_FIRST_NUMBER = 1          # objectives are numbered like steps on the sheet; their call-outs share the number
+RADIO_GAP = 4                 # under the objectives decal
+RADIO_W_MAX = 440             # the radio strip wraps to a second line past this width
+RADIO_PAD_X, RADIO_PAD_Y = 5, 4
+RADIO_NAME_GAP = 6            # name plate to the line
+CALLOUT_OFFSET = (34, -54)    # a call-out's plate, from the thing it points at (to its right and above)
+PIP_ROOM = 7                  # under a call-out's plate: room for the abort window's pips
+CALLOUT_TOP = 70              # call-outs stay below the top row (the world tag, the clock, the chips) ...
+CALLOUT_BOTTOM = 96           # ... and this far above the bottom edge (the strip and the lantern)
+FUEL_EMPTY = 0.005            # less fuel than this: no throttle call-out
+KEY_THROTTLE, KEY_STEER, KEY_FULL = "W", "A", "Z"   # the HINTS_FLIGHT entries (by their key) the call-outs borrow
+BRAKE_HINT_ALT_M = 120.0      # landing: below this height (metres above the ground) ...
+BRAKE_HINT_FALL = 8.0         # ... and falling faster than this (m/s), the call-out is Z X (full power), not W S
+SITE_CLOSE_PX = 24            # the vessel's call-out and the landing place's closer than this: only the vessel's
+SITE_PLATE_PAD = (4, 3, 4)    # the landing place's label plate: sides, above its capitals, below them
+CARD_W = 236                  # the hint card
+CARD_PAD = 8                  # above and below the card's lines
+CARD_PAD_X = 16               # beside them: clear of the sheet's registration marks
+CARD_ABOVE_STRIP = 52         # its bottom edge sits this far above the window's bottom
+CARD_KEY_GAP, CARD_KEYS_GAP = 4, 12     # key cap to its label; one key to the next
+CARD_BAR_W = 40               # the hazard bar that counts down to trying again by itself
+PIP = 5                       # the abort window: one square per second left
+PIP_GAP = 2
+STORM_MAP_PX = 150            # Mars smaller than this radius on screen (logical px): the storm is drawn as lines
+STORM_MAP_BANDS = (0.0, 0.25, 0.5, 0.75, 1.0)    # ... at these shares of its height
+STORM_LEADER = 12             # the storm's label: leader / arrow length
+STORM_TAG_PAD = 3             # inside the edge tag
+STORM_TAG_HEIGHT = 0.1        # the edge tag points at the front this far up its height (its foot)
+STORM_TAG_BOTTOM = 58         # the edge tag stays this far above the window's bottom (the strip)
+
+# --------------------------------------------------------------------------
+# The storm (Red Dust). Its look (colours, sizes, life, rate) is STORM_DUST in game/render/particles.py.
+# --------------------------------------------------------------------------
+STORM_SITES = {"red_dust": "base"}   # the story whose clock is a storm, and the site the storm comes to
+STORM_REACH_DEG = 150.0       # the front starts this far round from the base (a full clock) ...
+STORM_SIDE = -1.0             # ... on this side (-1: clockwise, where the lander comes from), and reaches it at 00:00
+STORM_DEPTH_DEG = 70.0        # the storm reaches this far behind its front
+STORM_HEIGHT_M = 100.0        # the top of the dust above the ground (the low orbit is above it: safe)
+STORM_SEED = 11
+
+
+def _role(name: str) -> tuple[int, int, int]:
+    return kit.role(name)
+
+
+def _hint(key_start: str) -> tuple[str, str] | None:
+    """The free-flight key hint whose key starts with this letter (strings.HINTS_FLIGHT)."""
+    return next((h for h in strings.HINTS_FLIGHT if h[0].startswith(key_start)), None)
+
+
+class Storm:
+    """A dust storm whose front reaches a site when the story clock runs out. Pure geometry plus a
+    particle system in the frame of the world it is on (metres from its centre)."""
+
+    def __init__(self, body, site_angle: float) -> None:
+        self.body = body
+        self.site_angle = site_angle
+        self.fraction = 1.0
+        self.particles = ParticleSystem(int(STORM_DUST["capacity"]), seed=STORM_SEED)
+        self._owed = 0.0
+        self._warm = False
+
+    @classmethod
+    def for_story(cls, story, system) -> "Storm | None":
+        site_name = STORM_SITES.get(story.id)
+        site = story.sites.get(site_name) if site_name else None
+        if site is None:
+            return None
+        try:
+            body = system.get(site.body)
+        except KeyError:
+            return None
+        return cls(body, site.angle)
+
+    def front_angle(self, fraction: float | None = None) -> float:
+        """World angle of the storm's leading edge: STORM_REACH_DEG away at a full clock, the site at 00:00."""
+        f = self.fraction if fraction is None else max(0.0, min(1.0, fraction))
+        return self.site_angle + STORM_SIDE * math.radians(STORM_REACH_DEG) * f
+
+    def update(self, dt: float, sim_dt: float, clock, t: float) -> None:
+        self.fraction = clock.fraction if getattr(clock, "total", 0.0) > 0.0 else 1.0
+        if not self._warm:
+            self._warm = True
+            life = STORM_DUST["life"][1]
+            self._emit(int(STORM_DUST["rate"] * life), prewarm=True)
+        self._owed += STORM_DUST["rate"] * dt
+        n = int(self._owed)
+        if n > 0:
+            self._owed -= n
+            self._emit(n)
+        self.particles.update(dt)
+
+    def _emit(self, n: int, prewarm: bool = False) -> None:
+        rng = self.particles.rng
+        d = STORM_DUST
+        front = self.front_angle()
+        depth = math.radians(STORM_DEPTH_DEG)
+        behind = rng.random(n) ** d["front_bias"] * depth            # most of the dust is in the wall
+        ang = front + STORM_SIDE * behind
+        h = rng.random(n) ** d["low_bias"] * STORM_HEIGHT_M
+        r = np.array([self.body.surface_radius(float(a)) for a in ang]) + h
+        x, y = r * np.cos(ang), r * np.sin(ang)
+        drift = rng.uniform(d["drift"][0], d["drift"][1], n)          # along the ground, toward the site
+        tx, ty = -np.sin(ang) * -STORM_SIDE, np.cos(ang) * -STORM_SIDE
+        life = rng.uniform(d["life"][0], d["life"][1], n)
+        size = rng.uniform(d["size"][0], d["size"][1], n)
+        age = rng.uniform(0.0, 1.0, n) * life if prewarm else 0.0
+        self.particles.emit(x, y, tx * drift, ty * drift, life, size, d["c0"], size_end=size * d["size"][2],
+                            color_end=d["c1"], drag=d["drag"], additive=False, shape=SHAPE_PUFF,
+                            fade_in=d["fade_in"], age=age)
+
+    def draw(self, renderer, t: float) -> None:
+        renderer.draw_particles(self.particles, origin=self.body.position_at(t))
+
+
+class Overlay:
+    """Draws a StoryDirector's flight overlay onto the UI surface."""
+
+    def __init__(self, director: "StoryDirector") -> None:
+        self.d = director
+        self._taken: list[pygame.Rect] = []
+
+    # ------------------------------------------------------------------ helpers
+    def _screen(self, pen: kit.Pen, wx: float, wy: float) -> tuple[int, int]:
+        sx, sy = self.d.scene.cam.camera.world_to_screen(wx, wy)
+        return int(sx) // pen.k, int(sy) // pen.k
+
+    def _on_screen(self, pen: kit.Pen, p: tuple[int, int], margin: int = 0) -> bool:
+        return margin <= p[0] < pen.w - margin and margin <= p[1] < pen.h - margin
+
+    def _vessel(self, pen: kit.Pen) -> tuple[int, int] | None:
+        world = self.d.scene.world
+        v = world.vessel
+        if v.destroyed:
+            return None
+        p = self._screen(pen, *v.world_position(world.time))
+        return p if self._on_screen(pen, p) else None
+
+    def _site(self, pen: kit.Pen, site_name: str) -> tuple[int, int] | None:
+        """A landing place on screen (None when it is off screen, or not in this world)."""
+        p = self._site_point(pen, site_name)
+        return p if p is not None and self._on_screen(pen, p, MARGIN) else None
+
+    def _site_point(self, pen: kit.Pen, site_name: str) -> tuple[int, int] | None:
+        """A landing place in logical screen pixels, on screen or off it (None when not in this world)."""
+        site = self.d.story.sites.get(site_name)
+        world = self.d.scene.world
+        if site is None:
+            return None
+        try:
+            body = world.system.get(site.body)
+        except KeyError:
+            return None
+        bx, by = body.position_at(world.time)
+        r = body.surface_radius(site.angle)
+        return self._screen(pen, bx + r * math.cos(site.angle), by + r * math.sin(site.angle))
+
+    # --------------------------------------------------------------------- draw
+    def draw(self, ui: pygame.Surface) -> None:
+        d = self.d
+        if d.scene is None:
+            return
+        pen = kit.Pen(ui)
+        hud = getattr(d.scene, "hud", None)
+        obj = self._objectives(pen)
+        radio = self._radio(pen, obj) if not d.card_up else pygame.Rect(0, 0, 0, 0)   # the card speaks instead
+        self._taken = [obj, radio]                    # call-outs keep clear of these
+        self._storm_map(pen)
+        self._callouts(pen)
+        if d.card_up:
+            self._taken.append(self._card(pen))
+        if hud is not None and hasattr(hud, "reserve"):
+            hud.reserve(self._taken)                  # toasts and the labels on the world keep clear of them too
+
+    def _objectives(self, pen: kit.Pen) -> pygame.Rect:
+        """The flight's objectives, numbered like decals, each with its tick box."""
+        d = self.d
+        if d.tracker is None:
+            return pygame.Rect(MARGIN, MARGIN + TAG_H, 0, 0)
+        face = fonts.pixel_face(1)
+        label_w = OBJ_W_MAX - 2 * OBJ_PAD - kit.text_width("00 ") - kit.TICK - OBJ_PAD
+        rows = []
+        for i, o in enumerate(d.flight.objectives):
+            rows.append((str(OBJ_FIRST_NUMBER + i), face.wrap(o.label, label_w), o.id in d.tracker.done,
+                         d.tracker.is_active(o)))
+        title = d.quest.title.upper()
+        widest = max([kit.text_width(title)] + [kit.text_width(line) for r in rows for line in r[1]])
+        w = min(OBJ_W_MAX, kit.text_width("00 ") + widest + OBJ_PAD + kit.TICK + 2 * OBJ_PAD)
+        line_h = kit.CAP + OBJ_ROW_GAP
+        h = OBJ_PAD + kit.CAP + OBJ_ROW_GAP + 2 + sum(len(r[1]) * line_h for r in rows) + OBJ_PAD - OBJ_ROW_GAP
+        x, y = MARGIN, MARGIN + TAG_H
+        pen.decal(x, y, w, h)
+        pen.text(x + OBJ_PAD, y + OBJ_PAD, title, _role("decal_mark"))
+        cy = y + OBJ_PAD + kit.CAP + OBJ_ROW_GAP + 2
+        num_w = kit.text_width("00 ")
+        for number, lines, done, active in rows:
+            ink = _role("ink") if active or done else _role("ink_soft")
+            pen.text(x + OBJ_PAD, cy, number, _role("decal_mark"))
+            for j, line in enumerate(lines):
+                pen.text(x + OBJ_PAD + num_w, cy + j * line_h, line, ink)
+            pen.tick(x + w - OBJ_PAD - kit.TICK, cy, done, _role("ink"))
+            cy += len(lines) * line_h
+        return pygame.Rect(x, y, w, h)
+
+    def _radio(self, pen: kit.Pen, obj: pygame.Rect) -> pygame.Rect:
+        """The radio strip: ink, under the objectives, the speaker's name plate first. One line, or two
+        in a narrow window. Returns the rect it covers."""
+        line = self.d.radio.line
+        if line is None:
+            return pygame.Rect(0, 0, 0, 0)
+        name = line.name.upper()
+        name_w = kit.text_width(name) + RADIO_NAME_GAP if name else 0
+        room = min(RADIO_W_MAX, pen.w - 2 * MARGIN) - 2 * RADIO_PAD_X - name_w
+        lines = fonts.pixel_face(1).wrap(line.text, max(60, room))
+        text_w = max(kit.text_width(s) for s in lines) - 1
+        w = 2 * RADIO_PAD_X + name_w + text_w
+        h = 2 * RADIO_PAD_Y + kit.CAP + (len(lines) - 1) * (kit.CAP + kit.READOUT_GAP)
+        x = MARGIN
+        y = (obj.bottom if obj.h else MARGIN + TAG_H) + RADIO_GAP
+        pen.decal(x, y, w, h, fill=_role("ink"), edge=_role("ink_deep"))
+        if name:
+            pen.text(x + RADIO_PAD_X, y + RADIO_PAD_Y, name, _role("decal"))
+        for i, s in enumerate(lines):
+            pen.text(x + RADIO_PAD_X + name_w, y + RADIO_PAD_Y + i * (kit.CAP + kit.READOUT_GAP), s, _role("paper"))
+        return pygame.Rect(x, y, w, h)
+
+    def _callouts(self, pen: kit.Pen) -> None:
+        """Call-outs for the step in hand: the key it needs (E, C, the throttle, steering) pointing at
+        the rocket, and where to land pointing at the place. The open abort window is hot red."""
+        d = self.d
+        if d.tracker is None or d.phase in ("failed", "leaving"):
+            return
+        world = d.scene.world
+        v = world.vessel
+        for i, o in enumerate(d.flight.objectives):
+            if not d.tracker.is_active(o):
+                continue
+            n = OBJ_FIRST_NUMBER + i
+            hint = None
+            if o.kind == "escape_fired":
+                hint = strings.HINT_ESCAPE
+            elif o.kind == "chute_open" and not v.landed and d.liftoff_time is not None:
+                hint = strings.HINT_CHUTE
+            elif not d.crewed and not v.landed and v.fuel_fraction > FUEL_EMPTY:
+                if o.kind in ("land_near", "land_anywhere"):
+                    late = v.altitude() < BRAKE_HINT_ALT_M and v.vertical_speed() < -BRAKE_HINT_FALL
+                    hint = _hint(KEY_FULL if late else KEY_THROTTLE)     # too fast, too low: all of it, now
+                elif o.kind == "reach_orbit":
+                    hint = _hint(KEY_STEER)
+            target = self._vessel(pen)
+            drawn = False
+            if hint is not None and target is not None:
+                drawn = True
+                left = d.abort_left() if o.kind == "escape_fired" else None
+                color = _role("hot") if left is not None else None
+                size = callouts.plate_size(hint[0], hint[1])
+                x, y = self._near(pen, target, size, pips=left is not None)
+                rect = callouts.draw_plate_callout(pen.dest, x, y, n, hint[0], hint[1], pen.k, target=target,
+                                                   color=color)
+                self._taken.append(rect)
+                if left is not None:
+                    self._pips(pen, rect.x + callouts.PLATE_PAD, rect.bottom + 2, left)
+            if o.kind == "land_near" and o.site:
+                self._site_callout(pen, o.site, target if drawn else None)
+            return
+
+    def _site_callout(self, pen: kit.Pen, site_name: str, vessel: tuple[int, int] | None) -> None:
+        """Where to land: a label on a paper plate with its leader (no step number: the vessel's call-out
+        has it). Off screen, an edge tag points the way, so a landing short of the place can hop over.
+        Beside the vessel's own call-out, close up, it stays out of the way; on the map it always shows."""
+        point = self._site_point(pen, site_name)
+        if point is None:
+            return
+        name = text.SITE_NAMES.get(site_name, site_name)
+        if not self._on_screen(pen, point, MARGIN):
+            rect = self._edge_tag(pen, point, name.upper(), _role("paper"))
+            if rect is not None:
+                self._taken.append(rect)
+            return
+        close = vessel is not None and abs(point[0] - vessel[0]) + abs(point[1] - vessel[1]) <= SITE_CLOSE_PX
+        if close and not self.d.scene.cam.map_mode:
+            return
+        side, above, below = SITE_PLATE_PAD
+        w, h = kit.text_width(name) - 1 + 2 * side, above + kit.CAP + below
+        x, y = self._near(pen, point, (w, h), left=True)
+        plate = pygame.Rect(x, y, w, h)
+        sx = max(plate.left, min(plate.right - 1, point[0]))
+        sy = max(plate.top, min(plate.bottom - 1, point[1]))
+        if abs(point[0] - sx) + abs(point[1] - sy) > kit.ARROW_LEN + 2:
+            callouts.draw_cased_arrow(pen.dest, sx, sy, point[0], point[1], pen.k)
+        callouts.draw_plate_text(pen.dest, x + side, y + above, name, pen.k)
+        self._taken.append(plate)
+
+    def _near(self, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool = False,
+              pips: bool = False) -> tuple[int, int]:
+        """Where a call-out's plate (``size``) goes for a target: up and to the right of it (left of it with
+        `left`), else below it, kept clear of the decals already drawn, the top row, the strip and the edges."""
+        dx, dy = CALLOUT_OFFSET
+        w, h = size[0], size[1] + (PIP_ROOM if pips else 0)
+        sides = (-1, 1) if left else (1, -1)
+        spots = [(side, up) for up in (True, False) for side in sides]
+        best = None
+        for side, up in spots:
+            x = target[0] - dx - w if side < 0 else target[0] + dx
+            x = max(MARGIN, min(pen.w - w - MARGIN, x))
+            y = target[1] + dy if up else target[1] - dy - h
+            y = max(CALLOUT_TOP, min(pen.h - CALLOUT_BOTTOM, y))
+            box = pygame.Rect(x, y, w, h)
+            if not any(box.colliderect(r) for r in self._taken if r.w):
+                return x, y
+            best = best or (x, y)
+        return best
+
+    def _pips(self, pen: kit.Pen, x: int, y: int, left: float) -> None:
+        window = self.d.abort_objective.deadline if self.d.abort_objective is not None else 0.0
+        count = int(math.ceil(window - 1e-9))
+        lit = int(math.ceil(left - 1e-9))
+        for i in range(count):
+            fill = _role("hot") if i < lit else _role("paper")
+            pen.decal(x + i * (PIP + PIP_GAP), y, PIP, PIP, fill=fill, edge=_role("hot_dark"), notch=False)
+
+    def _card(self, pen: kit.Pen) -> pygame.Rect:
+        """The hint card after a failure: what to try, and the keys (fly again; go on without it)."""
+        d = self.d
+        face = fonts.pixel_face(1)
+        lines = face.wrap(d.fail_hint, CARD_W - 2 * CARD_PAD_X)
+        keys = [(RETRY_KEY_CAP, text.RETRY_LABEL)]
+        if d.beat.skippable:
+            keys.append((SKIP_KEY_CAP, text.SKIP_LABEL))
+        auto = d.fail_reason in AUTO_RETRY_REASONS
+        caps = [kit.keycap(cap, pen.k).get_width() // pen.k for cap, _ in keys]
+        row_w = sum(c + CARD_KEY_GAP + kit.text_width(label) for c, (_, label) in zip(caps, keys))
+        row_w += CARD_KEYS_GAP * (len(keys) - 1) + (CARD_KEYS_GAP + CARD_BAR_W if auto else 0)
+        w = min(pen.w - 2 * MARGIN, max(CARD_W, row_w + 2 * CARD_PAD_X))
+        lines = fonts.pixel_face(1).wrap(d.fail_hint, w - 2 * CARD_PAD_X)
+        line_h = kit.CAP + kit.READOUT_GAP
+        h = CARD_PAD + kit.SMALL + 6 + len(lines) * line_h + 4 + kit.KEY_H + CARD_PAD + 4
+        x = (pen.w - w) // 2
+        y = pen.h - CARD_ABOVE_STRIP - h
+        ink = _role("ink")
+        pen.sheet(x, y, w, h)
+        pen.stencil(x + CARD_PAD_X, y + CARD_PAD, d.quest.title, kit.SMALL, ink)
+        ty = y + CARD_PAD + kit.SMALL + 6
+        for i, s in enumerate(lines):
+            pen.text(x + CARD_PAD_X, ty + i * line_h, s, ink)
+        ky = ty + len(lines) * line_h + 4
+        kx = x + CARD_PAD_X
+        for cap, label in keys:
+            r = pen.keycap(kx, ky, cap, ink)
+            t = pen.text(r.right + CARD_KEY_GAP, ky + (kit.KEY_H - kit.CAP) // 2, label, ink)
+            kx = t.right + CARD_KEYS_GAP
+        if auto:                                      # the countdown to trying again by itself
+            frac = max(0.0, 1.0 - d.timer / AUTO_RETRY_AFTER_S)
+            pen.hazard_bar(x + w - CARD_PAD_X - CARD_BAR_W, ky + 3, CARD_BAR_W, kit.KEY_H - 6, frac)
+        return pygame.Rect(x, y, w, h)
+
+    def _storm_map(self, pen: kit.Pen) -> None:
+        """The storm as marks. On the map (the world small on screen): its band in lines, solid where it is
+        now, dashed the way it is coming, a cross at the site and its name. Close up, while the dust itself
+        is off screen: a hazard tag at the edge of the view, its arrow pointing the way it is coming from."""
+        storm = self.d.storm
+        if storm is None:
+            return
+        world = self.d.scene.world
+        body = storm.body
+        bx, by = body.position_at(world.time)
+        cx, cy = self._screen(pen, bx, by)
+        front = storm.front_angle()
+        top = body.radius + STORM_HEIGHT_M
+        label = text.CLOCK_OUT_LABELS.get(self.d.story.id, "")
+
+        def at(angle: float, radius: float) -> tuple[int, int]:
+            return self._screen(pen, bx + radius * math.cos(angle), by + radius * math.sin(angle))
+
+        if body.radius * self.d.scene.cam.camera.zoom / pen.k >= STORM_MAP_PX:
+            rect = self._edge_tag(pen, at(front, body.radius + STORM_HEIGHT_M * STORM_TAG_HEIGHT), label,
+                                  _role("hazard"))
+            if rect is not None:
+                self._taken.append(rect)
+            return
+        hazard = _role("hazard")
+        steps = 24
+        depth = math.radians(STORM_DEPTH_DEG) * STORM_SIDE
+        for frac in STORM_MAP_BANDS:
+            radius = body.radius + STORM_HEIGHT_M * frac
+            pts = [at(front + depth * i / steps, radius) for i in range(steps + 1)]
+            for a, b in zip(pts, pts[1:]):
+                pen.line(a[0], a[1], b[0], b[1], hazard)
+        gap = wrap_angle(front - storm.site_angle)
+        if abs(gap) > 1e-3:
+            pts = [at(storm.site_angle + gap * i / steps, top) for i in range(steps + 1)]
+            for j, (a, b) in enumerate(zip(pts, pts[1:])):
+                pen.line(a[0], a[1], b[0], b[1], hazard, dashed=True, phase=j)
+        sx, sy = at(storm.site_angle, body.radius)
+        pen.cross(sx, sy, _role("sky_ink"))
+        mid = front + depth / 2.0                     # the label hangs off the middle of the band
+        fx, fy = at(mid, top)
+        ox, oy = fx - cx, fy - cy
+        dist = max(1.0, math.hypot(ox, oy))
+        lx, ly = int(fx + ox / dist * STORM_LEADER), int(fy + oy / dist * STORM_LEADER)
+        pen.line(fx, fy, lx, ly, hazard)
+        w, h = kit.text_width(label) - 1 + 2 * STORM_TAG_PAD, kit.CAP + 2 * STORM_TAG_PAD
+        tx = lx if ox >= 0 else lx - w
+        ty = ly - h // 2 if abs(ox) >= abs(oy) else (ly if oy >= 0 else ly - h)
+        pen.decal(tx, ty, w, h, fill=hazard, edge=_role("ink"))
+        pen.text(tx + STORM_TAG_PAD, ty + STORM_TAG_PAD, label, _role("ink"))
+
+    def _edge_tag(self, pen: kit.Pen, front: tuple[int, int], label: str, fill) -> pygame.Rect | None:
+        """A decal at the edge of the view, its arrow pointing at something off screen (the storm's front
+        in hazard, the landing place in paper). Kept clear of the tags already drawn. Returns its rect, or
+        None when the thing is on screen."""
+        left, right = MARGIN, pen.w - MARGIN
+        top, bottom = CALLOUT_TOP, pen.h - STORM_TAG_BOTTOM
+        if left <= front[0] <= right and top <= front[1] <= bottom:
+            return None                               # on screen: it shows itself
+        cx, cy = pen.w / 2.0, (top + bottom) / 2.0
+        dx, dy = front[0] - cx, front[1] - cy
+        scale = min((right - cx) / dx if dx > 0 else (left - cx) / dx if dx < 0 else math.inf,
+                    (bottom - cy) / dy if dy > 0 else (top - cy) / dy if dy < 0 else math.inf)
+        ex, ey = cx + dx * scale, cy + dy * scale     # where the line to the storm leaves the view
+        box = 2 * kit.ARROW_LEN + 1                   # the arrowhead inside the tag, pointing at the storm
+        w = kit.text_width(label) - 1 + 3 * STORM_TAG_PAD + box
+        h = kit.CAP + 2 * STORM_TAG_PAD
+        dist = max(1.0, math.hypot(dx, dy))
+        ux, uy = dx / dist, dy / dist
+        x = int(max(left, min(right - w, ex - w / 2 - ux * w / 2)))
+        y = int(max(top, min(bottom - h, ey - h / 2 - uy * h / 2)))
+        along_x = abs(ux) < abs(uy)                   # on the top or bottom edge: step sideways, else up or down
+        for step in (0, 1, -1, 2, -2):
+            nx = int(max(left, min(right - w, x + step * (w + 2)))) if along_x else x
+            ny = y if along_x else int(max(top, min(bottom - h, y + step * (h + 2))))
+            if not any(pygame.Rect(nx, ny, w, h).colliderect(r) for r in self._taken if r.w):
+                x, y = nx, ny
+                break
+        ink = _role("ink")
+        pen.decal(x, y, w, h, fill=fill, edge=ink)
+        pen.text(x + STORM_TAG_PAD, y + STORM_TAG_PAD, label, ink)
+        ax, ay = (math.copysign(1.0, ux), 0.0) if abs(ux) >= abs(uy) else (0.0, math.copysign(1.0, uy))
+        step = int(round(math.atan2(ay, ax) / math.tau * kit.ARROW_STEPS)) % kit.ARROW_STEPS   # square to the edge
+        tip_x = int(round(x + w - STORM_TAG_PAD - box / 2 + ax * kit.ARROW_LEN / 2))
+        tip_y = int(round(y + h / 2 + ay * kit.ARROW_LEN / 2))
+        pen.blit(kit.arrowhead(step, pen.k, ink), tip_x - kit.ARROW_LEN, tip_y - kit.ARROW_LEN)
+        return pygame.Rect(x, y, w, h)

@@ -1,0 +1,419 @@
+"""The application: window, OpenGL context, renderer, audio, main loop and scene switching.
+
+    App(AppOptions(...)).run()
+
+One frame:
+
+    events -> scene.handle_event           (the App keeps F3 and F12, and Esc unless the scene's on_escape uses it)
+    scene.update(dt)                       dt is real seconds, clamped to config.MAX_FRAME_DT
+    ui.fill((0, 0, 0, 0))                  the UI surface is cleared here, once
+    scene.draw(renderer, ui)               the scene ends with renderer.end_frame(ui)
+    flip
+
+Scenes are looked up by name in `SCENES` and imported on first use: "flight",
+"build" (the workshop), "menu" (and "stories", the menu opened on its story
+picker), and whatever story mode registers. `app.switch(name, **kwargs)` changes
+scene; what should outlive a scene (the rocket, its name, the logbook) lives in
+`app.session` (game/scenes/session.py).
+
+Which scene opens: `--scene` if given; "flight" if a `--preset` was asked for;
+`--story NAME` starts that story; otherwise the menu (the lid of a model-kit
+box: FREE FLIGHT or STORY). Its FREE FLIGHT (`free_flight_scene`) takes a
+first-time player straight to the pad (the cold open) and anyone who has
+launched before to the workshop. Esc that a scene does not use quits from the
+menu; elsewhere the first Esc offers the menu and a second goes there
+(`App.escape`). "Before" is a flag in
+saves/progress.json; screenshot runs and `--fresh` keep their saves in memory,
+so they always see the first-time opening and never touch a real save.
+
+Screenshot mode (`frames` set): every frame advances exactly 1/60 s instead of
+following the wall clock, so a run is reproducible; after the last frame the
+picture is saved and the average CPU cost of update and draw is printed. The
+window can be hidden, which is how the game checks its own looks.
+"""
+from __future__ import annotations
+
+import gc
+import importlib
+import os
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from time import perf_counter
+from typing import Any
+
+import pygame
+
+from game import config, saves, theme
+from game.audio import AudioEngine
+from game.content import strings
+from game.render import GLWindow, Renderer, create_window
+from game.scenes.base import Scene
+from game.scenes.presets import PRESET_NAMES  # noqa: F401  (re-exported for main.py)
+from game.scenes.session import Session
+from game import ui
+from game.ui import fonts, kit
+
+ROOT = Path(__file__).resolve().parents[1]
+CAPTURE_DIR = ROOT / "captures"
+
+# scene name -> "module:Class". Imported lazily; a module that does not exist yet is simply unavailable.
+SCENES: dict[str, str] = {
+    "flight": "game.scenes.flight:FlightScene",
+    "build": "game.scenes.build:BuildScene",
+    "menu": "game.scenes.menu:MenuScene",               # the title: the lid of a model-kit box
+    "stories": "game.scenes.menu:StoryPickerScene",     # the menu, opened on the story picker
+    "story": "game.scenes.story:StoryScene",            # story mode's dialogue scenes and card (story_flow.py)
+    "story_flight": "game.scenes.story_flow:StoryFlightScene",  # story mode's flights, run by the story director
+}
+SCENE_NAMES = tuple(SCENES)
+MENU_SCENE = "menu"               # where a plain start opens, and where Esc offers to go
+ESC_AGAIN_S = 2.5                 # a second Esc within this long (seconds) goes to the menu
+DEFAULT_SCENE = "flight"
+FIXED_DT = 1.0 / 60.0             # frame time used in screenshot mode
+WARMUP_FRAMES = 10                # frames left out of the timing average (first-use baking)
+
+
+@dataclass
+class AppOptions:
+    """Everything the command line can ask for (see main.py)."""
+
+    size: tuple[int, int] = config.WINDOW_SIZE
+    scene: str | None = None          # "flight" or "build"; None = let the opening decide (see App.opening_scene)
+    preset: str | None = None         # a flight situation to jump to; None = the pad
+    design: str | None = None         # starter design name; None = the rocket on the workbench (or the preset's default)
+    seed: int | None = None           # None = config.DEFAULT_SEED
+    frames: int = 0                   # > 0: run this many fixed-step frames, then exit
+    screenshot: str | None = None     # PNG to save after the last frame (needs frames)
+    hidden: bool = False              # do not show the window
+    audio: bool = True
+    fresh: bool = False               # ignore the save files and write none: play as a first-time player
+    story: str | None = None          # start this story at once (`--story NAME`), skipping the menu
+    saves_dir: str | None = None      # keep the save files here instead (tools use a scratch folder)
+
+    @property
+    def scripted(self) -> bool:
+        """True for a run nobody is watching (hidden or a fixed number of frames)."""
+        return self.hidden or self.frames > 0
+
+
+@dataclass
+class FrameStats:
+    """CPU milliseconds per frame, averaged over a run (the first WARMUP_FRAMES are left out)."""
+
+    frames: int = 0
+    update_ms: float = 0.0
+    draw_ms: float = 0.0
+    present_ms: float = 0.0
+    worst_ms: float = 0.0
+
+    @property
+    def total_ms(self) -> float:
+        """Update plus draw: the CPU cost of one frame."""
+        return self.update_ms + self.draw_ms
+
+
+class App:
+    """Owns the window and everything a scene needs. One instance per process."""
+
+    def __init__(self, options: AppOptions | None = None) -> None:
+        self.options = options or AppOptions()
+        opts = self.options
+        self.size: tuple[int, int] = (int(opts.size[0]), int(opts.size[1]))
+        if opts.scripted or not opts.audio:
+            os.environ.setdefault("SDL_AUDIODRIVER", "dummy")     # never open the real sound device
+        pygame.init()
+        ui.clear_caches()       # fonts baked before an earlier pygame.quit() in this process would be dead
+        # high_dpi=None: the window follows config.HIGH_DPI (off by default; see docs/GRAPHICS.md)
+        self.window: GLWindow = create_window(self.size, config.TITLE, hidden=opts.hidden, high_dpi=None)
+        self.ctx = self.window.ctx
+        self.renderer = Renderer(self.ctx, self.size, self.window.drawable_size)
+        self.renderer.apply_theme(theme.ACTIVE)
+        kit.set_window(self.size)          # the UI's pixel grid: K = round(height / 360)
+        self.ui = pygame.Surface(self.size, pygame.SRCALPHA)
+        # A run nobody is watching is silent: a hidden window must not make noise either.
+        self.audio = AudioEngine(enabled=opts.audio and not opts.scripted)
+        self.session = self._start_session()
+        self.clock = pygame.time.Clock()
+        self.scene: Scene | None = None
+        self.scene_name = ""
+        self.running = False
+        self.show_stats = False
+        self.esc_offered = 0.0          # seconds left in which a second Esc goes to the menu
+        self.stats = FrameStats()
+        self._classes: dict[str, type | None] = {}
+        self._smooth = [0.0, 0.0, float(config.TARGET_FPS)]     # update ms, draw ms, fps for the F3 overlay
+        self._sum = [0.0, 0.0, 0.0]
+
+    # ----------------------------------------------------------------- session
+    def _start_session(self) -> Session:
+        """The state that outlives scenes. Where it is saved depends on what kind of run this is."""
+        opts = self.options
+        if opts.saves_dir:
+            store = saves.SaveStore(opts.saves_dir)
+        elif opts.fresh or (opts.scripted and saves.ENV_DIR not in os.environ):
+            store = saves.SaveStore(None)           # nobody's real saves are read or written
+        else:
+            store = saves.SaveStore(saves.default_dir())
+        # a scripted run is repeatable, down to the rocket's generated name
+        seed = (config.DEFAULT_SEED if opts.seed is None else int(opts.seed)) if opts.scripted else None
+        return Session.start(store, seed)
+
+    def opening_scene(self) -> str:
+        """The scene a run starts in when the command line does not say."""
+        opts = self.options
+        if opts.scene:
+            return opts.scene
+        if opts.preset:
+            return DEFAULT_SCENE
+        if self.has_scene(MENU_SCENE):
+            return MENU_SCENE
+        return self.free_flight_scene()
+
+    def free_flight_scene(self) -> str:
+        """What FREE FLIGHT opens: the pad for a first-time player (the cold open), the workshop after that."""
+        if self.session.cold_open or not self.has_scene("build"):
+            return DEFAULT_SCENE
+        return "build"
+
+    def begin(self) -> None:
+        """Enter the first scene: `--story NAME` starts that story; otherwise `opening_scene()`."""
+        opts = self.options
+        if opts.story and not opts.scene and not opts.preset:
+            from game.scenes.menu import start_story      # scenes are imported lazily
+            if start_story(self, opts.story, seed=opts.seed):
+                return
+            print(f"story {opts.story!r} cannot start yet; opening the menu")
+        self.switch(self.opening_scene(), preset=opts.preset, design=opts.design, seed=opts.seed)
+
+    # ------------------------------------------------------------------ scenes
+    def _scene_class(self, name: str) -> type | None:
+        if name not in self._classes:
+            cls = None
+            target = SCENES.get(name)
+            if target is not None:
+                module_name, class_name = target.split(":")
+                try:
+                    cls = getattr(importlib.import_module(module_name), class_name)
+                except ModuleNotFoundError as err:
+                    if err.name != module_name:         # the scene exists but something it needs is missing
+                        raise
+            self._classes[name] = cls
+        return self._classes[name]
+
+    def has_scene(self, name: str) -> bool:
+        """Is there a scene with this name (its module exists)?"""
+        return self._scene_class(name) is not None
+
+    def switch(self, name: str, **kwargs: Any) -> None:
+        """Leave the current scene and enter another. kwargs go to the new scene's `enter`.
+
+        Asking for a scene that does not exist falls back to the flight scene with a note.
+        """
+        cls = self._scene_class(name)
+        note = ""
+        if cls is None:
+            note = strings.NO_WORKSHOP if name == "build" else ""
+            print(f"scene {name!r} is not available; using {DEFAULT_SCENE!r}")
+            name = DEFAULT_SCENE
+            cls = self._scene_class(name)
+            if cls is None:
+                raise RuntimeError(f"no scene named {name!r}")
+        if self.scene is not None:
+            old, self.scene = self.scene, None
+            old.exit()
+            del old                          # so the collection below can free it
+        scene = cls()
+        scene.enter(self, **kwargs)          # may raise (an unknown design, say): then no scene is active
+        self.scene = scene
+        self.scene_name = name
+        # A scene and its helpers hold each other (reactions, controls, report), so a scene that
+        # was left is only freed by the cycle collector. Run it now: a scene change is a frame where
+        # nothing moves, and waiting let dead scenes (HUD, surfaces, a World each) pile up. (When the
+        # old scene asked for the change itself, its method is still running and it goes at the next.)
+        gc.collect()
+        self.esc_offered = 0.0
+        if note:
+            self._notify(note, "warn")
+
+    def escape(self) -> None:
+        """Esc that the scene did not use: quit from the menu; elsewhere, offer the menu first.
+
+        The first Esc in flight or the workshop says so (the scene's notify);
+        a second within ESC_AGAIN_S goes to the menu, keeping the session.
+        """
+        if self.scene_name in (MENU_SCENE, "stories") or not self.has_scene(MENU_SCENE):
+            self.quit()
+        elif self.esc_offered > 0.0:
+            run = getattr(self.session, "story", None)          # a story being played keeps its run
+            if callable(getattr(run, "to_menu", None)):
+                run.to_menu()                                    # saved; the story picker resumes it
+            else:
+                seed = getattr(getattr(self.scene, "system", None), "seed", self.options.seed)
+                self.switch(MENU_SCENE, seed=seed)
+        else:
+            self.esc_offered = ESC_AGAIN_S
+            in_story = callable(getattr(getattr(self.session, "story", None), "to_menu", None))
+            self._notify(strings.MENU_ESC_AGAIN_STORY if in_story else strings.MENU_ESC_AGAIN)
+
+    def _notify(self, text: str, kind: str = "info") -> None:
+        notify = getattr(self.scene, "notify", None)
+        if notify is not None:
+            notify(text, kind)
+
+    def quit(self) -> None:
+        """Ask the main loop to stop after this frame."""
+        self.running = False
+
+    # ---------------------------------------------------------------- pictures
+    def save_frame(self, path: str | Path) -> Path:
+        """Save the frame most recently drawn as a PNG. Creates the folder if needed."""
+        path = Path(path).expanduser()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pygame.image.save(self.renderer.read_pixels(), str(path))
+        return path
+
+    def capture(self) -> Path:
+        """F12: save a timestamped PNG into captures/ in the project folder."""
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        path = CAPTURE_DIR / f"far_lantern_{stamp}.png"
+        n = 1
+        while path.exists():
+            n += 1
+            path = CAPTURE_DIR / f"far_lantern_{stamp}_{n}.png"
+        return self.save_frame(path)
+
+    def _draw_stats(self) -> None:
+        """F3: a small frame-time line. Drawn before the scene so the HUD stays on top of it."""
+        th = theme.ACTIVE
+        face = fonts.face("mono", max(10, int(round(11 * self.size[1] / 720))))
+        text = face.text(strings.STATS_OVERLAY.format(update=self._smooth[0], draw=self._smooth[1],
+                                                       fps=self._smooth[2]), th.ui_text_dim)
+        pad = 8
+        box = pygame.Surface((text.get_width() + 2 * pad, text.get_height() + pad), pygame.SRCALPHA)
+        box.fill((*th.ui_panel[:3], th.ui_panel[3]))
+        box.blit(text, (pad, pad // 2))
+        self.ui.blit(box, (20, int(round(86 * self.size[1] / 720))))      # under the world chip, clear of the HUD
+
+    # -------------------------------------------------------------------- loop
+    def _handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.QUIT:
+            self.quit()
+            return
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                # a scene may have something smaller for Esc to close first (a held part, a card)
+                used = getattr(self.scene, "on_escape", None)
+                if used is None or not used():
+                    self.escape()
+                return
+            if event.key == pygame.K_F3:
+                self.show_stats = not self.show_stats
+                return
+            if event.key == pygame.K_F12:
+                path = self.capture()
+                self._notify(strings.SCREENSHOT_SAVED.format(name=path.name), "good")
+                return
+        if self.scene is not None:
+            self.scene.handle_event(event)
+
+    def step(self, dt: float, finish: bool = False) -> tuple[float, float, float]:
+        """One whole frame: pending events, update, draw, flip. A scene must be active.
+
+        Returns the milliseconds spent in (update, draw, present). `finish`
+        waits for the GPU before flipping, so "present" is its real cost rather
+        than a queue. `run` calls this in a loop; tools that drive the game
+        themselves (tools/smoke.py) call it directly and feed input with
+        `pygame.event.post`.
+        """
+        self.esc_offered = max(0.0, self.esc_offered - dt)
+        for event in pygame.event.get():
+            self._handle_event(event)
+        scene = self.scene
+        if scene is None:
+            raise RuntimeError("App.step needs an active scene: call switch() first")
+        t0 = perf_counter()
+        scene.update(dt)
+        t1 = perf_counter()
+        self.ui.fill((0, 0, 0, 0))
+        if self.show_stats:
+            self._draw_stats()
+        (self.scene or scene).draw(self.renderer, self.ui)       # update may have switched scene
+        t2 = perf_counter()
+        if finish:
+            self.ctx.finish()
+        self.window.flip()
+        t3 = perf_counter()
+        return ((t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3)
+
+    def run(self) -> int:
+        """Run until the window closes (or for `options.frames` frames). Returns a process exit code."""
+        opts = self.options
+        count = 0
+        fixed = opts.frames > 0
+        try:
+            if self.scene is None:
+                self.begin()
+            self.running = True
+            while self.running:
+                if fixed:
+                    dt = FIXED_DT
+                else:
+                    dt = min(self.clock.tick(config.TARGET_FPS) / 1000.0, config.MAX_FRAME_DT)
+                update_ms, draw_ms, present_ms = self.step(dt, finish=fixed)
+                count += 1
+                self._record(count, update_ms, draw_ms, present_ms, dt)
+                if fixed and count >= opts.frames:
+                    break
+            if opts.screenshot:
+                print(f"saved {self.save_frame(opts.screenshot)}")
+            if fixed:
+                self._finish_stats()
+                print(self.report())
+        finally:
+            self.shutdown()
+        return 0
+
+    def _record(self, count: int, update_ms: float, draw_ms: float, present_ms: float, dt: float) -> None:
+        k = 0.1
+        self._smooth[0] += (update_ms - self._smooth[0]) * k
+        self._smooth[1] += (draw_ms - self._smooth[1]) * k
+        if dt > 0.0:
+            self._smooth[2] += (1.0 / dt - self._smooth[2]) * k
+        if count > WARMUP_FRAMES or self.options.frames <= WARMUP_FRAMES:
+            self.stats.frames += 1
+            self._sum[0] += update_ms
+            self._sum[1] += draw_ms
+            self._sum[2] += present_ms
+            self.stats.worst_ms = max(self.stats.worst_ms, update_ms + draw_ms)
+
+    def _finish_stats(self) -> None:
+        n = max(self.stats.frames, 1)
+        self.stats.update_ms = self._sum[0] / n
+        self.stats.draw_ms = self._sum[1] / n
+        self.stats.present_ms = self._sum[2] / n
+
+    def report(self) -> str:
+        """One line of timing for a finished screenshot run."""
+        s = self.stats
+        return (f"frames {s.frames} (after {WARMUP_FRAMES} warm-up)  "
+                f"update {s.update_ms:.2f} ms  draw {s.draw_ms:.2f} ms  "
+                f"cpu total {s.total_ms:.2f} ms  worst {s.worst_ms:.2f} ms  "
+                f"gpu finish + flip {s.present_ms:.2f} ms")
+
+    def shutdown(self) -> None:
+        """Leave the scene, stop the sound and close the window. Safe to call twice."""
+        if self.scene is not None:
+            try:
+                self.scene.exit()
+            finally:
+                self.scene = None
+        shut = getattr(self.audio, "shutdown", None)
+        if shut is not None:
+            shut()
+        pygame.quit()
+
+
+def run(options: AppOptions | None = None) -> int:
+    """Create the App and run it. This is what main.py calls."""
+    return App(options).run()

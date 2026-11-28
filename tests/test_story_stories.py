@@ -1,0 +1,261 @@
+"""The two stories as data: registry, cast, knots, clocks, beats, quests, sites, evidence, run-time budgets."""
+from __future__ import annotations
+
+import pytest
+
+from game import theme
+from game.content.story import cast, evidence, quests, stories, text, tuning
+from game.content.story.model import BEAT_KINDS
+from game.content.story.quests import OBJECTIVE_KINDS, START_KINDS, STORY_EVENTS, STORY_PARTS
+from game.content.story.runner import BACKDROP_TIMES
+from game.sim import MISSION_STARTS, SYSTEMS, generate_system, mission_designs
+from game.sim import clock as sim_clock
+from game.sim.events import EVENT_KINDS
+from game.sim.parts import CATALOG
+
+SPEC_CAST = {
+    "frost_morning": ("YOU", "TALLOW", "SCONCE", "VOTIVE", "GAUGE", "NARRATOR"),
+    "red_dust": ("YOU", "RHEE", "JUNO", "PIP", "MISSION", "NARRATOR"),
+}
+SPEC_ENTRIES = {
+    "frost_morning": ("shop", "meeting", "too_late", "held", "launched", "ending_held", "ending_pulled_away",
+                      "credits"),
+    "red_dust": ("call", "boarding", "ending_rescued", "ending_snug"),
+}
+SPEC_RADIO = {
+    "frost_morning": {"radio_liftoff", "radio_above_air", "radio_chute_open", "radio_landed_ok", "radio_landed_far",
+                      "radio_too_fast", "radio_crashed", "radio_dawn_warning", "radio_liftoff_held",
+                      "radio_orbit_held", "radio_liftoff_dawn", "radio_seal_leak", "radio_abort_fired",
+                      "radio_pod_down", "radio_abort_missed"},
+    "red_dust": {"radio_deorbit", "radio_chute_open", "radio_near_base", "radio_landed_ok", "radio_landed_far",
+                 "radio_too_fast", "radio_crashed", "radio_liftoff", "radio_orbit", "radio_storm_warning",
+                 "radio_storm_hits", "radio_earth_late"},
+}
+ALL = [stories.get(s) for s in stories.STORY_ORDER]
+
+
+# ================================================================== registry
+def test_two_stories_for_the_picker():
+    assert stories.STORY_ORDER == ("frost_morning", "red_dust")
+    listing = stories.listing()
+    assert [i.id for i in listing] == list(stories.STORY_ORDER)
+    assert [i.title for i in listing] == ["Frost Morning", "Red Dust"]
+    assert [i.run_time_label for i in listing] == ["About 5 min", "About 4 min"]
+    assert [i.clock_label for i in listing] == ["DAWN IN", "STORM IN"]
+    assert all(i.blurb and i.run_time <= tuning.RUN_TIME_MAX_S for i in listing)
+    assert stories.find("nope") is None and stories.find(None) is None
+    with pytest.raises(KeyError):
+        stories.get("nope")
+
+
+@pytest.mark.parametrize("story", ALL, ids=lambda s: s.id)
+def test_the_spec_cast_entries_and_radio_knots(story):
+    assert tuple(story.cast) == SPEC_CAST[story.id]
+    assert set(story.scene_knots) == set(SPEC_ENTRIES[story.id])
+    assert set(story.radio_knots) == SPEC_RADIO[story.id]
+    played = {k for q in story.quests.values() for k in q.radio_knots}
+    assert played == set(story.radio_knots), played ^ set(story.radio_knots)
+
+
+def test_the_clocks_fit_the_run_time_rule():
+    # docs/DECISIONS.md entry 33: a whole run stays near 5 minutes, so each clock is shorter than that
+    for story in ("frost_morning", "red_dust"):
+        assert 0.0 < tuning.CLOCK_S[story] <= tuning.RUN_TIME_MAX_S
+
+
+# ================================================================== the cast
+@pytest.mark.parametrize("story", ALL, ids=lambda s: s.id)
+def test_the_cast_has_names_voices_and_existing_theme_roles(story):
+    for role in cast.theme_roles(story.cast.values()):
+        assert hasattr(theme.ACTIVE, role), role
+        assert len(getattr(theme.ACTIVE, role)) in (3, 4)
+    for m in story.cast.values():
+        assert m.story == story.id and m.name == text.CAST_NAMES[story.id][m.key] and isinstance(m.role, str)
+        assert m.voice.base_hz > 0 and m.voice.syllables_per_s > 0 and 0 <= m.voice.spread < 1
+        if m.key != cast.NARRATOR:
+            assert m.name and m.portrait
+    narrator = story.cast[cast.NARRATOR]
+    assert narrator.portrait is None and narrator.voice.volume == 0.0
+
+
+def test_lantern_folk_have_flames_and_the_crew_have_helmets():
+    frost, red = ALL
+    assert all(m.flame is not None and m.helmet is None for k, m in frost.cast.items() if k != cast.NARRATOR)
+    assert all(m.helmet is not None for k, m in red.cast.items() if k not in (cast.NARRATOR, "MISSION"))
+    assert red.cast["MISSION"].voice.radio and red.cast["MISSION"].helmet is None
+    assert frost.cast["TALLOW"].voice.base_hz < frost.cast["GAUGE"].voice.base_hz       # low and slow
+    assert red.cast["RHEE"].voice.syllables_per_s < red.cast["PIP"].voice.syllables_per_s
+
+
+def test_the_moods_are_the_spec_moods():
+    assert cast.MOODS == ("calm", "warm", "worried", "firm", "bright", "small", "shaken", "glad", "tired", "proud")
+
+
+# ================================================================== the beats
+@pytest.mark.parametrize("story", ALL, ids=lambda s: s.id)
+def test_beats_are_well_formed(story):
+    ids = [b.id for b in story.beats]
+    assert len(ids) == len(set(ids)) and story.beats[-1].kind == "card"
+    for b in story.beats:
+        assert b.kind in BEAT_KINDS
+        assert (b.kind == "scene") == (b.knot is not None)
+        assert (b.kind == "flight") == (b.quest is not None) and (b.quest is None or b.quest in story.quests)
+        for target in [b.next, b.on_out] + [t for _, t in b.branch]:
+            assert target is None or target in ids, (b.id, target)
+        assert b.kind == "card" or b.next is not None
+        b.conditions()                                         # the branch conditions parse
+        assert set(b.rewards) <= set(story.evidence) and (not b.rewards or b.kind == "flight")
+        assert not b.interrupt or b.on_out is not None
+        assert story.budget(b.id) > 0
+    assert set(story.endings) == set(story.ending_knots())
+    assert all(ending in text.ENDING_TITLES and ending in text.ENDING_LINES for ending in story.endings)
+
+
+def _routes(story):
+    """Every route through the beats (branches, clock-outs), as lists of beat ids, retries left out."""
+    out, todo = [], [[story.first_beat.id]]
+    while todo:
+        route = todo.pop()
+        b = story.beat(route[-1])
+        if b.kind == "card":
+            out.append(route)
+            continue
+        nexts = {b.next, b.on_out} | {t for _, t in b.branch}
+        todo.extend(route + [n] for n in nexts if n is not None and n not in route)
+    return out
+
+
+@pytest.mark.parametrize("story", ALL, ids=lambda s: s.id)
+def test_every_route_fits_the_run_time_rule(story):
+    routes = _routes(story)
+    assert routes
+    for route in routes:
+        # Played the intended way the clock never runs out, so a route's time is its budgets ...
+        if not any(story.beat(a).on_out == b for a, b in zip(route, route[1:])):
+            assert sum(story.budget(b) for b in route) <= tuning.RUN_TIME_MAX_S, route
+    reached = {b for r in routes for b in r}
+    assert reached == {b.id for b in story.beats}             # every beat is on some route
+    endings = {story.beat(b).ending for r in routes for b in r} - {None}
+    assert endings == set(story.endings)
+
+
+# ================================================================== quests
+@pytest.mark.parametrize("story", ALL, ids=lambda s: s.id)
+def test_quest_flights_are_well_formed(story):
+    designs = mission_designs()
+    for q in story.quests.values():
+        f = q.flight
+        assert q.title and q.teaches and f.design_name
+        assert f.time in BACKDROP_TIMES and f.time in sim_clock.TIMES_OF_DAY and f.start.kind in START_KINDS
+        assert f.design in designs and MISSION_STARTS[f.design].system == f.system and f.system in SYSTEMS
+        bodies = {b.id for b in generate_system(system=f.system).bodies}
+        assert f.start.body in bodies and all(o.body in bodies for o in f.objectives)
+        assert f.start.site is None or f.start.site in story.sites
+        assert set(f.fail_on) <= set(quests.FAIL_REASONS)
+        ids = [o.id for o in f.objectives]
+        assert len(ids) == len(set(ids))
+        for o in f.objectives:
+            assert o.quest == q.id and o.kind in OBJECTIVE_KINDS
+            assert o.label and "{" not in o.label
+            assert set(f.prerequisites(o)) <= set(ids)
+            if o.kind == "land_near":
+                assert story.sites[o.site].body == o.body and o.radius > 0 and o.site in text.SITE_NAMES
+        for trig in f.triggers:
+            assert trig.unless is None or trig.unless in ids
+            assert trig.after is None or trig.after in ids
+            if trig.on.startswith(("objective:", "missed:")):
+                assert trig.on.split(":", 1)[1] in ids, trig
+            if trig.on.startswith("near:"):
+                assert trig.on[5:] in story.sites
+            if trig.on.startswith("clock:"):
+                assert trig.on[6:] in ("warning", "danger", "out")
+            if trig.on.startswith("event:"):
+                assert trig.on[6:] in set(EVENT_KINDS) | STORY_EVENTS, trig
+
+
+def test_quest_ids_are_unique_across_stories():
+    ids = [q for s in ALL for q in s.quests]
+    assert len(ids) == len(set(ids)) and set(stories.all_quests()) == set(ids)
+
+
+def test_every_part_the_stories_name_exists_or_is_one_the_sim_owes():
+    assert quests.PENDING_PARTS == STORY_PARTS - set(CATALOG)
+    assert quests.PENDING_EVENTS == STORY_EVENTS - set(EVENT_KINDS)
+    for s in ALL:
+        for q in s.quests.values():
+            unknown = q.flight.referenced_parts() - set(CATALOG) - STORY_PARTS
+            assert not unknown, (q.id, unknown)
+
+
+def test_the_abort_timing_comes_from_one_place():
+    f = stories.get("frost_morning").quests["dawn_launch"].flight
+    leak = [t for t in f.triggers if t.radio == "radio_seal_leak"][0]
+    assert leak.on == "event:failure" and f.failure.after_liftoff == tuning.SEAL_LEAK_AFTER_LIFTOFF_S
+    abort = [o for o in f.objectives if o.kind == "escape_fired"][0]
+    assert (abort.deadline, abort.deadline_from) == (tuning.ABORT_WINDOW_S, "failure") and tuning.ABORT_WINDOW_S == 3.0
+    assert f.retry_rewind == tuning.RETRY_REWIND_S and f.failure.kind == "joint_leak"
+
+
+def test_the_story_sites_are_the_sims_sites():
+    for s in ALL:
+        for name, site in s.sites.items():
+            system = generate_system(system=s.quests[next(iter(s.quests))].flight.system)
+            assert system.sites[name] == (site.body, site.angle), (s.id, name)
+
+
+def test_red_dust_lands_near_the_base_and_climbs_to_orbit_on_mars():
+    red = stories.get("red_dust")
+    land = red.quests["down"].flight.objectives[0]
+    assert (land.kind, land.site, land.radius, land.max_speed) == ("land_near", "base", 100.0, 5.0)
+    assert red.quests["down"].flight.start.kind == "orbit" and red.quests["up"].flight.start.kind == "landed"
+    assert [o.kind for o in red.quests["up"].flight.objectives] == ["reach_orbit"]
+    for quest in ("down", "up"):       # landing far or a little hard is a radio line; losing the engine fails it
+        assert red.quests[quest].flight.fail_on == ("crashed", "part_lost")
+        assert red.quests[quest].flight.keep_parts == ("engine_s",)
+
+
+# ================================================================== evidence
+def test_frost_mornings_evidence_sources():
+    frost = stories.get("frost_morning")
+    assert set(frost.evidence) == set(evidence.EVIDENCE_IDS)
+    assert frost.evidence_source("stiff_seal") == ("flight", "cold_soak")
+    assert frost.evidence_source("chart_all") == frost.evidence_source("chart_damaged") == ("scene", "meeting")
+    assert frost.beat("cold_soak").rewards == ("stiff_seal",)
+    assert frost.meeting.must_show == ("stiff_seal", "chart_all") and frost.meeting.trap == "chart_damaged"
+    assert frost.demo_shows == {"seal_cup": "stiff_seal"}
+    assert all(e.story == "frost_morning" and e.title and e.line for e in evidence.EVIDENCE.values())
+    assert stories.get("red_dust").evidence == {} and stories.get("red_dust").meeting is None
+
+
+def test_the_chart_teaches_cold_means_damage_only_with_every_flight():
+    damaged = evidence.chart_points("chart_damaged")
+    every = evidence.chart_points("chart_all")
+    assert len(every) == 12 and [f.number for f in every] == list(range(1, 13))
+    assert sorted(f.temp_c for f in damaged) == [13.0, 16.0, 18.0, 24.0]
+    assert abs(evidence.trend(damaged)) < 0.4                     # the damaged flights alone look like noise
+    assert any(f.temp_c >= 20.0 for f in damaged)                 # with a warm damaged flight (the trap)
+    assert evidence.trend(every) < -0.7                           # every flight: cold means damage
+    lo, hi = tuning.CHART_TEMP_RANGE_C
+    assert all(lo <= f.temp_c <= hi and 0 <= f.damage <= tuning.DAMAGE_MAX for f in every)
+    assert all(f.temp_c > tuning.LAUNCH_AIR_C["dawn"] for f in every)  # tomorrow is colder than any flight
+    assert all(f.damage > 0 for f in every if f.temp_c < 19.0) and all(f.temp_c >= 19.0 for f in every if not f.damage)
+    with pytest.raises(KeyError):
+        evidence.chart_points("chart_of_feelings")
+    assert len(text.DAMAGE_LABELS) == tuning.DAMAGE_MAX + 1
+
+
+def test_the_two_coldest_flights_are_newer_than_the_damaged_chart_and_badly_scorched():
+    coldest = sorted(evidence.FLIGHTS, key=lambda f: f.temp_c)[:2]
+    assert all(f.damage == tuning.DAMAGE_MAX and f.number > tuning.DAMAGED_CHART_UP_TO for f in coldest)
+    assert all(f not in evidence.chart_points("chart_damaged") for f in coldest)
+
+
+def test_nothing_in_the_story_engine_imports_pygame_or_moderngl():
+    import subprocess
+    import sys
+    code = ("import sys; import game.content.story, game.content.story.lint, game.content.story.lint_meeting, "
+            "game.content.story.flow, game.content.story.records; "
+            "print(sorted(m for m in ('pygame', 'moderngl') if m in sys.modules))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                         cwd=str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+    assert out.stdout.strip() == "[]", out.stdout + out.stderr

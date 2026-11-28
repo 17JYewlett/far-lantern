@@ -1,0 +1,576 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T02:10:33+00:00",
+  "title": "Design System: Far Lantern",
+  "extensions": {
+    "colorMeta": {
+      "decal": {
+        "role": "primary",
+        "displayName": "Waterslide Decal Blue",
+        "canonical": "#BCDDE8",
+        "oklch": "oklch(87.7% 0.038 219.9)",
+        "themeRole": "decal",
+        "tonalRamp": [
+          "#090C0D",
+          "#1D272A",
+          "#32464C",
+          "#496770",
+          "#6B8891",
+          "#95A9B0",
+          "#C0CBCF",
+          "#EAEFF1"
+        ]
+      },
+      "decal-edge": {
+        "role": "primary",
+        "displayName": "Decal Edge",
+        "canonical": "#8FBCCB",
+        "oklch": "oklch(76.8% 0.052 220.3)",
+        "themeRole": "decal_edge",
+        "tonalRamp": [
+          "#080C0D",
+          "#19282C",
+          "#2B4750",
+          "#3E6876",
+          "#618A97",
+          "#8FAAB4",
+          "#BCCCD2",
+          "#E9F0F2"
+        ]
+      },
+      "decal-mark": {
+        "role": "neutral",
+        "displayName": "Part-Number Blue",
+        "canonical": "#547E98",
+        "oklch": "oklch(57.3% 0.062 236.5)",
+        "themeRole": "decal_mark",
+        "tonalRamp": [
+          "#080C0F",
+          "#192730",
+          "#2B4656",
+          "#3E677F",
+          "#6188A1",
+          "#8EA9BB",
+          "#BCCCD6",
+          "#E9F0F4"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Navy Print Ink",
+        "canonical": "#17264D",
+        "oklch": "oklch(27.9% 0.075 265.9)",
+        "themeRole": "ink",
+        "tonalRamp": [
+          "#090B10",
+          "#1E2534",
+          "#35415E",
+          "#4D608B",
+          "#6F82AD",
+          "#97A5C4",
+          "#C1C9DB",
+          "#EBEEF6"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#3C587C",
+        "oklch": "oklch(45.4% 0.068 255.1)",
+        "themeRole": "ink_soft",
+        "tonalRamp": [
+          "#080B0F",
+          "#1C2633",
+          "#31435B",
+          "#476387",
+          "#6984A8",
+          "#93A7C1",
+          "#BFCAD9",
+          "#EAEFF5"
+        ]
+      },
+      "ink-deep": {
+        "role": "primary",
+        "displayName": "Deepest Ink",
+        "canonical": "#0F1A38",
+        "oklch": "oklch(22.7% 0.060 266.5)",
+        "themeRole": "ink_deep",
+        "tonalRamp": [
+          "#090B0F",
+          "#1F2531",
+          "#384259",
+          "#526083",
+          "#7382A5",
+          "#9AA5BE",
+          "#C3C9D8",
+          "#ECEEF5"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Instruction Paper",
+        "canonical": "#ECF1F3",
+        "oklch": "oklch(95.5% 0.006 223.5)",
+        "themeRole": "paper",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242526",
+          "#404244",
+          "#5E6264",
+          "#7F8385",
+          "#A2A5A7",
+          "#C8C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "paper-rule": {
+        "role": "neutral",
+        "displayName": "Paper Rule",
+        "canonical": "#C4D2DC",
+        "oklch": "oklch(85.6% 0.021 238.7)",
+        "themeRole": "paper_rule",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#212629",
+          "#3B4349",
+          "#57636C",
+          "#78848D",
+          "#9EA6AD",
+          "#C5CACD",
+          "#EDEFF0"
+        ]
+      },
+      "sprue": {
+        "role": "secondary",
+        "displayName": "Kit Sprue Green-Grey",
+        "canonical": "#8E9A5B",
+        "oklch": "oklch(66.1% 0.087 117.7)",
+        "themeRole": "sprue",
+        "tonalRamp": [
+          "#0B0C06",
+          "#242713",
+          "#3F461F",
+          "#5D682B",
+          "#7E894F",
+          "#A2AA82",
+          "#C7CCB6",
+          "#EDF0E6"
+        ]
+      },
+      "sprue-light": {
+        "role": "secondary",
+        "displayName": "Sprue Light",
+        "canonical": "#ABB678",
+        "oklch": "oklch(75.3% 0.084 116.7)",
+        "themeRole": "sprue_light",
+        "tonalRamp": [
+          "#0B0C06",
+          "#242713",
+          "#404620",
+          "#5E672C",
+          "#7F8951",
+          "#A2AA83",
+          "#C7CCB6",
+          "#EEF0E6"
+        ]
+      },
+      "sprue-dark": {
+        "role": "secondary",
+        "displayName": "Sprue Shade",
+        "canonical": "#6D7844",
+        "oklch": "oklch(55.0% 0.075 118.7)",
+        "themeRole": "sprue_dark",
+        "tonalRamp": [
+          "#0B0C07",
+          "#232716",
+          "#3F4625",
+          "#5D6735",
+          "#7E8958",
+          "#A1AA88",
+          "#C7CCB8",
+          "#EDF0E7"
+        ]
+      },
+      "sprue-ink": {
+        "role": "secondary",
+        "displayName": "Done-Mark Green",
+        "canonical": "#3A4828",
+        "oklch": "oklch(38.0% 0.054 128.0)",
+        "themeRole": "sprue_ink",
+        "tonalRamp": [
+          "#0A0C08",
+          "#22271C",
+          "#3C4630",
+          "#586746",
+          "#7A8868",
+          "#9FAA92",
+          "#C5CCBE",
+          "#EDF0EA"
+        ]
+      },
+      "hazard": {
+        "role": "tertiary",
+        "displayName": "Hazard Yellow",
+        "canonical": "#F4C20D",
+        "oklch": "oklch(83.5% 0.169 89.6)",
+        "themeRole": "hazard",
+        "tonalRamp": [
+          "#0F0B01",
+          "#322200",
+          "#5A3C00",
+          "#865800",
+          "#A77B00",
+          "#C0A24E",
+          "#D9C89C",
+          "#F5EEDC"
+        ]
+      },
+      "hot": {
+        "role": "tertiary",
+        "displayName": "Hot Red",
+        "canonical": "#CA2C24",
+        "oklch": "oklch(54.8% 0.195 28.5)",
+        "themeRole": "hot",
+        "tonalRamp": [
+          "#160605",
+          "#44110C",
+          "#7A1611",
+          "#B51412",
+          "#DA4A3E",
+          "#E98577",
+          "#F4B8AF",
+          "#FFE8E4"
+        ]
+      },
+      "hot-dark": {
+        "role": "tertiary",
+        "displayName": "Pressed Hot",
+        "canonical": "#961E1C",
+        "oklch": "oklch(44.0% 0.156 27.2)",
+        "themeRole": "hot_dark",
+        "tonalRamp": [
+          "#140706",
+          "#3F1713",
+          "#712520",
+          "#A7322D",
+          "#CB5A50",
+          "#DD8C82",
+          "#ECBCB5",
+          "#FEE9E6"
+        ]
+      },
+      "roundel": {
+        "role": "tertiary",
+        "displayName": "Roundel Cobalt",
+        "canonical": "#2B57B3",
+        "oklch": "oklch(47.9% 0.155 262.8)",
+        "themeRole": "roundel",
+        "tonalRamp": [
+          "#060B15",
+          "#142444",
+          "#223F7A",
+          "#305BB6",
+          "#527FD8",
+          "#84A5E4",
+          "#B6CAEE",
+          "#E6EFFF"
+        ]
+      },
+      "sky-ink": {
+        "role": "neutral",
+        "displayName": "Sky Ink",
+        "canonical": "#ECF1F3",
+        "oklch": "oklch(95.5% 0.006 223.5)",
+        "themeRole": "sky_ink",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242526",
+          "#404244",
+          "#5E6264",
+          "#7F8385",
+          "#A2A5A7",
+          "#C8C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "sky-ink-soft": {
+        "role": "neutral",
+        "displayName": "Sky Ink Soft",
+        "canonical": "#ACBED6",
+        "oklch": "oklch(79.6% 0.039 255.6)",
+        "themeRole": "sky_ink_soft",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#20262D",
+          "#384351",
+          "#536377",
+          "#748499",
+          "#9BA6B5",
+          "#C3CAD3",
+          "#ECEFF2"
+        ]
+      },
+      "space": {
+        "role": "neutral",
+        "displayName": "Deep Indigo Space",
+        "canonical": "#090B1C",
+        "oklch": "oklch(15.8% 0.036 276.3)",
+        "themeRole": "space",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#23252C",
+          "#3E4150",
+          "#5C6076",
+          "#7D8197",
+          "#A1A4B4",
+          "#C7C9D2",
+          "#EDEEF2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Jersey 10 body",
+        "purpose": "Sentences, toasts, notes, dialogue. One size only: capitals 10 font px at 1 x K, line box 15 logical px."
+      },
+      "label": {
+        "displayName": "Jersey 10 label",
+        "purpose": "Readout labels after a part number, keycap names, card headings; capitals."
+      },
+      "stencil-small": {
+        "displayName": "Stencil 10",
+        "purpose": "Percentages, starter names, tier tags, the lid's scale."
+      },
+      "stencil-readout": {
+        "displayName": "Stencil 16",
+        "purpose": "Strip readouts, world name, workshop stats, LAUNCH, card titles."
+      },
+      "stencil-display": {
+        "displayName": "Stencil 24",
+        "purpose": "The be-fast clock, the menu title, story-card titles and seals."
+      }
+    },
+    "units": "Logical pixels on the kit grid; multiply by K = max(1, round(window_height / 360)) for screen pixels. Component CSS snippets are drawn at K = 2.",
+    "shadows": [],
+    "bevels": [
+      {
+        "name": "sprue-bevel",
+        "value": "1px sprue-light top and left, 1px sprue-dark bottom and right",
+        "purpose": "The only raised material: sprue plastic. Openings are bevelled the other way."
+      }
+    ],
+    "motion": [
+      {
+        "name": "number-ease",
+        "value": "12/s exponential",
+        "purpose": "Readouts ease toward the true value."
+      },
+      {
+        "name": "fade",
+        "value": "6/s",
+        "purpose": "Hint and panel fades."
+      },
+      {
+        "name": "toast-in",
+        "value": "0.28s, drops 2px",
+        "purpose": "A toast decal is pressed on."
+      },
+      {
+        "name": "toast-out",
+        "value": "0.35s",
+        "purpose": "A toast fades off."
+      },
+      {
+        "name": "edge-slide",
+        "value": "9/s",
+        "purpose": "The hint sheet and landing ruler slide in from their edges."
+      },
+      {
+        "name": "hud-intro",
+        "value": "64px slide",
+        "purpose": "Arriving from the workshop, HUD pieces slide in from their edges."
+      },
+      {
+        "name": "card-rise",
+        "value": "0.30s exponential ease-out",
+        "purpose": "A flight or story card rises into place."
+      },
+      {
+        "name": "seal-slide",
+        "value": "starts 0.42s, lasts 0.26s, from (18,-6)",
+        "purpose": "The seal slides on like a waterslide decal."
+      },
+      {
+        "name": "blink",
+        "value": "0.5s",
+        "purpose": "Critical fuel and the opening call-out's key."
+      },
+      {
+        "name": "refuse-shake",
+        "value": "3px",
+        "purpose": "The launch reason shakes when LAUNCH is refused."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "k2-576p",
+        "value": "1024x576 (K=2, 512x288 logical)"
+      },
+      {
+        "name": "k2-720p",
+        "value": "1280x720 (K=2, 640x360 logical)"
+      },
+      {
+        "name": "k3-1080p",
+        "value": "1920x1080 (K=3, 640x360 logical)"
+      },
+      {
+        "name": "strip-numbers",
+        "value": "part numbers drop from strip labels below 600 logical px wide"
+      },
+      {
+        "name": "workshop-compact",
+        "value": "sheet uses its compact form below 320 logical px tall"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Readout strip",
+      "kind": "custom",
+      "refersTo": "strip",
+      "description": "The bottom decal strip: numbered labels over stencil values, a hazard-striped fuel bar.",
+      "html": "<div class=\"ds-strip\"><div class=\"ds-ro\"><span class=\"ds-no\">12</span> ALTITUDE<b>0188<small>m</small></b></div><div class=\"ds-ro\"><span class=\"ds-no\">14</span> FUEL<i class=\"ds-bar\"><i></i></i></div></div>",
+      "css": ".ds-strip{display:flex;gap:40px;background:#BCDDE8;border-top:2px solid #8FBCCB;padding:8px 16px;font-family:'Jersey 10',monospace;color:#17264D;font-size:20px} .ds-ro{display:flex;flex-direction:column} .ds-no{color:#547E98} .ds-ro b{font-size:32px;letter-spacing:4px} .ds-ro small{font-size:20px} .ds-bar{display:block;width:128px;height:18px;margin-top:8px;border:2px solid #17264D;background:#ECF1F3} .ds-bar i{display:block;width:40%;height:100%;background:repeating-linear-gradient(90deg,#F4C20D 0 6px,#17264D 6px 8px)}"
+    },
+    {
+      "name": "Keycap",
+      "kind": "chip",
+      "refersTo": "keycap",
+      "description": "A key in a box: 1 px ink outline, notched corners, capitals.",
+      "html": "<span class=\"ds-key\">SPACE</span> <span class=\"ds-key ds-key-on\">1</span>",
+      "css": ".ds-key{display:inline-block;font-family:'Jersey 10',monospace;font-size:20px;line-height:28px;padding:0 8px;color:#17264D;background:#BCDDE8;border:2px solid #17264D;clip-path:polygon(2px 0,calc(100% - 2px) 0,100% 2px,100% calc(100% - 2px),calc(100% - 2px) 100%,2px 100%,0 calc(100% - 2px),0 2px)} .ds-key-on{background:#17264D;color:#ECF1F3}"
+    },
+    {
+      "name": "Launch button",
+      "kind": "button",
+      "refersTo": "button-launch",
+      "description": "The one hot action; hot-dark on hover, decal when refused.",
+      "html": "<button class=\"ds-launch\">LAUNCH <span>ENTER</span></button> <button class=\"ds-launch\" disabled>LAUNCH <span>ENTER</span></button>",
+      "css": ".ds-launch{font-family:'Jersey 10',monospace;font-size:32px;letter-spacing:4px;height:48px;padding:0 10px;color:#ECF1F3;background:#CA2C24;border:2px solid #961E1C;cursor:pointer} .ds-launch span{font-size:20px;letter-spacing:0;border:2px solid currentColor;padding:0 6px;vertical-align:middle} .ds-launch:hover,.ds-launch:focus-visible{background:#961E1C;outline:none} .ds-launch:active{transform:translateY(2px)} .ds-launch:disabled{background:#BCDDE8;border-color:#8FBCCB;color:#3C587C;cursor:default}"
+    },
+    {
+      "name": "Starter box",
+      "kind": "button",
+      "refersTo": "button-launch",
+      "description": "A starter rocket on the workshop strip: an ink kit box; hover turns the inner rule hazard.",
+      "html": "<button class=\"ds-starter\">EXPLORER</button>",
+      "css": ".ds-starter{font-family:'Jersey 10',monospace;font-size:20px;letter-spacing:2px;height:44px;padding:0 12px;color:#ECF1F3;background:#17264D;border:2px solid #0F1A38;box-shadow:inset 0 0 0 4px #17264D,inset 0 0 0 6px #ECF1F3;cursor:pointer} .ds-starter:hover,.ds-starter:focus-visible{box-shadow:inset 0 0 0 4px #17264D,inset 0 0 0 6px #F4C20D;transform:translateY(-2px);outline:none}"
+    },
+    {
+      "name": "Clock decal",
+      "kind": "custom",
+      "refersTo": "clock",
+      "description": "The be-fast clock in its three states: normal, warning (near par), danger (past par).",
+      "html": "<div class=\"ds-clock\"><span>T+ <em>PAR 01:00</em></span><b>00:37</b></div> <div class=\"ds-clock ds-warn\"><span>T+</span><b>00:52</b></div> <div class=\"ds-clock ds-danger\"><span>T+</span><b>01:04</b></div>",
+      "css": ".ds-clock{display:inline-flex;flex-direction:column;font-family:'Jersey 10',monospace;padding:8px;background:#BCDDE8;color:#17264D;border:2px solid #8FBCCB;font-size:20px} .ds-clock em{font-style:normal;float:right;margin-left:16px} .ds-clock b{font-size:48px;letter-spacing:6px;line-height:1} .ds-warn{background:#F4C20D;border-color:#17264D} .ds-danger{background:#CA2C24;color:#ECF1F3;border-color:#961E1C}"
+    },
+    {
+      "name": "Menu kit card",
+      "kind": "nav",
+      "refersTo": "menu-card",
+      "description": "A kit on the lid's side panel; the chosen one turns decal with an ink edge.",
+      "html": "<div class=\"ds-kit ds-kit-on\" tabindex=\"0\"><span class=\"ds-k\">1</span><em>Kit No. 1</em><b>FREE FLIGHT</b><p>Straight onto the pad</p></div><div class=\"ds-kit\" tabindex=\"0\"><span class=\"ds-k\">2</span><em>Kit No. 2</em><b>STORY</b><p>Two short stories</p></div>",
+      "css": ".ds-kit{font-family:'Jersey 10',monospace;width:340px;padding:8px;margin-bottom:10px;background:#ECF1F3;border:2px solid #C4D2DC;color:#17264D;font-size:20px} .ds-kit:hover,.ds-kit:focus-visible,.ds-kit-on{background:#BCDDE8;border-color:#17264D;outline:none} .ds-k{display:inline-block;padding:0 6px;border:2px solid #17264D} .ds-kit-on .ds-k{background:#17264D;color:#ECF1F3} .ds-kit em{float:right;font-style:normal;color:#547E98} .ds-kit b{display:block;font-size:40px;letter-spacing:4px;line-height:1.1} .ds-kit p{margin:0;color:#3C587C}"
+    },
+    {
+      "name": "Instruction sheet card",
+      "kind": "card",
+      "refersTo": "sheet",
+      "description": "The flight card: paper, a faint inner rule, circled steps, a decal seal.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-label\">GENTLE BISCUIT MK I</div><p><span class=\"ds-c\">1</span> <b>PROBABLE CAUSE</b><br>Not enough rocket.</p><span class=\"ds-seal\">GOOD TRY</span></div>",
+      "css": ".ds-sheet{font-family:'Jersey 10',monospace;width:520px;padding:36px;background:#ECF1F3;color:#17264D;outline:2px solid #C4D2DC;outline-offset:-10px;font-size:20px} .ds-label{display:inline-block;background:#17264D;color:#ECF1F3;font-size:32px;letter-spacing:4px;padding:4px 10px} .ds-sheet b{color:#3C587C} .ds-c{display:inline-block;width:26px;height:26px;border:2px solid #17264D;border-radius:50%;text-align:center;line-height:26px} .ds-seal{display:inline-block;font-size:40px;letter-spacing:4px;padding:6px 10px;border:2px solid #17264D;outline:2px solid #17264D;outline-offset:2px;background:#ECF1F3}"
+    },
+    {
+      "name": "Call-out",
+      "kind": "custom",
+      "refersTo": "keycap",
+      "description": "An instruction-sheet call-out: circled step, keycap, label, leader to the target.",
+      "html": "<div class=\"ds-call\"><span class=\"ds-c2\">1</span><span class=\"ds-k2\">SPACE</span>Light the engine<i></i></div>",
+      "css": ".ds-call{position:relative;display:inline-flex;gap:6px;align-items:center;font-family:'Jersey 10',monospace;font-size:20px;color:#17264D;background:#BCDDE8;padding:4px 8px;border:2px solid #8FBCCB} .ds-c2{width:26px;height:26px;border:2px solid #17264D;border-radius:50%;text-align:center;line-height:26px} .ds-k2{border:2px solid #17264D;padding:0 6px} .ds-call i{position:absolute;left:-60px;bottom:-40px;width:80px;height:2px;background:#17264D;transform:rotate(-35deg);transform-origin:right}"
+    },
+    {
+      "name": "Dialogue caption",
+      "kind": "custom",
+      "refersTo": "dialogue-caption",
+      "description": "Story dialogue: an ink decal on the world with the speaker on a small tab above.",
+      "html": "<div class=\"ds-dlg\"><span>TALLOW</span>Down soft and close. Bring it in, quick.</div>",
+      "css": ".ds-dlg{display:inline-block;font-family:'Jersey 10',monospace;font-size:20px;background:#17264D;color:#ECF1F3;padding:4px 8px} .ds-dlg span{color:#BCDDE8;margin-right:10px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Kit You Are Still Building",
+    "overview": "The interface is a plastic model kit. The rocket's parts hang on numbered sprue frames, every readout is a numbered waterslide decal, every hint is a call-out from a one-ink instruction sheet, and the end of a flight is a page of that sheet with a decal seal pressed on. The world (sky, worlds, rocket, flame) is drawn by the renderer underneath and owns the centre of the frame; the interface lives on the edges as flat pieces of printed plastic and paper.\n\nIt is pixel art on one grid. Every interface pixel is on or off, drawn at logical size and scaled by a whole K, so one screen has one pixel size. Density is low on the flight screen (a bottom strip, a world tag, a clock, one call-out) and higher on the workshop and the cards, where it reads like the parts list of a kit. Type is a bundled pixel face (Jersey 10) for words and a stencil face drawn in code for numbers and titles.\n\nIt rejects the usual space-game interface: frosted rounded panels floating over the scene, a cyan or orange accent on dark glass, tracked capital labels. That look was the first mockup and was replaced (docs/DECISIONS.md, entry 34).",
+    "keyCharacteristics": [
+      "Flat fills, 1 px edges, corners notched by one pixel; no radius anywhere.",
+      "Navy ink on pale decal blue or cool paper; one hot red, rationed.",
+      "Part numbers in decal-mark blue before every readout label (\"12 ALTITUDE\").",
+      "Stencil numerals with bridges, tabular digits, so a running clock never shifts.",
+      "Solid lines for what exists now, dashed for what is predicted.",
+      "Edge strips and corner pieces; nothing floats in the middle of the flight screen."
+    ],
+    "rules": [
+      {
+        "name": "The One Hot Red Rule",
+        "body": "Hot red marks only what is burning or acting now. A failed flight's seal is ink on paper (\"GOOD TRY\"), and nearly-empty fuel is hazard tape, never red: nothing on a card is burning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink-On-Decal Rule",
+        "body": "Text sits on a decal or paper in navy ink, or on the sky in sky ink. Every pair the interface relies on is listed in `theme.CONTRAST_PAIRS` and held to 4.5:1 (3.0 for the part number); add a pair there before using a new one.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stencil-For-Numbers Rule",
+        "body": "A number the player reads at a glance (a readout, a clock, a percentage) is stencil with tabular digits. Numbers inside sentences stay in the body face.",
+        "section": "typography"
+      },
+      {
+        "name": "The One-Size Rule",
+        "body": "Jersey 10 is used at one size only, 1 x K. Never scale it by a fraction or a second whole number to make a heading; reach for the stencil instead.",
+        "section": "typography"
+      },
+      {
+        "name": "The Centre-Belongs-To-The-World Rule",
+        "body": "No interface box floats in the middle of the flight screen. The opening call-out points at the rocket from beside it; cards are the one full-page exception, shown when flight has stopped.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Plastic Rule",
+        "body": "Interface pieces draw no gradient, blur, glass or soft shadow. A raised piece is sprue plastic with a 1 px bevel; anything that glows is the world's, drawn by the renderer.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Line Grammar Rule",
+        "body": "Solid is what exists now; dashed (3 on, 2 off) is predicted; a notch marks where two things must meet. Leaders and edges are solid; the workshop's guide line up the mat is dashed (`kit.DASH`).",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** ask `game/theme.py` for a role (`kit.role(\"ink\")`) and add the pair to `theme.CONTRAST_PAIRS` when text meets a new fill.",
+      "**Do** draw at logical size with every pixel on or off, and scale by the whole K with `kit.place` or a `kit.Pen`.",
+      "**Do** put a part number before a readout's label and keep part numbers unique on a screen (the HUD uses 1 and 12 to 16; the workshop's sheet 21 to 27).",
+      "**Do** use the stencil (10, 16, 24) for glanceable numbers, with a template so the decal keeps its width.",
+      "**Do** keep hot red for what burns or acts now, and hazard yellow for fuel, warnings and hurry.",
+      "**Do** put new interface on the edges of the flight screen and leave the centre to the world."
+    ],
+    "donts": [
+      "**Don't** draw gradients, blur, glass or soft shadows on the interface, or round its corners; the legacy radius and shadow numbers in `game/ui/style.py` (`RADIUS`, `SHADOW_PAD`) and `draw.Canvas.glass` belong to the replaced first mockup.",
+      "**Don't** use hot red to decorate, to mark a failure or for low fuel.",
+      "**Don't** scale Jersey 10 by anything but K, or antialias it.",
+      "**Don't** add a second font file or use a system display face where the stencil fits.",
+      "**Don't** float a panel in the centre of the flight screen.",
+      "**Don't** use pure black; space is deep indigo."
+    ]
+  }
+}

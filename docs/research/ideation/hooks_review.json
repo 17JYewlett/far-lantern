@@ -1,0 +1,73 @@
+{
+ "verdicts": [
+  {
+   "name": "Furnace Core: every part is propellant",
+   "verdict": "keep",
+   "fun": 5,
+   "uniqueness": 4,
+   "effort_hours": 10,
+   "reason": "Best hook in the set. It reads in five seconds, fires in the first 30 seconds of the first flight, and does not require the judge to reach orbit. Originality is clean: no well-known game has this as its signature, and it echoes real autophage-engine research, which is a talking point. Not a 5 on uniqueness because sacrifice-triage is a common jam trope and it is still a cousin of staging. The 7 h estimate is low. It ignores a hopper buffer (parts are discrete, thrust must be continuous, and landing needs fine throttle), a clickable and number-keyed silhouette that stays usable while steering, accidental-burn protection, hangar delta-v readouts, and balance. The claim that removing tanks makes it cheap is only about 2 h of saving in the core loop. Realistic effort as pitched is 10 h. The degenerate strut-stack worry mostly solves itself if burn units are proportional to mass, because the rocket equation then punishes dead weight.",
+   "simplified_version": "Jam cut, about 7 h. Use one Isp for everything, with burn units = mass x constant; flame character is ember colour only. A fed part converts into a capped hopper over about 1.5 s, and the cap doubles as the overheat rule, so there is no separate meter. Drop the ice-ballast cooling and the scoop (the scoop needs other worlds). Keep the HUD silhouette with number keys, a two-press confirm on the payload, the ember stream down the spine, centre-of-mass and inertia recompute on each meal, two hangar readouts (delta-v if everything burns, delta-v keeping legs and chute), and the launched-versus-arrived debrief. Tune with a headless delta-v script, since the agent cannot feel-test."
+  },
+  {
+   "name": "Brushfire Hulls: paint the rocket, physics per cell",
+   "verdict": "cut",
+   "fun": 4,
+   "uniqueness": 3,
+   "effort_hours": 28,
+   "reason": "Drawing your initials and flying them is a real wow, but this replaces the whole builder and rigid-body model rather than adding a hook. Realistic effort is 28 h, not 16: connected-component relabelling on cell death, bodies splitting with recomputed mass and inertia, heat diffusion, fuel path connectivity, boundary-cell collision, rendering a rotated 3,000-cell grid at frame rate in Python, and the overlays needed so naive drawings fly. That is nearly twice the whole hook budget and the highest bug surface in the set. On originality, per-cell fire and material simulation is the signature of a well-known pixel-simulation roguelike and of falling-sand toys, and cell-built ships are established in ship-builder games, so only the application to rockets is new. One thing is worth salvaging at no hook cost: build the core hangar as a coarse snap grid (about 9x16 slots) with a live centre-of-mass dot and thrust-line arrow, which is cheaper for an agent than attach nodes."
+  },
+  {
+   "name": "Echo Window: fly a mission with your past selves",
+   "verdict": "cut",
+   "fun": 3,
+   "uniqueness": 2,
+   "effort_hours": 22,
+   "reason": "It fails two tests. On originality, a short repeating time window in a miniature solar system will be read as the signature of a famous space-exploration game however it is framed, and cooperating with recorded past selves is the signature of several time-loop action and puzzle games. On jam viability, the hook does not exist until take 2 and pays off only at orbital rendezvous, the hardest skill in the genre; most judges will not reach a first orbit in five minutes. The 12 h estimate covers recording and playback (about 3 h) and little else. Docking capture, fuel transfer, the timeline UI, per-take re-recording with orphan flags, a rendezvous assist (relative velocity and closest approach), and missions that genuinely need three takes bring it to about 22 h. One part is worth salvaging: a faint ghost trail of your previous attempt costs about 1.5 h and is purely cosmetic."
+  },
+  {
+   "name": "Leapfrog: every landing site is your next hangar",
+   "verdict": "simplify",
+   "fun": 4,
+   "uniqueness": 4,
+   "effort_hours": 22,
+   "reason": "Structurally the smartest idea: landing quality becomes inventory, so the three pillars form one loop, and it yields a run score. It is also the most content-hungry. As pitched it needs five worlds, ten bespoke local parts (balloon cells and a magnet anchor are each 3-4 h mini-systems), scavenge sites on procedural terrain, per-part crush logging, a hangar on the surface, a chain map and delta-v balance across every hop. That is about 22 h, not 10. The payoff is also gated behind a successful landing on another world, which most judges will not achieve, so it adds nothing to the first 30 seconds. The death spiral is real and gets worse if combined with Furnace Core.",
+   "simplified_version": "About 8 h, and only if the core already ships three reachable worlds at toy scale (a hop under 90 seconds). On any intact landing the hangar reopens on site with the survivors (binary crush per part from peak impact speed) plus one fixed local part per world. Each local part is a parameter variant of the engine: no-throttle slag burner, weak sunlight steam jet, one more. No scavenge radius, no balloons or magnet, and a hop counter instead of the chain map. The cabin always survives. Treat it as the 72-hour stretch or post-jam direction, not part of the 15 h."
+  },
+  {
+   "name": "Scar Tissue: the planet keeps every scar, so crash to dig",
+   "verdict": "simplify",
+   "fun": 4,
+   "uniqueness": 4,
+   "effort_hours": 19,
+   "reason": "The key property for a jam is that the judge's first flight will end in a crash, and this makes that crash spectacular, permanent and useful. It also delivers the Explore pillar with one planet and one moon, because secrets are buried rather than spread over many bespoke worlds. Destructible terrain itself is old (artillery games), but spent hardware as shovels and failure as excavation are new for a rocket sandbox. As pitched it is about 19 h, not 9. Three strata with hardness, ejecta that resettles, a debris ring that persists in orbit, strippable wrecks, save and time-lapse, and leg collision on steep crater walls each cost 2-3 h. The debris ring is a soft-lock generator and should go.",
+   "simplified_version": "About 8 h. Terrain is a 720-sample radial heightmap ring; make this the core terrain format from the start. Crater depth scales with the square root of impact energy, with a cosine profile and removed volume added back as rim. Impact juice is a flash, an expanding shock ring, 150-300 ballistic ejecta particles that fade (no resettling) and screen shake. Any dropped part and any crashed ship craters; dropped parts get a predicted-impact marker. There are two or three seeded vaults per world. A ping draws a pulsing arc at the bearing, a vault glows once the crater floor reaches it, and landing intact beside it claims it, unlocking a part and the next ping. Deep vaults need a heavier impactor or repeated hits instead of strata hardness. Wrecks are static scorched decals. Craters persist to a small save file. Cut the debris ring and wreck stripping; the time-lapse is a 1.5 h stretch."
+  },
+  {
+   "name": "Lightlag: the farther you fly, the later your hands arrive",
+   "verdict": "cut",
+   "fun": 2,
+   "uniqueness": 2,
+   "effort_hours": 17,
+   "reason": "Signal delay is the signature of the best-known mod for the genre's flagship game, and relay networks with line-of-sight occlusion are a stock feature there, so this is the genre standard reskinned. The travelling pulses are a nice visual but do not change that. Input lag reads as broken controls to anyone who has not been taught otherwise, and the brainstormer concedes the first mission must have zero delay, so the hook is invisible in the first 30 seconds and only appears at the moon, which most judges never reach. It is not an 8 h timestamped queue either. Four reflex parts with adjacency arming and firing feedback, relays with occlusion, a predicted-now marker and tuning come to about 17 h. A contact switch that cuts engines when a leg touches down could survive as an ordinary part (about 1 h)."
+  },
+  {
+   "name": "Beat Engine: the rocket is a drum machine",
+   "verdict": "simplify",
+   "fun": 3,
+   "uniqueness": 5,
+   "effort_hours": 20,
+   "reason": "The most original idea here and the riskiest. Pulsed impulses and tempo-as-throttle undermine the Pilot pillar, because fine landing control is the first thing lost. A per-engine 16-step sequencer UI, mixer sync and making arbitrary patterns sound acceptable come to about 20 h, not 11, with a real chance the mechanic is not fun after all of it. The brainstormer's own fallback is the valuable part: a fully synthesised audio identity needs no assets, and most jam entries are close to silent.",
+   "simplified_version": "About 3 h, no sequencer, thrust stays continuous. Synthesise with numpy into pygame mixer Sounds: an engine drone whose pitch and filter follow throttle, a soft kick tied to flame flicker, a deep pitch-dropped boom for impacts, a short pentatonic sting when a part is fed to the furnace, and one sustained chord layer added to the ambient pad for each vault claimed. Pre-render loops at start-up to avoid mixer latency. This belongs in the polish budget and is the first thing dropped if the schedule slips."
+  },
+  {
+   "name": "Orbit Weave: orbits become rails",
+   "verdict": "cut",
+   "fun": 3,
+   "uniqueness": 4,
+   "effort_hours": 17,
+   "reason": "A beautiful idea with two flaws. First, you can only latch when already near the thread's position and velocity, so the expensive part (getting up there and nearly matching it) is still paid by the player. The latch is a snap-assist plus time-warp, not free transit, and a transfer thread stored relative to its parent body is useless when the moon is at the wrong phase, which the pitch ignores. Second, nothing happens until the player completes a full closed orbit, the milestone most jam judges never reach, so it adds nothing to the first 30 seconds. It leaves Build untouched, as admitted. Realistic effort is about 17 h: element conversion and Kepler propagation, latch detection and tolerance tuning, nine-thread curation UI, resonant secrets, and balancing parts so the outer worlds need a weave. Salvage for about 1.5 h: strike the first closed orbit into the sky as a persistent glowing thread, as a trophy only."
+  }
+ ],
+ "best_combo": "Build Furnace Core (7 h jam cut) plus Scar Tissue lite (8 h), about 15 h in total. The synthesised audio layer salvaged from Beat Engine (3 h) is an optional third, paid for from the polish budget and dropped first if time slips.\n\nThe pitch is one sentence: burn it, drop it, or land on it. Every part has three fates: keep it for its function, feed it to the furnace for delta-v, or release it as an impactor to dig.\n\nWhy this combination would win:\n\n1. Both hooks fire in the judge's first flight, whether it succeeds or fails. The rocket visibly eats itself on the way up, and the first crash leaves a shock ring and a permanent crater. Echo Window, Orbit Weave, Lightlag and Leapfrog all need orbit or another world before anything special happens.\n\n2. They fix each other's weaknesses. Furnace Core is harsh, because running out means you crash; Scar Tissue turns that crash into excavation, so failure is still progress. Scar Tissue invites lawn-darting everything; Furnace Core makes every dropped kilogram unburned delta-v, so digging has a price, and you still have to land in the pit on the legs and chute you chose not to burn.\n\n3. The one design conflict resolves into the core decision. Scar Tissue assumed spent stages and Furnace Core has none, so the shovel becomes a part you drop instead of burn. Add one dense slug part that burns poorly and digs well.\n\n4. Content is cheap. One planet and one moon with two or three buried vaults each cover the Explore pillar, with no bespoke per-world mechanics and no interplanetary balance pass.\n\n5. The visuals need no artist: ember streams, a shrinking silhouette, flash, shock ring, ejecta, rim-lit craters and strata bands are all particles and polygons.\n\n6. An AI agent can tune it without feel-testing. Delta-v budgets and crater depth against impact energy can both be checked by headless simulation.\n\n7. It bends to most themes: sacrifice, consume, less is more, running out, shrinking, dig deeper, beneath the surface, consequences, leave a mark, layers, impact.\n\nTwo costs fall on the core loop. Terrain must be a radial heightmap ring from day one. Leg collision on crater slopes adds about 2 h to the core.\n\nThe runner-up is Furnace Core plus Leapfrog lite (\"what you do not burn is your next rocket\"). It is the tighter concept, but it runs about 3 h over budget, needs at least three worlds, compounds the death spiral, and hides its payoff behind an off-world landing most judges will not make. Hold it as the 72-hour stretch: reopen the hangar at a claimed vault with only the survivors."
+}

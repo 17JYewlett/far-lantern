@@ -1,0 +1,350 @@
+"""The flight tracker: it reads real flights, ticks objectives, fails kindly, and plays the right radio knots."""
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from game import config
+from game.content.story import stories, tuning
+from game.content.story.clock import Clock
+from game.content.story.quests import Flight, Objective, Quest, QuestTracker, Start, StoryEvent, Trigger
+from game.sim import World, generate_system, starter_designs
+from game.sim.events import SimEvent
+
+DT = config.PHYSICS_DT
+PAD = math.pi / 2
+FROST = stories.get("frost_morning")
+RED = stories.get("red_dust")
+
+
+def quest_of(*objectives: Objective, triggers=(), **flight) -> Quest:
+    return Quest("test", Flight("tarn", Start("pad", "tarn"), "day", "long_lantern",
+                                tuple(objectives), tuple(triggers), **flight))
+
+
+def obj(id_: str, kind: str, body: str = "tarn", **kw) -> Objective:
+    return Objective("test", id_, kind, body, **kw)
+
+
+def kinds(out: list[StoryEvent]) -> list[str]:
+    return [e.knot if e.kind == "radio" else e.kind for e in out]
+
+
+def tracker_for(story, quest_id: str, clock=None) -> QuestTracker:
+    return QuestTracker(story.quests[quest_id], sites=story.sites, clock=clock)
+
+
+def drop(world: World, body_id: str, angle: float, speed: float, tracker: QuestTracker, seconds: float = 8.0):
+    """Stand the vessel on a body, lift it so it arrives at `speed`, let go, and feed the tracker every step."""
+    world.place_landed(body_id, angle)
+    v = world.vessel
+    up = v.up_angle()
+    h = max(speed * speed / (2.0 * v.body.surface_gravity), 0.05)
+    v.x += math.cos(up) * h
+    v.y += math.sin(up) * h
+    v.landed = False
+    v.in_contact = False
+    world._air_time = 1.0                       # it has been flying for a while (as tests/test_sim_contact.py does)
+    out: list[StoryEvent] = []
+    for _ in range(int(seconds / DT)):
+        world.simulate(DT)
+        out += tracker.observe(world.drain_events(), world)
+    return out
+
+
+def ev(kind: str, t: float = 0.0, **data) -> SimEvent:
+    return SimEvent(kind, t, data)
+
+
+def world_of(name: str = "Starter") -> World:
+    return World(generate_system(), starter_designs()[name])
+
+
+# ================================================================ real flights
+def test_above_air_ticks_when_a_starter_climbs_out_of_tarns_air():
+    q = quest_of(obj("up", "above_air", parts=("pod",)),
+                 triggers=(Trigger("event:liftoff", "radio_liftoff"), Trigger("objective:up", "radio_up")))
+    world = world_of()
+    tracker = QuestTracker(q)
+    world.vessel.input_throttle = 1.0
+    out: list[StoryEvent] = []
+    for _ in range(int(20.0 / DT)):
+        world.simulate(DT)
+        out += tracker.observe(world.drain_events(), world)
+        if tracker.finished:
+            break
+    assert kinds(out) == ["radio_liftoff", "objective_done", "radio_up", "quest_done"]
+    assert world.vessel.altitude_asl() >= world.vessel.body.atmosphere_height
+    assert tracker.succeeded and tracker.done == ["up"]
+
+
+def test_above_air_waits_for_its_required_parts():
+    q = quest_of(obj("up", "above_air", parts=("leg",)))        # the Starter has no legs
+    world = world_of()
+    tracker = QuestTracker(q)
+    world.vessel.input_throttle = 1.0
+    for _ in range(int(12.0 / DT)):
+        world.simulate(DT)
+        tracker.observe(world.drain_events(), world)
+    assert world.vessel.altitude_asl() > world.vessel.body.atmosphere_height
+    assert tracker.done == [] and not tracker.finished
+
+
+def _landing_quest(site: str, radius: float, max_speed: float, body: str = "tarn") -> Quest:
+    return quest_of(obj("land", "land_near", body, site=site, radius=radius, max_speed=max_speed),
+                    triggers=(Trigger("objective:land", "radio_ok"), Trigger("off_target", "radio_far"),
+                              Trigger("too_fast", "radio_fast"), Trigger("event:crash", "radio_crashed")),
+                    fail_on=("crashed", "off_target", "too_fast"))
+
+
+def test_land_near_ticks_for_a_gentle_hopper_landing_beside_the_pad():
+    tracker = QuestTracker(_landing_quest("pad", 200.0, 6.0), sites=FROST.sites)
+    out = drop(world_of("Hopper"), "tarn", PAD + 0.05, 1.5, tracker)          # 50 m from the pad
+    assert kinds(out) == ["objective_done", "radio_ok", "quest_done"] and tracker.succeeded
+
+
+def test_land_near_measures_the_radius_along_the_ground():
+    tracker = QuestTracker(_landing_quest("pad", 200.0, 6.0), sites=FROST.sites)
+    out = drop(world_of("Hopper"), "tarn", PAD + 0.25, 1.5, tracker)          # 250 m away along Tarn's surface
+    assert kinds(out) == ["radio_far", "quest_failed"] and tracker.failed_reason == "off_target"
+
+
+def test_land_near_on_nib_with_custom_sites():
+    sites = {"crater": tuning.Site("nib", 1.0)}
+    tracker = QuestTracker(_landing_quest("crater", 30.0, 6.0, body="nib"), sites=sites)
+    out = drop(world_of("Hopper"), "nib", 1.05, 2.0, tracker)                 # 13 m from the crater on a 260 m moon
+    assert kinds(out) == ["objective_done", "radio_ok", "quest_done"]
+
+
+def test_a_landing_faster_than_the_objective_allows_says_so_then_fails():
+    sites = {"crater": tuning.Site("nib", 1.0)}
+    tracker = QuestTracker(_landing_quest("crater", 30.0, 3.0, body="nib"), sites=sites)
+    out = drop(world_of("Hopper"), "nib", 1.0, 5.0, tracker)                  # the legs take it; the objective does not
+    assert kinds(out) == ["radio_fast", "quest_failed"] and out[-1].reason == "too_fast"
+
+
+def test_a_crash_plays_its_radio_line_and_fails():
+    tracker = QuestTracker(_landing_quest("pad", 200.0, 6.0), sites=FROST.sites)
+    out = drop(world_of(), "tarn", PAD, 20.0, tracker)
+    assert kinds(out) == ["radio_crashed", "quest_failed"] and out[-1].reason == "crashed"
+
+
+def test_near_a_site_fires_once_when_low_and_close():
+    sites = {"base": tuning.Site("tarn", PAD + 0.1)}
+    q = quest_of(obj("land", "land_anywhere"), triggers=(Trigger("near:base", "radio_near"),))
+    tracker = QuestTracker(q, sites=sites)
+    world = world_of("Hopper")
+    out = drop(world, "tarn", PAD + 0.1 + 300.0 / world.system.get("tarn").radius, 1.0, tracker, seconds=1.0)
+    assert "radio_near" in kinds(out)
+    far = QuestTracker(q, sites=sites)
+    assert "radio_near" not in kinds(drop(world_of("Hopper"), "tarn", PAD + 1.5, 1.0, far, seconds=1.0))
+
+
+def test_deorbit_fires_when_the_low_point_dips_into_the_air():
+    q = quest_of(obj("land", "land_anywhere"), triggers=(Trigger("deorbit", "radio_deorbit"),))
+    tracker = QuestTracker(q)
+    world = world_of()
+    world.place_in_orbit("tarn", world.system.home.low_orbit_altitude)
+    assert tracker.observe(world.drain_events(), world) == []              # a good orbit: nothing yet
+    v = world.vessel
+    v.vx *= 0.8
+    v.vy *= 0.8
+    world.invalidate_prediction()
+    world.simulate(DT)
+    assert kinds(tracker.observe(world.drain_events(), world)) == ["radio_deorbit"]
+    world.simulate(DT)
+    assert tracker.observe(world.drain_events(), world) == []              # once
+
+
+# ======================================================== synthetic events
+@pytest.mark.parametrize("site_angle, landed_angle", [
+    (0.0, 2 * math.pi - 0.05), (0.0, -0.05), (2 * math.pi - 0.025, 0.025), (math.pi, -math.pi + 0.05),
+])
+def test_land_near_measures_the_short_way_round_across_the_angle_seam(site_angle, landed_angle):
+    world = world_of("Hopper")
+    radius = world.system.get("tarn").radius
+    for limit_m, ok in ((0.05 * radius + 1.0, True), (0.05 * radius - 1.0, False)):    # 0.05 rad apart
+        tracker = QuestTracker(_landing_quest("spot", limit_m, 6.0), sites={"spot": tuning.Site("tarn", site_angle)})
+        out = tracker.observe([ev("liftoff", 0.0, body="tarn"), ev("touchdown", 5.0, body="tarn", speed=1.0),
+                               ev("landed", 6.0, body="tarn", angle=landed_angle)], world)
+        assert tracker.succeeded is ok, (site_angle, landed_angle, limit_m, kinds(out))
+
+
+def test_a_landing_on_another_world_at_the_pads_angle_is_off_target():
+    tracker = QuestTracker(_landing_quest("pad", 200.0, 6.0), sites=FROST.sites)
+    out = tracker.observe([ev("liftoff", 0.0, body="tarn"), ev("soi_change", 30.0, **{"from": "tarn", "to": "nib"}),
+                           ev("touchdown", 90.0, body="nib", speed=1.0), ev("landed", 91.0, body="nib", angle=PAD)],
+                          world_of("Hopper"))
+    assert kinds(out) == ["radio_far", "quest_failed"] and tracker.failed_reason == "off_target"
+
+
+def test_a_landing_before_its_turn_is_landed_early():
+    q = quest_of(obj("chute", "chute_open"), obj("down", "land_anywhere", max_speed=6.0), fail_on=("landed_early",))
+    tracker = QuestTracker(q)
+    out = tracker.observe([ev("touchdown", 3.0, body="tarn", speed=2.0, angle=PAD),
+                           ev("landed", 4.0, body="tarn", angle=PAD)], world_of())
+    assert kinds(out) == ["quest_failed"] and out[0].reason == "landed_early"
+
+
+def test_start_and_after_start_moments():
+    q = quest_of(obj("x", "chute_open"), triggers=(Trigger("start", "radio_hello"),
+                                                    Trigger("after_start", "radio_later", delay=5.0)))
+    tracker = QuestTracker(q)
+    world = world_of()
+    world.time = 100.0
+    assert kinds(tracker.observe([], world)) == ["radio_hello"]
+    world.time = 104.9
+    assert tracker.observe([], world) == []
+    world.time = 105.0
+    assert kinds(tracker.observe([], world)) == ["radio_later"]
+
+
+def test_clock_moments_play_once_per_run_even_across_flights():
+    clock = Clock.for_story("red_dust")
+    world = world_of()
+    first = tracker_for(RED, "down", clock)
+    assert "radio_storm_warning" not in kinds(first.observe([], world))
+    clock.spend(clock.total - tuning.CLOCK_WARN_S["red_dust"] + 1.0)
+    assert "radio_storm_warning" in kinds(first.observe([], world))
+    assert "radio_storm_warning" not in kinds(first.observe([], world))
+    second = tracker_for(RED, "up", clock)                                   # the next flight: already heard
+    assert "radio_storm_warning" not in kinds(second.observe([], world))
+    clock.spend(clock.left)
+    assert "radio_storm_hits" in kinds(second.observe([], world)) and clock.announced == ["warning", "out"]
+
+
+def test_a_warning_that_passed_during_a_scene_plays_when_the_flight_starts():
+    clock = Clock.for_story("frost_morning")
+    clock.spend(clock.total - tuning.CLOCK_WARN_S["frost_morning"] + 5.0)  # spent in the shop
+    assert "radio_dawn_warning" in kinds(tracker_for(FROST, "cold_soak", clock).observe([], world_of()))
+
+
+# ===================================================== the stories' flights
+def test_cold_soak_wants_the_canister_once_the_sim_has_one():
+    tracker = tracker_for(FROST, "cold_soak")
+    out = tracker.observe([ev("liftoff", 0.0, body="tarn", from_pad=True), ev("atmo_exit", 8.0, body="tarn")],
+                          world_of())                                        # the Starter has no canister
+    from game.content.story.quests import PENDING_PARTS
+    if "canister" in PENDING_PARTS:
+        assert kinds(out) == ["radio_liftoff", "objective_done", "radio_above_air"]     # a stand-in can fly it
+    else:
+        assert kinds(out) == ["radio_liftoff", "quest_failed"] and out[-1].reason == "part_lost"
+
+
+def test_kept_parts_are_only_checked_once_the_rocket_has_flown():
+    tracker = tracker_for(FROST, "cold_soak")
+    assert tracker.observe([], world_of()) == [] and not tracker.finished
+    assert FROST.quests["cold_soak"].flight.required_parts() == {"canister"}
+    assert FROST.quests["dawn_launch"].flight.required_parts() == {"pod"}
+
+
+def test_dawn_launch_runs_end_to_end_on_sim_events():
+    tracker = tracker_for(FROST, "dawn_launch")
+    world = world_of("Explorer")
+    assert kinds(tracker.observe([ev("liftoff", 0.0, body="tarn", from_pad=True)], world)) == ["radio_liftoff_dawn"]
+    world.time = 30.0
+    assert tracker.observe([], world) == []                                  # no leak yet: no window to miss
+    leak = world.time = 31.0
+    out = tracker.observe([ev("failure", leak, failure="joint_leak", part_id="booster", body="tarn")], world)
+    assert kinds(out) == ["radio_seal_leak"]
+    world.time = leak + tuning.ABORT_WINDOW_S - 0.5
+    out = tracker.observe([ev("escape_fired", world.time, body="tarn")], world)
+    assert kinds(out) == ["objective_done", "radio_abort_fired"]
+    world.time = leak + tuning.ABORT_WINDOW_S + 5.0                          # the window no longer matters
+    out = tracker.observe([ev("chute_open", world.time, body="tarn"), ev("crash", world.time, body="tarn")], world)
+    assert kinds(out) == ["objective_done", "radio_chute_open", "radio_crashed", "quest_failed"]
+
+
+def test_dawn_launch_pod_comes_home_gently():
+    tracker = tracker_for(FROST, "dawn_launch")
+    world = world_of("Explorer")
+    tracker.observe([ev("liftoff", 0.0, body="tarn"), ev("escape_fired", 7.0, body="tarn"),
+                     ev("chute_open", 9.0, body="tarn")], world)
+    out = tracker.observe([ev("touchdown", 60.0, body="tarn", speed=4.0, angle=2.0),
+                           ev("landed", 61.0, body="tarn", angle=2.0)], world)
+    assert kinds(out) == ["objective_done", "radio_pod_down", "quest_done"] and tracker.succeeded
+
+
+def test_a_missed_abort_plays_its_line_and_fails_with_the_objective():
+    tracker = tracker_for(FROST, "dawn_launch")
+    world = world_of("Explorer")
+    leak = tuning.SEAL_LEAK_AFTER_LIFTOFF_S
+    tracker.observe([ev("liftoff", 0.0, body="tarn"), ev("failure", leak, failure="joint_leak", body="tarn")], world)
+    world.time = leak + tuning.ABORT_WINDOW_S
+    assert tracker.observe([], world) == []                                  # the window's last moment still counts
+    world.time += 0.1
+    out = tracker.observe([], world)
+    assert kinds(out) == ["radio_abort_missed", "quest_failed"]
+    assert (out[-1].reason, out[-1].objective) == ("missed", "abort")
+    assert tracker.observe([ev("crash", 30.0, body="tarn")], world) == []   # finished: nothing more
+
+
+def test_the_real_leak_plays_its_line_and_the_real_tower_ticks_the_abort():
+    from game.sim import mission_world
+    world = mission_world("long_lantern", time_of_day="dawn")
+    tracker = tracker_for(FROST, "dawn_launch")
+    world.vessel.input_throttle = 1.0
+    out: list[StoryEvent] = []
+    fired = False
+    for _ in range(int(20.0 / DT)):
+        world.simulate(DT)
+        events = world.drain_events()
+        for e in events:
+            if e.kind == "liftoff":
+                assert world.inject_failure("booster", "joint_leak", e.time + tuning.SEAL_LEAK_AFTER_LIFTOFF_S)
+        out += tracker.observe(events, world)
+        if "radio_seal_leak" in kinds(out) and not fired:
+            fired = world.fire_escape()
+        if tracker.done:
+            break
+    assert kinds(out)[:3] == ["radio_liftoff_dawn", "radio_seal_leak", "objective_done"]
+    assert tracker.done == ["abort"] and any(p.part_id == "pod" for p in world.vessel.design.parts)
+
+
+def test_a_crash_before_the_abort_is_a_missed_abort_too():
+    tracker = tracker_for(FROST, "dawn_launch")
+    out = tracker.observe([ev("liftoff", 0.0, body="tarn"), ev("crash", 3.0, body="tarn")], world_of("Explorer"))
+    assert kinds(out) == ["radio_liftoff_dawn", "radio_abort_missed", "quest_failed"] and out[-1].reason == "crashed"
+
+
+def test_the_afternoon_launch_reaches_orbit():
+    tracker = tracker_for(FROST, "afternoon_launch")
+    out = tracker.observe([ev("liftoff", 0.0, body="tarn"), ev("orbit_reached", 50.0, body="tarn")], world_of())
+    assert kinds(out) == ["radio_liftoff_held", "objective_done", "radio_orbit_held", "quest_done"]
+
+
+def test_reach_orbit_also_reads_the_world():
+    tracker = tracker_for(FROST, "afternoon_launch")
+    world = world_of()
+    world.place_in_orbit("tarn", world.system.home.low_orbit_altitude)       # placing emits no orbit_reached
+    assert kinds(tracker.observe(world.drain_events(), world)) == ["objective_done", "radio_orbit_held", "quest_done"]
+
+
+def test_red_dust_down_landing_far_or_hard_is_a_line_not_a_failure():
+    tracker = tracker_for(RED, "down")
+    world = World(generate_system(system="red_dust"), starter_designs()["Hopper"])
+    base = RED.sites["base"]
+    far = ev("landed", 50.0, body=base.body, angle=base.angle + 1.0)
+    out = tracker.observe([ev("touchdown", 49.0, body=base.body, speed=2.0), far], world)
+    assert "radio_landed_far" in kinds(out) and not tracker.finished
+    out = tracker.observe([ev("liftoff", 60.0, body=base.body), ev("touchdown", 70.0, body=base.body, speed=9.0),
+                           ev("landed", 71.0, body=base.body, angle=base.angle)], world)
+    assert "radio_too_fast" in kinds(out) and not tracker.finished
+    out = tracker.observe([ev("touchdown", 75.0, body=base.body, speed=1.0), far], world)
+    assert kinds(out).count("radio_landed_far") == 1                          # every time, not once
+    out = tracker.observe([ev("liftoff", 80.0, body=base.body), ev("touchdown", 90.0, body=base.body, speed=2.0),
+                           ev("landed", 91.0, body=base.body, angle=base.angle + 0.001)], world)
+    assert kinds(out)[-3:] == ["objective_done", "radio_landed_ok", "quest_done"] and tracker.succeeded
+
+
+def test_red_dust_down_on_the_real_mars_beside_the_base():
+    world = World(generate_system(system="red_dust"), starter_designs()["Hopper"])
+    out = drop(world, "mars", RED.sites["base"].angle + 0.02, 1.5, tracker := tracker_for(RED, "down"))
+    assert kinds(out)[-3:] == ["objective_done", "radio_landed_ok", "quest_done"] and tracker.succeeded
+
+
+def test_red_dust_up_reaches_orbit_around_mars():
+    tracker = tracker_for(RED, "up")
+    out = tracker.observe([ev("liftoff", 0.0, body="mars"), ev("orbit_reached", 40.0, body="mars")], world_of())
+    assert kinds(out)[:1] == ["radio_liftoff"] and "quest_done" in kinds(out)

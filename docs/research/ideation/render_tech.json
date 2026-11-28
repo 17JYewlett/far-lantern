@@ -1,0 +1,281 @@
+{
+ "summary": "Web access was available and used; I also ran local, non-installing probes on the dev Mac (macOS 27.2.1, Apple M3 Pro, arm64, 120 Hz display). Nothing was installed or downloaded. Not tested: moderngl itself (not installed; the GL path was exercised with raw ctypes GL through pygame-ce 2.4.1 instead), Windows, and any browser build.\n\nANSWERS\n(a) Python/wheels: pygame-ce 2.5.8 (2026-08-09, requires Python >=3.10) ships cp310-cp315 wheels including pygame_ce-2.5.8-cp314-cp314-macosx_10_15_universal2.whl; I confirmed with packaging.tags that this tag is installable on the Anaconda 3.14.6 interpreter and the cp312 one on 3.12.2. Classic pygame is stuck at 2.6.1 (2024-09-29) with wheels only up to cp313, so it has no 3.14 wheel: do not use it. Both interpreters are viable; I recommend a fresh Python 3.12 venv because pygbag's in-browser runtime defaults to CPython 3.12 (same language level on desktop and web), with 3.14 as a verified alternative. Do not use the global 3.12 site-packages: it currently has BOTH pygame 2.5.2 and pygame-ce 2.4.1 installed (they share the `pygame` package directory; pygame-ce 2.4.1 is what imports) and has no numpy.\n(b) GL post-processing: works on this Mac today. Measured: default attributes give a 2.1 legacy context (GLSL 1.20, useless for moderngl); requesting 3.3 core gives \"4.1 Metal - 91.7\" / GLSL 4.10; 3.3 compatibility and 4.6 requests fail outright. `#version 330 core` and `410 core` compile; `300 es`, `120` and `460` are rejected. RGBA16F and R11F_G11F_B10F framebuffers are complete (real HDR is available). A pygame SRCALPHA Surface is B,G,R,A in memory; uploading it costs 0.69 ms at 1280x720 and 1.67 ms at 1920x1080; upload + 9-tap shader + glFinish is 1.5 ms at 720p. Surface.get_view('1') is zero-copy (0.006 ms) whereas image.tobytes(RGBA, flipped) costs 1.46 ms at 720p, so flip V in the shader instead. OpenGL on macOS is deprecated (since 10.14) and capped at 4.1 but still present in 27.2.1; a removal rumor exists and is unverified.\n(c) CPU-only path is much stronger than expected (pygame-ce 2.4.1, M3 Pro): box_blur 720p = 8.2 ms but 320x180 = 0.46 ms; gaussian_blur 720p r=4 = 72 ms (never use it full-res); smoothscale 720p<->180p = 0.5-0.7 ms; a complete quarter-res CPU bloom chain at 720p = 1.8 ms (1 mip) or 2.8 ms (2 mips); fblits with BLEND_RGB_ADD draws 10,000 16px glow sprites in 1.5 ms (the pure-Python update/list build for those 10k costs another 2.6 ms); additive is 4-8x cheaper than straight alpha (2000 x 32px: 0.58 ms vs 3.8 ms; premultiplied 2.3 ms). Full-screen BLEND_RGB_MULT lightmap/vignette = 0.36 ms.\n(d) Web: pygbag 0.9.3 (2026-02-12) is reliable for the software path only. Shaders in the browser are high risk: moderngl 5.13 has no wasm wheel; moderngl 6.0.0b3 targets Pyodide (not pygbag) and is an API-incompatible beta; zengl has an official pygbag example but pygbag issue #230 (opened 2026-09-06, still open) reports it failing in Firefox and Chromium.\n(e) Packaging: PyInstaller 6.22.3 (Python 3.14 supported since 6.15.0) onedir builds per OS via CI, plus source zip and the web build as the primary judge path.\n\nSTRATEGIC CONCLUSION: build a two-backend renderer. The software backend is not just a safety net, it IS the web build and already delivers bloom, additive particles, lightmaps and baked procedural planets within budget. The GL backend (desktop download) adds true HDR bloom, GPU particles, live planet shaders, distortion, lensing and god rays. Game code emits a backend-neutral display list so human teammates can work on either side. For the first 30 seconds: title screen is a live orbital sunrise (planet terminator + atmosphere rim + bloom), then ignition light, shake, smoke, cloud punch-through and stars fading in as the sky thins.\n\nPriority by wow-per-hour: filmic finish (1 h), shake/chromatic aberration (1.5 h), lensing (2.5 h), bloom (3 h), particles (3 h), god rays (2 h), shimmer (2 h), starfield (2.5 h); procedural part baking (4.5 h) is mandatory because there is no artist. All 14 techniques total about 39 h plus about 3 h for the pipeline skeleton, which is too much alongside gameplay: plan on tier 1 = parts bake, particles, bloom, starfield, shake, finish (about 15 h) and pull the rest in as time allows.\n\nEnvironment notes: the dev display is 120 Hz and vsync=1 was honoured, so use a fixed physics timestep; judges will mostly be at 60 Hz. A probe using pygame.Window(opengl=True, allow_high_dpi=True) on pygame-ce 2.4.1 hung and was killed, so stick to pygame.display.set_mode for GL. An OPENGL window of 1280x720 gets a 1280x720 drawable on this Retina display (no HiDPI backing by default), which is fine and keeps fill-rate low. Reusable probe scripts: <scratch>/gl_probe.py and <scratch>/cpu_bench.py (scratchpad is temporary).",
+ "recommended_stack": "Desktop: Python 3.12 venv (3.14 also verified viable) + pygame-ce 2.5.8 + moderngl 5.13.0 (pin it; do NOT use `--pre`, 6.0.0b3 is an incompatible rewrite) + numpy. Install: `python3.12 -m venv .venv && .venv/bin/pip install \"pygame-ce==2.5.8\" \"moderngl==5.13.0\" numpy`. moderngl was chosen over zengl because the agent writes all code and moderngl 5 has far more public examples; zengl 2.7.3 is the alternative only if web shaders become a hard requirement.\n\nExact GL setup (attributes verified on this Mac via pygame-ce; the moderngl attach line is from its docs, not run locally):\n\n    A = pygame.display.gl_set_attribute            # skip this block when sys.platform == \"emscripten\"\n    A(pygame.GL_CONTEXT_MAJOR_VERSION, 3)\n    A(pygame.GL_CONTEXT_MINOR_VERSION, 3)\n    A(pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE)\n    A(pygame.GL_CONTEXT_FLAGS, pygame.GL_CONTEXT_FORWARD_COMPATIBLE_FLAG)\n    pygame.display.set_mode((1280, 720), pygame.OPENGL | pygame.DOUBLEBUF, vsync=1)\n    ctx = moderngl.create_context(require=330)     # moderngl 6.x renames this to get_context()\n    scene = pygame.Surface((1280, 720), pygame.SRCALPHA)\n    tex = ctx.texture(scene.get_size(), 4); tex.swizzle = \"BGRA\"\n    tex.write(scene.get_view(\"1\"))                 # every frame; flip V in the vertex shader\n\nRules: all shaders `#version 330 core` (macOS rejects 300 es, 120 and 460). Without the attributes macOS silently gives GL 2.1. On this Mac the forward-compatible flag was not strictly required (3.3 core alone returned 4.1) but set it anyway. Wrap set_mode/create_context in try/except and fall back to the software backend (VMs, remote desktop, broken drivers). In OPENGL mode the display surface cannot be blitted to and display.update() is unavailable; everything goes through offscreen Surfaces. SCALED|OPENGL is accepted but warns \"experimental and subject to change\": avoid it and letterbox in the final shader pass instead.\n\nFrame pipeline (GL backend), fixed 1280x720 internal resolution:\n1. CPU draws world (terrain, rocket parts, trails) into `scene`, light sources into a half-res `emissive` surface, HUD into `ui`. Use a premultiplied workflow (premul_alpha() sprites + BLEND_PREMULTIPLIED) so the uploaded scene composites correctly over a GL background; this needs a 10-minute test, since my recollection of pygame's blend onto transparent destinations is unverified.\n2. Upload textures (about 0.7 ms per 720p surface measured).\n3. GL passes into an RGBA16F FBO: background stars/nebula -> planets -> scene composite -> instanced additive particles -> distortion -> bloom down/up chain -> god rays -> tonemap, grade, chromatic aberration, vignette, grain -> UI on top (after bloom so text does not glow) -> screen.\nBake expensive procedural shaders (nebula, planet albedo) to textures once at load so integrated GPUs stay fast.\n\nSoftware backend (web + fallback): `pygame.display.set_mode((640, 360) or (1280, 720), pygame.SCALED, vsync=1)`; verified SCALED turns a 640x360 surface into a 1280x720 window. Same display list, effects implemented with fblits + BLEND_RGB_ADD, quarter-res box_blur bloom, BLEND_RGB_MULT lightmaps, numpy-baked planets and nebula.\n\nArchitecture for teammates: `render/backend.py` (protocol), `render/gl/` (passes, one GLSL file each), `render/soft/`, `render/bake/` (numpy procedural generators shared by both), and a plain-data FrameData object (sprites, particle arrays, lights, bodies, trails, events) produced by gameplay code. Simulation in float64 with a floating origin; convert to camera-relative coordinates on the CPU before anything reaches float32 GL.",
+ "techniques": [
+  {
+   "name": "HDR bloom driven by an emissive buffer",
+   "how": "Keep two inputs: the LDR scene texture and a half-res emissive texture containing only light sources (exhaust cores, windows, beacons, sun, trails); GPU particles write values above 1.0 straight into the HDR target. Composite to an RGBA16F FBO as hdr = scene + emissive * gain (3 to 8). Bloom = 5 downsample passes (13-tap filter, Karis average on the first to kill fireflies) then 5 tent-filter upsample passes accumulated additively; final = hdr + bloom * about 0.1, then tonemap. Draw the HUD after bloom.",
+   "effort_hours": 3,
+   "wow": 5,
+   "perf_cost": "GPU well under 1 ms at 720p on the M3 Pro; integrated Intel estimated 2 to 3 ms (unverified). Texture upload measured 0.69 ms per 720p surface.",
+   "cpu_fallback": "smoothscale emissive (or thresholded scene via fill with BLEND_RGB_SUB) to 320x180, box_blur, smoothscale up, blit with BLEND_RGB_ADD. Measured 1.8 ms (1 mip) or 2.8 ms (2 mips) at 720p; 0.78 ms if the whole game renders at 640x360.",
+   "caveats": "Never use gaussian_blur at full resolution (72 ms at 720p r=4, 234 ms r=12). Thresholding an LDR frame makes white UI text glow, hence the separate emissive buffer. Add dithering or 8-bit gradients band visibly in dark space."
+  },
+  {
+   "name": "Additive particle exhaust and smoke",
+   "how": "numpy struct-of-arrays pool (position, velocity, age, life, size, temperature) for 20k to 50k particles, updated vectorised. GL: write the packed float32 array into a buffer each frame and draw instanced quads; fragment shader is a soft radial falloff times a blackbody colour ramp with intensity above 1, blend ONE/ONE into the HDR FBO. Make the plume respond to ambient pressure: tight with shock-diamond brightness bands at sea level, wide and faint in vacuum. Smoke is a separate premultiplied 'over' pass with noise sprites tinted by sun colour; particles bounce off terrain to throw dust sideways at launch and landing.",
+   "effort_hours": 3,
+   "wow": 5,
+   "perf_cost": "GPU trivial; numpy update of 20k particles roughly 0.3 ms (estimate).",
+   "cpu_fallback": "Pre-render glow sprites (8 sizes x 16 ramp colours, opaque on black, convert()) and draw with screen.fblits(seq, BLEND_RGB_ADD). Measured: 10,000 x 16px = 1.5 ms, 10,000 x 32px = 2.9 ms, plus 2.6 ms of pure-Python update/list-building per 10k. Cap at 3k to 5k particles on CPU and web.",
+   "caveats": "Per-particle straight alpha is 4 to 8 times slower than additive (2000 x 32px: 3.8 ms vs 0.58 ms), so fade by picking a darker pre-baked sprite. 64px sprites get expensive (10k = 7.5 ms): keep CPU particles small and let bloom do the spreading."
+  },
+  {
+   "name": "Procedural planet shader with atmosphere rim and day/night terminator",
+   "how": "Draw each planet as a quad: uv to disc, z = sqrt(1 - r^2) gives a sphere normal; rotate by spin, sample domain-warped 3D fbm for height, map through a per-seed palette (ocean/land/ice, gas-giant bands, lava, crystal). Lighting = smoothstep(-0.1, 0.25, dot(n, sunDir)) with a warm scatter band on the terminator; night side gets an emissive mask (lava cracks, bioluminescence) that feeds bloom; ocean specular glint; a second rotating fbm cloud layer with offset shadow; atmosphere as fresnel tint inside the disc plus an exponential glow outside it; optional rings as a noise-banded ellipse with planet shadow. Antialias the limb with fwidth. Bake albedo/height to a 1024x512 texture per planet at load so runtime is two lookups plus lighting.",
+   "effort_hours": 4.5,
+   "wow": 5,
+   "perf_cost": "Baked: about 0.2 ms. Unbaked 5-octave fbm filling the screen: 1 to 2 ms on M3, 5+ ms on integrated GPUs (estimate).",
+   "cpu_fallback": "numpy bakes a 256 to 512 px lit-neutral disc per planet at load; per frame blit albedo, then a pre-baked terminator shadow mask rotated to the sun angle with BLEND_RGB_MULT (rotozoom of a 384px surface measured 0.84 ms; cache by quantised angle), then an additive atmosphere rim sprite.",
+   "caveats": "For a seamless descent the visual limb must match gameplay terrain: upload the authoritative Python height array as a 1D texture and have the shader read it, rather than re-implementing noise in two languages. CPU version has no surface rotation unless you pre-bake frames."
+  },
+  {
+   "name": "Parallax starfield with twinkle and nebula",
+   "how": "Full-screen shader: three grid-hash star layers (cell sizes about 1/40, 1/80, 1/160 of the screen) with jittered positions, power-law brightness, colour-temperature tint, twinkle only on the brightest, and per-layer parallax factors 0.02/0.05/0.1. Nebula = twice domain-warped fbm mapped to a 3-colour palette per system seed with multiplicative dust lanes, baked once to a 2048x1024 texture and scrolled at parallax 0.01. Diffraction-spike sprites on the 20 brightest stars. Blend from an atmosphere sky gradient to space by altitude so stars emerge as you climb.",
+   "effort_hours": 2.5,
+   "wow": 4,
+   "perf_cost": "About 0.2 ms with the nebula baked.",
+   "cpu_fallback": "Bake three tileable star surfaces and one nebula with numpy (sum of random arrays at 8/16/32/64/128 px each smoothscaled to full size gives fbm with no noise library); per frame 3 to 4 wrapped blits (opaque 720p blit 0.07 ms, additive 0.12 ms). Twinkle by redrawing about 60 bright stars as small additive sprites.",
+   "caveats": "Single-pixel stars shimmer under sub-pixel camera motion; use soft point sprites. Keep stars at infinity: they must not scale with zoom."
+  },
+  {
+   "name": "Heat shimmer and shockwaves via a distortion buffer",
+   "how": "Render distortion sources into a half-res two-channel float FBO as screen-space offset vectors: engine plumes write scrolling noise masked to the plume shape, explosions write an expanding radial ring. The composite pass samples the scene at uv + offset. Scale shimmer by air density so it disappears in vacuum, which is a detail players notice.",
+   "effort_hours": 2,
+   "wow": 4,
+   "perf_cost": "About 0.2 ms.",
+   "cpu_fallback": "Shockwave as an expanding additive aacircle ring plus a one-frame flash. Shimmer can be faked on a small region by re-blitting 2px-high strips with 1 to 2 px sine offsets (about 100 blits, under 0.1 ms) or simply skipped.",
+   "caveats": "Clamp sampling at screen edges; composite UI after distortion. draw.aacircle requires pygame-ce 2.5.0 or newer."
+  },
+  {
+   "name": "Trauma-based screen shake, chromatic aberration and hit-stop",
+   "how": "Maintain trauma in [0,1]: explosions add 0.6, hard landings scale with impact speed, max dynamic pressure and ignition add a little; decay about 1.5 per second. Shake offset and rotation scale with trauma squared using smooth noise, applied as a CPU camera offset so both backends share it. Final pass samples R, G and B at radially offset UVs with amount 0.002 + 0.012 * trauma^2, adds a 6-tap radial blur and a brief exposure punch on explosions. Freeze the simulation 40 to 80 ms when a part breaks. Pair with debris chunks, flash frames and smoke trails for destruction.",
+   "effort_hours": 1.5,
+   "wow": 4,
+   "perf_cost": "Negligible.",
+   "cpu_fallback": "Shake is just a blit offset (free). Skip chromatic aberration or approximate it only during the 0.3 s explosion window with channel-masked additive re-blits (BLEND_RGB_MULT 0.36 ms + BLEND_RGB_ADD 0.12 ms per channel).",
+   "caveats": "Ship a 'reduce shake and flashes' toggle. Translate only on the CPU path; rotating a full frame per frame is too slow."
+  },
+  {
+   "name": "Engine light cast on hull and ground",
+   "how": "Accumulate lights (engines, explosions, beacons, sun) as additive radial sprites into a half-res HDR light buffer; final colour = albedo * (ambient + light) + emissive. Flicker engine intensity with fast noise and tie colour to exhaust temperature so the pad lights up at ignition and the ground brightens on final approach. Upgrade: upload a baked per-part normal surface and do N.L per pixel against the sun and engine lights so metal shading changes as the rocket rotates.",
+   "effort_hours": 3,
+   "wow": 4,
+   "perf_cost": "Under 0.3 ms.",
+   "cpu_fallback": "Classic lightmap: half-res surface filled with ambient colour, additive gradient sprites for each light, upscale, blit onto world layers with BLEND_RGB_MULT (0.36 ms full screen measured), then draw emissives on top.",
+   "caveats": "Apply the multiply only to world layers, not the sky, or space goes black. Normal-mapped relighting is GL-only; budget 1 h for the light buffer and 2 h for normals."
+  },
+  {
+   "name": "Glowing orbit trails and trajectory prediction",
+   "how": "Flown path is a ring buffer of world positions (about 600 points) drawn as a fading polyline; predicted path is the analytic conic from the state vector, dashed, with apoapsis/periapsis and impact markers. Draw them into the emissive buffer so bloom turns them neon for free. In map view add a grid warped by gravitational potential around each body.",
+   "effort_hours": 2,
+   "wow": 3,
+   "perf_cost": "Negligible: 600-point aalines measured 0.09 ms, lines width=2 0.03 ms.",
+   "cpu_fallback": "Same drawing; fake glow by drawing wide-dim then narrow-bright lines onto the quarter-res bloom surface.",
+   "caveats": "aalines has no width parameter (only aaline gained width, in 2.5.6); for thick antialiased curves use GL ribbons or draw at 2x and smoothscale. Clip segments to the view in float64 before converting to ints; very large coordinates are slow or wrong. Effort excludes the orbital maths."
+  },
+  {
+   "name": "Filmic finish: tonemap, grade, vignette, grain, dither",
+   "how": "Final pass: ACES-style tonemap on the HDR buffer, gamma, subtle vignette, luminance-weighted animated grain (about 3.5 percent), plus half-LSB noise dither to remove banding in sky and atmosphere gradients. Per-location colour grade through lift/gamma/gain uniforms (cold deep space, amber old star, strange palette at the anomaly). Letterbox bars easing in for staging and first-orbit moments.",
+   "effort_hours": 1,
+   "wow": 3,
+   "perf_cost": "About 0.1 ms.",
+   "cpu_fallback": "Pre-baked vignette surface with BLEND_RGB_MULT (0.36 ms), four pre-generated 256px noise tiles blitted additively at random offsets (about 0.2 ms), tint by BLEND_RGB_MULT fill.",
+   "caveats": "A multiplier on everything else rather than a feature by itself. Keep grain subtle: it turns to mush in GIFs and video capture on the jam page."
+  },
+  {
+   "name": "2.5D parallax layering and continuous ground-to-orbit zoom",
+   "how": "World layers with parallax factors (far ridges 0.2, hills 0.5, gameplay terrain 1.0, dark foreground silhouettes 1.3 passing in front of the rocket) and atmospheric perspective lerping distant layers to the planet's haze colour. Cloud decks at fixed altitudes that scale up and whip past as you punch through. Camera zoom is logarithmic in altitude: flat terrain hands off to the curved limb, then to the full planet shader, then the system map, in one uninterrupted scroll. Rocket parts get cylindrical shading and a horizontally scrolling panel texture to fake roll.",
+   "effort_hours": 4,
+   "wow": 5,
+   "perf_cost": "Low: a few large blits and a polygon of at most about 400 visible terrain vertices.",
+   "cpu_fallback": "Already CPU: pre-rendered strips plus re-rasterising the terrain polygon at the current scale instead of scaling surfaces.",
+   "caveats": "Plain parallax is 1 h; the terrain-to-planet handoff is the other 3 h and the main risk. Needs float64 simulation with a floating origin. Scaling a baked rocket sprite across many zoom levels blurs: re-bake per zoom bucket."
+  },
+  {
+   "name": "Re-entry plasma",
+   "how": "Drive from heat flux (roughly sqrt(density) * speed^3). Layers: a bow-shock quad ahead of the leading edge with a parabolic profile, flow-advected fbm streaks and a red-orange-white ramp at HDR intensity 4 to 10; velocity-stretched streamer particles shed from hull outline vertices facing the airflow; per-part temperature tinting parts through a blackbody ramp before they shed sparks and fail; shake, shimmer and an orange vignette tint; and a glowing trail visible from map view on the night side.",
+   "effort_hours": 3.5,
+   "wow": 5,
+   "perf_cost": "Low: one quad plus about 2k particles.",
+   "cpu_fallback": "numpy-baked 8-frame bow-shock sprite rotated to the velocity vector and blitted additively; pre-rotated stretched streak sprites; hull glow by additive fill on a cached copy of each part per heat bucket.",
+   "caveats": "Needs an atmosphere density model and heat gameplay to matter (good tie-in to the build pillar via shields and orientation). Looks flat without bloom, so the CPU bloom must be on."
+  },
+  {
+   "name": "Gravitational lensing for a black hole or anomaly world",
+   "how": "With the background already in a texture, for a body at screen position c with Einstein radius rE: d = uv - c (aspect corrected), r = length(d), sample background at uv - normalize(d) * rE^2 / r. This yields an Einstein ring and doubled stars; inside the shadow radius output black; add a thin HDR photon ring and an accretion disc (noise-swirled annulus with differential rotation and one side brighter). The same UV-warp code with a refraction profile gives a glass or liquid planet. Tie to gameplay with bent trajectory prediction or a dilated mission clock.",
+   "effort_hours": 2.5,
+   "wow": 5,
+   "perf_cost": "One extra texture sample; negligible.",
+   "cpu_fallback": "Black disc, additive photon ring and rotating pre-baked disc sprites with nearby stars hidden; optionally remap a 128px star region with numpy fancy indexing every few frames (estimated 0.3 ms).",
+   "caveats": "A signature effect that is GL-only in full form, so the web build shows the reduced version. Design an original shape and palette rather than imitating a well-known film depiction."
+  },
+  {
+   "name": "Procedural rocket parts baked from SDFs with shading and normals",
+   "how": "Each part type (capsule, tank, cone, bell nozzle, fin, strut, sphere tank, panel) is a parametric shape. At load numpy rasterises it at 4x: signed distance of the silhouette, a cylindrical normal across the width, half-Lambert plus a tight specular stripe and rim light, ambient occlusion near seams, panel lines, rivets, roll stripes, hazard markings, and fbm wear with edge chipping. Output albedo, normal and emissive-mask surfaces, then smoothscale down 4x for antialiasing. Parts break along seam lines into 2 to 4 textured debris polygons.",
+   "effort_hours": 4.5,
+   "wow": 3,
+   "perf_cost": "Zero at runtime; about 0.5 to 1 s at load for a dozen part types (estimate). Runtime rotation of a 48x160 part measured 0.017 ms (rotate) or 0.045 ms (rotozoom).",
+   "cpu_fallback": "Identical: it is CPU-baked and shared by both backends.",
+   "caveats": "Not optional with no artist: this is what separates the game from rectangle programmer art. On the CPU path baked lighting rotates with the rocket; mitigate with symmetric cylindrical shading plus a separate additive sun-rim overlay chosen by quantised sun angle. Requires numpy (available under pygbag)."
+  },
+  {
+   "name": "Sun god rays, lens flare and eclipse occlusion",
+   "how": "Render the sun bright and every occluder (planets, rocket, terrain) black into a quarter-res buffer, then march 32 to 48 samples toward the sun's screen position with exponential decay and add the result to the HDR buffer. Rays streak past planet limbs and through struts; when a planet eclipses the sun the atmosphere rim lights as a thin ring, giving an orbital sunrise every lap. Flare is 3 to 5 tinted ghost sprites along the sun-to-centre line scaled by the visible sun fraction.",
+   "effort_hours": 2,
+   "wow": 4,
+   "perf_cost": "About 0.3 ms at quarter resolution.",
+   "cpu_fallback": "Additive flare ghosts (5 blits) and a slowly rotating pre-baked ray-burst sprite behind the sun, hidden when a circle test shows the sun centre is occluded.",
+   "caveats": "Clamp and fade when the sun is off screen; cap intensity so the HUD stays readable."
+  }
+ ],
+ "version_claims": [
+  {
+   "claim": "pygame-ce latest is 2.5.8, released 2026-08-09, requires Python >=3.10, wheels for CPython 3.10-3.15 and PyPy 3.11.",
+   "source": "https://pypi.org/pypi/pygame-ce/2.5.8/json",
+   "verified": true
+  },
+  {
+   "claim": "pygame-ce 2.5.8 ships pygame_ce-2.5.8-cp314-cp314-macosx_10_15_universal2.whl and cp312 macosx_10_13_universal2; both tags are installable on the local Anaconda 3.14.6 and python.org 3.12.2 interpreters.",
+   "source": "https://pypi.org/pypi/pygame-ce/2.5.8/json plus local packaging.tags check",
+   "verified": true
+  },
+  {
+   "claim": "Classic pygame latest is 2.6.1 (2024-09-29) with wheels cp36-cp313 only; there is no cp314 wheel.",
+   "source": "https://pypi.org/pypi/pygame/2.6.1/json",
+   "verified": true
+  },
+  {
+   "claim": "pygame-ce 2.5.6 (2025-10-19) was the first release with Python 3.14 support at launch; 2.5.7 (2026-03-02) dropped 3.9 and moved macOS to universal2 wheels.",
+   "source": "https://github.com/pygame-community/pygame-ce/releases",
+   "verified": true
+  },
+  {
+   "claim": "The global Python 3.12 on the dev machine has pygame 2.5.2 and pygame-ce 2.4.1 both installed (pygame-ce 2.4.1 / SDL 2.28.5 is what imports) and no numpy; the Anaconda 3.14 env has numpy 2.4.6, pillow, scipy, numba and no pygame.",
+   "source": "local pip list / import check",
+   "verified": true
+  },
+  {
+   "claim": "moderngl stable is 5.13.0 (2026-10-07) with cp314 wheels for macOS arm64 and Windows amd64, no macOS x86_64 wheels, and depends on glcontext>=3.0.0.",
+   "source": "https://pypi.org/pypi/moderngl/5.13.0/json",
+   "verified": true
+  },
+  {
+   "claim": "moderngl 6.0.0b3 (pre-release, 2026-11-24) is a rewrite that is not backward compatible with 5.x, needs Python >=3.11, deprecates create_context() in favour of get_context(), and ships a Pyodide wheel (cp314 pyemscripten_2026_0_wasm32) for WebGL2.",
+   "source": "https://pypi.org/pypi/moderngl/6.0.0b3/json and https://raw.githubusercontent.com/moderngl/moderngl/main/CHANGELOG.md",
+   "verified": true
+  },
+  {
+   "claim": "moderngl 5.x attaches to an existing window context with moderngl.create_context(require=330); texture.write accepts Surface.get_view('1') with swizzle 'BGRA'.",
+   "source": "https://moderngl.readthedocs.io/en/5.12.0/reference/moderngl.html and https://raw.githubusercontent.com/moderngl/moderngl-window/master/examples/advanced/pygame2_simple.py",
+   "verified": false
+  },
+  {
+   "claim": "zengl latest is 2.7.3 (2026-08-07) with cp314 wheels (macOS arm64 only on Mac); it targets an OpenGL 3.3 core subset and can use a WebGL2 backend; its official pygbag example uses pygame.OPENGL with no gl_set_attribute and `#version 300 es` shaders.",
+   "source": "https://pypi.org/pypi/zengl/2.7.3/json , https://zengl.readthedocs.io/en/latest/ , https://raw.githubusercontent.com/szabolcsdombi/zengl/main/examples/pygbag/main.py",
+   "verified": true
+  },
+  {
+   "claim": "On this Mac (macOS 27.2.1, Apple M3 Pro) pygame-ce with no GL attributes yields a 2.1 legacy context; requesting 3.3 core yields '4.1 Metal - 91.7' with GLSL 4.10; 3.3 compatibility and 4.6 core requests fail with 'Failed creating OpenGL context at version requested'.",
+   "source": "local test via pygame-ce 2.4.1 + ctypes GL",
+   "verified": true
+  },
+  {
+   "claim": "In that core context `#version 330 core` and `#version 410 core` compile while `#version 300 es`, `#version 120` and `#version 460 core` are rejected; RGBA16F and R11F_G11F_B10F colour attachments are framebuffer-complete.",
+   "source": "local test via ctypes GL",
+   "verified": true
+  },
+  {
+   "claim": "A pygame SRCALPHA surface is B,G,R,A in memory (masks R=0xff0000, A=0xff000000); glTexSubImage2D upload costs 0.69 ms at 1280x720, 1.67 ms at 1920x1080, 3.36 ms at 2560x1440; get_view('1') 0.006 ms vs image.tobytes(RGBA, flipped) 1.46 ms at 720p.",
+   "source": "local benchmark (M3 Pro)",
+   "verified": true
+  },
+  {
+   "claim": "OpenGL has been deprecated on macOS since 10.14 and Apple announced no removal for OS version 26; it is still functional on 27.2.1.",
+   "source": "https://developer.apple.com/forums/thread/796543 plus local test",
+   "verified": true
+  },
+  {
+   "claim": "Rumour that Apple will drop OpenGL in a macOS 27 point release.",
+   "source": "https://groups.google.com/g/js8call-improved/c/oOMaCrcsoGU",
+   "verified": false
+  },
+  {
+   "claim": "pygame-ce feature versions: transform.box_blur and gaussian_blur 2.2.0 (docs note gaussian is slower); smoothscale SIMD SSE2/NEON 2.4.0; hsl 2.5.0; solid_overlay 2.5.2; pixelate 2.5.6; draw.aacircle 2.5.0; draw.aaline width 2.5.6; draw.flood_fill 2.5.6; Surface.fblits and premul_alpha 2.1.4; premul_alpha_ip 2.5.1; Surface.scroll repeat/erase 2.5.3; Font.outline 2.5.7; Window OpenGL context 2.5.0.",
+   "source": "https://pyga.me/docs/ref/transform.html , https://pyga.me/docs/ref/draw.html , https://pyga.me/docs/ref/surface.html , https://pyga.me/docs/ref/window.html",
+   "verified": true
+  },
+  {
+   "claim": "pygame-ce 2.5.8 has no aapolygon and no antialiased arc/ellipse; aalines has no width parameter.",
+   "source": "https://pyga.me/docs/ref/draw.html",
+   "verified": true
+  },
+  {
+   "claim": "Blend flags BLEND_RGB_ADD/SUB/MULT/MIN/MAX, BLEND_RGBA_*, BLEND_PREMULTIPLIED exist; docs state premultiplied blits are faster and more accurate. SCALED and the vsync parameter date from pygame 2.0.0; SCALED is documented as experimental.",
+   "source": "https://pyga.me/docs/ref/special_flags_list.html and https://pyga.me/docs/ref/display.html",
+   "verified": true
+  },
+  {
+   "claim": "pygame._sdl2.video Renderer/Texture gives GPU-accelerated 2D (Metal on macOS) with blend modes and textured triangles/quads but no custom shaders, and is documented as not ready for prime time.",
+   "source": "https://pyga.me/docs/ref/sdl2_video.html",
+   "verified": true
+  },
+  {
+   "claim": "CPU timings on M3 Pro with pygame-ce 2.4.1: box_blur 720p 8.2 ms, 320x180 0.46 ms; gaussian_blur 720p r=4 72 ms; quarter-res bloom chain 1.8-2.8 ms; fblits BLEND_RGB_ADD 10,000 x 16px 1.5 ms; full-screen BLEND_RGB_MULT 0.36 ms.",
+   "source": "local benchmark",
+   "verified": true
+  },
+  {
+   "claim": "SCALED|OPENGL is accepted by set_mode but emits FutureWarning 'experimental and subject to change'; OPENGL with vsync=1 is honoured and the dev display reports 120 Hz.",
+   "source": "local test on pygame-ce 2.4.1",
+   "verified": true
+  },
+  {
+   "claim": "pygbag latest is 0.9.3 (2026-02-12), supports only pygame-ce, needs an async main loop with await asyncio.sleep(0), OGG audio, and `--template noctx.tmpl` for WebGL; `--archive` produces build/web.zip for itch.io.",
+   "source": "https://pypi.org/pypi/pygbag/json , https://pygame-web.github.io/wiki/pygbag/ , https://github.com/pygame-web/pygbag",
+   "verified": true
+  },
+  {
+   "claim": "pygbag's default in-browser Python is 3.12 (the wiki says 3.12, the README option text says 3.11; conflicting documentation).",
+   "source": "https://pygame-web.github.io/wiki/pygbag-code/",
+   "verified": false
+  },
+  {
+   "claim": "pygbag issue #230 (opened 2026-09-06, open): a ZenGL shader and the official ZenGL pygbag example fail to start on pygbag 0.9.3 in Firefox and Chromium; calling gl_set_attribute raises 'video system not initialized' on web; the maintainer says the showroom zengl test still works.",
+   "source": "https://github.com/pygame-web/pygbag/issues/230",
+   "verified": true
+  },
+  {
+   "claim": "PyInstaller latest is 6.22.3 (2026-09-12); Python 3.14 supported since 6.15.0 (2025-08-03) and 3.15 since 6.21.0; onefile combined with macOS .app bundles will be blocked in v7.0.",
+   "source": "https://pyinstaller.org/en/stable/CHANGES.html",
+   "verified": true
+  },
+  {
+   "claim": "pygame-ce ships its own PyInstaller hook (entry point pyinstaller40 -> pygame.__pyinstaller).",
+   "source": "local inspection of the installed pygame-ce 2.4.1",
+   "verified": true
+  },
+  {
+   "claim": "moderngl 5.x under PyInstaller needs `--hidden-import glcontext`.",
+   "source": "https://kiwix.lema.org/stackoverflow.com_en_all_2023-11/questions/72822188/freezing-python-moderngl-application-with-pyinstaller",
+   "verified": false
+  },
+  {
+   "claim": "Nuitka latest on PyPI is 4.4; Nuitka 4.2 (2026-08-24) made Python 3.14 support official.",
+   "source": "https://nuitka.net/posts/nuitka-release-42.html plus pip index",
+   "verified": true
+  },
+  {
+   "claim": "Since macOS Sequoia users can no longer Control-click to bypass Gatekeeper for unsigned or un-notarized apps; they must use System Settings > Privacy & Security > Open Anyway.",
+   "source": "https://developer.apple.com/news/?id=saqachfa and https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac",
+   "verified": true
+  },
+  {
+   "claim": "Performance on integrated Intel GPUs, WASM slowdown factors, and behaviour on Windows were not measured; figures given for them are estimates.",
+   "source": "none",
+   "verified": false
+  }
+ ],
+ "packaging_notes": "Ship three things: (1) the web build on the jam page as the zero-install path, (2) per-OS downloads, (3) a source zip with pinned requirements.txt and a one-line run command.\n\nPyInstaller 6.22.3 is the default choice: `pyinstaller --onedir --windowed --name <Game> --add-data \"assets:assets\" --hidden-import glcontext main.py`. Use onedir, not onefile: onefile is slower to start, draws more antivirus false positives on Windows, and onefile + .app is deprecated for removal in PyInstaller 7. pygame-ce brings its own PyInstaller hook (confirmed in the local install). The glcontext hidden import is a precaution based on older reports, not re-verified. Load shaders and assets through a helper that resolves `sys._MEIPASS` when frozen.\n\nNo cross-compilation: the Windows build must be produced on Windows. Set up a GitHub Actions matrix (windows-latest, macos-latest) on day one that builds and uploads zipped artifacts on every push, so a working Windows build exists before the deadline rather than at it. moderngl 5.13.0 has no macOS x86_64 or Windows arm64 wheels; an Apple-silicon macOS build covers current Macs, and Intel Mac judges can use the web or source route.\n\nmacOS judges: an unsigned, un-notarized app is blocked by Gatekeeper, and since macOS 15 there is no Control-click shortcut; the user must attempt to open it, then go to System Settings > Privacy & Security > Open Anyway (available for about an hour). Put those exact steps on the jam page. Terminal alternative `xattr -dr com.apple.quarantine <Game>.app` is standard practice but I did not re-verify it on macOS 27. Notarization needs a paid Apple developer account, which is probably not worth it for a jam. Zip the .app with `ditto -c -k --keepParent` to preserve the bundle.\n\nWindows judges: SmartScreen will show 'Windows protected your PC' for an unsigned exe (More info > Run anyway); say so on the page. If the GL context fails (VM, remote desktop, old driver) the game must fall back to the software backend automatically and say which backend is active in a corner of the title screen. Windows DPI scaling behaviour was not tested; default to borderless fullscreen at desktop resolution with the 1280x720 internal image letterboxed.\n\nNuitka 4.4 (Python 3.14 official since 4.2) is the alternative if antivirus flags the PyInstaller build: `python -m nuitka --standalone --macos-create-app-bundle` or `--windows-console-mode=disable`. It needs a C toolchain and takes minutes per build, so treat it as plan B, tested once early.\n\nSource path: `pip install pygame-ce==2.5.8 moderngl==5.13.0 numpy && python main.py`. A PEP 723 inline dependency header at the top of main.py serves pygbag and also allows `uv run main.py`; that the two readers coexist cleanly is plausible but untested. Guard against installing classic pygame alongside pygame-ce (the dev machine's global 3.12 already has that conflict): assert `getattr(pygame, \"IS_CE\", False)` at startup with a clear message.",
+ "web_build_notes": "Without shaders (recommended web target): pygbag 0.9.3 + pygame-ce + numpy using the software backend. Requirements: entry file main.py; `async def main()` with `await asyncio.sleep(0)` once per frame; `asyncio.run(main())` as the last line; no sys.exit or pygame.quit; all audio as OGG; assets inside the project folder; numpy imported at the top of main.py; dependencies declared in a PEP 723 header; remove debug prints (the docs say console output costs a lot of performance); saves through window.localStorage. Build with `python -m pygbag --archive .` and upload build/web.zip to itch.io as an HTML game; `--ume_block 0` skips the click-to-start gate but browsers still block audio until a user gesture. Write code at Python 3.12 language level even if developing on 3.14 (lint with a py312 target). Branch on `sys.platform == \"emscripten\"` for anything platform-specific and import desktop-only modules (moderngl) lazily inside the GL backend so the web build never imports them.\n\nExpected performance (not measured): CPython in WebAssembly is several times slower than native and I could not confirm that pygame-ce's SIMD blit paths are active in the wasm build. Plan the web build at 640x360 internal with pygame.SCALED, 2k to 3k additive particles, 1-mip bloom at 160x90, baked planets and nebula. My native numbers leave roughly 5 to 10 times headroom at those settings, but test in a real browser on day one.\n\nWith shaders (stretch goal only):\n- The browser GL context is WebGL2, so shaders must be `#version 300 es` with `precision highp float;`. macOS desktop GL rejects `300 es` (verified), so shader sources need a per-platform header (`#version 330 core` on desktop) over a shared body restricted to the common subset. Float render targets on WebGL2 additionally depend on EXT_color_buffer_float.\n- moderngl 5.13.0: no wasm wheel; not usable under pygbag.\n- moderngl 6.0.0b3: has a Pyodide wheel, but it is a beta, API-incompatible with 5.x, and pygbag states Pyodide wheels are not compatible out of the box. Running pygame-ce under Pyodide/PyScript is itself labelled experimental. Not a jam-safe route.\n- zengl 2.7.3: the only binding with an official pygbag example (pygame.OPENGL flag, no gl_set_attribute, noctx.tmpl, --PYBUILD 3.12). However pygbag issue #230 (open since 2026-09-06) reports that example failing in Firefox and Chromium on 0.9.3, with gl_set_attribute breaking video init on web and a browserfs 404 in the noctx template, while the maintainer says the showroom zengl test still works. Also a session is either 2D or WebGL and cannot switch after start.\nIf web shaders are wanted, spend at most two hours in the first evening getting the zengl example running on the jam page in Chrome, Firefox and Safari; if it is not working by then, lock the web build to the software backend and keep moderngl for the desktop download. Choosing zengl would mean using it on desktop too (one shader codebase), at the cost of a less familiar API for the coding agent.\n\nWhy this matters for planning: browser-playable entries generally receive far more plays and ratings in jams than download-only ones, so the software backend should be built first and kept good-looking, with the GL backend layered on top for the downloadable version and for trailer/GIF capture."
+}

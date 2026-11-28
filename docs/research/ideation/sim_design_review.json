@@ -1,0 +1,222 @@
+{
+ "checks": [
+  {
+   "claim": "Circular orbit speed/period formulas and Tarn numbers (mu 1.6e10, g 10.0, v_esc 894 m/s; 7 km orbit 583.5 m/s, 506 s; 6 km orbit 589.8 m/s, 490 s)",
+   "status": "confirmed",
+   "correction": "Recomputed: 894.43 m/s; 583.46 m/s / 506.1 s; 589.77 m/s / 490.1 s. Nib-pull 0.0014 m/s^2 vs 7.24 m/s^2 and the 0.95% tidal figure also check out."
+  },
+  {
+   "claim": "SOI formula r_soi = a*(mu/mu_parent)^(2/5); Nib 42.4 km, Corra 267 km, Tarn 2624 km",
+   "status": "confirmed",
+   "correction": "42.43 km, 266.7 km, 2624.1 km. SOI bands 277.6-362.4 km and 733-1267 km do not overlap and fit inside Tarn's SOI. Note both moon SOIs are larger than their Hill radii (41.2 km, 230.5 km); harmless under patched conics."
+  },
+  {
+   "claim": "Nib numbers: orbital 223.6 m/s, period 8992 s, low orbit 101 m/s / 621 s, escape 160 m/s, Hohmann depart 187 m/s, 1952 s, v_inf 110, capture 80, landing ~126, land-and-return ~1500 m/s",
+   "status": "confirmed",
+   "correction": "223.61 m/s, 8991.8 s, 101.19 m/s, 620.9 s, 160.0, 187.03 m/s, 1952.3 s (195/39/2 s at 10x/50x/1000x), v_inf 110.44, capture 79.58, ideal landing 125.0. Budget 900+187+80+126+126+80 = 1499 m/s vs 1431 m/s vacuum in the reference rocket."
+  },
+  {
+   "claim": "Corra numbers: 126.5 m/s, 13.8 h, low orbit 192 m/s, escape 290, depart 223 m/s, 9407 s, capture 94, landing ~240",
+   "status": "confirmed",
+   "correction": "126.49 m/s, 49673 s, 191.7, 289.8, 222.9, 9407.3 s, capture 93.5. Landing 240 is a 1.25 x v_orbit rule of thumb; the ideal figure is 218 m/s."
+  },
+  {
+   "claim": "Star tier: Tarn 816 m/s, year 128 h (46 s at 10000x), Gloam transfer 108 h, departure v_inf 112 m/s",
+   "status": "confirmed",
+   "correction": "816.5 m/s, 128.25 h, 46.2 s, 108.13 h, 112.34 m/s. That v_inf costs a 249 m/s burn from the 7 km parking orbit."
+  },
+  {
+   "claim": "Rocket equation and stage delta-v: 13.9 t liftoff, stage 1 646 m/s, stage 2 785 m/s vacuum",
+   "status": "confirmed",
+   "correction": "646.4 and 784.7 m/s."
+  },
+  {
+   "claim": "Stage 1 burn time 17.7 s",
+   "status": "corrected",
+   "correction": "18.6 s under the design's own formula (mass flow = T_vac/ve_vac = 483.9 kg/s). 17.7 s came from the earlier scripts, which simulated constant 300 kN thrust with mass flow F/ve(p), a different engine model from the one the design specifies. Stage 2's 45 s is right."
+  },
+  {
+   "claim": "Liftoff thrust-to-weight 2.16",
+   "status": "corrected",
+   "correction": "1.95. Sea-level thrust is 483.9 kg/s x 560 m/s = 271 kN; 2.16 uses vacuum thrust on the pad. Burnout acceleration 6.1 g is right."
+  },
+  {
+   "claim": "Ascent to 7 km orbit: delta-v 850-925 m/s, engine-on 36-47 s, max-Q 4-10 kPa, peak 6 g, 480-550 m/s left in stage 2",
+   "status": "corrected",
+   "correction": "Re-simulated with the stated engine formula over 48 gravity-turn profiles (all reach orbit): delta-v 854-1011 m/s, engine-on 37-46 s, max-Q 6.1-11.0 kPa, 6.1 g, 396-548 m/s left. Same ballpark, wider range."
+  },
+  {
+   "claim": "Time to orbit: 63-75 s wall-clock at 1x for good profiles (design admits it misses the 30-60 s target)",
+   "status": "corrected",
+   "correction": "It misses by more: 70-82 s (median 75 s) for turn, coast, circularise. Only a never-cut-throttle burn gets 47-61 s, and it leaves a lopsided orbit (apoapsis 14 km to beyond 100 km). The bottleneck is the 40 kN upper stage: the single-stage 300 kN core reaches orbit in 51 s. With stage 2 at 80 kN and a 6 km parking orbit: 58-65 s (median 58.5, 48/48 profiles), or 36-38 s with a continuous burn. Crossing 5 km happens at 27-44 s either way."
+  },
+  {
+   "claim": "Tapping 2x physics warp in the coast brings it to roughly 50-60 s (estimated)",
+   "status": "doubtful",
+   "correction": "Not simulated by either of us. The coast is about 30 s of the 75, so 2x saves at most 15 s (55-67 s) and depends on the player pressing it. Fix the tuning instead."
+  },
+  {
+   "claim": "Single-stage core with 1.1 t payload reaches orbit in 64 s with zero margin",
+   "status": "confirmed",
+   "correction": "38 of 48 profiles reach orbit, fastest 51 s, using about 941 of 966 m/s. Tight but possible, as stated."
+  },
+  {
+   "claim": "Integrator table: semi-implicit Euler 0.08 m after 10 orbits at 1/60 s; 66 km (3.9 km radius drift) at dt 16 s; Verlet 33 km; RK4 880 m; 97 km on the eccentric orbit at dt 10 s; energy drift 1e-13",
+   "status": "confirmed",
+   "correction": "Reproduced: 0.079 m at 10 km altitude (0.090 m at 7 km), 66.4 km / 3.94 km, 33.3 km, 881 m, 97.1 km. Caveat: those are sampled at whole orbits. Mid-orbit the Euler state is up to 19 m from the true conic and energy oscillates by 4e-8, because stored velocity lags position by half a step. Raw Ap/Pe readouts on a perfectly circular 7 km orbit wobble 7000.0-7009.7 / 6990.3-7000.0 m. Computing elements from v + 0.5*a*dt makes them steady to 1 mm. 200 warp on/off toggles moved Ap/Pe by at most 6 m."
+  },
+  {
+   "claim": "Fixed 1/60 s semi-implicit Euler, never scale dt; physics warp by substeps; rails warp is exact",
+   "status": "confirmed",
+   "correction": "Correct design. Rails round trip error 1e-11 m, 8e-10 m after 100 periods. RK4 or Verlet would buy nothing."
+  },
+  {
+   "claim": "Kepler solver converges in under 12 iterations to 1e-13",
+   "status": "corrected",
+   "correction": "True only for e <= 0.99 (max 12). For e >= 0.999 with small mean anomaly, 31% of test samples did not converge in 12 iterations (residual up to 9e-7 rad), and near e = 0.999999 the step-size test can never be met. A bracketed Newton (bisection fallback, stop on |f| < 1e-14, cap 50) converged in at most 25 iterations for every e up to 1 - 1e-12."
+  },
+  {
+   "claim": "Vertical launch handled by clamping e away from 1 by 1e-9",
+   "status": "corrected",
+   "correction": "The clamp stops the crash but the result is wrong. On an exactly vertical trajectory true anomaly is pi everywhere, so deriving E from nu puts the ship at apoapsis: state_at(0) came back 6.58 km from the real position. Derive E from e*cosE = 1 - r/a and e*sinE = (r.v)/sqrt(mu*a) (hyperbola: sinh H = (r.v)/(e*sqrt(mu*|a|))). Tested: 2.4 cm error on the exact vertical hop, 1e-10 m on normal orbits. This matters immediately: a straight-up stage 1 burn ends at 2.9 km and 432 m/s with a 17 km apoapsis and a long coast, which is exactly when a new player first hits warp."
+  },
+  {
+   "claim": "2D element, conic, anomaly, perifocal state and time-to-radius formulas, including sign(h) handling",
+   "status": "confirmed",
+   "correction": "Consistent for both orbit directions, ellipse and hyperbola, against RK4. Needed guards: e < 1e-9 (time-to-radius divides by e; set argument of periapsis to the current position angle), clamp the acos argument, pick the earliest positive root of the two crossing times."
+  },
+  {
+   "claim": "Hohmann, capture and escape-speed formulas",
+   "status": "confirmed"
+  },
+  {
+   "claim": "Engine model: mass flow = throttle*T_vac/ve_vac, thrust = mass flow*ve(p), ve linear in p/p0",
+   "status": "corrected",
+   "correction": "Formula is fine but p/p0 must be clamped to 1. The design's terrain reaches -615 m, where p/p0 = 2.27: the vacuum engine's ve drops to 5 m/s and goes negative just below that. I did not re-verify the terrain range itself (it depends on the generator seed)."
+  },
+  {
+   "claim": "Rigid body from parts (mass, COM, inertia, torque), break-up velocity, decoupler impulse",
+   "status": "confirmed"
+  },
+  {
+   "claim": "Joint load F = |sum over subtree (m_i*a_i - F_ext_i)|, gravity cancels",
+   "status": "doubtful",
+   "correction": "Only true if a_com is the proper acceleration, (thrust + drag + contact)/m. With kinematic acceleration a rocket pinned on the pad reads zero load and a free-falling one reads m*g. On PRELAUNCH/LANDED use a = -g. Reference rocket peak loads are about 295 kN at the engine joint and 220 kN at the decoupler against 900/600 kN, so the reference never breaks; the strengths remain untested."
+  },
+  {
+   "claim": "SAS PD controller with 8 kN*m reaction wheel and +/-5 degree gimbal",
+   "status": "doubtful",
+   "correction": "Formula is right, authority is badly mismatched. Full stack (I about 2.2e5 kg*m^2): wheel gives 2.1 deg/s^2, 13 s to flip 90 degrees, and the PD saturates at 0.13 degrees of error. Pod alone: 859 deg/s^2. Gimbal under stage 1 thrust: 53-185 deg/s^2. Use rate-command input with an angular-acceleration cap and a sqrt-limited rate target, or the full stack is unsteerable when coasting and the capsule spins on a key tap."
+  },
+  {
+   "claim": "Density, dynamic pressure and terminal speeds (6.2, 18, 58 m/s; capsule about 150 m/s at 1 km at about 3 kPa)",
+   "status": "confirmed",
+   "correction": "6.17, 18.26, 57.7 m/s. The 150 m/s is the lagging entry speed (simulated 149-154 m/s, q 3.5 kPa), not terminal speed, which is 112 m/s at 1 km. Unchuted impact is 65 m/s. Density is discontinuous at 5 km: at orbital speed a capsule's drag jumps from 0 to 1.3 m/s^2."
+  },
+  {
+   "claim": "Per-part drag along -v with cos^2/sin^2 weighting makes aerodynamic stability emerge without extra code",
+   "status": "corrected",
+   "correction": "It does not at small angles. Computed at q = 7 kPa for the reference rocket with two fins at liftoff: torque is destabilising (+2 to +7 kN*m) up to 10 degrees of angle of attack and only restoring beyond about 15 degrees; without fins it is destabilising at every angle. The sin^2 term has zero stiffness at zero angle and nose drag sits ahead of the COM. Split in the body frame instead: F_i = -0.5*rho*|v|*(CdA_ax_i*v_axial*axis + CdA_lat_i*v_lateral*normal). That gives -64 kN*m at 5 degrees with fins and +1.7 without, and makes the centre of pressure equal the lateral-area centroid the builder already displays."
+  },
+  {
+   "claim": "Heating index Phi = sqrt(rho/rho0)*(v/583.5)^3 with tolerances 0.04 bare / 0.10 pod / 0.30 shield, chosen from simulated re-entry peaks",
+   "status": "corrected",
+   "correction": "The re-entry peaks reproduce (parking orbit 0.052-0.072 at 2.0-3.0 g; Nib return 0.124-0.239 at 1.7-4.4 g; steep 0.388 at 12.2 g; skip-out above about 4.3 km). Two faults. (a) Ascent is hotter than entry: the 4 s filtered flux on an exposed part is 0.024-0.099 on gravity turns and 0.036-0.075 on continuous burns, against 0.045-0.069 for a parking-orbit entry. Exposed fins, boosters and legs (0.04) burn off in 19 of 48 gravity-turn ascents and 21 of 24 continuous-burn ascents; the pod reaches 0.99 of its limit in the worst one. (b) The failure rule uses the filtered value, which peaks at 0.249 on the steep Nib entry, so the 0.30 shield can never fail. Changing the exponent from 3 to 6 separates the cases: ascent 0.002-0.02 typical (0.05 on reckless flat profiles), parking-orbit entry 0.036-0.047, Nib return 0.25-0.44."
+  },
+  {
+   "claim": "Bare parts survive 300 m/s suborbital hops (Phi about 0.033)",
+   "status": "corrected",
+   "correction": "Only if the 300 m/s happens above about 2.1 km. At 1-1.5 km it is 0.058-0.070, and 200 m/s at sea level is already 0.040."
+  },
+  {
+   "claim": "Spent stage hits the ground at 350-390 m/s nose-first, about 140 m/s tumbling",
+   "status": "corrected",
+   "correction": "Those are speeds at 1-1.5 km altitude, where the earlier script stopped integrating. At the ground: 187-199 m/s nose-first, 60 m/s side-on. The point that orientation matters still holds."
+  },
+  {
+   "claim": "Chute rips above 6 kPa, leaving a deploy window",
+   "status": "doubtful",
+   "correction": "Capsule peak q on parking-orbit entries is 4.0-4.7 kPa, so the rule never trips there; heat is what actually gates deployment. Instant 350 m^2 deployment at 1 km and 150 m/s is a 107 g spike (16 g with a 2 s ramp, 13.7 g with 3 s). Explicit drag is unstable for light chunks: a 90 kg piece with an open chute at 95 m/s diverged to NaN in 0.07 s."
+  },
+  {
+   "claim": "Contact impulse and terrain-normal formulas; tunnelling is not an issue",
+   "status": "confirmed",
+   "correction": "Formulas are standard and correct, and a solid heightfield with substep warp cannot be tunnelled by the focused vessel. Not covered: unfocused on-rails vessels on airless bodies have no impact rule and will pass through the moon. The resting-contact solver itself is unverified by anyone."
+  },
+  {
+   "claim": "SOI switching with 2% hysteresis (enter at 0.98*r_soi, exit at r_soi)",
+   "status": "doubtful",
+   "correction": "Frame-change formulas are correct. But the encounter marker and warp clamp use r_soi while the switch uses 0.98*r_soi. After auto-drop the ship crosses the dead band at 1x: 0.85 km (8 s) at Nib, 5.3 km (60 s) at Corra. A pass that only reaches 0.98-1.0 shows an encounter that never happens. Predict and switch at the same radius and put the hysteresis on exit (1.02)."
+  },
+  {
+   "claim": "Encounter search: 256 samples over one period, bisect, 74 microseconds per moon",
+   "status": "doubtful",
+   "correction": "Undefined for hyperbolic or escaping orbits. Search [now, min(period, SOI-exit time)]. On a Corra transfer the step is 73 s, about 22 km of relative motion, which only misses chords in the outer 1.4 km of Nib's SOI. Re-run it every frame during rails warp; the cost allows it."
+  },
+  {
+   "claim": "Impact marker is exact on airless bodies",
+   "status": "corrected",
+   "correction": "Conic samples are about 1.15 km apart around Tarn and 245 m in low Nib orbit; terrain is sampled at 15 m and 6 m. Refine inside the bracketing segment at terrain spacing or the marker skips ridges."
+  },
+  {
+   "claim": "Float64 precision figures; pad drop about 3 px over a 480 m view; planet is 2000 rocket-lengths across",
+   "status": "corrected",
+   "correction": "Precision is right (4.7e-10 m at 2.6e6 m, 1.5e-8 m at 1.1e8 m). Pad drop is 0.72 m: 2.9 px on a 1920-wide view, 1.9 px at 1280. The reference rocket built from the parts table is 16 m tall, so the planet is 5000 rocket-lengths across, not 2000."
+  },
+  {
+   "claim": "Camera up-vector blended from local radial to inertial with smoothstep(alt, 2.5 km, 10 km)",
+   "status": "doubtful",
+   "correction": "The parking orbit sits inside the band. At 7 km the radial weight is 0.35: an angle blend snaps by 127 degrees once per orbit, a vector blend rocks +/-33 degrees per orbit and flips 180 degrees near 6.3 km where the weights cross. Blend the rotation rate instead of the angle, and keep the band inside the atmosphere (1.5-4.5 km) where nothing orbits."
+  },
+  {
+   "claim": "Performance measurements (0.16 microsecond Euler step, about 1 microsecond Kepler calls, sim cost negligible)",
+   "status": "confirmed",
+   "correction": "Re-measured 0.16, 1.0 and 1.0 microseconds. The 0.66 microsecond vessel step is an inlined micro-benchmark; a real 40-part vessel with per-part drag will be 20-60 microseconds per tick, still far inside budget. Draw costs remain unmeasured, as the design says."
+  },
+  {
+   "claim": "PyPI has cp314 and cp312 macOS wheels for pygame-ce 2.5.8, pymunk 7.4.0, moderngl 5.13.0",
+   "status": "confirmed",
+   "correction": "Checked against PyPI today: pygame-ce 2.5.8 universal2 for cp312 and cp314; pymunk 7.4.0 and moderngl 5.13.0 arm64 for both."
+  },
+  {
+   "claim": "Sky goes from blue to black within about 15 s of ascent",
+   "status": "confirmed",
+   "correction": "Density falls to 5% (2.25 km) at 17-21 s across profiles; the 5 km atmosphere top is crossed at 27-44 s."
+  },
+  {
+   "claim": "Visible-arc half-angle, camera transform and log-zoom easing formulas",
+   "status": "confirmed",
+   "correction": "The arc formula is conservative when the camera is above the surface. Use R + h_max rather than R."
+  }
+ ],
+ "final_parameters": "Items marked CHANGED or NEW differ from the design; everything else was re-verified as written. \"Untested\" means neither the design nor this review simulated it.\n\n| Group | Parameter | Value |\n|---|---|---|\n| Sim | Step | Semi-implicit Euler, fixed 1/60 s: kick, contact impulses, drift |\n| Sim | Physics warp | 1x / 2x / 4x as substeps |\n| Sim | Rails warp | 10 / 50 / 100 / 1000 / 10000x; throttle 0, no contact, altitude > atmosphere top + 50 m (NEW margin) |\n| Sim | Kepler conversion (CHANGED) | E from e*cosE = 1 - r/a, e*sinE = (r.v)/sqrt(mu*a); clamp e to 1 +/- 1e-12; circular guard at e < 1e-9 |\n| Sim | Kepler solver (CHANGED) | Bracketed Newton, stop at abs(f) < 1e-14, cap 50 iterations |\n| Sim | HUD elements (NEW) | Compute from v + 0.5*a*dt |\n| Sim | SOI switch (CHANGED) | Enter at 1.00*r_soi (same radius as marker and warp event), exit at 1.02*r_soi |\n| Tarn | Radius, mu, g | 40 km, 1.6e10, 10.0 m/s^2; surface escape 894.4 m/s |\n| Tarn | Atmosphere | Top 5 km, scale height 750 m, rho0 1.2; p/p0 = min(1, exp(-h/H)) (CHANGED clamp) |\n| Tarn | Parking orbit (CHANGED) | 6 km: 589.8 m/s, period 490 s. \"Orbit\" event at periapsis >= 5.2 km |\n| Nib | Orbit, body | a 320 km, R 8 km, g 1.6, mu 1.024e8, SOI 42.4 km, 223.6 m/s, period 8992 s |\n| Nib | Low orbit (2 km) | 101.2 m/s, 621 s; surface escape 160 m/s |\n| Nib | Transfer from 6 km | Depart 190.1 m/s, 1944 s (39 s at 50x), v_inf 111.5, capture 80.2, landing >= 125 m/s |\n| Corra | Orbit, body | a 1000 km, R 14 km, g 3.0, mu 5.88e8, SOI 266.7 km, 126.5 m/s, period 49673 s |\n| Corra | Low orbit (2 km) | 191.7 m/s; surface escape 289.8 m/s |\n| Corra | Transfer from 6 km | Depart 225.7 m/s, 9394 s (94 s at 100x), capture 93.6, landing >= 218 m/s |\n| Stretch | Star Auren | mu 4e13; Tarn at 6e7 m: 816.5 m/s, 128.3 h year, SOI 2624 km |\n| Stretch | Gloam | 1.1e8 m; transfer 108.1 h, v_inf 112.3 m/s (249 m/s burn from parking orbit) |\n| Stage 1 | Masses | 1300 kg dry, 9000 kg fuel |\n| Stage 1 | Engine | 300 kN vacuum (271 kN sea level), ve 560/620 m/s, 483.9 kg/s |\n| Stage 1 | Derived | Burn 18.6 s, vacuum delta-v 646 m/s, liftoff TWR 1.95, burnout 6.1 g |\n| Stage 2 | Masses | 1350 kg dry (800 kg pod), 2250 kg fuel |\n| Stage 2 | Engine (CHANGED) | 80 kN vacuum (was 40), ve 450/800 m/s, 100 kg/s |\n| Stage 2 | Derived | Burn 22.5 s, vacuum delta-v 785 m/s, 2.2 g at ignition, 5.9 g at burnout |\n| Ascent | Time to orbit at 1x | 58-65 s turn/coast/circularise (median 58.5, 48 of 48 profiles); 36-38 s continuous burn |\n| Ascent | Other results | Delta-v 845-986 m/s (coast style), 421-559 m/s left, max-Q 6.1-11.0 kPa, 6.1 g, 5 km crossed at 27-44 s |\n| Parts | Lander engine (NEW, untested) | 12 kN vacuum, ve 300/760, 120 kg, 2x1. TWR 3.0-5.0 on Nib, 1.6-2.7 on Corra for 1.5-2.5 t. The 40 kN engine gives TWR 10-17 on Nib |\n| Control | Reaction wheel, gimbal | 8 kN*m, +/-5 degrees |\n| Control | Input (CHANGED, untested) | Rate command with angular acceleration capped near 120 deg/s^2; rate target = sign(err)*min(2*abs(err), 0.8*sqrt(2*alpha_max*abs(err))) |\n| Aero | Drag model (CHANGED) | Body-frame split, F = -0.5*rho*abs(v)*(CdA_ax*v_axial*axis + CdA_lat*v_lateral*normal), applied implicitly: v /= (1 + k*abs(v)*dt) |\n| Aero | Areas | Stack axial 1.3 m^2 on the nose part; lateral = side area; fin lateral 8 m^2; capsule 4 m^2 |\n| Aero | Chutes | Drogue 40 m^2 (18.3 m/s); main 350 m^2 (6.2 m/s), ramped open over 2.5 s (CHANGED); rip at 6 kPa (untested) |\n| Heat | Flux index (CHANGED) | Phi = sqrt(rho/rho0)*(v/583.5)^6, filter tau 4 s, fail at filtered Phi >= tolerance |\n| Heat | Tolerances (CHANGED) | Bare parts 0.03, deployed chute 0.02, pod 0.10, heat shield 0.40; shaded exposure 0.05 |\n| Heat | Resulting filtered flux | Ascent 0.002-0.02 typical, 0.05 on flat low profiles; return from 6-7 km orbit 0.036-0.047 |\n| Heat | Nib return corridor | Periapsis +4.2 to about -2 km (0.25-0.40); skips above 4.3 km; shield fails at -3 km (0.41) |\n| Heat | Corra return corridor | Periapsis 3.2-4.2 km only (0.36-0.39); otherwise aerobrake first |\n| Limits | Pod g-limit | 10 g for 1 s. Nib return: 9.0 g at -10 km periapsis, 12.2 g at -20 km |\n| Structure | Joint strengths (untested) | Stack 900 kN, decoupler 600, radial 300, strut +400, 0.25 s over limit; use proper acceleration |\n| Landing | Crash tolerances (untested) | Leg 12, pod 9, tank 6, engine 5, fin 4 m/s |\n| Landing | Pin rule (CHANGED, untested) | Pin when every contact is under tolerance, tilt < 20 degrees, tangential speed < 3 m/s |\n| Terrain | Sampling | Tarn 16384 samples (15.3 m), Nib 8192 (6.1 m), pad flat within 300 m, wrap-around indexing |\n| Camera | Zoom | 20 to 8e-6 px/m, wheel x1.15, log-space ease at 12 per second |\n| Camera | Up vector (CHANGED) | Blend rotation rate, not angle; band 1.5-4.5 km |\n\nOptional, tested: tapering density to zero at the top, rho = rho0*(exp(-h/H) - exp(-top/H))/(1 - exp(-top/H)), removes the drag and heat pop at 5 km. It moves the Nib skip-out boundary from about 4.3 to 4.1 km and raises deeper-entry flux by 3-12%.\n\nVerification scripts (all headless, Python 3.14.6):\n- <scratch>/review/numbers.py\n- <scratch>/review/integ.py\n- <scratch>/review/halfstep.py\n- <scratch>/review/robust.py\n- <scratch>/review/ascent.py\n- <scratch>/review/variants.py\n- <scratch>/review/final2.py\n- <scratch>/review/reentry.py\n- <scratch>/review/heatlaws.py\n- <scratch>/review/taper.py\n- <scratch>/review/aero.py",
+ "pitfalls": [
+  "Vertical-launch teleport on first warp. An exactly vertical trajectory has zero angular momentum; the design's element conversion then reconstructs the ship 6.58 km from where it is. A straight-up launch gives a 17 km apoapsis and a long coast, so this is the first thing a new player triggers. Fix: E from (r, r.v), plus a unit test for vx = 0.",
+  "Ascent heating burns the rocket. With the v^3 law, climbing is hotter than returning from orbit, so exposed fins, boosters and legs burn off on most fast ascents. Change the exponent to 6 and re-tune tolerances before any plasma effects or damage code is built on it.",
+  "Explicit quadratic drag blows up. A 90 kg chunk with an open chute at 95 m/s went to NaN in 0.07 s; the sign flips above 26 m/s. Use the implicit form v /= (1 + k*|v|*dt), ramp chutes open over 2.5 s, and assert finite state every tick.",
+  "Aerodynamic stability does not emerge from the design's drag formula: there is a +/-15 degree zone with no restoring torque, and nose drag is destabilising. Without the body-frame split you will lose hours wondering why fins do nothing and why the builder's centre-of-pressure marker lies.",
+  "Resting contact never settles. Hand-rolled sequential impulses without warm starting creep and jitter, so the 'speed < 0.5 m/s for 1 s' pin test may never pass: no LANDED state, no warp, no landing score. For the jam use a touchdown resolver (check each contact's normal speed against tolerance, break parts, then snap-pin if upright and slow). Build a real solver only if time remains.",
+  "SOI transition glitches. (a) Marker and warp clamp at r_soi but switch at 0.98*r_soi leaves up to 60 s of 1x dead time at Corra and phantom encounters. (b) The frame change must use the body's state at the same sim time as the ship; one tick off is a 3.7 m jump at Nib. (c) Invalidate cached elements and polylines on switch. (d) SAS prograde flips when the reference velocity changes by up to 224 m/s; drop to attitude-hold on SOI change. (e) The encounter search has no period on hyperbolic orbits.",
+  "Thrust and rotation conventions. Pick one angle convention (world y-up, counter-clockwise, nose axis) and flip y only in the camera. Draw parts as camera-transformed polygons rather than rotated sprites so orientation cannot disagree with physics. Test that 'rotate left' turns the same way with wheel and with gimbal (the gimbal lever arm points down the stack, so its sign is easy to invert). Wrap all angle errors with atan2(sin, cos).",
+  "Jitter is a frame-timing problem, not a float problem. At 590 m/s the ship moves 9.8 m per tick, which is 78 px at 8 px/m. Any frame that runs 0 or 2 sim ticks (accumulator beat, 120 Hz displays) makes terrain, stars and particles jump. Interpolate render state between ticks. Simulate exhaust particles in the vessel's co-moving frame, or the plume becomes dots 10 m apart. Smooth only the camera offset, never its world position, and ease the offset when staging moves the COM. Keep world coordinates out of pygame FRect and float32 arrays, and clamp polygon coordinates before pygame.draw calls.",
+  "Camera up-vector flip. The radial-to-inertial blend band (2.5-10 km) contains the parking orbit, giving a 127 degree snap or a continuous rocking once per orbit. Blend the rotation rate and move the band inside the atmosphere.",
+  "Warp edge cases. Engaging rails exactly at the atmosphere top schedules an event at dt = 0 and warp cancels itself; require 50 m of margin. Near-circular orbits divide by e in time-to-radius. Unfocused on-rails vessels on airless bodies pass through the surface unless you schedule their impact time. Tunnelling of the focused vessel is not a risk with substep warp and a solid heightfield.",
+  "Negative thrust in valleys. Terrain down to -615 m gives p/p0 = 2.27 and the vacuum engine's exhaust velocity falls to 5 m/s, then negative. Clamp p/p0 to 1. Also expect a visible pop in drag and heat glow at the hard 5 km atmosphere edge.",
+  "Control feel. Wheel-only authority ranges from 2 deg/s^2 (full stack) to 859 deg/s^2 (pod alone), and the PD controller saturates at 0.13 degrees of error. With a 40 kN engine a Nib lander has TWR 10-17 and hovers at 6-10% throttle, which is unlandable on a keyboard. Add the 12 kN lander engine and a slow throttle ramp, or the landing pillar will not be fun.",
+  "Energy drift is a non-problem; do not spend time on it. At 1/60 s the orbit is 0.09 m off after 10 orbits. The only visible artefact is a +/-5 m wobble in Ap/Pe readouts, fixed by a half-step velocity correction. Do not switch to RK4 or Verlet.",
+  "Angle seams. The terrain heightfield wraps at theta = 0/2*pi; the visible-arc polygon and the contact lookup both break there unless indices wrap and arc angles are unwrapped. Launch the test rocket from a pad placed on the seam once.",
+  "Schedule traps in the original order. A full builder in 20 minutes is not credible, the moon was scheduled before the builder even though building is pillar one, and rails warp came after three hours of testing 490 s orbits in real time. The earlier scripts also simulated a different engine model from the one the design states, so re-run the headless ascent harness on the real code before trusting any tuning number."
+ ],
+ "build_order": [
+  "0:00-0:30 Scaffold and measure. Project venv on Python 3.14 (3.12 fallback), install pygame-ce and numpy. Window, fixed 60 Hz sim loop with render interpolation, scene stack, debug overlay (fps, sim ms), --headless and --shot. Run a draw benchmark: additive fblits count, quarter-res gaussian_blur, 300-point polygon, behaviour with huge coordinates, actual display refresh rate. Decide the bloom path. Keep api/events files minimal rather than frozen. Done when: empty scene holds 60 fps at correct speed on this display and a headless screenshot saves.",
+  "0:30-1:15 First flight. Body, World, one rigid vessel with the hard-coded two-stage masses. Gravity, thrust with the stated engine formula and p/p0 clamp, semi-implicit Euler, 1x/2x/4x substep warp. Camera follow, log zoom, rate-blended radial up. Planet as visible-arc polygon with seam-safe indexing, sky gradient. Rate-command steering with kill-rotation hold. Minimal exhaust particles in the vessel's co-moving frame. Done when: the rocket lifts off a curved horizon, pitches, falls back, and the background does not judder at 500 m/s.",
+  "1:15-2:15 Orbits, rails and prediction together. kepler.py with E from (r, r.v), bracketed solver, state_at, time_to_radius, sample_conic. Tests against RK4: exact vertical launch, near-circular, retrograde, hyperbola. Half-step-corrected Ap/Pe readouts, conic line, markers, continuous zoom to map. ON_RAILS state and 10x-1000x warp with event clamps (atmosphere entry, SOI exit, 50 m engage margin). Headless ascent autopilot. Done when: headless ascent reaches a 6 km orbit in 65 s or less, 100 orbits at 1000x return identical Ap/Pe, and a straight-up hop warped at 50x does not teleport.",
+  "2:15-2:45 Atmosphere. Density, body-frame drag applied implicitly, dynamic pressure, drogue and main chute with 2.5 s ramp, heat index with exponent 6 computed and shown on the HUD only. Done when: headless ascent reports max-Q 6-11 kPa, a capsule from the 6 km orbit passes 1 km at about 150 m/s, and descends at 6.2 m/s under the main chute.",
+  "2:45-3:30 Part-grid vessel. Load fixtures/two_stage.json. Mass, COM, inertia, thrust and torque from parts. Fuel drain and flame-out. Staging on Space with decoupler flood-fill split into a second vessel that goes on rails or is resolved by rule. Parts drawn as transformed polygons. Done when: stage 1 separates and tumbles, an off-centre engine visibly spins the rocket, and the headless ascent numbers are unchanged from the hard-coded vessel.",
+  "3:30-4:15 Touchdown and crash, simple version. Terrain heightfield with flattened pad, corner-versus-heightfield test, touchdown resolver: per-contact normal speed against crash tolerance, part destruction with explosion events, snap-pin to LANDED if upright and slow, otherwise a basic topple. Time-box the topple at 20 minutes. Done when: a chuted capsule lands and survives, a 20 m/s impact destroys the engine, and one hand-flown run goes pad, orbit, deorbit, landing. This is the first fully playable checkpoint.",
+  "4:15-4:45 First juice pass. Additive glow plume, explosion burst, screen shake scaled by thrust and q, parallax starfield, vapour or shock trail driven by q. Capture a screenshot and a short clip for comparison later.",
+  "4:45-5:45 Builder, one full hour. Grid, six-part palette (pod, tank, main engine, vacuum engine, decoupler, fin or leg), place and delete, mirror symmetry, auto staging, COM / thrust / pressure markers, per-stage delta-v and TWR, Launch writes the design JSON into Flight. Cut line at 5:15: if placement is not solid, ship a three-rocket picker from fixtures and keep polishing flight.",
+  "5:45-6:00 Full-loop playtest: build, launch, orbit, land or crash. Fix the worst bug only. Record a GIF, commit, write down the next three problems.",
+  "After hour 6, in order: Nib with SOI switching, encounter marker and one patched conic (about 90 minutes); lander engine and landing-grade scoring; joint-load failures with stress glow; heating damage and plasma; bloom pass; proper resting-contact solver only if the simple resolver feels wrong; Corra; procedural audio; then the theme and mission layer once the jam theme is known."
+ ]
+}

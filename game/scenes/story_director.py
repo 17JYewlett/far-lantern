@@ -1,0 +1,470 @@
+"""The story director: runs one story flight inside the flight scene (docs/STORY.md, "Story director").
+
+    app.switch("flight", director=StoryDirector(run))     # run: story_flow.StoryFlow
+
+FlightScene (game/scenes/flight.py) calls these hooks; `director` is None in free flight:
+
+    build_world()                 the story's system and time of day, the ready-made rocket at its start
+                                  (the pad, low orbit, or standing where the last flight landed)
+    attach(scene)                 the story clock and the candle, no report card; a crewed launch counts down
+    handle_event(event) -> bool   R / Space / Enter and G on the hint card; R retries; pilot keys while the
+                                  crew fly; B (no workshop in a story)
+    update(dt, sim_dt, events) -> bool    True when the story moved on and the scene was left
+    fill_hud(state)               the launch clock (T- / T+) once the story clock has stopped
+    draw_world(renderer), draw(ui)        the storm; the radio strip, objectives, call-outs, hint card
+    allows_toast(topic) -> bool   which of the flight scene's toasts a story lets through (STORY_TOASTS)
+    wants_opening_hint() -> bool  whether the scene's SPACE call-out is the next step
+    on_escape() -> bool, exit()
+
+The rules are the story engine's: `flow.tracker(state)` watches each attempt,
+`flow.advance(state, outcome)` moves the story on. The director wires them to
+the scene: it spends the clock with sim seconds (warp spends it), plants the
+seal leak at liftoff (Flight.failure), plays radio knots without pausing,
+ticks objectives, shows a kind hint card on a failure and restarts the attempt
+(a missed abort goes back to ten seconds before liftoff by itself; the card is
+read at 1x warp), and keeps the landed lander for the climb home (refit: engine
+off, the flight's fuel, the steering help on hold). Coming to rest, a steering
+help that follows the path (retrograde) becomes hold, so a hop never flips the
+rocket. Story flights fly in a sandbox session (StoryFlow.session): free
+flight's logbook, rocket, name, worlds and bests never see them.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+import pygame
+
+from game.content import strings
+from game.content.story import flow as story_flow
+from game.content.story import text
+from game.content.story import tuning as story_tuning
+from game.content.story.clock import format_seconds
+from game.content.story.runner import End, MenuBeat, Runner
+from game.content.story.script import Line
+from game.scenes import flight_controls as keys
+from game.sim import missions
+from game.sim.autopilot import GravityTurnAutopilot
+from game.sim.events import SimEvent
+
+if TYPE_CHECKING:
+    from game.scenes.flight import FlightScene
+    from game.scenes.story_flow import StoryFlow
+    from game.sim import World
+
+# --------------------------------------------------------------------------
+# Tuning (seconds unless named otherwise). First guesses, set by script: see
+# tools/story_smoke.py for the run times they give.
+# --------------------------------------------------------------------------
+RADIO_HOLD_S = 1.4            # a radio line stays up at least this long ...
+RADIO_CHARS_PER_S = 16.0      # ... plus its text, read at this pace
+RADIO_CUT_S = 0.8             # a newer message cuts the line on screen to at most this much more
+RADIO_MAX_LINES = 32          # a radio knot longer than this is a script bug: stop reading it
+FAIL_CARD_AFTER_S = 1.0       # after a failure the hint card waits this long (the puff of smoke first)
+AUTO_RETRY_AFTER_S = 3.5      # a missed abort: the card stays this long, then the countdown starts by itself
+DONE_HOLD_S = 2.5             # a flight done: the tick and the last radio line have this long
+OUT_HOLD_S = 3.5              # the clock ran out mid-flight: its radio line has this long
+COUNTDOWN_S = 5.0             # a crewed launch counts down from this (a retry from Flight.retry_rewind)
+AUTO_RETRY_REASONS = ("missed",)          # failures that restart by themselves (and on R)
+CREW_BOARDING: dict[str, int] = {"up": 3}  # people who board before a flight (quest id), CREW_MASS_KG each
+START_STEERING: dict[str, str] = {"down": "retrograde", "up": "hold"}   # steering help already set (quest id).
+# The climb is "hold" (straight up, A and D lean it), never the descent's retrograde: retrograde of a climb
+# is straight down, so the lander would flip over as it lifted off.
+GROUND_STEERING = "hold"      # coming to rest, a steering help that follows the path ...
+PATH_STEERING = ("prograde", "retrograde")   # ... becomes this, so a hop does not flip the rocket over
+# The countdown's label until text.py has one (story engine owner: please add text.COUNTDOWN_LABEL).
+COUNTDOWN_LABEL = getattr(text, "COUNTDOWN_LABEL", "T-")
+# The flight scene's toasts a story lets through (flight_effects.say topics): only the answers to the
+# player's own keys and a warning that helps them fly. Free flight's narration ("Liftoff.", "Back on the
+# pad", crash lines, "the autopilot has done its bit") stays quiet: the radio, the objectives and the hint
+# card tell the story, and nothing is said while the hint card is up or the flight is over.
+STORY_TOASTS = frozenset({"steering", "stage_none", "chute_armed", "chute_torn", "chute_none", "escape_none",
+                          "warp", "fuel", "escaping"})
+
+# Keys (the flight's own keys are in flight_controls.py)
+RETRY_KEYS = keys.RESTART + (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER)
+SKIP_KEYS = (pygame.K_g,)
+SKIP_KEY_CAP = "G"
+RETRY_KEY_CAP = "R"
+
+
+@dataclass
+class RadioLine:
+    """One spoken line in the radio strip."""
+
+    speaker: str                  # the script's cast key ("TALLOW")
+    name: str                     # its name plate ("Tallow"; "" for the narrator)
+    mood: str | None
+    text: str
+    seconds: float                # how long it stays up
+
+
+class Radio:
+    """The one-line strip: lines play in turn without pausing anything. The newest message wins: it
+    replaces whatever was waiting and cuts the line on screen short."""
+
+    def __init__(self) -> None:
+        self.queue: list[RadioLine] = []
+        self.line: RadioLine | None = None
+        self.left = 0.0
+        self.age = 0.0                # seconds the current line has been up
+        self.heard: list[RadioLine] = []
+
+    def play(self, lines: list[RadioLine]) -> None:
+        if not lines:
+            return
+        self.queue = list(lines)
+        if self.line is None:
+            self._next()
+        else:
+            self.left = min(self.left, RADIO_CUT_S)
+
+    def update(self, dt: float) -> None:
+        if self.line is None:
+            return
+        self.left -= dt
+        self.age += dt
+        if self.left <= 0.0:
+            self._next()
+
+    def clear(self) -> None:
+        self.queue.clear()
+        self.line = None
+
+    def _next(self) -> None:
+        self.line = self.queue.pop(0) if self.queue else None
+        self.left = self.line.seconds if self.line is not None else 0.0
+        self.age = 0.0
+        if self.line is not None:
+            self.heard.append(self.line)
+
+
+def line_seconds(line_text: str) -> float:
+    return RADIO_HOLD_S + len(line_text) / RADIO_CHARS_PER_S
+
+
+class StoryDirector:
+    """One story flight beat, from the scene opening until the story moves on."""
+
+    def __init__(self, run: "StoryFlow") -> None:
+        self.run = run
+        self.state = run.state
+        self.story = run.story
+        self.beat = story_flow.current(self.state)
+        if self.beat.kind != "flight":
+            raise ValueError(f"the '{self.beat.id}' beat is a {self.beat.kind}, not a flight")
+        self.quest = self.story.quests[self.beat.quest]
+        self.flight = self.quest.flight
+        self.session = run.session                 # the sandbox the flight scene flies in
+        # A crewed launch: the crew fly (the autopilot) after a countdown. Watched: no pilot keys at all.
+        self.watched = bool(self.flight.autopilot)
+        self.crewed = self.watched or self.flight.failure is not None
+        self.scene: "FlightScene | None" = None
+        self.radio = Radio()
+        self.tracker = None
+        self.phase = "flying"         # countdown | flying | failed | leaving
+        self.timer = 0.0              # seconds in the current phase (real time)
+        self.hold = 0.0               # leaving: seconds before the next beat
+        self.countdown = 0.0
+        self.attempts = 0
+        self.liftoff_time: float | None = None
+        self.leak_time: float | None = None
+        self.planted = False
+        self.fail_reason: str | None = None
+        self.fail_hint = ""
+        self.outcome: str | None = None           # how this flight ended: done, failed, skipped, interrupted
+        self.next_beat = None
+        self.storm = None             # story_overlay.Storm on Red Dust
+        self._overlay = None
+
+    # ------------------------------------------------------------------ set-up
+    def build_world(self) -> "World":
+        """The World this flight starts in (FlightScene.enter calls it)."""
+        f = self.flight
+        world = self.run.kept_world if f.start.kind == "landed" else None
+        if world is None:
+            world = missions.mission_world(f.design, self.run.seed, time_of_day=f.time)
+            self.place(world)
+        else:
+            self.refit(world)
+        self.run.kept_world = None
+        world.vessel.design.name = f.design_name
+        return world
+
+    def place(self, world: "World") -> None:
+        """Put the rocket at this flight's start: the pad, the mission's orbit, or standing at a site."""
+        f = self.flight
+        start = f.start
+        missions.start_mission(world, f.design)              # pad or orbit, with the mission's fuel
+        if start.kind == "orbit" and start.altitude is not None:
+            world.place_in_orbit(start.body, start.altitude, angle=world.vessel.up_angle())
+        elif start.kind == "landed":
+            site = self.story.sites[start.site]
+            world.place_landed(site.body, site.angle)
+        if f.fuel is not None:
+            world.vessel.set_fuel_fraction(f.fuel)
+
+    def refit(self, world: "World") -> None:
+        """The rocket where the last flight left it, readied like a fresh start: the engine off and the
+        tanks at the flight's fill (the base tops them up), so the climb is the same climb however the
+        landing went, and the same as the one R gives."""
+        v = world.vessel
+        v.input_throttle = 0.0
+        world.set_warp(0)
+        v.set_fuel_fraction(self.start_fuel)
+
+    @property
+    def start_fuel(self) -> float:
+        """Every tank's fill at this flight's start: the flight's own (Flight.fuel), else the mission's."""
+        f = self.flight
+        return f.fuel if f.fuel is not None else missions.MISSION_STARTS[f.design].fuel
+
+    def attach(self, scene: "FlightScene") -> None:
+        """The scene exists (FlightScene.enter calls this before the flight's record begins)."""
+        from game.scenes import story_overlay         # drawing (and the storm) only when a scene needs it
+        self.scene = scene
+        scene.report.enabled = False                  # the story's hint card, not the free-flight report card
+        scene.report.use_clock(self.state.clock, self.story.clock_label)
+        if self.crewed:
+            scene.hints_on = False                    # nothing to press until the tower call-out says so
+        self._overlay = story_overlay.Overlay(self)
+        self.storm = story_overlay.Storm.for_story(self.story, scene.system)
+        self._begin_attempt(first=True)
+
+    def _begin_attempt(self, first: bool) -> None:
+        f = self.flight
+        world = self.scene.world
+        self.tracker = story_flow.tracker(self.state)          # a new tracker for every attempt
+        self.attempts += 1
+        self.phase = "countdown" if self.crewed else "flying"
+        self.countdown = COUNTDOWN_S if first or f.retry_rewind is None else float(f.retry_rewind)
+        self.timer = 0.0
+        self.liftoff_time = self.leak_time = None
+        self.planted = False
+        self.fail_reason = None
+        self.fail_hint = ""
+        crew = CREW_BOARDING.get(self.quest.id, 0)
+        if crew:
+            world.vessel.set_cargo(crew * missions.CREW_MASS_KG)
+        steering = START_STEERING.get(self.quest.id)
+        if steering is not None:
+            world.vessel.sas_mode = steering
+
+    # ------------------------------------------------------------------ frames
+    def update(self, dt: float, sim_dt: float, events: list[SimEvent]) -> bool:
+        """One frame, after the world stepped. True when the story has left this scene."""
+        scene = self.scene
+        if scene is None:
+            return False
+        if self.phase == "leaving":
+            return self._leaving(dt)
+        world = scene.world
+        self.state.spend(sim_dt)                       # sim seconds: warp spends the clock faster
+        if self.phase == "countdown":
+            self.countdown -= sim_dt
+            if self.countdown <= 0.0:
+                self._light(world)
+        for e in events:
+            if e.kind == "liftoff" and self.liftoff_time is None:
+                self.liftoff_time = e.time
+                plan = self.flight.failure
+                if plan is not None and not self.planted:
+                    self.planted = world.inject_failure(plan.part, plan.kind, e.time + plan.after_liftoff)
+            elif e.kind == "failure" and self.leak_time is None:
+                self.leak_time = e.time
+            elif e.kind == "landed" and world.vessel.sas_mode in PATH_STEERING:
+                world.vessel.sas_mode = GROUND_STEERING        # resting: a hop must not flip it nose-down
+        for se in self.tracker.observe(events, world):
+            self._on_story_event(se)
+        self.radio.update(dt)
+        if self.crewed and scene.autopilot is not None and scene.autopilot.done:
+            scene.autopilot = None                    # the crew's autopilot: no "over to you" toast
+        if self.storm is not None:
+            self.storm.update(dt, sim_dt, self.state.clock, world.time)
+        if self.phase != "leaving" and story_flow.interrupted(self.state):
+            self._leave("interrupted", OUT_HOLD_S)
+        elif self.phase == "failed":
+            self.timer += dt
+            if self.fail_reason in AUTO_RETRY_REASONS and self.timer >= AUTO_RETRY_AFTER_S:
+                self.retry()
+        return False
+
+    def _leaving(self, dt: float) -> bool:
+        self.timer += dt
+        self.radio.update(dt)
+        self.state.spend(dt)                          # the next beat's time (a scene spends real seconds)
+        if self.timer < self.hold:
+            return False
+        self.run.go()
+        return True
+
+    def _light(self, world: "World") -> None:
+        """The countdown reached zero: the crew fly the rocket up."""
+        self.phase = "flying"
+        self.scene.autopilot = GravityTurnAutopilot(world, world.vessel.body.low_orbit_altitude)
+
+    def _on_story_event(self, se) -> None:
+        scene = self.scene
+        if se.kind == "radio":
+            self.radio.play(self.radio_lines(se.knot))
+        elif se.kind == "objective_done":
+            scene.audio.play("toast", 0.5)
+        elif se.kind == "quest_done":
+            self.run.kept_world = scene.world          # the climb home starts where this landed
+            self._leave("done", DONE_HOLD_S)
+        elif se.kind == "quest_failed" and self.phase != "leaving":
+            self.phase = "failed"
+            self.timer = 0.0
+            scene.hud.clear_toasts()                  # the hint card speaks now, and only it
+            scene.world.set_warp(0)                   # the card is read at 1x: warp would spend the clock
+            self.fail_reason = se.reason
+            hint = text.QUEST_FAIL_HINTS.get(self.quest.id, {}).get(se.reason) \
+                or text.FAIL_HINTS.get(se.reason, text.FAIL_HINTS["crashed"])
+            if se.reason == "missed" and self.state.get("abort_misses") >= story_tuning.HINT_AFTER_MISSES:
+                hint = text.FAIL_HINT_AGAIN
+            self.fail_hint = hint
+
+    def radio_lines(self, knot: str) -> list[RadioLine]:
+        """Play a radio knot to its end on the run's state (its @set and @add apply now) and return its lines."""
+        names = text.CAST_NAMES.get(self.story.id, {})
+        runner = Runner(self.run.script, self.state, knot)
+        out: list[RadioLine] = []
+        for _ in range(RADIO_MAX_LINES):
+            beat = runner.step()
+            if isinstance(beat, Line):
+                out.append(RadioLine(beat.speaker, names.get(beat.speaker, ""), beat.mood, beat.text,
+                                     line_seconds(beat.text)))
+            elif isinstance(beat, (End, MenuBeat)):
+                break                                 # radio knots have no menus (the lint checks)
+        return out
+
+    # ------------------------------------------------------------- the story
+    def _leave(self, outcome: str, hold: float) -> None:
+        """This flight is over: move the story on now (and save it), switch scene after `hold` seconds."""
+        self.phase = "leaving"
+        self.timer = 0.0
+        self.hold = hold
+        self.outcome = outcome
+        self.next_beat = self.run.advance(outcome)
+
+    def retry(self) -> None:
+        """Fly this flight again: the same rocket at its start, a new tracker (the clock keeps running)."""
+        scene = self.scene
+        if scene is None or self.phase == "leaving":
+            return
+        nxt = self.run.advance("failed")             # the same beat, unless the clock ran out meanwhile
+        if nxt is None or nxt.id != self.beat.id:
+            self.phase, self.timer, self.hold, self.outcome, self.next_beat = "leaving", 0.0, 0.0, "failed", nxt
+            return
+        scene.restart()                               # the rocket back on the pad, the record restarted
+        self.place(scene.world)
+        scene.settle()
+        self.radio.clear()
+        self._begin_attempt(first=False)
+
+    def skip(self) -> None:
+        """Go on without this flight (a skippable flight, from the hint card): no rewards."""
+        if self.beat.skippable and self.phase == "failed":
+            self._leave("skipped", 0.0)
+
+    # -------------------------------------------------------------- input
+    def handle_event(self, event: pygame.event.Event) -> bool:
+        """A pygame event. True when the story used it up and the flight controls must not see it."""
+        if event.type != pygame.KEYDOWN:
+            return False
+        key = event.key
+        if key in keys.TO_WORKSHOP:
+            return True                               # no workshop in a story: the rocket is ready-made
+        if self.phase == "leaving":
+            return key in keys.PILOT_KEYS or key in keys.RESTART
+        if self.phase == "failed":
+            if key in RETRY_KEYS:
+                if self.timer >= FAIL_CARD_AFTER_S:
+                    self.retry()
+                return True
+            if key in SKIP_KEYS and self.beat.skippable:
+                if self.timer >= FAIL_CARD_AFTER_S:
+                    self.skip()
+                return True
+            return key in keys.PILOT_KEYS
+        if key in keys.RESTART:
+            if not self.watched:
+                self.retry()                          # strike a match: this flight from its start
+            return True
+        if self.watched or self.phase == "countdown":
+            return key in keys.PILOT_KEYS
+        return False
+
+    def allows_toast(self, topic: str) -> bool:
+        """May the flight scene say this toast (flight_effects.say)? See STORY_TOASTS."""
+        return topic in STORY_TOASTS and self.phase in ("countdown", "flying")
+
+    def wants_opening_hint(self) -> bool:
+        """Is lighting the engine the next step (the flight scene's SPACE call-out)? Only in a flight the
+        player flies from the ground, before anything has happened: not after 'down' has landed, never
+        while the crew fly."""
+        return self.phase == "flying" and not self.crewed and self.flight.start.kind != "orbit"
+
+    def on_escape(self) -> bool:
+        """Esc: the App's own rule (the first Esc offers the menu, a second goes there). The run was saved at
+        the start of this beat, so the story picker resumes it from here."""
+        return False
+
+    # -------------------------------------------------------------- display
+    @property
+    def card_up(self) -> bool:
+        """Is the hint card on screen?"""
+        return self.phase == "failed" and self.timer >= FAIL_CARD_AFTER_S
+
+    def abort_left(self) -> float | None:
+        """Seconds left to fire the escape tower after the leak (None when no window is open)."""
+        if self.leak_time is None or self.scene is None or self.phase != "flying":
+            return None
+        obj = self.abort_objective
+        if obj is None or obj.id in (self.tracker.done if self.tracker else ()):
+            return None
+        left = self.leak_time + obj.deadline - self.scene.world.time
+        return left if left > 0.0 else None
+
+    @property
+    def abort_objective(self):
+        """The objective with a deadline counted from the sim's failure event (the escape tower), or None."""
+        return next((o for o in self.flight.objectives if o.deadline is not None and o.deadline_from == "failure"),
+                    None)
+
+    def fill_hud(self, state: Any) -> None:
+        """The clock decal: the story's countdown while it runs; the launch clock once it has stopped."""
+        state.show_hints = False                      # the call-outs teach the keys a story flight needs
+        clock = self.state.clock
+        if clock.out:
+            state.clock_label = self.story.clock_out_label
+        if clock.running or not self.crewed or self.scene is None:
+            return
+        if self.phase == "countdown" or self.liftoff_time is None:
+            seconds = max(0.0, self.countdown)
+            state.clock_label, state.clock_state = COUNTDOWN_LABEL, "warning"
+            state.clock_text = format_seconds(seconds, round_up=True)
+        else:
+            seconds = max(0.0, self.scene.world.time - self.liftoff_time)
+            state.clock_label = strings.CLOCK_LABEL
+            state.clock_state = "danger" if self.abort_left() is not None else "calm"
+            state.clock_text = format_seconds(math.floor(seconds))
+        state.clock_seconds = seconds
+        state.clock_countdown = self.phase == "countdown"
+        state.clock_running = True
+
+    def draw_world(self, renderer: Any) -> None:
+        if self.storm is not None and self.scene is not None:
+            self.storm.draw(renderer, self.scene.world.time)
+
+    def draw(self, ui: pygame.Surface) -> None:
+        if self._overlay is not None:
+            self._overlay.draw(ui)
+
+    def exit(self) -> None:
+        """The flight scene is closing: hand the shared real-time clock back (clouds drift on). Left by
+        anything but the story itself (Esc twice to the menu), the run is put down; it resumes from here."""
+        self.run.app.session.clock = self.session.clock
+        if self.phase != "leaving":
+            self.run.put_down()

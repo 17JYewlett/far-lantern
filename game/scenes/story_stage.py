@@ -1,0 +1,162 @@
+"""The stage a story scene plays on: the real world through the real renderer, and what is drawn on it.
+
+    backdrop = Backdrop(app.renderer, app.size)
+    backdrop.set("frost_morning", "meeting", "night")     # @backdrop PLACE TIME
+    backdrop.update(dt); backdrop.draw(renderer, real_time)
+    draw_boarding(pen, backdrop, story.cast, age)          # Red Dust's @demo boarding: the crew run aboard
+
+A place is a mission rocket in its world (game.sim.missions.mission_world)
+at a time of day (the sim's world clock), framed by the flight camera and
+lit by the renderer's exposure. Frost Morning's shop and meeting are the pad
+at night, framed closer and dimmer; its pad at night is empty (the Long
+Lantern has flown). Red Dust's base is the lander standing at Mars's base;
+its orbit is the lander sailing round Mars. The table is PLACES.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from game import config
+from game.render import sun_shade
+from game.scenes import flight_view as view
+from game.scenes import tuning as scene_tuning
+from game.scenes.flight_camera import FlightCamera
+from game.sim.missions import mission_world
+from game.ui import kit, portraits
+
+RUN_PX_S = 26.0                   # boarding: logical px a second the crew run
+RUN_FROM = 52                     # ... from this far left of the lander (the habitat dome's door)
+RUN_STAGGER_S = 0.45
+WAVE_S = 0.9                      # the last one waves first
+CREW = ("RHEE", "JUNO", "PIP")
+
+
+@dataclass(frozen=True)
+class Look:
+    """How a backdrop place is shown: which mission rocket stands there, the framing and the light."""
+
+    design: str                   # a game.sim.mission_designs() id: it sets the world and where the camera is
+    zoom: float = 1.0             # FlightCamera.flight_zoom (bigger = closer)
+    lift: float = 0.0             # share of the screen height the world is moved up (clear of the strip)
+    exposure: float = 1.0         # times config.POST_EXPOSURE: indoors is a little dimmer
+    rocket: bool = True           # draw the rocket (not at night on the pad: it has flown)
+    landed: bool = True           # put the rocket on the pad (or the base) rather than its mission start
+
+
+PLACES: dict[tuple[str, str], Look] = {
+    ("frost_morning", "shop"): Look("cold_soak", zoom=2.6, lift=0.20, exposure=0.85),
+    ("frost_morning", "meeting"): Look("long_lantern", zoom=1.7, lift=0.20, exposure=0.8),
+    ("frost_morning", "records"): Look("long_lantern", zoom=1.2, lift=0.18, exposure=0.8),
+    ("frost_morning", "pad"): Look("long_lantern", zoom=1.0, lift=0.14),
+    ("red_dust", "base"): Look("red_dust_lander", zoom=1.4, lift=0.18),
+    ("red_dust", "orbit"): Look("red_dust_lander", zoom=1.0, lift=0.10, landed=False),
+}
+EMPTY_AT_NIGHT = {("frost_morning", "pad")}       # the Long Lantern has flown by the night scenes on the pad
+DEFAULT_BACKDROP = {"frost_morning": ("pad", "dawn"), "red_dust": ("base", "day")}
+
+
+# ==========================================================================
+# The backdrop
+# ==========================================================================
+class Backdrop:
+    """A still world from the real renderer: a mission rocket at a place and a time of day."""
+
+    def __init__(self, renderer, size: tuple[int, int]) -> None:
+        self.renderer = renderer
+        self.size = size
+        self.sprites = view.SpriteCache(renderer)
+        self.key: tuple[str, str, str] | None = None
+        self.world = None
+        self.look = Look("long_lantern")
+        self.cam = FlightCamera(size)
+        self.rocket = True
+
+    def set(self, story_id: str, place: str, time_name: str) -> None:
+        key = (story_id, place, time_name)
+        if key == self.key:
+            return
+        self.key = key
+        self.look = look = PLACES.get((story_id, place), Look("long_lantern"))
+        self.rocket = look.rocket and not (time_name == "night" and (story_id, place) in EMPTY_AT_NIGHT)
+        world = mission_world(look.design, time_of_day=time_name)
+        if look.landed and not world.vessel.landed:
+            world.place_on_pad()                        # Red Dust's pad is the base
+        for body in world.system.bodies:
+            if not body.is_star and body.landable:
+                self.renderer.set_terrain(body.id, body.terrain)
+        self.world = world
+        self.cam = FlightCamera(self.size)
+        self.cam.flight_zoom = look.zoom
+        self.cam.update(0.0, world)
+        self.cam.snap()
+        self.update(0.0)
+
+    def update(self, dt: float) -> None:
+        if self.world is None:
+            return
+        if not self.look.landed and dt > 0.0:
+            self.world.step(dt)                          # the lander sails on round its orbit
+        self.cam.update(dt, self.world)
+        c = self.cam.camera
+        _, _, ux, uy = c.basis()
+        px = self.look.lift * c.size[1]
+        c.x -= ux * px / c.zoom
+        c.y -= uy * px / c.zoom
+
+    def to_screen(self, wx: float, wy: float) -> tuple[float, float]:
+        return self.cam.camera.world_to_screen(wx, wy)
+
+    def vessel_ground(self) -> tuple[float, float]:
+        """Screen position of the rocket's foot (where the crew run to)."""
+        v = self.world.vessel
+        bx, by = v.body.position_at(self.world.time)
+        lx, ly = v.grid_to_local(v.com_grid()[0], v.design.bounds()[1])
+        return self.to_screen(bx + lx, by + ly)
+
+    def draw(self, renderer, real_time: float) -> None:
+        world = self.world
+        renderer.exposure = float(config.POST_EXPOSURE) * self.look.exposure
+        renderer.shake, renderer.flash = (0.0, 0.0), 0.0
+        system, t, cam = world.system, world.time, self.cam.camera
+        sun = system.root.position_at(t)
+        renderer.begin_frame(cam, real_time, sun)
+        renderer.draw_background()
+        view.draw_bodies(renderer, cam, system, t)
+        occluders = [(b.position_at(t), b.radius) for b in system.bodies if not b.is_star]
+        shade = max(scene_tuning.SHADE_MIN, sun_shade(view.pad_position(system, t, 4.0), sun, occluders))
+        view.draw_pad(renderer, self.sprites, system, t, cam.zoom, shade)
+        v = world.vessel
+        sprite = self.sprites.design(v.design) if self.rocket else None
+        if sprite is not None:
+            bx, by = v.body.position_at(t)
+            anchor = v.com_grid()
+            lx, ly = v.grid_to_local(*anchor)
+            pos = (bx + lx, by + ly)
+            w, h = sprite.size_m
+            min_px = scene_tuning.VESSEL_MIN_PX[1]
+            scale = 1.0 if v.landed else self.cam.icon_scale(max(w, h), min_px)
+            shade = max(scene_tuning.SHADE_MIN, sun_shade(pos, sun, occluders))
+            view.draw_craft(renderer, sprite, pos, v.angle, anchor, scale, shade)
+
+    def release(self) -> None:
+        self.sprites.release()
+
+
+# ==========================================================================
+# The boarding demo
+# ==========================================================================
+def draw_boarding(pen: kit.Pen, backdrop: Backdrop, cast, age: float) -> None:
+    """The crew run out of the habitat dome (left of the lander) and aboard; the last one waves first."""
+    k = pen.k
+    sx, sy = backdrop.vessel_ground()
+    lx, feet = int(sx) // k, int(sy) // k
+    for i, key in enumerate(CREW):
+        member = cast.get(key)
+        if member is None or member.helmet is None:
+            continue
+        start = i * RUN_STAGGER_S + (WAVE_S if i == len(CREW) - 1 else 0.0)
+        run = max(0.0, age - start)
+        x = lx - RUN_FROM - 8 * i + int(run * RUN_PX_S)
+        if x >= lx - 3:
+            continue                                  # aboard
+        portraits.draw_runner(pen, x, feet, member, age + i * 0.2, waving=run <= 0.0 and age > i * 0.2)

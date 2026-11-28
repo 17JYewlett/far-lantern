@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# generated at runtime (F12 screenshots land in captures/; the images the docs refer to are kept)
+captures/*
+!captures/look_options.png
+!captures/story_be_fast_mockups.png
+!captures/current_game.png
+!captures/final_build.png
+saves/
+build/
+dist/

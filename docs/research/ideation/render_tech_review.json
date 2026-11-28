@@ -1,0 +1,252 @@
+{
+ "checks": [
+  {
+   "claim": "pygame-ce latest is 2.5.8 (2026-08-09), requires Python >=3.10, wheels for CPython 3.10-3.15 and PyPy 3.11.",
+   "status": "confirmed",
+   "source": "https://pypi.org/pypi/pygame-ce/json (47 files, cp310-cp315 + pp311, requires_python >=3.10); GitHub release notes 2.5.8 state 'Python 3.10 - 3.15'"
+  },
+  {
+   "claim": "pygame-ce 2.5.8 ships cp314-cp314-macosx_10_15_universal2 and cp312-cp312-macosx_10_13_universal2 wheels, installable on the local Anaconda 3.14.6 and python.org 3.12.2 interpreters.",
+   "status": "confirmed",
+   "correction": "Stronger than claimed for 3.12: pygame-ce 2.5.8 (SDL 2.32.10) is actually installed and running in the existing venv <project>/.venv (Python 3.12.2). For 3.14 only tag compatibility is proven (packaging.tags accepts cp314-cp314-macosx_10_15_universal2 on Anaconda 3.14.6); nothing was imported or run on 3.14.",
+   "source": "PyPI file listing; local packaging.tags check on both interpreters; local import in the project venv"
+  },
+  {
+   "claim": "Classic pygame is stuck at 2.6.1 (2024-09-29) with wheels only up to cp313; no cp314 wheel.",
+   "status": "confirmed",
+   "source": "https://pypi.org/pypi/pygame/json (2.6.1 uploaded 2024-09-29; highest tag cp313)"
+  },
+  {
+   "claim": "pygame-ce 2.5.6 (2025-10-19) was the first release with Python 3.14 at launch; 2.5.7 (2026-03-02) dropped 3.9 and moved macOS to universal2 wheels.",
+   "status": "confirmed",
+   "correction": "Detail: the 2.5.6 notes add that 3.14 wheels were also added retroactively to 2.5.5.",
+   "source": "https://github.com/pygame-community/pygame-ce/releases (2.5.6, 2.5.7 notes) and PyPI file listings"
+  },
+  {
+   "claim": "Summary statement 'Nothing was installed or downloaded' / 'moderngl itself not tested (not installed)'.",
+   "status": "corrected",
+   "correction": "Out of date. A project venv already exists at <project>/.venv (created 2026-11-27 16:50, Python 3.12.2) containing pygame-ce 2.5.8, moderngl 5.13.0, glcontext 3.1.0, numpy 2.5.5, pip 26.3. I installed nothing and used that venv to execute the recommended stack for real. Also: `python3` on this Mac's PATH is Anaconda 3.14.6, so commands must say `python3.12` explicitly.",
+   "source": "local: pyvenv.cfg and pip list of the project venv; `which -a python3`"
+  },
+  {
+   "claim": "Global Python 3.12 has pygame 2.5.2 and pygame-ce 2.4.1 both installed and no numpy; Anaconda 3.14 has numpy 2.4.6, pillow, scipy, numba and no pygame.",
+   "status": "confirmed",
+   "source": "local pip list on /usr/local/bin/python3.12 and /opt/anaconda3/bin/python3.14"
+  },
+  {
+   "claim": "moderngl stable is 5.13.0 (2026-10-07) with cp314 wheels for macOS arm64 and Windows amd64, no macOS x86_64 wheels, depends on glcontext>=3.0.0.",
+   "status": "confirmed",
+   "correction": "Additional gaps: 5.13.0 also has no win_arm64 and no Linux aarch64 wheels. glcontext 3.1.0 (2026-10-07) has matching cp312 and cp314 macOS arm64 wheels. Plain `pip install moderngl` (no --pre) resolves to 5.13.0 today.",
+   "source": "https://pypi.org/pypi/moderngl/json and https://pypi.org/pypi/glcontext/json"
+  },
+  {
+   "claim": "Pin moderngl 5.13.0; do not use --pre because 6.0.0b3 is an incompatible rewrite.",
+   "status": "corrected",
+   "correction": "Advice is right but the project does not follow it: <project>/requirements.txt says `moderngl>=5.13`. That is safe only while 6.0 is a pre-release; the day 6.0.0 final ships, a fresh install pulls the rewrite and every GL call breaks. Change to `moderngl==5.13.0` (or `>=5.13,<6`). Three 6.0 betas appeared between 2026-11-19 and 2026-11-24, so a final during the jam window is plausible.",
+   "source": "PyPI release history for moderngl; local requirements.txt"
+  },
+  {
+   "claim": "moderngl 6.0.0b3 (2026-11-24) is a rewrite not backward compatible with 5.x, needs Python >=3.11, deprecates create_context() in favour of get_context(), ships a Pyodide wheel (cp314 pyemscripten_2026_0_wasm32) for WebGL2.",
+   "status": "confirmed",
+   "correction": "Wording nuance: it is a deprecation, not a rename. get_context() already exists in 5.10+ and 5.13.0's create_context() calls it internally, but get_context() does not enforce `require`, so keep create_context(require=330) on 5.x.",
+   "source": "https://raw.githubusercontent.com/moderngl/moderngl/main/CHANGELOG.md ; PyPI file listing for 6.0.0b3; installed moderngl 5.13.0 source"
+  },
+  {
+   "claim": "moderngl 5.x attaches to pygame's window context with moderngl.create_context(require=330); texture.write accepts Surface.get_view('1') with swizzle 'BGRA' (author marked this unverified, not run locally).",
+   "status": "confirmed",
+   "correction": "Now executed on this Mac with pygame-ce 2.5.8 + moderngl 5.13.0 using the exact recommended snippet: GL_VERSION '4.1 Metal - 91.7', renderer Apple M3 Pro, version_code 410, window 1280x720 = drawable 1280x720, is_vsync True, 120 Hz. A surface with an orange block top-left and half-alpha blue bottom-right read back correctly ([255,128,0,255] and [0,0,255,128]) after swizzle BGRA + V flip in the vertex shader.",
+   "source": "local execution in the project venv; https://moderngl.readthedocs.io/en/5.12.0/reference/moderngl.html ; https://raw.githubusercontent.com/moderngl/moderngl-window/master/examples/advanced/pygame2_simple.py"
+  },
+  {
+   "claim": "Without GL attributes macOS gives a 2.1 legacy context (useless for moderngl); 3.3 core gives 4.1 Metal; 3.3 compatibility and 4.6 requests fail; forward-compatible flag not strictly required.",
+   "status": "confirmed",
+   "correction": "Re-run on pygame-ce 2.5.8 through moderngl (original test was 2.4.1 + ctypes): no attributes -> moderngl raises 'Requested OpenGL version 330, got version 0'; 3.3 core without the flag -> 4.1; 4.1 core -> 4.1; 3.3 compatibility and 4.6 core -> 'Failed creating OpenGL context at version requested'; ES 3.0 profile -> 'Could not initialize OpenGL / GLES library'.",
+   "source": "local execution in the project venv (one process per variant)"
+  },
+  {
+   "claim": "`#version 330 core` and `410 core` compile; `300 es`, `120`, `460` are rejected; RGBA16F and R11F_G11F_B10F framebuffers are complete.",
+   "status": "confirmed",
+   "correction": "Also accepted: 330, 400, 410, 150, 140. Also rejected: 420. Also complete: RGBA32F, RGB16F, RG16F. R11F_G11F_B10F in moderngl 5 needs ctx.texture(size, 3, dtype='f4', internal_format=0x8C3A).",
+   "source": "local execution in the project venv via moderngl 5.13.0"
+  },
+  {
+   "claim": "SRCALPHA surface is B,G,R,A in memory; upload costs 0.69 ms at 720p, 1.67 ms at 1080p, 3.36 ms at 1440p; get_view('1') is zero-copy vs image.tobytes 1.46 ms at 720p.",
+   "status": "confirmed",
+   "correction": "Re-measured via moderngl tex.write(get_view('1')) + glFinish: 0.67 ms (720p), 1.71 ms (1080p), 4.41 ms (1440p, about 30 percent higher than claimed). tobytes(RGBA, flipped) alone: 1.28 ms at 720p. Masks R=0xff0000, A=0xff000000 confirmed.",
+   "source": "local benchmark in the project venv"
+  },
+  {
+   "claim": "In OPENGL mode the display surface cannot be blitted to and display.update() is unavailable.",
+   "status": "corrected",
+   "correction": "display.update() raises pygame.error 'Cannot update an OPENGL display' (confirmed). A blit to the display surface raises nothing; it silently has no visible effect. So a stray screen.blit() in gameplay code fails silently on the GL backend: the backend interface should never hand out the display surface.",
+   "source": "local execution in the project venv"
+  },
+  {
+   "claim": "pygame.Window(opengl=True, allow_high_dpi=True) hung, so stick to pygame.display.set_mode for GL.",
+   "status": "corrected",
+   "correction": "The hang is specific to pygame-ce 2.4.1 (Window only gets a pygame-created GL context from 2.5.0, per docs). On 2.5.8 pygame.Window(opengl=True) works with moderngl (4.1 Metal), and allow_high_dpi=True yields a 2560x1440 drawable for a 1280x720 window. set_mode is still the simpler default and keeps the drawable at 1280x720; the stated reason no longer applies.",
+   "source": "https://pyga.me/docs/ref/window.html ('Changed in pygame-ce 2.5.0'); local execution in the project venv"
+  },
+  {
+   "claim": "SCALED|OPENGL is accepted but emits FutureWarning 'experimental and subject to change'; OPENGL with vsync=1 is honoured; display is 120 Hz; SCALED turns 640x360 into a 1280x720 window.",
+   "status": "confirmed",
+   "correction": "Extra observation on 2.5.8: SCALED|OPENGL for a 640x360 request produced an 1800x1012 window and viewport, another reason to avoid it. vsync was checked through is_vsync() on hidden windows; frame pacing in a visible window was not measured.",
+   "source": "local execution in the project venv"
+  },
+  {
+   "claim": "Premultiplied workflow (premul_alpha() sprites + BLEND_PREMULTIPLIED) composites correctly over a GL background; 'needs a 10-minute test, recollection unverified'.",
+   "status": "confirmed",
+   "correction": "Tested on 2.5.8. Premultiplied blit of (200,100,40,128) onto a transparent SRCALPHA layer gives (100,50,20,128), twice gives (150,75,30,192): exact. Plain alpha blits give mixed encodings (straight colour copied when dst alpha is 0, premultiplied-like otherwise), so they cannot be composited reliably. Rules that follow: font.render() output is straight alpha and must be premul_alpha()'d; draw.* with an alpha colour writes the raw colour unblended; aaline edges on a transparent layer come out premultiplied already; BLEND_RGB_ADD leaves dst alpha at 0, which reads as additive under GL blend (ONE, ONE_MINUS_SRC_ALPHA). Use that blend func for the scene composite.",
+   "source": "local execution in the project venv"
+  },
+  {
+   "claim": "CPU timings: box_blur 720p 8.2 ms, 320x180 0.46 ms; gaussian_blur 720p r=4 72 ms; quarter-res bloom chain 1.8-2.8 ms; fblits BLEND_RGB_ADD 10,000 x 16px 1.5 ms; additive 4-8x cheaper than alpha; full-screen BLEND_RGB_MULT 0.36 ms.",
+   "status": "confirmed",
+   "correction": "Re-measured on pygame-ce 2.5.8 (original was 2.4.1), same or slightly better: box_blur 8.3 / 0.51 ms; gaussian r=4 87 ms, r=12 243 ms; bloom chain 1.57 ms (1 mip) / 2.24 ms (2 mips); fblits additive 10k x 16px 1.02 ms, x 32px 2.33 ms, x 64px 7.07 ms; 2000 x 32px additive 0.46 vs straight alpha 3.54 vs premultiplied 2.14 ms; MULT 0.29 ms; opaque 720p blit 0.07 ms; rotate 48x160 0.022 ms, rotozoom 384px 0.85 ms. smoothscale backend reports NEON.",
+   "source": "local benchmark in the project venv"
+  },
+  {
+   "claim": "numpy update of 20k particles roughly 0.3 ms (estimate); GPU particle cost trivial; GL bloom well under 1 ms at 720p.",
+   "status": "confirmed",
+   "correction": "Measured: numpy position update 0.14 ms for 20k, 0.25 ms for 50k. Buffer write + instanced additive draw of 50k quads into RGBA16F + glFinish: 1.7 ms (20k: 1.6 ms), so about 1.5 ms of fixed cost rather than 'trivial'. Bloom 5 down + 4 up, 9-tap, RGBA16F from a 720p source + glFinish: 0.77 ms.",
+   "source": "local benchmark in the project venv"
+  },
+  {
+   "claim": "600-point aalines 0.09 ms, lines width=2 0.03 ms; very large coordinates are slow or wrong, clip first.",
+   "status": "confirmed",
+   "correction": "0.085 ms and 0.024 ms for a smooth on-screen ellipse. Cost scales with drawn pixel length: a jagged 600-point path with long segments took 1.9 ms. The large-coordinate warning is understated: one draw.lines(width=2) call with coordinates near 1e9 took 6.7 seconds, i.e. an apparent freeze. Clipping trajectory polylines to the view before drawing is mandatory, not optional.",
+   "source": "local benchmark in the project venv"
+  },
+  {
+   "claim": "pygame-ce feature versions (box_blur/gaussian_blur 2.2.0, smoothscale SIMD 2.4.0, hsl 2.5.0, solid_overlay 2.5.2, pixelate 2.5.6, aacircle 2.5.0, aaline width 2.5.6, flood_fill 2.5.6, fblits and premul_alpha 2.1.4, premul_alpha_ip 2.5.1, Surface.scroll repeat/erase 2.5.3, Font.outline 2.5.7, Window OpenGL context 2.5.0).",
+   "status": "confirmed",
+   "source": "https://pyga.me/docs/ref/transform.html , https://pyga.me/docs/ref/draw.html , https://pyga.me/docs/ref/surface.html , https://pyga.me/docs/ref/font.html , https://pyga.me/docs/ref/window.html (every 'New in/Changed in' note matched)"
+  },
+  {
+   "claim": "pygame-ce 2.5.8 has no aapolygon and no antialiased arc/ellipse; aalines has no width parameter.",
+   "status": "confirmed",
+   "correction": "Runtime trap: aalines(..., width=4) raises TypeError, but a fifth positional argument is silently accepted as the deprecated `blend` flag (DeprecationWarning only), so aalines(surf, col, closed, pts, 4) draws 1 px lines without failing. 600 separate aaline(width=3) segments cost 0.28 ms and are a workable thick antialiased polyline.",
+   "source": "https://pyga.me/docs/ref/draw.html ; local execution in the project venv"
+  },
+  {
+   "claim": "Blend flags BLEND_RGB_ADD/SUB/MULT/MIN/MAX, BLEND_RGBA_*, BLEND_PREMULTIPLIED exist; SCALED and vsync date from pygame 2.0.0; SCALED is documented as experimental.",
+   "status": "confirmed",
+   "correction": "Docs wording is 'slightly faster blits and more accurate blending results' for BLEND_PREMULTIPLIED; measured about 1.65x faster than straight alpha here.",
+   "source": "https://pyga.me/docs/ref/special_flags_list.html ; https://pyga.me/docs/ref/display.html"
+  },
+  {
+   "claim": "pygame._sdl2.video Renderer/Texture gives GPU 2D with textured triangles/quads but no custom shaders and is documented as not ready for prime time.",
+   "status": "confirmed",
+   "source": "https://pyga.me/docs/ref/sdl2_video.html ('This module isn't ready for prime time yet'; draw_triangle/draw_quad present; no shader API)"
+  },
+  {
+   "claim": "zengl latest is 2.7.3 (2026-08-07) with cp314 wheels, macOS arm64 only; OpenGL 3.3 core subset with WebGL2 backend; its official pygbag example uses pygame.OPENGL with no gl_set_attribute and `#version 300 es` shaders.",
+   "status": "confirmed",
+   "correction": "Version mismatch to note: pygbag 0.9.3's own package index serves zengl 2.7.2 (cp312 and cp313 only, none for cp314), not 2.7.3. zengl 2.7.3 on PyPI has no wasm wheel.",
+   "source": "https://pypi.org/pypi/zengl/json ; https://zengl.readthedocs.io/en/latest/ ; https://raw.githubusercontent.com/szabolcsdombi/zengl/main/examples/pygbag/main.py ; https://pygame-web.github.io/cdn/index-0.9.3-cp312.json"
+  },
+  {
+   "claim": "pygbag latest is 0.9.3 (2026-02-12), supports only pygame-ce, needs an async main loop with await asyncio.sleep(0), OGG audio, `--template noctx.tmpl` for WebGL, `--archive` makes build/web.zip, `--ume_block 0`, numpy import at top of main.py, PEP 723 header, no debug prints, saves via window.localStorage, a session is either 2D or WebGL.",
+   "status": "confirmed",
+   "source": "https://pypi.org/pypi/pygbag/json ; https://raw.githubusercontent.com/pygame-web/pygbag/main/README.md ; https://pygame-web.github.io/wiki/pygbag/ ; https://pygame-web.github.io/wiki/pygbag-code/ ; pygbag app.py at commit dd6c8639c7"
+  },
+  {
+   "claim": "pygbag's default in-browser Python is 3.12 (author marked unverified because wiki says 3.12 and README says 3.11).",
+   "status": "confirmed",
+   "correction": "Resolved from source: the commit tagged '0.9.3' (dd6c8639c7, 2026-02-12) has DEFAULT_PYBUILD = \"3.12\". The README's 'default:3.11' is stale help output pasted from 0.8.2. The main branch (0.9.4 in development) already changes the default to \"3.13\", so always pass `--PYBUILD 3.12` explicitly.",
+   "source": "https://raw.githubusercontent.com/pygame-web/pygbag/dd6c8639c7/src/pygbag/app.py and https://raw.githubusercontent.com/pygame-web/pygbag/main/src/pygbag/app.py"
+  },
+  {
+   "claim": "Web build uses the same pygame-ce and numpy as desktop ('numpy available under pygbag', stack pinned to pygame-ce 2.5.8).",
+   "status": "corrected",
+   "correction": "pygbag 0.9.3's cp312 runtime index serves pygame-ce 2.5.7 and numpy 2.0.2 (wasm), not 2.5.8 and 2.5.x; the issue #230 console banner shows 'pygame-ce 2.5.7 (SDL 2.28.4, Python 3.12.12)'. Shared code must therefore use only pygame-ce <=2.5.7 APIs (nothing new in 2.5.8: Window.handle, MOUSEWHEEL pos) and numpy 2.0-level APIs. All techniques in the recommendation fit inside that (newest API used is aaline width / pixelate at 2.5.6).",
+   "source": "https://pygame-web.github.io/cdn/index-0.9.3-cp312.json ; https://github.com/pygame-web/pygbag/issues/230"
+  },
+  {
+   "claim": "moderngl 5.13.0 has no wasm wheel and is not usable under pygbag; moderngl 6.0.0b3's Pyodide wheel is not a pygbag route.",
+   "status": "confirmed",
+   "source": "PyPI file listing for moderngl 5.13.0 (no emscripten/wasm file); pygbag cp312/cp313/cp314 indexes contain no moderngl; pygbag README: 'pyodide wheels (non-standard wasm) aren't compatible ootb with pygbag runtime'"
+  },
+  {
+   "claim": "pygbag issue #230 (opened 2026-09-06, open): ZenGL shader and the official ZenGL pygbag example fail on 0.9.3 in Firefox and Chromium; gl_set_attribute raises 'video system not initialized' on web; browserfs 404 with noctx; maintainer says the showroom zengl test still works.",
+   "status": "confirmed",
+   "correction": "Reported by one user (Debian 13, Firefox 140 ESR, Chromium); not reproduced by me. Last activity 2026-09-26, no fix. No browser build was run in this verification either, so shaders under pygbag remain unproven on this project.",
+   "source": "https://api.github.com/repos/pygame-web/pygbag/issues/230 and its comments"
+  },
+  {
+   "claim": "WebGL2 shaders must be `#version 300 es`; float render targets on WebGL2 depend on EXT_color_buffer_float.",
+   "status": "confirmed",
+   "correction": "Since macOS desktop GL rejects 300 es (re-verified) and WebGL2 rejects 330 core, a shared shader body with a per-platform header is the only way to keep one shader codebase.",
+   "source": "https://developer.mozilla.org/en-US/docs/Web/API/EXT_color_buffer_float ; zengl pygbag example; local shader compile test"
+  },
+  {
+   "claim": "PyInstaller latest is 6.22.3 (2026-09-12); Python 3.14 supported since 6.15.0 (2025-08-03), 3.15 since 6.21.0; onefile combined with macOS .app will be blocked in v7.0.",
+   "status": "confirmed",
+   "source": "https://pyinstaller.org/en/stable/CHANGES.html ; https://pypi.org/pypi/pyinstaller/json (macosx_10_13_universal2 wheel present)"
+  },
+  {
+   "claim": "pygame-ce ships its own PyInstaller hook (entry point pyinstaller40 -> pygame.__pyinstaller).",
+   "status": "confirmed",
+   "correction": "Confirmed on 2.5.8, not just 2.4.1: entry_points.txt has `hook-dirs = pygame.__pyinstaller:get_hook_dirs` and hook-pygame.py is present.",
+   "source": "local inspection of pygame_ce-2.5.8.dist-info in the project venv"
+  },
+  {
+   "claim": "moderngl 5.x under PyInstaller needs `--hidden-import glcontext`.",
+   "status": "unverified",
+   "correction": "Probably unnecessary on 5.13.0 but harmless: moderngl/__init__.py contains a `packager_imports()` function whose only job is a static `import glcontext` for freezers, glcontext statically imports its darwin backend, and attaching to an existing window context goes through a ctypes DefaultLoader rather than glcontext. pyinstaller-hooks-contrib has no hook for moderngl or glcontext. No frozen build was made, so keep the flag and test a real build on day one.",
+   "source": "installed moderngl 5.13.0 / glcontext 3.1.0 source in the project venv; https://github.com/pyinstaller/pyinstaller-hooks-contrib tree"
+  },
+  {
+   "claim": "Nuitka latest on PyPI is 4.4; Nuitka 4.2 (2026-08-24) made Python 3.14 support official.",
+   "status": "confirmed",
+   "correction": "4.4 was uploaded 2026-11-26 (one day old at time of check); if Nuitka is used as plan B, pin 4.3.5 (2026-11-08) unless 4.4 is tested.",
+   "source": "https://pypi.org/pypi/nuitka/json ; https://nuitka.net/posts/nuitka-release-42.html"
+  },
+  {
+   "claim": "Since macOS Sequoia users cannot Control-click past Gatekeeper for unsigned apps; they must use System Settings > Privacy & Security > Open Anyway (available about an hour).",
+   "status": "confirmed",
+   "source": "https://developer.apple.com/news/?id=saqachfa (2024-08-06) ; https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac"
+  },
+  {
+   "claim": "OpenGL deprecated on macOS since 10.14; 'Apple announced no removal for OS version 26'; still functional on 27.2.1.",
+   "status": "corrected",
+   "correction": "The cited forum answer is a community member's inference from the absence of an announcement, not an Apple statement. What is solid: OpenGL 4.1 contexts were created and rendered today on macOS 27.2.1 (build 26B131) through pygame-ce 2.5.8 + moderngl 5.13.0.",
+   "source": "https://developer.apple.com/forums/thread/796543 ; local execution"
+  },
+  {
+   "claim": "Rumour that Apple will drop OpenGL in a macOS 27 point release.",
+   "status": "unverified",
+   "correction": "Single forum post, no Apple source found. 27.2.1 is already a point release and still works. Treat as a live risk for judges' machines: the automatic fallback to the software backend is the mitigation.",
+   "source": "https://groups.google.com/g/js8call-improved/c/oOMaCrcsoGU ; web search found no Apple release note"
+  },
+  {
+   "claim": "Python 3.14 is a 'verified alternative' for the desktop stack.",
+   "status": "corrected",
+   "correction": "Only wheel availability is verified: pygame-ce 2.5.8 (cp314 universal2), moderngl 5.13.0, glcontext 3.1.0 and numpy 2.5.5 all have cp314 macOS arm64 wheels and the tags are accepted by Anaconda 3.14.6. Nothing has been imported or run on 3.14, and pygbag's cp314 index has no zengl. Treat 3.14 as an untested fallback; 3.12 is the only executed configuration.",
+   "source": "PyPI file listings; local packaging.tags check; https://pygame-web.github.io/cdn/index-0.9.3-cp314.json"
+  },
+  {
+   "claim": "Reusable probe scripts gl_probe.py and cpu_bench.py; GL path was exercised with raw ctypes GL through pygame-ce 2.4.1.",
+   "status": "corrected",
+   "correction": "The gl_probe.py currently in the scratchpad imports moderngl and numpy, so it does not match the description and cannot run on the global 3.12 (no moderngl, no numpy); it only runs under the project venv. Independent replacements that match this report were written and run (paths in final_stack).",
+   "source": "local file inspection"
+  },
+  {
+   "claim": "PEP 723 header serves both pygbag and `uv run main.py` cleanly; `xattr -dr com.apple.quarantine` works on macOS 27; Windows SmartScreen/DPI behaviour; integrated Intel GPU timings; WASM slowdown factor and whether SIMD blit paths are active in the wasm build.",
+   "status": "unverified",
+   "correction": "None of these could be tested here (no browser build, no Windows or Intel machine, no frozen app). The web performance budget (640x360, 2k-3k particles, 1-mip bloom) is a guess until a real pygbag build is opened in a browser.",
+   "source": "none"
+  }
+ ],
+ "final_stack": "VERDICT: the recommended stack survives verification and is now proven by execution on this Mac, with 7 corrections.\n\nSTACK\n- Desktop: CPython 3.12 venv + pygame-ce 2.5.8 + moderngl 5.13.0 (brings glcontext 3.1.0) + numpy 2.x. This exact set is already installed in <project>/.venv and I ran the recommended context snippet in it: '4.1 Metal - 91.7', version_code 410, 1280x720 drawable, vsync on, RGBA16F and R11F_G11F_B10F targets complete, BGRA upload 0.67 ms at 720p.\n- Why 3.12 and not 3.14: pygbag 0.9.3's default runtime is CPython 3.12 (confirmed in source), and its cp312 package index is the complete one. 3.14 has all wheels for macOS arm64 but was never run: fallback only.\n- Web: pygbag 0.9.3 with `--PYBUILD 3.12`, software backend only. The browser runtime is pygame-ce 2.5.7 + numpy 2.0.2 and has no moderngl. Shaders in the browser are not proven: only route is zengl (2.7.2 in pygbag's index), issue #230 is open, timebox to 2 hours on day one or drop.\n- Renderer: two backends behind one plain-data frame description. Build the software backend first (it is the web build and the fallback); layer the GL backend on for the desktop download and for capture.\n- Packaging: PyInstaller 6.22.3 onedir (pygame-ce hook is built in; keep `--hidden-import glcontext` as insurance, untested), web zip via `--archive`, source zip.\n\nGL RULES (all executed today)\n1. Set 3.3 core attributes before set_mode, or moderngl fails with 'got version 0'. Forward-compatible flag optional. Skip the attribute block on emscripten.\n2. `pygame.display.set_mode((1280,720), pygame.OPENGL|pygame.DOUBLEBUF, vsync=1)` then `moderngl.create_context(require=330)`.\n3. Shaders `#version 330 core` (300 es, 120, 420, 460 rejected on macOS).\n4. Surface upload: `tex.swizzle = 'BGRA'; tex.write(surf.get_view('1'))`, flip V in the vertex shader.\n5. Scene layer is premultiplied: premul_alpha() every sprite and every font.render() result, blit with BLEND_PREMULTIPLIED, composite in GL with blend (ONE, ONE_MINUS_SRC_ALPHA). Additive CPU sprites on that layer then composite as additive for free.\n6. Wrap context creation in try/except and fall back to the software backend; macOS OpenGL is deprecated and one unconfirmed report says it may go in a 27.x update.\n\nCORRECTIONS TO CARRY INTO THE PLAN\n1. Pin moderngl below 6 in <project>/requirements.txt (it says `moderngl>=5.13`; 6.0 betas started 2026-11-19 and are API-incompatible).\n2. Web runtime is pygame-ce 2.5.7 / numpy 2.0.2: write shared code to those API levels.\n3. Always pass `--PYBUILD 3.12`; pygbag's next release defaults to 3.13.\n4. Blits to the display surface in OPENGL mode fail silently; never expose it to gameplay code.\n5. Clip polylines to the view before pygame.draw.lines: one call with 1e9-scale coordinates took 6.7 s.\n6. aalines takes no width; a 5th positional argument is silently swallowed as the deprecated blend flag.\n7. pygame.Window(opengl=True) does work on 2.5.8 (HiDPI 2560x1440 with allow_high_dpi=True); the reported hang was a 2.4.1 artefact. set_mode stays the default.\n\nRANKING METHOD FOR top_techniques: score = wow x reach / hours, using the recommendation's own wow and hour figures, with reach 1.0 if the effect ships on both backends and 0.6 if it is GL-only, because the browser build is what most judges will play. That demotes lensing, god rays and heat shimmer (each about 1.2) from the author's top 8; lensing is the first GL-only stretch pick if the chosen hook involves an anomaly world. Not ranked but mandatory with no artist: procedural part baking (4.5 h). Build order differs from rank order: parts bake -> particles -> bloom -> light buffer -> shake -> finish -> starfield, about 16.5 h plus 3 h pipeline skeleton.\n\nNOT TESTED: any browser build, any frozen build, Windows, Intel GPUs, Python 3.14 at runtime, vsync pacing in a visible window (all GL tests used hidden windows).\n\nVerifier probe scripts (temporary scratchpad): <scratch>/vprobe/v_gl_main.py , <scratch>/vprobe/v_gl_variants.py , <scratch>/vprobe/v_cpu.py , <scratch>/vprobe/v_cpu2.py",
+ "had_web_access": true,
+ "install_commands": "# Step 1 is already satisfied on this Mac: <project>/.venv exists with exactly these versions. Re-running is harmless.\n# Use `python3.12` explicitly. On this machine `python3` and `python` are Anaconda 3.14.6.\n\ncd <project>\n\n# 1) Runtime venv on Python 3.12 (executed and verified configuration)\npython3.12 -m venv .venv\n.venv/bin/python -m pip install --upgrade pip\n.venv/bin/python -m pip install \"pygame-ce==2.5.8\" \"moderngl==5.13.0\" \"numpy>=2.0,<3\"\n\n# 2) Sanity check: must print  2.5.8 True 5.13.0 2.x\n.venv/bin/python -c \"import pygame, moderngl, numpy; print(pygame.version.ver, bool(getattr(pygame, 'IS_CE', False)), moderngl.__version__, numpy.__version__)\"\n\n# 3) Build tools (not runtime dependencies; versions confirmed on PyPI, not yet installed or run here)\n.venv/bin/python -m pip install \"pygbag==0.9.3\" \"pyinstaller==6.22.3\" pytest\n\n# 4) Web build, run from the folder that contains main.py\n.venv/bin/python -m pygbag --PYBUILD 3.12 .             # local test server, open http://localhost:8000\n.venv/bin/python -m pygbag --PYBUILD 3.12 --archive .   # writes build/web.zip for itch.io\n\n# 5) Desktop bundle (onedir; hidden import is insurance, untested)\n.venv/bin/pyinstaller --onedir --windowed --name Game --add-data \"assets:assets\" --hidden-import glcontext main.py\n\n# Edit requirements.txt runtime lines to:\n#   pygame-ce==2.5.8\n#   moderngl==5.13.0\n#   numpy>=2.0,<3\n# Never: `pip install pygame` (classic, conflicts with pygame-ce), `pip install --pre` (pulls moderngl 6.0 beta),\n# or the global python3.12 site-packages (it has pygame 2.5.2 and pygame-ce 2.4.1 side by side).\n\n# Optional fallback on Anaconda 3.14.6 (wheels exist for all four packages; NOT runtime-tested):\n/opt/anaconda3/bin/python3.14 -m venv .venv314\n.venv314/bin/python -m pip install \"pygame-ce==2.5.8\" \"moderngl==5.13.0\" \"numpy>=2.0,<3\"",
+ "top_techniques": [
+  "1. Filmic finish (1 h, wow 3, both backends, score 3.0). GL: tonemap + vignette + grain + half-LSB dither in the final pass. Software: pre-baked vignette with BLEND_RGB_MULT (0.29 ms measured at 720p) plus additive noise tiles. It is a multiplier, so write it immediately after bloom exists; dither is what stops banding in dark sky gradients.",
+  "2. Engine and explosion light buffer, lightmap-only slice (1 h of the 3 h item, wow 3, both backends, score 3.0). Half-res surface filled with ambient, additive radial sprites per light, upscale, BLEND_RGB_MULT over world layers only (0.29 ms measured). The pad lighting up at ignition and the ground brightening on final approach land in the first 30 seconds and work in the browser. Skip normal-mapped relighting (GL-only, 2 more hours).",
+  "3. Trauma screen shake + hit-stop, chromatic aberration on GL only (1.5 h, wow 4, score about 2.7). Shake and the 40-80 ms hit-stop are a CPU camera offset shared by both backends and take under an hour; the radial RGB split is a few lines in the GL final pass. Ship the reduce-shake toggle.",
+  "4. Bloom from a separate emissive buffer (3 h for GL, about 1 h for the software version, wow 5, both backends, score 1.7 overall and far higher for the first hour). Software chain measured on pygame-ce 2.5.8: smoothscale to 320x180, box_blur, smoothscale up, BLEND_RGB_ADD = 1.57 ms (1 mip) or 2.24 ms (2 mips). GL 5-down/4-up RGBA16F chain measured 0.77 ms. Never gaussian_blur at full resolution (87 ms). Orbit and trajectory trails drawn into the emissive buffer turn neon for free.",
+  "5. Additive exhaust and smoke particles (3 h, wow 5, both backends, score 1.7). Software: pre-baked glow sprites with fblits + BLEND_RGB_ADD, 10,000 x 16 px = 1.02 ms measured (straight alpha is 7x slower, so fade by sprite choice). GL: numpy update of 50k = 0.25 ms, buffer write + instanced draw into RGBA16F = 1.7 ms. Make the plume tighten at sea level and spread in vacuum; build this first because bloom, light and finish all need something bright to act on.",
+  "6. Parallax starfield + baked nebula with altitude sky fade (2.5 h, wow 4, both backends, score 1.6). Bake three tileable star layers and one nebula with numpy at load (use numpy 2.0-level APIs so it runs under pygbag), 3-4 wrapped opaque blits per frame at 0.07 ms each, lerp from atmosphere gradient to space by altitude so stars emerge as the rocket climbs."
+ ]
+}

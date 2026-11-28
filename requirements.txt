@@ -1,0 +1,8 @@
+# Runtime. Verified together on macOS arm64 with Python 3.12.2 on 2026-11-27.
+pygame-ce==2.5.8
+# moderngl 6 is an incompatible rewrite (still in beta at the time of writing): stay on 5.x.
+moderngl>=5.13,<6
+numpy>=2.0
+
+# Development
+pytest>=8

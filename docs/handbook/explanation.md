@@ -1,0 +1,1886 @@
+# Far Lantern, explained
+
+The whole game, its structure and its two stories, written for an engineer or
+a coding agent who has never played it and must work on it unsupervised. It
+says what the player sees and does, which rule decides each outcome, and
+where that rule lives in the code.
+
+- **What this is not.** How the modules work inside (the render pipeline, the
+  integrator, the script runner) is in
+  [architecture_advanced.md](architecture_advanced.md). Why things are the way
+  they are is in [design.md](design.md). What is planned next is in
+  [tocome.md](tocome.md). The index of this set is [README.md](README.md).
+- **Source of truth.** The code. Every number here was read from the file it
+  names or printed by the command it names. Where an older document says
+  otherwise, the code wins; section 19 lists the documents that lag.
+- **Written 2026-11-28** while a fix workflow was changing interface drawing,
+  toasts and the story scripts. Behaviour and rules are described; pixel
+  positions are not. Dialogue is quoted sparingly because the scripts are
+  being edited: read the `.story` files for the current wording.
+- **Fact-checked 2026-11-28** against the code, `tools/sim_report.py`, a
+  hidden `tools/story_smoke.py` run (STORY SMOKE OK) and hidden screenshots.
+  Section 14.1 (the real events) is the one part the code cannot check; its
+  core facts were checked against published sources the same day, and a
+  person must still review it before any of it reaches a player.
+
+## Contents
+
+1. [The game in one page](#1-the-game-in-one-page)
+2. [A session, from boot to quit](#2-a-session-from-boot-to-quit)
+3. [Every screen and what it shows](#3-every-screen-and-what-it-shows)
+4. [Building a rocket](#4-building-a-rocket)
+5. [Flying](#5-flying)
+6. [The hook: the lantern, the candle and the waking worlds](#6-the-hook-the-lantern-the-candle-and-the-waking-worlds)
+7. [Be Fast in free flight: goals, pars, tiers and bests](#7-be-fast-in-free-flight-goals-pars-tiers-and-bests)
+8. [The flight report](#8-the-flight-report)
+9. [Names and marks](#9-names-and-marks)
+10. [The worlds](#10-the-worlds)
+11. [Story mode, as the player meets it](#11-story-mode-as-the-player-meets-it)
+12. [Frost Morning, beat by beat](#12-frost-morning-beat-by-beat)
+13. [Red Dust, beat by beat](#13-red-dust-beat-by-beat)
+14. [The real events behind Frost Morning, and the line the game holds](#14-the-real-events-behind-frost-morning-and-the-line-the-game-holds)
+15. [Saves: what survives quitting](#15-saves-what-survives-quitting)
+16. [Sound](#16-sound)
+17. [How the code is organised](#17-how-the-code-is-organised)
+18. [Switches, commands and checks](#18-switches-commands-and-checks)
+19. [Documents that lag the code](#19-documents-that-lag-the-code)
+20. [What the game does not have yet](#20-what-the-game-does-not-have-yet)
+21. [Glossary](#21-glossary)
+
+---
+
+## 1. The game in one page
+
+**Far Lantern** (working title, `config.TITLE`) is a cosy 2D rocket-building
+and spaceflight game made for a 48 to 72 hour game jam whose theme is **Be
+Fast** ([docs/THEME.md](../THEME.md)). Python 3.12, pygame-ce, moderngl,
+numpy. It opens on a menu drawn as the lid of a plastic model-kit box, with
+two kits:
+
+| Kit | What it is |
+|---|---|
+| **Free flight** (key 1) | A sandbox. Build a rocket on a grid in a workshop that is the launch pad itself, then fly it with real orbital mechanics around pocket-sized worlds (the home world, Tarn, is 1 km in radius). Every flight is timed against a goal with a par time. Landing on a sleeping world wakes it. |
+| **Story** (key 2) | Two short stories, each played against a countdown and each meant to take at most 4 to 5 minutes: **Frost Morning**, a fictional story that carries the real lessons of the 1986 Challenger loss, and **Red Dust**, a rescue on Mars in an invented 2042. |
+
+Four ideas carry everything:
+
+- **Real orbits at toy scale.** Gravity, orbits, staging, drag and landing are
+  simulated (`game/sim`), but the worlds are tiny: low orbit of Tarn is 87 m/s
+  and one lap takes 87 s. The whole planet fits on screen.
+- **The lantern.** The pilot is a small living flame in a glass jar, drawn in
+  the HUD. It is an instrument: it leans with acceleration, rounds into a blue
+  sphere in free fall and shrinks when things look bad. Under Be Fast it also
+  stands on a **candle that burns down** with the clock.
+- **Waking worlds.** The other worlds of the home system start dim and asleep.
+  Coming to rest on one wakes it, and it stays awake across flights and boots.
+- **Failure is kind.** A crash is "briefly airborne": a puff of smoke, a moment
+  of slow motion and a **flight card** with a probable cause, a real hint and a
+  title the rocket has earned.
+
+The look is one visual world, **Sprue and Decals**: pixel art on a single
+integer grid, styled as a plastic model kit (sprue frames, numbered parts,
+waterslide decals, one-ink instruction sheets, hazard tape). Worlds, rockets
+and particles are drawn by shaders and code; every sound is synthesised. The
+only bundled asset is one font, Jersey 10 (SIL Open Font License,
+`assets/fonts/Jersey10-Regular.ttf` with `Jersey10-OFL.txt`).
+
+---
+
+## 2. A session, from boot to quit
+
+### 2.1 The whole flow
+
+```mermaid
+flowchart TD
+    boot[main.py: parse flags, App starts, session read from saves/] --> which{flags?}
+    which -- "--preset NAME" --> flight
+    which -- "--scene NAME" --> named[that scene]
+    which -- "--story NAME" --> storyrun
+    which -- none --> menu
+
+    menu[Menu: the kit-box lid] -- "1 Free flight" --> ff{launched before?}
+    menu -- "2 Story" --> picker[Story picker]
+    menu -- "Esc Quit" --> quit([quit])
+    picker -- "1 / 2" --> storyrun[Story run: beats in order]
+    picker -- "Esc or Backspace" --> menu
+
+    ff -- "no: the cold open" --> flight[Flight on the pad]
+    ff -- yes --> workshop[Workshop on the pad]
+    workshop -- "Enter / LAUNCH" --> flight
+    flight -- "B" --> workshop
+    flight -- "R" --> flight
+    flight -- "crash, landing, adrift" --> card[Flight card]
+    card -- "R" --> flight
+    card -- "B, or Esc after a crash" --> workshop
+    card -- "Space or Enter after a landing" --> flight
+
+    storyrun --> scenes[Story scenes and story flights]
+    scenes --> scard[Story card]
+    scard -- "Enter" --> picker
+    scard -- "R" --> storyrun
+
+    flight -- "Esc twice" --> menu
+    workshop -- "Esc twice, or MENU" --> menu
+    scenes -- "Esc (once in a scene, twice in a flight)" --> picker
+```
+
+### 2.2 Boot
+
+`main.py` parses the flags (table in section 18.2) and calls
+`game.app.run(AppOptions(...))`. `App.__init__` (in `game/app.py`) opens the
+window and OpenGL context, builds the `Renderer`, sets the UI's pixel grid
+(`kit.set_window`), starts the `AudioEngine` and reads the saves into a
+`Session` (`game/scenes/session.py`). `App.begin` then picks the first scene:
+
+| Asked for | Opens |
+|---|---|
+| `--story NAME` | that story, through `game.scenes.menu.start_story` (it resumes a run that was put down) |
+| `--scene NAME` | that scene: `flight`, `build`, `menu`, `stories` (the picker), `story` (a new run of the first story, Frost Morning). `story_flight` is listed but needs a run in progress: use `--story` |
+| `--preset NAME` | the flight scene in that situation (section 18.2) |
+| nothing | the menu |
+
+`--story` cannot be combined with `--scene` or `--preset`; `--hidden` and
+`--screenshot` need `--frames N`. A run with `--frames` or `--hidden` steps a
+fixed 1/60 s per frame, is silent, seeds the rocket-name generator and keeps
+its saves in memory, so it always behaves like a first-time player and never
+writes `saves/` (section 15.3).
+
+### 2.3 The menu and the story picker
+
+The menu scene (`game/scenes/menu.py`, drawn by `game/ui/menu.py`) is the lid
+of a model-kit box. Behind it the real renderer draws **box art**: the rocket
+free flight will fly, standing on its pad (`MenuScene._make_art`).
+
+| Input on the lid | Does |
+|---|---|
+| `1`, or click FREE FLIGHT | open free flight |
+| `2`, or click STORY | open the story picker (hidden when `config.STORY_MODE` is off) |
+| Up / `W` / Left, Down / `S` / Right / Tab | move the selection |
+| Enter, keypad Enter, Space | do the selected item |
+| Esc | quit |
+
+Choosing free flight slides the lid off (`SLIDE_S` = 0.45 s) while the camera
+eases (`EASE_S` = 0.6 s) onto the exact framing the next scene starts with,
+so the switch is not a cut. Which scene that is comes from
+`App.free_flight_scene()`: the **pad** for a first-time player (the cold open,
+`Session.cold_open`: `config.COLD_OPEN` and no `seen_opening` flag in the
+save), the **workshop** for anyone who has launched before. The kit's subtitle
+says which ("Straight onto the pad" or "Back to your workshop").
+
+The story picker (`--scene stories` opens it directly) lists one kit per story
+in `stories.STORY_ORDER`:
+
+| Row | Shows |
+|---|---|
+| `1` Frost Morning, `2` Red Dust | the run time ("About 5 min", "About 4 min" from `tuning.RUN_TIME_S`: 270 s and 240 s, rounded up to whole minutes), the best ending reached (a story lists its endings best first) and the best time to it, or "Not flown yet", and "Paused: DAWN IN 02:10" for a run that was put down |
+| `R` Start over | only under a paused run (`strings.PICKER_RESTART`, key `menu.RESTART_KEY`): begin that story again from its first beat, with a full clock (`start_story(app, id, resume=False)`) |
+| `Esc` Back | back to the lid (Backspace also works) |
+
+The box art follows the highlighted story: its last flight's rocket at its
+time of day, with the story's clock decal and blurb. Picking a story calls
+`start_story(app, id)`: a paused run of that story resumes at the start of the
+beat it was on (with the clock as it stood); otherwise a new run starts. Only
+one run can be paused at a time: starting a different story replaces it
+(`StoryFlow.save` sets `progress.current`).
+
+### 2.4 Free flight, round and round
+
+A first-timer lands on the pad with one call-out pointing at the rocket:
+**SPACE, Light the engine**. Everyone else lands in the workshop with their
+last rocket. From there the loop is: build, press Enter (LAUNCH), fly, end in
+a crash, a landing or drifting away, read the card, then `R` (the same rocket
+on the pad again at once) or `B` (back to the workshop). Section 5 has every
+flight rule, section 8 the card.
+
+### 2.5 Esc, everywhere
+
+Esc is handled first by the scene's `on_escape()`, then by `App.escape()`:
+
+| Where | First Esc | Second Esc |
+|---|---|---|
+| Menu lid | quit | - |
+| Story picker | back to the lid | quit |
+| Workshop holding a part | put the part away | as below |
+| Workshop, flight | a note (a toast in flight, a line under the name in the workshop): "Esc again for the menu. Your rocket will wait." (`strings.MENU_ESC_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): the menu, session kept |
+| Flight with a crash card up | to the workshop | - |
+| Flight with a landing or adrift card up | put the card away | as for a flight |
+| Story scene (dialogue) | save the run and go to the story picker | - |
+| Story flight | the toast "Esc again for the menu. The story waits here." (`strings.MENU_ESC_AGAIN_STORY`) | the run is saved (`StoryFlow.to_menu`) and the picker opens |
+| Story card | to the story picker | - |
+
+A story run put down this way shows as "Paused" on the picker.
+
+### 2.6 A story run
+
+`start_story` (in `game/scenes/story_flow.py`) creates a `StoryFlow` and keeps
+it in `app.session.story`. The run is a list of **beats** (section 11):
+scene beats play in the `story` scene (dialogue over a backdrop), flight beats
+in the `story_flight` scene (the ordinary flight scene with a `StoryDirector`
+attached), and the last beat is the **story card**. After the card, Enter goes
+back to the story picker and `R` plays the story again from its first beat.
+
+---
+
+## 3. Every screen and what it shows
+
+**Pictures.** Capture names below refer to the hidden review captures taken on
+2026-11-27 at 1280x720 (index at
+`<scratch>/capture_index.txt`,
+files under
+`<scratch>/review/captures/1280x720/`;
+a temporary folder that may be gone). Regenerate them: `free/*` with
+`.venv/bin/python tools/shots.py --out DIR`, `story/*` with
+`.venv/bin/python tools/story_smoke.py --out DIR`. The `extra/*` and
+`story_settled/*` sets came from the review's own driver scripts, which are
+not in the repo; drive the game by hand as in
+[AGENTS.md section 7](../../AGENTS.md#7-driving-the-game-from-a-script) to
+remake them. Small details in them (dialogue, toast boxes, which panel shows
+when) are being changed.
+
+**One pixel grid.** Every interface piece is drawn at a logical resolution of
+about 640 x 360 and scaled up by a whole number K, where
+`K = max(1, round(window_height / 360))`: 2 at 1280x720 and 1024x576, 3 at
+1920x1080 (`game/ui/kit.py`). Text is Jersey 10 at its one native size; big
+numbers and titles are stencil glyphs drawn in code (`game/ui/stencil.py`).
+Labels carry small part numbers ("12 ALTITUDE", "21 WET MASS") because every
+readout is styled as a numbered part on a kit sheet; the numbers are
+decoration, not data. One line grammar runs through every screen: solid lines
+show what exists now, dashed lines what is predicted, and hot red is kept for
+whatever is burning or acting now (`.impeccable/surfaces/game-ui.md`).
+
+### 3.1 The menu (capture `free/menu.png`)
+
+| Element | Meaning |
+|---|---|
+| FAR LANTERN, "a model rocket kit" | the title (`strings.TITLE`, `MENU_TAGLINE`) |
+| Kit cards, numbered 1 and 2 | FREE FLIGHT ("Kit No. 1") and STORY ("Kit No. 2"); the selected one is filled |
+| `ESC` Quit | quit |
+| "In the box:" | `14 parts, 6 worlds` (counted from `parts.PALETTE_ORDER` and the non-star bodies of the home system) and "1 small flame (keep lit)" when `HOOK_LANTERN` is on |
+| Box-art window | the free-flight rocket on its pad at sim time 0, with a call-out naming it ("Tidy Button Mk I") |
+| 1:72 badge, "Ages 8 to 108 / Batteries not included" | box-lid jokes (`MENU_SCALE`, `MENU_STICKER`) |
+
+### 3.2 The story picker (capture `free/stories.png`)
+
+STORY, "Pick a kit. Mind the clock.", one card per story (section 2.3), and a
+box-art window showing the highlighted story's last flight (the Long Lantern on
+Tarn's pad at dawn for Frost Morning; the lander at the Mars base for Red Dust)
+with its clock decal at full time (DAWN IN 03:45, STORM IN 04:30) or the paused
+time, and the story's blurb from `story/text.py` `STORY_BLURBS`. The contents
+list reads "2 stories, 2 clocks" and "Spare time not included".
+
+### 3.3 The workshop (captures `free/build.png`, `extra/workshop_part_held.png`, `extra/workshop_invalid_no_engine.png`)
+
+The workshop **is** the launch pad: the same renderer draws the same home
+world, and the camera sits at the pad at exactly one grid cell per
+`BuilderUI.cell_px` pixels, with the build grid's bottom centre on the pad's
+ground point (`BuildScene._workshop_frame`). The rocket you build is the GPU
+sprite that will fly.
+
+| Where | Element | Meaning |
+|---|---|---|
+| top left | MENU button | back to the menu |
+| left | two sprues (parts frames) | the 14 parts, grouped by category. The first sprue holds ten (keys `1`-`9`, `0`); the second, under a SHIFT label, holds the other four (Shift + `1`-`4`) |
+| top centre | name label, die button / `TAB` | the rocket's generated name; Tab or the die rolls new words |
+| centre | navy cutting mat with a grid | the 10 x 18 cell build grid (`config.GRID_W`, `GRID_H`), height ruler at 5, 10, 15 m, a dashed centreline; the rocket stands in its open middle |
+| on the mat | ghost of the held part | where it would go: solid where it can, faint where it cannot, with the reason in a call-out ("Must touch another part") |
+| on the mat | markers | centre of mass (circle), centre of pressure (diamond), thrust line (arrow), with a legend on the sheet |
+| right | decal sheet | WET MASS (kg), DELTA-V (m/s, all stages, vacuum), THRUST / WEIGHT (with a notched bar), HEIGHT (m), STAGES, NEXT GOAL (goal name, PAR, BEST, blurb; `G` or the arrows change it), NOTES (the design's warnings, numbered; each number is also drawn on the mat at the part it means; "Nothing to worry about." when there are none) |
+| bottom left | STARTER, EXPLORER, HOPPER | load a ready-made rocket (it replaces the design and gets a new name) |
+| bottom right | MIRROR (`M`), CLEAR, LAUNCH (`ENTER`) | symmetry on or off (on by default), empty the grid, launch. LAUNCH is greyed and refuses with the reason while the design cannot fly |
+
+On an empty grid two call-outs say what to do: (1) "Pick the pod", pointing at
+the pod on the sprue, then (2) "Put it on the pad" (`builder_draw._first_steps`).
+With nothing held, hovering a part outlines it and says "Right click removes".
+One-line messages (renamed, loaded, a new mark) appear under the name label for
+`BUILD_NOTE_SECONDS` (3.2 s).
+
+Arriving from a flight, a match-strike flash plays and the camera eases from
+the flight framing down onto the grid (`BUILD_EASE_IN` = 0.8 s) while the
+panels slide in. LAUNCH runs it backwards (`BUILD_EASE_OUT` = 0.9 s) and swaps
+to the flight scene on a frame where both draw the same picture.
+
+### 3.4 The flight HUD (captures `free/pad.png`, `free/ascent.png`, `free/orbit.png`)
+
+| Where | Element | Meaning |
+|---|---|---|
+| top left | world tag | the world whose pull you are in (TARN), the situation ("Landed", "In flight", "Coasting", "In orbit", "Leaving", "Resting" after a crash; `ui/style.py` `SITUATIONS`; "In flight" also while the engine burns on a path that comes back down) and an IN AIR chip only while flying inside the air, never standing on the ground (`style.LABELS["atmosphere"]`) |
+| top edge | toasts | short messages pressed on as decals and peeled off from the bottom up after a few seconds; kinds info, good, warn, danger, discovery. One is up at a time (`style.TOAST_MAX` = 1): toasts that arrive in the same moment share one decal, a newer one waits for the one before to peel off, and a toast with the same text as one still showing restarts it instead of stacking (`Hud.toast`). A toast takes the clear stretch of the top edge nearest the middle, keeping off the rocket, a stretch just past its nose, its marker rings and their labels, and wraps narrower if it must; with no room up there it rests just above the bottom strip. Once placed it moves only if the rocket or a ring runs into it |
+| an edge | big title | a stencil title card: FAR LANTERN the first time a flight leaves the air in a run, and "NIB is awake" when a world wakes. It is pressed onto the left edge under the world tag, or, if the rocket or its markers are there, the right edge under the clock, or the left edge above the bottom strip; never the middle. Its letters arrive one by one |
+| top right | clock decal | free flight: `T+` time since liftoff with `PAR mm:ss` and the goal's name under it; it turns hazard yellow at 80 % of par (`ui/style.HUD_CLOCK_NEAR`) and hot red past par. Story mode: the countdown (DAWN IN, STORM IN) or a launch countdown `T-` |
+| under it | warp tag, HIGH / LOW decal | the time-warp level ("1X"), and the predicted high and low points of the path in metres above the world's base radius (its sea level; LOW is negative when the path dips inside the world) with the time to each ("in 00:19"); "away" when the path escapes |
+| right edge | landing aid | a ruler that appears while descending below 300 m (`LANDING_AID_ALTITUDE`) faster than 0.5 m/s: the ground at the bottom, the craft's line, and a dashed mark at the height where full-power braking has to begin |
+| bottom left | the lantern jar | the flame instrument, standing on its candle (section 6), framed as part No. 1 of the kit |
+| on the bottom strip | key hints | a strip of instruction sheet riding on top of the readout strip, from right of the jar to the window's right edge: the keys in boxes and what they do (`strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`), in one to three rows (the ten flight keys take two). Shown for the first `HINT_FLIGHTS` (3) flights of a run. They fold away, sinking down behind the strip, `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, and never cover the map or show under the flight card; `F1` hides them, or brings them back to stay, map view included (`FlightScene.toggle_hints`) |
+| bottom strip | 12 ALTITUDE | metres above the ground directly below (0 when standing), with vertical speed under it |
+| | 13 SPEED | m/s relative to the world you are around, with horizontal speed under it |
+| | 14 FUEL | hazard-striped bar and percentage of what the running stage can reach, with the delta-v left (`Δv`) under it |
+| | 15 THROTTLE | the throttle setting as a bar and a percentage (hot red while the engine runs), with thrust-to-weight (`TWR`, capped at 99.9) under it |
+| | 16 STEER | the attitude roundel (the nose against local up) and the steering-help mode (HOLD, PROGRADE, RETRO, UP, OFF) |
+
+Before the first liftoff of a flight scene, while hints are on, the key strip
+is replaced by **call-out No. 1**: a leader pointing at the rocket with a
+blinking SPACE key and "Light the engine" (capture `extra/pad_first_boot_fresh.png`).
+It is the whole tutorial for the first seconds; while it is up the "ready on
+the pad" toast is not said. After `R` it does not return. In a story flight
+it shows only where the director says lighting the engine is the next step
+(`StoryDirector.wants_opening_hint`).
+
+When the flight card comes up, the whole HUD slides off its edges in whole
+pixels over 0.2 s (`HUD_CARD_SLIDE`), and slides back when the card goes;
+nothing fades.
+
+`H` hides the whole HUD; a single pill says "HUD hidden. H brings it back." for
+3 s. `F3` draws a frame-time line; `F12` saves a PNG into the project's
+`captures/` folder.
+
+### 3.5 In the world (captures `free/ascent.png`, `free/orbit.png`, `free/map.png`)
+
+| Element | Meaning |
+|---|---|
+| the trajectory line | where the rocket will go if nothing changes, as orbit pieces (section 5.8); dashed inside an atmosphere and for patches after a change of world |
+| HIGH, LOW markers | the high and low points on the line (hidden when the orbit is tiny on screen or the marker would sit on the rocket) |
+| MEET {world} marker, dashed ring | where the path enters a moon's pull, and where that moon will be |
+| world names | labels next to small worlds (hidden once a world is big on screen) |
+| orbit circles | the rails the worlds ride, fading as a world grows on screen; a circle far bigger than the screen (radius past one screen diagonal) fades out and past two is not drawn, so the map never shows the home world's path round the star as a straight line (`RING_HUGE_DIAG`) |
+| the rocket as an icon | the vessel never draws smaller than 16 to 30 px (`VESSEL_MIN_PX`); its plume and bursts grow with it so a burn is visible from far away |
+| debris | dropped stages and spent boosters, tumbling |
+| the pad | a gantry with a lamp and a windsock, and a small fuel sphere |
+
+### 3.6 The map
+
+There is no separate map screen: `M` swaps the camera to a framing that fits
+the moons' orbits around the world you are near (`CAM_MAP_MARGIN` = 1.12 times
+the outermost), and the mouse wheel or `-` `=` zoom out to the whole solar
+system (`CAM_MAP_ZOOM_RANGE` 0.02 to 40). `M` again returns to flight framing.
+Map view is the same camera as flight view (`game/scenes/flight_camera.py`).
+
+### 3.7 The flight card (captures `free/crash.png`, `extra/landing_card_goal_met.png`)
+
+A page of the kit's instruction sheet that rises over the flight (section 8
+has the rules that fill it):
+
+| Part | Shows |
+|---|---|
+| name label | the rocket's full name ("TIDY BUTTON MK I") and the epithet it earned ("the Briefly Airborne") |
+| top right | the world's roundel and name, and the flight number ("No. 001") |
+| step 1 | PROBABLE CAUSE (crash, adrift) or HOW IT WENT (landing) |
+| step 2 | RECOMMENDATION or WHAT NEXT: a real hint |
+| a third step | the goal's speed tip, when the goal was missed or met over par |
+| goal block | the goal with a tick box, TIME, PAR and BEST in stencil, the speed tier with its speed epithet, a line about the best, and other goals met on the way |
+| numbered stats | Time aloft, Highest point, Top speed, Arrival speed (not for adrift), Fuel left, Parts still attached |
+| firsts | ticked lines such as "First liftoff", "First landing on Nib" (at most four) |
+| stamp | TEXTBOOK, CLOSE ENOUGH, GOOD TRY or PROGRESS |
+| keys | `R` Fly again, `B` Back to the workshop (crash); `SPACE` Carry on, `R`, `B` (landing); `R`, `B`, `SPACE` Keep drifting (adrift) |
+
+### 3.8 Story scenes (captures `story_settled/frost_held_00_shop_scene.png`, `..._02_meeting_choice.png`, `red_rescued_02_boarding_choice.png`)
+
+| Where | Element |
+|---|---|
+| behind everything | the backdrop: the real world through the real renderer (the pad at night, dawn or afternoon; the shop and meeting are the pad at night framed closer and dimmer; Mars's base; the lander in orbit). `game/scenes/story_stage.py` `PLACES` |
+| top left | chapter decal with the story's name; an `@title` stamps a title card ("Frost Morning", "The afternoon", "Dawn") |
+| top right | the story clock, spent in real seconds while you read |
+| right | the evidence board (Frost Morning): "EVIDENCE" as a numbered parts list, the chart of seal damage against temperature, and the seal demonstration as three numbered panels |
+| bottom strip | the speaker's portrait in a sprue frame (a jar and flame for the lantern-folk, a helmet with a tinted visor for Red Dust's crew, a radio for Mission), their name, and the line typing out with a murmur voice |
+| bottom strip, at a choice | numbered choices (keys `1`-`9` or a click); the line they answer moves up into an ink caption |
+
+Keys: Space, Enter or a click first finish the typing, then go on. `1`-`9` pick
+a choice. Esc saves and goes to the story picker.
+
+### 3.9 Story flights (captures `story/frost_held_01_cold_soak.png`, `frost_pulled_05_dawn_launch_leak.png`, `frost_pulled_06_dawn_launch_hint.png`, `red_rescued_02_down_burn.png`)
+
+The free-flight HUD, plus (`game/scenes/story_overlay.py`):
+
+| Element | Meaning |
+|---|---|
+| objectives decal (under the world tag) | the quest's title and its objectives as numbered steps with tick boxes |
+| radio strip | the current radio line, with the speaker's name plate; lines play without pausing the flight |
+| call-outs | the one key the current step needs, pointing at the rocket: SPACE to light, `E` Escape tower (hot red, with one pip per second left of the abort window), `C` Parachute, `W S` Throttle when landing, `A D` Steer when climbing; and "The pad" or "The base" pointing at the landing site |
+| hint card | after a failure: a kind line, `R` Fly it again, and for a skippable flight `G` Go on without it; for a missed abort a bar counts down to the automatic retry |
+| clock decal | the story countdown; once it has stopped, the launch clock (`T-` counting down, `T+` after liftoff) |
+| the storm (Red Dust) | dust in the world, lines on the map, and a STORM tag at the edge of the view while it is off screen |
+| the base (Red Dust's landing) | a paper plate naming the place, with a leader; while it is off screen, an edge tag with an arrow pointing the way (the same tag as the storm's, in paper), so a landing short of it can hop over |
+
+`B` does nothing in a story (there is no workshop there). `R` restarts the
+current attempt in every story flight except the watched afternoon launch,
+where it is swallowed (section 11.3).
+
+### 3.10 The story card (captures `story/frost_held_07_card.png`, `red_rescued_07_card.png`)
+
+The ending's title in stencil as the heading ("HELD", "RESCUED"), with the
+story's name and roundel on the number line beside it, then its line
+(`story/text.py` `ENDING_LINES`), TIME (this run's elapsed time) and BEST (the
+best time to this ending), and the keys right under them. The yellow NEW
+BEST decal shows only on the story's best ending (Held, Rescued) when the
+run beats the best before it; the second-best ending never gets one
+(`StoryScene._begin`). The clock decal is put away once an ending plays,
+and stays away through the credits and the card. `ENTER` goes back to the
+menu's story picker, `R` plays it again.
+
+---
+
+## 4. Building a rocket
+
+### 4.1 The grid
+
+One cell is one metre (`config.CELL_M`). The grid is 10 cells wide and 18 tall;
+`gy = 0` is the bottom (engine end) and `+gy` points to the nose. A part fills
+`[gx, gx + width) x [gy, gy + height)`. The centreline runs between columns 4
+and 5. Placement and removal are in `game/scenes/build_edit.py`; the rules are
+`RocketDesign.can_place` and `validate` in `game/sim/design.py`.
+
+### 4.2 The parts
+
+Fourteen parts (`game/sim/parts.py` `CATALOG`, order `PALETTE_ORDER`). Printed
+by `.venv/bin/python tools/sim_report.py`:
+
+| Key | Part (id) | Size | Mount | Dry kg | Fuel kg | Thrust N | Exhaust m/s | Burn kg/s | Other | Breaks at m/s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Lantern Pod (`pod`) | 2x2 | stack | 300 | - | - | - | - | gyro 9000 N m; the pilot rides here | 12 |
+| 2 | Short Tank (`tank_s`) | 2x2 | stack | 80 | 720 | - | - | - | | 8 |
+| 3 | Tall Tank (`tank_l`) | 2x4 | stack | 150 | 1450 | - | - | - | | 8 |
+| 4 | Bell Engine (`engine`) | 2x2 | stack | 220 | - | 25000 | 228 | 109.6 | gimbal 5 deg | 2.5 |
+| 5 | Wick Engine (`engine_s`) | 2x1 | stack | 90 | - | 15000 | 300 | 50.0 | gimbal 4 deg; small and efficient | 2.5 |
+| 6 | Kindling Booster (`booster`) | 1x4 | side | 90 | 520 | 20000 | 220 | 90.9 | burns flat out once lit, drops when empty; drag 0.5 | 5 |
+| 7 | Ring Decoupler (`decoupler`) | 2x1 | stack | 30 | - | - | - | - | Space lets go of everything below it | 8 |
+| 8 | Girder (`girder`) | 2x1 | stack | 25 | - | - | - | - | structure | 8 |
+| 9 | Nose Cone (`nose`) | 2x2 | stack | 40 | - | - | - | - | drag 0.35: shields the stack below | 6 |
+| 0 | Fin (`fin`) | 1x2 | side | 15 | - | - | - | - | fin area 1.6 m2; drag 0.15 | 4 |
+| Shift+1 | Landing Leg (`leg`) | 1x2 | side | 25 | - | - | - | - | drag 0.4 | 6 |
+| Shift+2 | Parachute (`parachute`) | 2x1 | stack | 25 | - | - | - | - | canopy drag area 270 m2; packed drag 0.6 | 8 |
+| Shift+3 | Sample Canister (`canister`) | 2x1 | stack | 60 | - | - | - | - | a cold box for samples | 6.5 |
+| Shift+4 | Escape Tower (`escape_tower`) | 2x2 | stack | 110 | - | - | - | - | motor 10 kN for 1.5 s; drag 0.35 | 6 |
+
+The key column is the order on the sprues: categories in `ui/style.py`
+`CATEGORIES` order (command, tank, engine, structure, aero, utility), and
+`PALETTE_ORDER` inside a category (`BuilderUI.set_parts`). A new part in an
+early category moves every later key.
+
+Engines burn `thrust / exhaust_velocity` kg/s at full throttle. A part with a
+drag coefficient below 1 cuts drag only for its own exposed top edge, which is
+why a nose cone shields everything under it. Legs break at
+`config.SAFE_LANDING_SPEED` (6 m/s) and engines at
+`SAFE_LANDING_SPEED_NO_LEGS` (2.5 m/s), so "safe landing speed" means one thing
+everywhere.
+
+### 4.3 Placement rules (`RocketDesign.can_place`)
+
+Refusals, in the order they are checked, with the sentence the ghost shows:
+
+| Rule | Sentence |
+|---|---|
+| the part fits inside the grid | "Outside the workshop" |
+| its cells are free | "Something is already there" |
+| (the first part may go anywhere) | |
+| a side part (fin, leg, booster) needs a part beside it | "Needs something beside it to hang on" |
+| a stack part needs a part beside it, or a stack part directly above or below | "Must touch another part" |
+
+Side parts grip only sideways: whatever is above or below them does not hold
+them. They turn to face their neighbour by themselves.
+
+**Mirror symmetry** (on by default, `M` or the MIRROR box) places and removes
+parts in pairs across the centreline (`build_edit.mirror_gx`). A part that
+straddles the centreline is its own mirror and is placed once. If the twin does
+not fit, the first part is still placed alone.
+
+**Input.** Left click picks a part on a sprue, places the held part, or presses
+a button. Right click removes the part under the cursor (and its twin); off
+the grid, or on an empty cell, it puts the held part away. `1`-`9`, `0` and
+Shift + `1`-`4` pick parts (the keypad digits pick the first ten). Esc puts the
+held part away. `G` steps the free-flight goal. Tab rolls a new name. Enter
+launches.
+
+### 4.4 Launching and validation (`RocketDesign.validate`)
+
+LAUNCH (or Enter) is refused, with the reason shaken on the button, until:
+
+| Check | Sentence when it fails |
+|---|---|
+| there is a part | "Nothing here yet. Start with a pod." |
+| there is a pod | "It needs a pod for the pilot." |
+| there is only one pod | "Only one pod, please." |
+| every part is attached to the rest | "Some parts are not attached to the rest." |
+| at least one engine can fire | "The engine is blocked. It needs open space below it." or "It needs an engine." |
+
+An engine with any part in the cell directly under its nozzle is **blocked**
+and gives no thrust (`partgraph.blocked_engines`, `ENGINE_CLEARANCE_CELLS` =
+1). When that part is a decoupler the engine is the upper stage's, waiting
+its turn: it can fire once the stage below has gone, and no note warns about
+it. A valid design is adopted as the player's
+own and saved, the camera eases out to the flight framing and the flight
+scene opens on the pad. A rocket built higher up the grid is set down on the
+pad, and a lopsided one is centred on its centre of mass.
+
+### 4.5 The notes (`DesignStats.warnings`)
+
+The sheet's NOTES list the design's warnings; a valid design can still carry
+them:
+
+| Note | When |
+|---|---|
+| "No pod: nobody can fly it." / "More than one pod." / "Some parts are not attached." | as the validation rules |
+| "{part} is blocked by the part below it." | an engine blocked by anything but a decoupler |
+| "No engine that can fire." | no working engine |
+| "Too heavy to lift off: thrust is less than weight." | thrust-to-weight below 1.0 on the home world |
+| "Barely lifts off: thrust is only just above weight." | below 1.15 |
+| "Thrust is off-centre: it will want to spin." | the thrust line misses the centre of mass by more than 0.12 m |
+| "Top-heavy in the air: add fins low down." | the centre of pressure is more than 0.25 cells above the centre of mass |
+| "No fuel." | engines but no fuel |
+
+Each note's number is also drawn on the mat at the part it means
+(`build_info.WARNING_TARGETS` matches words in these sentences; a reworded
+sentence keeps its note but loses its pointer).
+
+### 4.6 The numbers on the sheet (`RocketDesign.stats`)
+
+- **Wet mass**: every part plus every tank full.
+- **Delta-v**: the vacuum delta-v of all stages, computed the way the flight
+  burns: tanks drain lowest row first, boosters burn alongside the liquid
+  engines and drop when empty (taking whatever hangs on them), each decoupler
+  ends a stage. It matches the flown figure within about 0.3 % for the starters.
+- **Thrust / weight**: first-stage thrust over weight at the home world's
+  surface gravity (9 m/s^2 on Tarn).
+- **Height**: the design's bounding height in metres. **Stages**: one plus the
+  number of decouplers.
+- **Markers**: the centre of mass, the centre of pressure (the centroid of
+  side-on area: fins pull it toward them) and the thrust line. Keep the mass
+  above the pressure and it flies nose first.
+
+### 4.7 Ready-made rockets
+
+From `starter_designs()` (`game/sim/design.py`) and `mission_designs()`
+(`game/sim/missions.py`), printed by `tools/sim_report.py`:
+
+| Design | Built from | Wet kg | Thrust N | TWR (own home) | Delta-v m/s | Where it is used |
+|---|---|---|---|---|---|---|
+| Starter | Bell Engine, Tall Tank, Lantern Pod, two fins | 2150 | 25000 | 1.29 | 256 | the default rocket; reaches a low orbit of Tarn with fuel to spare |
+| Explorer | first stage: Bell Engine, Tall Tank, two boosters, two fins; decoupler; lander: Wick Engine, Short Tank, pod, two legs | 4340 | 65000 | 1.66 | 462 (201 + 261) | the moon presets; can land on Nib |
+| Hopper | Wick Engine, Short Tank, pod, two legs | 1240 | 15000 | 1.34 | 261 | practising touchdowns |
+| Sample Kettle (`cold_soak`) | legs, Wick Engine, Short Tank at 10 %, Sample Canister, Parachute; no pod | 1025 full | 15000 | 1.63 | 364 full | Frost Morning's cold soak |
+| Long Lantern (`long_lantern`) | Bell Engine, Tall and Short Tank, pod, Parachute, Escape Tower, two boosters with fins | 4305 | 65000 | 1.68 | 339 | Frost Morning's launches |
+| Second Wind (`red_dust_lander`) | legs, Wick Engine, Tall Tank, pod, Parachute | 2065 | 15000 | 2.42 on Mars | 363 | Red Dust's lander |
+
+The story rockets never go through the workshop (the cold-soak rocket has no
+pod, so `validate` would refuse it). Their names on screen come from
+`story/text.py` `DESIGN_NAMES`.
+
+---
+
+## 5. Flying
+
+### 5.1 Controls
+
+From `game/scenes/flight_controls.py` (the tuples at its top are the bindings):
+
+| Key | Does |
+|---|---|
+| `A` `D` or Left Right | steer; A turns the nose to the left |
+| `W` `S` or Shift Ctrl | throttle up and down while held |
+| `Z`, `X` | full throttle; engine off |
+| Space | standing on the ground with the engine idle: light the engine (throttle to full). Otherwise: let go of a stage |
+| `T` | cycle the steering help: hold, prograde, retrograde, up, off |
+| `C` | parachute: open now if falling through air, otherwise arm it |
+| `E` | fire the escape tower |
+| `,` `.` | slower, faster time; a refusal says why |
+| `M` | map view on and off |
+| mouse wheel, `-` `=` (and `+`, keypad `+` `-`) | zoom |
+| `R` | strike a match: the same rocket back on the pad |
+| `B` | back to the workshop with the rocket that was launched |
+| `H` | hide or show the HUD |
+| `F1` | hide or show the key strip (it folds away by itself about 20 s after liftoff in the first three flights; F1 brings it back to stay, map view too) |
+| `F3`, `F12`, Esc | frame times, save a PNG into `captures/`, the menu (section 2.5); these three belong to the App |
+
+Any steering, throttle, Space, `T`, `C` or `E` key also takes over from an
+autopilot (`PILOT_KEYS`), which happens in the `ascent` preset and in Frost
+Morning's dawn launch.
+
+### 5.2 Liftoff and the throttle
+
+A new flight stands on the pad with the engine off. Space (or `Z`, or holding
+`W`) opens the throttle; the sim reports **liftoff** when thrust beats weight.
+The first liftoff of a flight starts the goal clock (section 7), counts the
+flight in the logbook and saves the design.
+
+Holding `W` or `S` moves the throttle at `THROTTLE_RATE` (0.9 per second)
+times `max(THROTTLE_FINE_FLOOR, throttle)` (floor 0.15): slow near zero for
+hovering over a moon, about 3 s from off to full. The engines then follow the
+setting at `SIM_THROTTLE_SLEW` (5 per second). Boosters cannot be throttled:
+they light the first time the throttle opens and burn flat out until dry.
+
+### 5.3 Steering and the steering help
+
+Turning comes from the pod's gyro (9000 N m) and from engine gimbal (every
+running engine tilts its thrust by up to its `gimbal_deg`). Manual steering
+stops adding spin at `SIM_STEER_MAX_RATE` (0.7 rad/s, about 40 degrees a
+second), so a held key gives a steady turn.
+
+The **steering help** (the sim calls it SAS; `T` cycles it, the HUD's 16 STEER
+shows it) starts on **HOLD**:
+
+| Mode | Points the nose |
+|---|---|
+| HOLD | where it is now (letting go of a steering key holds the heading where the spin can stop) |
+| PROGRADE | along the direction of travel |
+| RETRO | backwards along it, for braking |
+| UP | straight away from the world's centre |
+| OFF | nowhere: the player has the stick |
+
+It never overshoots: it asks for a turn rate it can still stop in the angle
+left. Every craft gets at least `SIM_SAS_MIN_ACCEL` (0.35 rad/s^2) of turning
+authority, however small its gyro.
+
+### 5.4 Fuel, staging and boosters
+
+- Engines draw from the tanks they can reach through attached parts without
+  crossing a decoupler, **lowest row first**; tanks side by side drain
+  together.
+- Space fires the **lowest decoupler** (`World.stage`). The part with the pod
+  stays the vessel; everything below becomes tumbling debris, pushed apart by a
+  500 N s kick. "Stage away." If nothing is left to drop: "Nothing left to let
+  go of."
+- When the running stage is dry with another waiting: "This stage is dry. Space
+  lets it go.", repeated every `STAGE_REMINDER_SECONDS` (8 s) while the
+  throttle stays open.
+- **Boosters** drop off by themselves when empty, with a sideways kick and a
+  tumble ("Boosters spent. Off they tumble."); anything hanging on one leaves
+  with it.
+
+### 5.5 The parachute (`game/sim/parachute.py`)
+
+Each parachute is **packed**, **armed**, **open** or **spent**. `C`
+(`World.deploy_parachutes`) answers with one of four toasts:
+
+| Result | When | Toast |
+|---|---|---|
+| open | falling through air with nothing on top of the parachute | "Parachute open." |
+| armed | above the air, still climbing, on the ground, or under a part that has not gone | "Parachute ready. It opens itself on the way down." |
+| torn | opened against more than `SIM_CHUTE_OPEN_MAX_Q` (1100 Pa) of dynamic pressure | "Too fast for the parachute. It tore away." plus the safe speed here |
+| none | no parachute left | "No parachute left to open." |
+
+An armed canopy opens by itself on the way down, in air, once the dynamic
+pressure is below `SIM_CHUTE_AUTO_Q` (800 Pa), and inflates over 1.2 s. The
+safe opening speed depends on the air: about 45 m/s at Tarn's pad, much faster
+where the air is thin (`World.chute_safe_speed`). A touchdown under an open
+canopy counts as safe below `SAFE_LANDING_SPEED_CHUTE` (6 m/s). The canopy only
+works in air: on airless moons it does nothing, and on Red Dust's thin Mars it
+only takes the edge off. Once the vessel comes to rest the canopy collapses for
+good. A parachute with a part on top (an escape tower) cannot open until that
+part has gone.
+
+Free flight does not list `C` or `E` in its key hints; story flights show them
+as call-outs when the step needs them.
+
+### 5.6 The escape tower (`game/sim/escape.py`)
+
+`E` (`World.fire_escape`) needs a tower above a pod in the same stack and
+fires once, even on the pad. In one step it separates the **pod group** (the
+pod and every part attached to it at or above the pod's bottom row: the
+parachute, the tower) from the rest of the rocket, which becomes debris pushed
+back and away, cuts the throttle, and lights the tower's motor: 10 kN for 1.5 s
+along the nose with 30 % of the push to the side, so the pod climbs off the
+rocket's line. When the motor is spent the tower falls away (the sim's
+`escape_jettisoned` event) and the parachute can open. Toasts: "Escape tower!
+Pulling clear." or "No escape tower to fire." (`FlightControls.escape`).
+`strings.ESCAPE_JETTISONED` ("Tower away. The parachute is free.") exists,
+but no event handler shows it yet: `EventReactions` has no handler for the
+escape, parachute, failure or break-up events.
+
+### 5.7 Air and drag
+
+Each part is a drag source at its own centre: nose-first area is the exposed
+top edge times the part's drag coefficient; tail-first area is the exposed
+bottom edge times 1.15 (flying backwards brakes well); side-on area is the
+part's height (35 % for side parts) plus 2.2 times its fin area. Because each
+force acts at its part, stability is not scripted: fins low down keep the nose
+forward, fins high up flip the rocket. Air density falls off exponentially and
+is zero above the atmosphere's top (140 m on Tarn). Leaving it: "Out of the
+air. Stars ahead."; coming back: "Back into the air." Thrust does not depend
+on air pressure. There is no heating.
+
+### 5.8 Orbits, situations and the trajectory line
+
+One world pulls at a time (patched conics): the vessel feels only the world
+whose **sphere of influence** it is inside. Crossing into a moon's sphere:
+"Nib has you now."; leaving: "Leaving Nib. Back in Tarn's keeping." Worlds ride
+fixed circular rails and do not spin.
+
+The sim names the **situation** every frame (`World.situation`, shown in the
+world tag):
+
+| Situation | Tag | When |
+|---|---|---|
+| `crashed` | Resting | the vessel is destroyed |
+| `landed` | Landed | pinned to the ground, or touching it slower than 1 m/s |
+| `flying` | In flight | inside an atmosphere, or sliding along the ground |
+| `escaping` | Leaving | the path is open, or its high point is outside the sphere of influence |
+| `orbiting` | In orbit | a closed path whose low point clears the air and the highest hill |
+| `suborbital` | Coasting | anything else |
+
+The first time the situation becomes `orbiting`: "In orbit around Tarn. You can
+let go now." with a chime, and the orbit tones resolve into a chord (section 16).
+If the engine is still burning then, the toast says "In orbit around Tarn! X,
+engine off, before it runs away." instead (`strings.ORBIT_REACHED_BURNING`).
+
+The **trajectory line** (`World.predict`) is the vacuum prediction drawn as up
+to three conic patches; each ends `closed` (a full lap), `impact` (meets the
+real terrain), `escape` (leaves the sphere, the next patch goes round the
+parent) or `encounter` (enters a moon's sphere, the next patch goes round the
+moon). Inside an atmosphere the line ignores drag, so it is drawn dashed.
+HIGH and LOW mark the high and low points; the HUD's HIGH / LOW decal gives
+their heights above the world's base radius and the time to each. The
+decal's numbers are not eased, so they always match the markers on the line.
+Three toasts read the line for the player:
+
+- "High enough! X now, then burn flat at the top." once per flight, round the
+  home world, while the engine burns before an orbit, when the high point
+  passes twice the low-orbit height (`tuning.HIGH_ENOUGH_ORBITS`;
+  `FlightScene._high_enough_hint`). It is not said if the leaving-for-good
+  toast came first.
+
+- "You are leaving Tarn for good. X cuts the engine." once per flight, when a
+  burning rocket's path round the home world escapes without meeting a moon
+  (`FlightScene._escape_hint`). On a world this small escape speed (134 m/s at
+  Tarn's surface) is only 1.55 times orbital speed, so holding full throttle
+  straight up leaves for good.
+- "On course to meet Nib. X keeps it." once per moon per flight, when a burn
+  from orbit first puts the path through a moon's sphere (`_meet_hint`).
+
+### 5.9 Time warp
+
+Levels are `config.WARP_LEVELS` = 1, 2, 4, 10, 50, 100, 1000. `.` goes up a
+level, `,` down ("This is already normal time." at 1x).
+
+- **1x, 2x, 4x** (up to `PHYSICS_WARP_MAX`): the sim runs more fixed 1/120 s
+  steps per frame. Always allowed, engine on or off.
+- **10x and above**: rails warp. The orbit is evaluated by formula, exact at any
+  speed, and every frame is clamped to the next event so warp cannot skip past
+  it. Refused, with these toasts (`strings.WARP_REFUSED`), when:
+
+| Code | Toast |
+|---|---|
+| engine | "Cut the engine first, then time can hurry." |
+| contact | "Not while we are touching the ground." |
+| atmosphere | "Too deep in the air to hurry time." |
+| ground | "Too close to the ground to hurry time." (airless worlds: within 12 m of the highest hill, or 20 s from reaching that height) |
+| soi_exit / soi_enter | "About to leave this world's pull. Hold on." / "About to arrive somewhere new. Hold on." (the event is under 1.5 s away) |
+| destroyed | "There is nothing left to hurry." |
+| range | "Time will not go any faster than that." |
+| motor | the sim's own sentence: "Not while the escape motor or a leak is pushing." |
+
+Rails warp drops back to 1x by itself, with a toast, on reaching the air,
+coming near the ground of an airless world (20 s before the path gets there,
+time to brake), changing sphere of influence, or opening the throttle. A
+landed vessel may warp: it rides along with its world. Warp counts toward goal
+times and spends story clocks, because warp is a way of being quick.
+
+### 5.10 The camera
+
+One continuous camera (`game/scenes/flight_camera.py`): close on the pad, it
+pulls back with altitude until the whole world is on screen from orbit; the
+wheel multiplies that framing; the focus slides from the vessel to the centre
+of its world and then to the parent as the view widens. Near the ground "up" is
+local, so the ground is always down for launches and landings; higher up it is
+fixed so orbits read as circles. A change of sphere of influence is eased
+(`CAM_SOI_EASE_RATE`, 2 per second) rather than cut.
+
+### 5.11 Landing and tipping
+
+- **touchdown**: the first contact after at least 0.25 s in the air. It is
+  **safe** when nothing broke, the speed along the ground's normal is at most
+  `SAFE_LANDING_SPEED` (6 m/s) with legs or `SAFE_LANDING_SPEED_NO_LEGS` (2.5
+  m/s) without, the sideways speed at most 1.5 m/s and the tilt at most 20
+  degrees. An unsafe touchdown where nothing broke: "Oof. That was a firm one."
+- **landed**: after 0.4 s nearly motionless with the centre of mass over its
+  support, the vessel is pinned: "Down safe on Nib.", "Back on the pad, safe and
+  sound." or "Down on Nib, more or less sideways." A pinned vessel does not move
+  until thrust beats its weight.
+- **tipped over**: leaning more than 55 degrees from the ground normal while
+  touching: "Over she goes. Steer to wiggle upright." Tipping is survivable. A
+  landed craft lying down is let loose while the player steers, so the gyro can
+  roll it back onto its legs (this works on the low-gravity moons, not on Tarn).
+
+### 5.12 Damage and crashing
+
+Decided per part corner as it meets the ground, with
+`impact = hypot(normal speed, 0.35 * sideways speed)` (`game/sim/contact.py`):
+
+- above a part's `impact_tolerance` the part breaks ("The Fin has left us.", or
+  "3 parts have left us. We press on."). It soaks up half its tolerance in speed
+  (`SIM_CRUMPLE_ABSORB`), so damage climbs from the bottom up and the pod, at 12
+  m/s, is the toughest part. Whatever is no longer attached to the pod falls off.
+- above `CRASH_SPEED` (22 m/s) the whole vessel goes at once.
+- losing the pod is a crash. So is sinking into a world with no ground (Gloam,
+  "Gloam has no ground, only weather. The flame blew out.") or touching the
+  star ("Too close to Auren. Much too close."), and a stack breaking up after
+  an injected leak (cause `breakup`, "It came apart in a puff of smoke. The
+  flame blew out."; only story flights inject leaks, and they mute the crash
+  toast, section 11.3).
+
+Measured on Tarn, dropping upright (from [docs/PHYSICS.md](../PHYSICS.md)
+section 7): the Starter (no legs) loses its fins at 4 m/s and its engine at 5;
+the Hopper (legs) is fine to 6 m/s; at 10 to 14 m/s both keep only the pod; at
+16 to 20 m/s everything goes, pod last; 25 m/s is an instant crash.
+
+A crash blows the flame out, slows the world to `SLOW_MO_SCALE` (0.25) for
+`REPORT_SLOWMO_SECONDS` (1.3 s) and brings up the card. Debris that lands below
+8 m/s stays where it fell; at most 24 pieces are kept.
+
+### 5.13 Strike a match, or go back to the workshop
+
+`R` puts the same design back on the pad at once (`FlightScene.restart`): full
+tanks, the flame relit with a match-strike, the record restarted. The logbook
+keeps what the abandoned flight achieved. `B` returns to the workshop with the
+rocket as it was launched (not what is left of it).
+
+---
+
+## 6. The hook: the lantern, the candle and the waking worlds
+
+Both halves live in `game/content/` and have switches in `game/config.py`
+(`HOOK_LANTERN`, `HOOK_AWAKEN`).
+
+### 6.1 The lantern flame (`game/content/lantern.py`)
+
+A cloud of screen-space particles drawn inside the jar (part No. 1 of the HUD
+strip). It has no face. It shows three things:
+
+| It shows | How |
+|---|---|
+| the push on the rocket | pressed flat by a hard burn (`LANTERN_SQUASH`); leans away from sideways acceleration, up to 1.15 rad |
+| free fall | about a second after the push stops (felt acceleration below 0.03 of home gravity) it stands up and rounds into a calm blue sphere, as real flames do in microgravity |
+| danger | shrinks (to half at full danger), whitens and flickers, on the worst of three worries (`danger_score`): falling faster than the engines can still brake for, the running stage nearly dry (weighted lower, and lower again in a stable orbit), or spinning faster than 1.2 to 4 rad/s |
+
+A crash blows it out with a puff of smoke (`snuff`); `R` relights it with a few
+sparks (`relight`). Standing on the ground there is nothing to fear.
+
+### 6.2 The candle (Be Fast)
+
+The flame stands on a candle whose wax burns down with the clock; the flame
+sits on the wick and shrinks with it (`wick_fraction`, `flame_scale`):
+
+| Mode | Candle left |
+|---|---|
+| free flight, timed | `candle_for_par`: full at liftoff, burning down evenly to an ember (`CANDLE_EMBER` = 0.08) after two pars, and never out |
+| story mode | `candle_for_countdown`: the share of the story clock left, out at 00:00 |
+| untimed (a preset that starts away from the pad, `FLIGHT_CLOCK` off) | no candle: the plain flame |
+
+### 6.3 Waking worlds (`game/content/discoveries.py`)
+
+In the home system every world except Tarn and the star starts dormant
+(`visual.awaken` = 0.15: dim, grey, unlit). The rule: **any landing that comes
+to rest wakes the world it is on** (the sim's `landed` event), upright or
+lying down, whole or short of a few parts. A crash does not.
+
+When a world wakes, over `AWAKEN_SECONDS` (4.5 s) its colour floods in, its
+atmosphere glows and lights come on on its night side; a rising arpeggio plays;
+a burst rises from the landing site; the big title reads "NIB is awake"; and
+two toasts say the world's own line and the count ("1 of 5 worlds awake."):
+
+| World | Line |
+|---|---|
+| Kiln | "Kiln wakes. The embers remember." |
+| Nib | "Nib stirs. Dust glitters where you landed." |
+| Corra | "Corra wakes. Light runs through the ice." |
+| Mote | "Mote wakes, small and pleased." |
+| Gloam | "Gloam turns to look. Its bands begin to glow." |
+
+Gloam cannot be landed on (it is a gas giant), so it wakes 1.6 s after its
+moon Mote does (`AWAKEN_ECHO_DELAY`). Five worlds can wake; all five gives
+"Every world is awake. The whole sky is lit." Woken worlds are saved at once
+and stay awake across flights and boots. Red Dust's system never sleeps
+(`SystemDef.dormant` is False). Story flights fly in a sandbox session that
+starts with a copy of the awake list and is never saved, so nothing a story
+flight does changes which worlds are awake in free flight.
+
+---
+
+## 7. Be Fast in free flight: goals, pars, tiers and bests
+
+Free flight times every flight against a goal (`game/content/goals.py`;
+switch `config.FLIGHT_CLOCK`).
+
+### 7.1 The goals
+
+| Id | Name on screen | What counts | Par | Tier 2 ("Nippy") | Tier 3 ("Like a shot") |
+|---|---|---|---|---|---|
+| `orbit` | Round Tarn | the first `orbit_reached` around Tarn | 1:00 | 0:40 | 0:25 |
+| `home` | Home again | above the air, then come to rest upright on Tarn within 100 m of the pad (`GOAL_HOME_RADIUS_M`) | 1:00 | 0:40 | 0:30 |
+| `land_nib` | Land on Nib | come to rest upright on Nib | 20:00 | 15:00 | 12:00 |
+| `wake` | Wake a world | a world wakes; timed against the nearest sleeping world it could be (Nib's or Corra's times) | as that world | | |
+| `land_corra` | Land on Corra | come to rest upright on Corra | 55:00 | 40:00 | 30:00 |
+
+Times are `tuning.GOAL_TIMES` (seconds). A goal's time is **sim seconds from
+the liftoff off the home pad**, so time warp counts: the long moon pars are
+only a minute or two of real time at the top warp. The pars were measured with
+the sim's autopilots on 2026-11-27 (the comment above `GOAL_TIMES` gives the
+runs). `wake` is offered only while Nib or Corra is still asleep.
+
+### 7.2 Which goal is timed
+
+The active goal is the one chosen on the workshop sheet (`G` or its arrows,
+kept in `session.goal_id` and saved), if it is still possible; otherwise the
+first goal in the table never done; otherwise the first. Every goal met on a
+flight is timed as a **split** and can set its own best; the active goal is the
+one the clock, the par and the candle are about. The clock starts at the
+liftoff off the home pad only: a preset that starts in orbit or on a moon is
+not timed.
+
+### 7.3 Tiers, toasts and bests
+
+| Tier | Name (`GOAL_TIER_NAMES`) | When |
+|---|---|---|
+| 0 | Over par | met, slower than par |
+| 1 | In time | at or under par |
+| 2 | Nippy | at or under the tier 2 mark |
+| 3 | Like a shot | at or under the tier 3 mark |
+
+Meeting the active goal: "Round Tarn in 00:37. Nippy!" (or "... Par is 01:00,
+but you got there."). Another goal met on the way: "On the way: Land on Nib in
+11:40." A new best that beats an earlier one: "A new best for Round Tarn!"
+Bests are kept per goal in `session.records` (`Records` in
+`game/content/logbook.py`) and saved; a new best must beat the old one by more
+than `GOAL_BEST_MARGIN` (0.05 s). The first time always counts as a best.
+
+Meeting a goal earns a **speed epithet** on the card (`GOAL_EPITHETS`): for
+orbit "the Punctual", "the Whistle-Stop", "the Greased Lightning" for tiers 1
+to 3; over par, "the Scenic Route". The clock stops when the active goal is met
+or the flight ends (a crash, or adrift).
+
+---
+
+## 8. The flight report
+
+`game/content/report.py` decides; `game/scenes/flight_report.py` paces it;
+`game/ui/report.py` draws it. Switch: `config.FLIGHT_REPORT` (off: toasts
+only, the logbook is still kept).
+
+### 8.1 When a card comes
+
+| Ending | Pacing |
+|---|---|
+| crash | 1.3 s of slow motion, then the card |
+| landed, after a real flight (at least 4 s aloft, and either 8 m high or away from home) | 2.2 s to enjoy it, 6.2 s if the landing woke a world; then the card as a celebration. Shorter hops get only a toast |
+| adrift | 5 s (`REPORT_ADRIFT_SECONDS`) of "nothing left to do" round the home world, engine silent: escaping on dry tanks with no stage left (unless about to arrive at a moon), escaping after cutting the engine without ever reaching orbit (unless the path meets a moon), or a dry lob still climbing whose high point is more than 60 s away |
+
+The card ignores keys for its first 0.35 s so a held key cannot dismiss it
+unseen. Reaching orbit has no card of its own: a toast and a chime, and its
+"first" shows on the next card.
+
+### 8.2 The probable cause
+
+A crash is judged on telemetry from the moment before the first knock (a
+crash is often a second-long cascade, and by its end every rocket looks out of
+fuel). The rules are checked in order; the first that fits wins
+(`CRASH_RULES`). Each has two phrasings that alternate by flight number, a
+real hint and an epithet (`strings.REPORT_CRASH`):
+
+| # | Rule | Fits when | Epithet |
+|---|---|---|---|
+| 1 | `star` | flew into the star | the Sun-Kissed |
+| 2 | `gas` | sank into a world with no ground | the Cloud Diver |
+| 3 | `staged_away` | let go of a stage that still had fuel and was left with no engine | the Generous |
+| 4 | `tumble` | spinning faster than 2.5 rad/s while airborne | the Dizzy |
+| 5 | `powered_dive` | engine lit with the nose more than 100 degrees from up for half the last 2 s | the Determined |
+| 6 | `pad_return` | lifted off from home, came down under 8 s or 40 m, fuel not out | the Homesick |
+| 7 | `sideways` | touched down leaning more than 35 degrees at 15 m/s or less | the Reclining |
+| 8 | `unstaged` | ran dry with a full stage still attached | the Overpacked |
+| 9 | `dry` | ran out of fuel | the Briefly Airborne |
+| 10 | `skid` | at least 6 m/s sideways and 1.5 times the downward speed | the Skipping Stone |
+| 11 | `late_burn` | any braking in the last 2 s, not enough | the Nearly Gentle |
+| 12 | `fell_back` | home, above the air, never in orbit, fuel left | the Boomerang |
+| 13 | `no_brakes` | fuel and an engine, never braked | the Punctual |
+| - | `unknown` | none of the above | the Undaunted |
+
+An adrift card uses rule `adrift` ("the Far-Flung"). A landing uses
+`LANDED_RULES`, in order: `landed_tipped` (on its side, "the Sideways"),
+`landed_rough` (lost parts, "the Slightly Shorter"), `woke_world` (woke it, "the
+Lamplighter"), `landed_far` (another world, "the Far-Travelled"),
+`home_from_space` (above the air and home, "the Homecoming"), `hop` (a short
+safe flight, "the Careful"). Thresholds are in `game/content/tuning.py`; words
+in `strings.py`.
+
+### 8.3 The stamp
+
+| Stamp | When |
+|---|---|
+| TEXTBOOK | landed upright with no part lost |
+| CLOSE ENOUGH | landed, but lying down or short of parts |
+| PROGRESS | not landed, but the flight earned at least one first |
+| GOOD TRY | not landed, nothing new |
+
+### 8.4 Firsts and the logbook
+
+`Logbook.claim` (`game/content/logbook.py`) returns each first only once,
+ever: First liftoff, First time above the air, First orbit, First visit to
+{world}, First landing in one piece (at home), First landing on {world}, and a
+new height record ("New height record: 412 m") when it beats the old by more
+than 5 m and is at least 20 m, from the second flight on. The card shows the
+last four. The logbook also counts flights (the card's "No. 007").
+
+---
+
+## 9. Names and marks
+
+Rockets are named, never typed: a gentle adjective and a humble noun from
+`strings.NAME_ADJECTIVES` and `NAME_NOUNS` (24 each), plus a mark in Roman
+numerals ("Patient Kettle Mk II"; `game/content/names.py` `NameTag`).
+
+| Event | Name |
+|---|---|
+| Tab, or the die button | new words, the mark kept |
+| a starter loaded, or CLEAR | new words, back to Mk I |
+| the first edit after the design has flown | the mark goes up by one ("Changed since it last flew. Now Patient Kettle Mk II.") |
+
+Scripted runs seed the generator, so their name repeats (the review captures
+show "Tidy Button Mk I").
+
+---
+
+## 10. The worlds
+
+Two solar systems, each a data table in `game/sim/system_gen.py`; everything
+else is derived from it. Printed by `.venv/bin/python tools/sim_report.py`
+(seed 7).
+
+### 10.1 Tarn's system (free flight and Frost Morning)
+
+| World | Kind | Around | Radius m | Gravity m/s^2 | Orbit radius m | Year / month | Air top m | Low orbit | Escape m/s | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Auren | star | - | 6000 | 40 | - | - | 2500 (corona) | - | 692.8 | touching it is a crash |
+| Kiln | lava | Auren | 600 | 6.0 | 180,000 | 3.5 h | 70 | 98 m, 55.6 m/s, 79 s | 84.9 | dormant; hills within 8 m |
+| **Tarn** (home) | terra | Auren | 1000 | 9.0 | 400,000 | 11.6 h | 140 | 196 m, 86.7 m/s, 87 s | 134.2 | the pad; hills within 10 m |
+| Nib | moon | Tarn | 260 | 1.8 | 14,000 | 57.8 min | none | 33 m, 20.4 m/s, 90 s | 30.6 | dormant; craters |
+| Corra | ice | Tarn | 180 | 1.2 | 30,000 | 3.0 h | 50 (thin) | 70 m, 12.5 m/s, 2.1 min | 20.8 | dormant; ridges |
+| Gloam | gas | Auren | 4000 | 12.0 | 1,000,000 | 46.0 h | 600 | 840 m, 199.2 m/s, 2.5 min | 309.8 | no ground: sinking in is a crash; wakes when Mote does |
+| Mote | moon | Gloam | 150 | 1.0 | 40,000 | 60.5 min | none | 32 m, 11.1 m/s, 103 s | 17.3 | dormant; craters |
+
+From a 196 m orbit of Tarn, a Hohmann transfer to Nib costs 31.0 m/s and takes
+11.6 minutes (0.7 s of real time at 1000x); to Corra 33.6 m/s and 34 minutes;
+to Gloam 36.5 m/s and 13.5 hours. The launch pad sits at the top of Tarn
+(`PAD_ANGLE` = pi/2), 3 m above the base radius, level for 28 m either side
+and blended into the hills over the next 70 m. Bodies do not spin, so the
+time of day at the pad is Tarn's place in its 11.6-hour year: a new free
+flight always starts at sim time 0, in daylight.
+
+### 10.2 Red Dust's system (Red Dust only)
+
+| World | Kind | Around | Radius m | Gravity m/s^2 | Orbit radius m | Air top m | Low orbit | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Sun | star | - | 6000 | 40 | - | 2500 | - | |
+| Earth | terra | Sun | 1000 | 9.0 | 330,000 | 140 | 196 m | far away; a voice on the radio |
+| **Mars** (home) | mars | Sun | 1200 | 3.0 | 500,000 | 90 (air a tenth of Tarn's at the ground) | 144 m, 56.7 m/s, 2.5 min | the base at the top (`MARS_BASE_ANGLE` = pi/2, 2 m up); craters within 12 m |
+| Phobos | moon | Mars | 40 | 0.3 | 3,400 | none | 31 m | |
+| Deimos | moon | Mars | 25 | 0.2 | 8,400 | none | 31 m | |
+
+Mars is sized so that, with the Second Wind lander, the landing from low orbit
+and the climb back each take about a minute.
+
+### 10.3 Times of day
+
+Named times are `config.SIM_TIME_OF_DAY`, the sun's elevation at the pad:
+night -45 degrees, dawn 3 degrees (rising), day 62, afternoon 32 (setting).
+`game.sim.clock.start_time(system, name)` finds the sim time that gives it;
+story flights and backdrops start their worlds there.
+
+---
+
+## 11. Story mode, as the player meets it
+
+The engine lives in `game/content/story/` (pure: no pygame); the scenes that
+play it are `game/scenes/story.py` (dialogue and the card),
+`game/scenes/story_flow.py` (the run across scenes) and
+`game/scenes/story_director.py` with `story_overlay.py` (flights). Switch:
+`config.STORY_MODE`.
+
+### 11.1 Beats, the clock and the run-time rule
+
+A story is a list of **beats** (`Beat` in `story/model.py`), each a `scene`
+(a knot of the `.story` script), a `flight` (a `Quest` with objectives) or the
+`card`. Every story has a **clock** (`story/clock.py`):
+
+| | Frost Morning | Red Dust |
+|---|---|---|
+| Label | DAWN IN (DAWN once out) | STORM IN (STORM once out) |
+| Length (`tuning.CLOCK_S`) | 225 s (03:45) | 270 s (04:30) |
+| Warning (yellow) at | 60 s left | 60 s left |
+| Danger (hot red) at | 30 s left | 30 s left |
+| Stops when | the meeting (or `too_late`) ends | the climb to orbit ends, or an ending plays |
+| Running out means | `too_late` instead of the meeting (from the shop or the cold soak); during the meeting, the kettle boils at the next choice (`Beat.out_knot`) and Sconce decides with what has been shown | `ending_snug` (from any beat) |
+
+Scenes spend the clock in **real seconds** while lines are read; flights spend
+it in **sim seconds**, so time warp spends it faster. It never runs backwards
+and stops at 00:00. The decal is put away once an ending plays and stays away
+through the credits and the card (`StoryScene._shows_clock`). The run's **elapsed time** (shown on the card) counts every
+second spent, scenes and flights, until the card, even after the clock stops.
+
+The rule from [DECISIONS.md](../DECISIONS.md) entry 33: every story, played
+start to finish by someone new to it, takes at most 4 to 5 minutes
+(`tuning.RUN_TIME_MAX_S` = 300 s). The planned run times are 4:30 for Frost
+Morning and 4:00 for Red Dust (`RUN_TIME_S`), and each beat has a reading
+budget (`BEAT_BUDGET_S`) the script lint enforces. "Running out of time
+changes the ending, never ends the game": there is always a second-best ending
+and nobody dies.
+
+### 11.2 How a run moves (`story/flow.py`)
+
+Each beat finishes with an outcome: `done`, `failed` (a flight: play it again;
+the clock keeps running), `skipped` (a skippable flight left unfinished, with
+no rewards) or `interrupted` (the clock ran out during a flight that the clock
+cuts short). Then, in this order:
+
+1. If the clock is out and the beat has an `on_out`, go there.
+2. A failed flight is played again.
+3. The beat's branch conditions are checked on the run's variables.
+4. Otherwise its `next`.
+
+Leaving a beat applies it: a flight that succeeded adds its rewards and
+completes its quest; an ending scene records its ending; a `stops_clock` beat
+stops the clock. The run is saved after every beat; Esc mid-beat saves it too,
+and a resumed run starts its beat again from the top.
+
+### 11.3 Story flights (`story_director.py`)
+
+- **The rocket is ready-made** and starts where the quest says (on the pad, in
+  a low orbit, or standing where the last flight landed), at the story's time
+  of day. No workshop, and `B` does nothing.
+- **Objectives** tick in order. A failure reason from the flight's `fail_on`
+  list ends the attempt: `crashed`, `part_lost` (a kept part is gone),
+  `off_target` (came to rest away from every landing place), `too_fast`
+  (touched down faster than the objective allows), `landed_early` (came to rest
+  at the landing place before the steps before it were done), `missed` (an
+  objective's deadline passed).
+- **The hint card** comes 1 s after a failure with a kind line from
+  `story/text.py` `FAIL_HINTS` (or the quest's own line in
+  `QUEST_FAIL_HINTS`: Red Dust's lost engine). When it comes up the toasts are
+  cleared. `R`, Space or Enter fly it again (a new
+  attempt: the rocket back at its start, with the flight's own fuel
+  (`Flight.fuel`), the clock still running). A skippable flight also offers
+  `G`, "Go on without it". A missed abort retries by itself after 3.5 s.
+- **The steering help** can start already set (`START_STEERING`: Red Dust's
+  descent on retrograde, its climb on hold). Coming to rest, a steering help
+  that follows the path (prograde, retrograde) becomes hold
+  (`GROUND_STEERING`), so a hop never flips the rocket nose-down.
+- **A kept landing.** The climb home starts where the descent came to rest,
+  refitted as `R` would start it: the engine off, the tanks at the flight's
+  fill (`Flight.fuel`) and the steering help from `START_STEERING`
+  (`StoryDirector.refit`).
+- **The SPACE call-out** of free flight's opening shows in a story only
+  where lighting the engine is the next step
+  (`StoryDirector.wants_opening_hint`): not from orbit, not in the climb after
+  a landing, never while the crew fly.
+- **Radio** knots play into the radio strip without pausing, triggered by
+  moments (`Trigger` in `story/quests.py`): a sim event, an objective ticked or
+  missed, landing off target or too fast, the predicted low point first dipping
+  into the ground or air (`deorbit`), coming near a site, the clock's warning,
+  danger or out (each once per run), or a delay after the start or liftoff. A
+  newer line cuts the one on screen short.
+- **Crewed launches**: a flight the crew fly counts down from `T-5`
+  (`COUNTDOWN_S`) and then the sim's gravity-turn autopilot flies it. When the
+  flight is marked `autopilot` (Frost Morning's afternoon launch) the player
+  only watches: pilot keys and `R` are swallowed. Frost Morning's dawn launch is
+  crewed too: pilot keys are swallowed during the countdown, and after liftoff
+  they get through (and take over from the autopilot).
+- **The clock decal** shows the story countdown; once the story clock has
+  stopped, a crewed launch shows `T-` before liftoff and `T+` after it (hot red
+  while the abort window is open).
+- Story flights fly in a **sandbox session** (`StoryFlow._sandbox`): free
+  flight's logbook, rocket, name, worlds and bests never see them. Free
+  flight's own key hints are off in story flights; call-outs teach the key the
+  step needs. Free flight's narrating toasts ("Liftoff.", crash lines,
+  "Parachute open.", "Escape tower! Pulling clear.") are silent in story
+  flights: every flight toast goes through `flight_effects.say`, which asks
+  `StoryDirector.allows_toast`. Only the topics in `STORY_TOASTS` get through:
+  `steering` (the `T` mode), `stage_none`, `chute_armed`, `chute_torn`,
+  `chute_none`, `escape_none`, `warp`, `fuel` and `escaping`, and only during
+  the countdown or while flying, never while the hint card is up or the
+  flight is over. Messages from the App (the Esc note, "screenshot saved")
+  are not filtered. The radio, the objectives and the hint card tell the
+  story.
+
+### 11.4 Story scenes
+
+A scene knot plays line by line: a speaker's line types out at about 45
+characters a second (faster or slower with the voice and mood), with a murmur.
+`@backdrop` sets the place and time of day, `@title` stamps a title card,
+`@demo` plays a small animation (the seal squeezed, the seal in a cup of
+meltwater, the crew running to the lander), `@show` puts an evidence item on
+the board, `@evidence add` records one. Choices are numbered; `@if` conditions
+hide choices that do not apply. The format is in
+[game/content/story/README.md](../../game/content/story/README.md).
+
+### 11.5 Records across runs (`story/records.py`)
+
+For each story: finished runs, every ending reached (in the order first
+reached), the last ending, the best time overall and the best time per ending.
+The picker shows the best ending reached and the best time to it; the card
+shows this time, the best time to the ending reached, and NEW BEST only on
+the story's best ending (its first in `Story.endings`). The run in progress, if any, is kept as `current` so the
+picker can resume it.
+
+---
+
+## 12. Frost Morning, beat by beat
+
+### 12.1 Synopsis
+
+On the planet Tarn, the biggest rocket anyone has built, the **Long Lantern**,
+is to launch at dawn on the coldest morning anyone can remember, carrying three
+crew. You are the newest apprentice in the booster shop. Your mentor Tallow,
+the old seal engineer, thinks the cold stops a seal springing back into its
+joint fast enough to hold the fire, and he needs proof by dawn. You fly a seal
+above the air, where it is colder than dawn, and bring it home; it comes back
+stiff. At the meeting before the launch you make the case to Director Sconce,
+who will decide when the kettle boils. Make it well and the launch waits for
+a warm afternoon: you watch the Long Lantern climb to orbit in the sun (ending
+**Held**). Make it badly, or run out of time, and it flies at dawn: a few
+seconds after liftoff a plume shows at the side of a booster, and you have
+about three seconds to fire the escape tower and pull the crew clear (ending
+**Pulled Away**: the rocket is lost, nobody is). Either way the credits carry a
+short dedication to the real crew and engineers.
+
+The theme is the twist: **you are fast so that the people in charge can afford
+to be patient.** The antagonist is pressure, not a person.
+
+### 12.2 Cast
+
+The cast are **lantern-folk**: living flames in jars, like the free-flight
+pilot, with no faces and no hands. Feeling shows in the flame (it sinks,
+leans, gutters, brightens), driven by the line's mood (`cast.MOOD_FLAME`).
+
+| Speaker | Who | Jar and flame | Voice (base pitch, syllables a second) |
+|---|---|---|---|
+| YOU | the apprentice, the player | the free-flight jar | 330 Hz, 11 |
+| TALLOW | seal engineer, your mentor. Has warned before; the bigger the trouble, the smaller his sentences | dented copper jar, sooty glass, slow steady flame | 150 Hz, 7.5 |
+| SCONCE (Director Sconce) | launch director: kind, formal, tired, carries a planet's hopes; wants a reason that can be said out loud in front of everyone | tall polished jar, tidy flame that gutters under stress | 210 Hz, 10 |
+| VOTIVE (Captain Votive) | captain of the Long Lantern (crew: Votive, Ember and Moss) | squat travel jar, calm blue-white flame | 185 Hz, 8.5 |
+| GAUGE | keeper of the weather: loves exact numbers, cheerful and fussy | thin jar with a thermometer down the side | 290 Hz, 12 |
+| NARRATOR | present tense, plain; no portrait, no murmur | - | silent |
+
+Voices are `Voice` rows in `stories/frost_morning.py`; names and roles are
+`story/text.py` `CAST_NAMES` and `CAST_ROLES`; the voice guide is in the story
+README.
+
+### 12.3 The beats
+
+```mermaid
+flowchart TD
+    shop[1 shop: scene, DAWN IN 03:45 starts] --> cold[2 cold_soak: flight, night]
+    shop -. "clock out" .-> late
+    cold -- "done: earns the stiff seal" --> meeting[3 meeting: scene, stops the clock]
+    cold -- "G: go on without it" --> meeting
+    cold -. "clock out, mid-flight" .-> late[too_late: scene, stops the clock]
+    meeting -- "held = 1" --> held[4a held: scene, afternoon pad]
+    meeting -- "held = 0" --> launched[4b launched: scene, dawn pad]
+    late --> launched
+    held --> aft[afternoon_launch: flight, watched]
+    aft --> eh[ending_held: scene]
+    launched --> dawn[dawn_launch: flight, the leak and the abort]
+    dawn --> ep[ending_pulled_away: scene]
+    eh --> credits[credits: scene, the dedication]
+    ep --> credits
+    credits --> card[card]
+```
+
+From `BEATS` in `game/content/story/stories/frost_morning.py`:
+
+| Beat | Kind | Budget s | What happens | Goes to |
+|---|---|---|---|---|
+| `shop` | scene | 40 | Night, in the shop. Tallow welcomes the "new hands" (a joke: none of them has hands) and squeezes a seal to show it springing back (`@demo seal_squeeze`). The worry: cold slows the seal, and he needs proof by dawn. Gauge says the time aloud ("Dawn in under four minutes") and the forecast, minus four. Tallow gives the job and the keys: Space, then C for the chute | `cold_soak`; `too_late` if the clock is out |
+| `cold_soak` | flight | 90 | Fly the seal above the air and home (12.4) | `meeting`; `too_late` if the clock runs out mid-flight; skippable |
+| `meeting` | scene | 60 | The case, scored (12.5). Gauge brings both charts. If dawn comes mid-meeting, the kettle boils at the next choice | `held` if `held` = 1, else `launched`; stops the clock |
+| `too_late` | scene | 15 | Instead of the meeting, when dawn came first. Tallow, quietly: there is still the tower | `launched`; stops the clock |
+| `held` | scene | 15 | The pad in the afternoon, two lines: Gauge, "Two in the afternoon, plus thirteen at the pad. A lovely ordinary day."; Votive, "Long Lantern, all three aboard. Watch us go, apprentice." | `afternoon_launch` |
+| `afternoon_launch` | flight | 30 | Watched: T-5, then the crew's autopilot flies the Long Lantern to orbit. Radio: the seals warm and happy, then orbit | `ending_held` |
+| `launched` | scene | 15 | The pad at dawn, minus four. Votive hands you the escape tower; Tallow says what to watch for: a plume at a booster, three seconds to press E, then C | `dawn_launch` |
+| `dawn_launch` | flight | 30 | The leak and the abort (12.6) | `ending_pulled_away` |
+| `ending_held` | scene | 20 | Night, a few nights later: Corra the ice moon lights up (the crew woke it). Sconce will put the kettle on sooner next time; Tallow: you hurried, so they didn't have to. Records ending `held` | `credits` |
+| `ending_pulled_away` | scene | 20 | The shop that afternoon: the crew in blankets, being given a lot of tea. Votive: the Long Lantern is gone, none of them is, and that is the right way round. Sconce admits hearing Tallow's warnings for years while being in a hurry, and promises that every chart will show every flight from now on. Records ending `pulled_away` | `credits` |
+| `credits` | scene | 20 | Tallow thanks you; then the dedication (section 14.3) | `card` |
+| `card` | card | 10 | The story card: Held or Pulled Away, the time, the best to that ending (NEW BEST only for Held) | the picker |
+
+### 12.4 The cold soak (quest `cold_soak`)
+
+| | |
+|---|---|
+| Rocket | Sample Kettle (`cold_soak`): two legs, Wick Engine, Short Tank 10 % full (72 kg of fuel, about 1.4 s of burn; `MISSION_STARTS` in `game/sim/missions.py`, [DECISIONS.md](../DECISIONS.md) entry 45), Sample Canister, Parachute on top. No pod |
+| Start | on Tarn's pad at night (`Start("pad")`, time "night") |
+| Objectives, in order | 1 "Carry the seal above the air" (cross Tarn's 140 m air top with the canister aboard); 2 "Open the parachute" (the sim's `chute_open`); 3 "Land within 200 m of the pad, slower than 6 m/s" (`HOME_RADIUS_M`, `HOME_MAX_TOUCHDOWN`, canister still aboard) |
+| What the player does | Space (full throttle, straight up is fine), `C` at any time to arm the chute (it opens itself on the way down), then wait. Flown that way the rocket climbs to about 190 m and lands back on the pad at about 4.6 m/s, about 23 s after liftoff (`tools/sim_report.py --fly --missions`) |
+| Fails on | `crashed`, `part_lost` (the canister), `off_target`, `too_fast`, `landed_early` (down before the chute objective) |
+| Radio | liftoff, above the air (a reminder to press C), chute open (Gauge: under six metres a second, please), landed OK, landed far, too fast, crashed, and the dawn warning at one minute left |
+| Reward | the **stiff seal** (`stiff_seal`), added by the flow when the flight succeeds. The script never adds it |
+| Skip | `G` on the hint card goes on to the meeting without the seal, which makes holding the launch impossible |
+
+### 12.5 The meeting and its scoring
+
+Sconce opens: the whole planet will be watching, and the decision comes when
+the kettle boils. The player picks from up to four moves, each once. The score
+is the script variable `heard`; the decision is the variable `held`. From the
+knot `meeting` in `scripts/frost_morning.story`:
+
+| Move (the choice's words) | Needs | `heard` | What is shown and said |
+|---|---|---|---|
+| Squeeze the seal and drop it in meltwater | the stiff seal (`ev_stiff_seal`) | +4 | `@demo seal_cup`: the seal stays squashed. Sconce, small: "Oh." |
+| Show Gauge's chart of every flight | nothing | +4 | `@show chart_all`: twelve flights; every one under plus nineteen came back sooty or worse. If the damaged-only chart was shown first, Sconce answers the warm dot out loud: +1 more |
+| Show the usual chart of damaged flights (**the trap**) | nothing | -1 | `@show chart_damaged`: Sconce, fairly, points at the warm damaged flight (plus twenty-four): so it is not the cold. If the full chart was already shown, Sconce concedes it is the only warm one: +1 back |
+| Ask Tallow to speak | nothing | +1 | "It worked last time. That's what worries me." |
+
+Sconce decides **as soon as the seal and the full chart have both been shown**,
+or when the kettle boils after three moves (`shown >= 3`), or when dawn comes
+mid-meeting: once the clock is out, the scene goes to `kettle_boils` at its
+next choice (the meeting beat's `Beat.out_knot`; [DECISIONS.md](../DECISIONS.md)
+entry 44) and Sconce decides with what has been shown so far. `heard >= 8`
+holds the launch. Every combination works out as:
+
+| Shown | `heard` | Decision |
+|---|---|---|
+| the seal and the full chart, in either order, with or without one other move | 8 or 9 | **held**: "Never mind the kettle. We hold, and fly this afternoon." |
+| the seal and two others, no full chart | 4 | go at dawn; Sconce: one cup is one seal, and every flight was needed (`dawn_seal_only`) |
+| the full chart and two others, no seal | 5 | go at dawn; Sconce: charts get argued both ways, and it needed to be seen happening (`dawn_chart_only`) |
+| no seal at all (the cold soak skipped) | at most 5 | go at dawn |
+
+Each way of falling short gets its honest reason, which is also the hint for
+the next run. The meeting resets its own variables when it starts, so a replay
+starts clean. The lint (`lint_meeting.py`) plays every path and checks that
+`held` ends 1 only on a path that showed both the seal and the full chart, and
+that the trap never raises the score.
+
+**The chart's data** (`story/evidence.py` `FLIGHTS`, all invented): twelve
+earlier flights of the booster family, launch-morning temperature against seal
+damage (0 clean, 1 sooty, 2 scorched, 3 badly scorched):
+
+| Flight | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Air at the pad (°C) | 22 | 19 | 13 | **24** | 21 | 16 | 26 | 18 | **6** | 20 | 23 | **8** |
+| Damage | 0 | 0 | 2 | **2** | 0 | 1 | 0 | 1 | **3** | 0 | 0 | **3** |
+
+The **damaged-only chart** was drawn after flight 8 (`DAMAGED_CHART_UP_TO`)
+and shows only flights 3, 4, 6 and 8: the dots wander, and the worst sits on a
+warm morning (flight 4, plus 24), so it looks like noise. The **chart of every
+flight** adds the clean warm flights and the two coldest (9 and 12, flown since
+the old chart was drawn, both badly scorched): every flight below plus 19 came
+back damaged. Both are drawn on one axis from -6 to 30 °C with a marker for
+"Tomorrow at dawn" at -4 (`LAUNCH_AIR_C`).
+
+### 12.6 The dawn launch (quest `dawn_launch`)
+
+| | |
+|---|---|
+| Rocket | Long Lantern: Bell Engine, Tall and Short Tank, pod, Parachute, Escape Tower, two boosters with fins |
+| Start | Tarn's pad at dawn; T-5 countdown, then the crew's autopilot lifts off |
+| The failure | at liftoff + 2 s (`SEAL_LEAK_AFTER_LIFTOFF_S`) the sim's injected `joint_leak` starts on a booster: a plume out of the side, a sideways shove, lost thrust. 3.5 s after it starts (`SIM_LEAK_BREAKUP_S`) the stack breaks up |
+| Objectives, in order | 1 "Fire the escape tower" within 3 s of the leak (`ABORT_WINDOW_S`, counted from the sim's `failure` event); 2 "Open the parachute"; 3 "Land the crew pod slower than 6 m/s" (anywhere on Tarn, the pod aboard) |
+| What the player does | watch the boosters; at the plume, `E` (the call-out turns hot red with three pips); then `C`; then wait for the pod to come down. Measured with a hidden sim script on 2026-11-28 (the crew's gravity-turn autopilot, the leak at T+2, the chute armed a second after the tower): firing 0.3 to 2.5 s after the leak landed the pod 23 to 33 s after liftoff; firing at 2.95 s, the very end of the window, lifted it to about 255 m and landed it about 44 s after liftoff. (The "pod thrown to 800 m" in the `SEAL_LEAK_AFTER_LIFTOFF_S` comment was a leak at T+6, before it moved to T+2) |
+| A miss | 3 s after the leak the objective's deadline passes (`missed`), Tallow's radio says "back ten seconds" and the hint card follows a second later; at 3.5 s after the leak the stack breaks up in a puff of smoke (the crash toast is muted in story flights). After `AUTO_RETRY_AFTER_S` (3.5 s) the attempt restarts at T-10 (`RETRY_REWIND_S`) by itself; `R`, Space or Enter retry sooner. From the second miss the hint is plainer (`HINT_AFTER_MISSES`, `FAIL_HINT_AGAIN`, and the radio's `radio_abort_hint`). It is never a loss |
+| Fails on | `crashed`, `missed`, `too_fast`, `landed_early` |
+
+The tracker only asks that the tower fired, so pressing `E` after liftoff but
+before the plume also ticks the first objective. Any pilot key takes over from
+the crew's autopilot.
+
+### 12.7 How long it takes
+
+The story smoke (`tools/story_smoke.py`) plays every path at a fixed 1/60 s
+per frame, spending each line's estimated reading time on the clock, and fails
+a timed run over five minutes. Played the intended way it took 3:03 (Held);
+with the meeting lost and one abort missed, 3:44 (Pulled Away). The full
+table, for both stories, is in section 13.6.
+
+---
+
+## 13. Red Dust, beat by beat
+
+### 13.1 Synopsis
+
+Mars, 2042, all invented. A dust storm is coming over the ridge and the base's
+ascent engine will not light, so three people are stranded. Your rescue lander
+took six months to get here; the storm will take four and a half minutes. You
+come down from orbit and land beside the base. Pip, the youngest scientist,
+asks if their first Mars rock can come. The crew board ("Three aboard, and
+your tanks topped up from ours. Go."), and you climb back to orbit, above
+the storm. Make it before the storm
+reaches the base and they are **Rescued**. If the storm gets there first, at
+any point, the lander rides it out on the ground with everyone inside for a
+week, **Snug**, and flies home when it clears. Meanwhile Earth keeps calling,
+twenty minutes behind, answering things that are already over. That is the
+joke and the point: nobody can help you be fast.
+
+### 13.2 Cast
+
+People in pixel-art helmets whose tinted visors hide their faces; a mood tilts
+and bobs the helmet instead of changing a face.
+
+| Speaker | Who | Voice (base pitch, syllables a second) |
+|---|---|---|
+| YOU | pilot of the rescue lander. Never speaks a line: the player's voice is the choice at boarding, and the flying | 300 Hz, 11 |
+| RHEE (Commander Rhee) | base commander; calm, counts everything (crew, seconds, helmets); the useful number first | 175 Hz, 8 |
+| JUNO | base engineer; took the broken engine apart and is fond of it; jokes when scared | 240 Hz, 12 |
+| PIP | youngest scientist, first time off Earth; earnest, names things | 380 Hz, 13 |
+| MISSION | Earth, twenty minutes behind; formal, cheerful, every line starts with a call sign; heard over the radio | 200 Hz, 9, radio |
+| NARRATOR | present tense; helmets, dust and light, never a face | silent |
+
+### 13.3 The beats
+
+```mermaid
+flowchart TD
+    call[1 call: scene, STORM IN 04:30 starts] --> down[2 down: flight, land by the base]
+    down -- done --> board["3 boarding: scene, Pip's rock"]
+    board --> up[4 up: flight, back to orbit, stops the clock]
+    up -- done --> rescued[ending_rescued: scene]
+    rescued --> card[card]
+    call -. "storm first" .-> snug[ending_snug: scene]
+    down -. "storm first, mid-flight" .-> snug
+    board -. "storm first" .-> snug
+    up -. "storm first, mid-flight" .-> snug
+    snug --> card
+```
+
+| Beat | Kind | Budget s | What happens | Goes to |
+|---|---|---|---|---|
+| `call` | scene | 30 | Mars from orbit. The narrator gives the year and the four and a half minutes; Rhee: three of us and an ascent engine that won't light; Juno: it's lovely inside, it still won't light; Mission's first late message (a quiet week on the forecast); Pip notices Earth is twenty minutes behind; Rhee: you've got four, burn when we're just ahead | `down`; `ending_snug` if the storm is out |
+| `down` | flight | 90 | Land beside the base (13.4) | `boarding`; `ending_snug` if the storm arrives mid-flight |
+| `boarding` | scene | 15 | `@demo boarding`: the three crew run from the habitat dome to the lander and one waves. Pip's question, the one choice: **Bring the rock** (sets `took_rock`; Pip names it Four Minutes) or **No time, Pip!** (a fond goodbye to the rock). Rhee: "Three aboard, and your tanks topped up from ours. Go." | `up`; `ending_snug` if the storm is out |
+| `up` | flight | 60 | Climb back to orbit (13.5) | `ending_rescued`; `ending_snug` if the storm arrives mid-flight. Stops the clock |
+| `ending_rescued` | scene | 20 | From orbit: the storm tucks the base in below like a red blanket. Mission's latest message finally warns of a storm. Rhee counts four aboard and thanks you; with the rock aboard Pip adds that Four Minutes is the first rock ever rescued from Mars. Records ending `rescued` | `card` |
+| `ending_snug` | scene | 20 | The base at night: a week of orange dark. Mission says to stay indoors; Juno: that, Earth, we can do; Pip has never been snowed in by dust; Rhee: everyone's safe, we fly when it clears. Records ending `snug` | `card` |
+| `card` | card | 10 | Rescued or Snug, the time, the best to that ending (NEW BEST only for Rescued) | the picker |
+
+### 13.4 Down (quest `down`)
+
+| | |
+|---|---|
+| Rocket | Second Wind (`red_dust_lander`): legs, Wick Engine, Tall Tank, pod, Parachute; full tanks, 363 m/s of delta-v |
+| Start | a 144 m circular orbit of Mars (its low orbit), 90 degrees before the base going counter-clockwise (`MISSION_STARTS`, `orbit_lead_deg`), in daylight, with the steering help already on retrograde (`START_STEERING`) |
+| Objective | "Land within 100 m of the base, slower than 5 m/s" (`BASE_RADIUS_M`, `BASE_MAX_TOUCHDOWN`) |
+| What the player does | coast until the base is about 10 degrees ahead (`burn_lead_deg`; the "The base" call-out and the line show it, and while the base is off screen an edge tag points the way); full throttle backwards until the sideways speed is gone; cut the engine (`X`) when the line ends at the base; `C` for the chute, which in thin air only helps a little; then brake with the engine (`W` `S`; below 120 m and falling faster than 8 m/s the call-out says `Z X`, full power, instead: `BRAKE_HINT_ALT_M`, `BRAKE_HINT_FALL` in `story_overlay.py`) and touch down gently |
+| Not failures | landing more than 100 m away ("Too far to walk in a storm. Hop over, or R to try again.") or touching down too hard ("Hard bump! Hop up and land softer, or R to try again.") are radio lines only: lift off and land again, or press `R` |
+| Fails on | a crash, or a bump that knocks the engine off (`fail_on = ("crashed", "part_lost")`, `keep_parts` the Wick Engine). The hint card for a lost engine is the quest's own (`text.QUEST_FAIL_HINTS`: "That bump knocked the engine off. Start braking sooner: Z is full power."), and `R` starts the flight again from orbit |
+| Radio | `radio_deorbit` when the predicted low point first dips into the ground or air (X, engine off, when the line ends at the base; C for the chute), chute open (it can't do it alone: W for some engine), near the base (within 600 m along the ground and below 400 m: within a hundred metres, under five a second), landed OK, landed far, too fast, crashed, Earth late (25 s after the start), and the storm warning |
+
+### 13.5 Up (quest `up`)
+
+| | |
+|---|---|
+| Rocket | the same lander, with three crew aboard (3 x `CREW_MASS_KG` = 240 kg of cargo, `CREW_BOARDING` in `story_director.py`) |
+| Start | where `down` came to rest: the director keeps that `World` (`StoryFlow.kept_world`), so its spot and the sky carry on from the descent, and refits it as `R` would start it, however the landing went (`StoryDirector.refit`): the engine off, the tanks at `CLIMB_FUEL` (70 %, through `Flight.fuel`; the base tops them up) and the steering help on hold (`START_STEERING`), never the descent's retrograde, which on a climb points straight down. Only a run resumed from a save, which has no kept world, starts a new `World` standing at the base site in the afternoon (`Flight.time`). `R` reloads the design with its tanks at `CLIMB_FUEL` and stands it at the base site (`StoryDirector.retry`, `place`) |
+| Objective | "Climb back to orbit" (the situation becomes `orbiting` round Mars: a low point above the 90 m air top and the hills) |
+| What the player does | Space; lean over early (`A` `D`) and burn sideways; orbit is above the storm's dust (which reaches 100 m) |
+| Fails on | a crash, or tipping over and losing the engine (`part_lost`; hint: "She tipped and lost her engine. Lean over gently: tap A or D, a little at a time.") |
+| Radio | liftoff (lean over early, burn sideways), orbit (four aboard, all counted), Earth late (10 s after liftoff), the storm warning and the storm hitting |
+
+On the gravity-turn autopilot the climb takes about 21 s
+(`game/sim/missions.py`). Nobody has timed it flown by hand.
+
+### 13.6 The storm, Earth's messages, and how long it takes
+
+**The storm** (`story_overlay.Storm`) is the clock made visible. Its front
+starts 150 degrees round Mars from the base (`STORM_REACH_DEG`), on the side
+the lander comes from, and sweeps to the base as the clock runs down, reaching
+it at 00:00. Its dust rises 100 m, so the low orbit is safe above it. From the
+ground the view is narrow, so the dust shows mostly from orbit and as hazard
+lines on the map, with a STORM tag at the edge of the view while it is off
+screen. At one minute left Rhee warns; at 00:00 Juno and Rhee say the storm
+has arrived and the story goes to `ending_snug` after 3.5 s (`OUT_HOLD_S`).
+
+**Mission's late messages** (`radio_earth_late`) play once per flight attempt,
+with a counter (`earth_late`) choosing what arrives: first a request to check
+the ascent engine (Juno: they did; it's lovely inside), then "Welcome to Mars.
+Take your time!" (Rhee: "Please don't."), then Pip noting they are still
+catching up.
+
+**Measured run times.** From the story smoke (`tools/story_smoke.py`,
+re-measured on 2026-11-28 at 1280x720 after the cold soak's 10 % tank, the
+meeting's out knot and the Red Dust climb refit; the scripted reader spends
+the lint's reading estimate for each line). A run time is the run's elapsed time plus 10 s
+for reading the card (`CARD_S`); the TIME on the story card itself leaves those
+10 s out, because the run is finished when the card opens:
+
+| Run | Path | Ending | Run time | Where the time went |
+|---|---|---|---|---|
+| `frost_held` | the intended way: cold soak flown (Space, then C), seal then full chart, afternoon watched | Held | 3:03 | shop 36 s, cold soak 24 s, meeting 46 s, held 10 s, afternoon launch 23 s, ending 19 s, credits and card the rest; the clock stopped at 02:02 |
+| `frost_pulled` | meeting lost (trap, Tallow, full chart), first abort missed on purpose, second fired at the plume | Pulled Away | 3:44 | the dawn launch with one retry took 49 s; the clock stopped at 01:54 |
+| `frost_too_late` | dawn forced (the clock set to 0) during the cold soak | Pulled Away | 2:21 | short because the clock was forced, not run down |
+| `red_rescued` | the intended way: full power when the base is 10 degrees ahead, the sim's landing autopilot for the last part, rock taken, climb on the autopilot | Rescued | 2:34 | call 30 s, down 54 s, boarding 17 s, up 24 s; the clock stopped at 02:26 |
+| `red_snug` | the storm forced during the descent | Snug | 1:06 | forced, as above |
+
+All five passed (`STORY SMOKE OK`), inside the five-minute rule. A real first
+run is slower than a script: a person reads at their own pace, misses, and
+flies by hand, which is why the planned run times are 4:30 and 4:00. Nobody
+has timed a human run yet.
+
+---
+
+## 14. The real events behind Frost Morning, and the line the game holds
+
+### 14.1 What happened (core facts checked; a person must review before players see it)
+
+**Checked on 2026-11-28 against published sources** (a web search, not a
+full reading of the report): the date and the break-up 73 seconds into the
+flight; the seven crew and their roles (NASA's STS-51-L crew page); the
+launch air temperature of 36 °F and the January 1985 launch's calculated seal
+temperature of 53 °F with air at about 62 °F; Thiokol's recommendation not to
+fly until the seals reached 53 °F, and its reversal (Rogers Commission report,
+volume 1, chapter 5 and appendix, on NASA's history site); Feynman's clamp and
+iced-water demonstration at a televised hearing (Physics Today and Nature,
+1986); Diane Vaughan's *The Challenger Launch Decision: Risky Technology,
+Culture, and Deviance at NASA* (University of Chicago Press, 1996) and her
+term "normalization of deviance". The other details below are still
+unchecked, and anything shown to a player still needs a person's review.
+
+**Nothing in the code can check this section.** [docs/STORY.md](../STORY.md) ("Drawn from,
+and the line we hold") holds the writers' summary and says to check it before
+quoting it anywhere. Check every line below against primary sources (the
+Report of the Presidential Commission on the Space Shuttle Challenger
+Accident, June 1986, with Richard Feynman's Appendix F; Diane Vaughan's *The
+Challenger Launch Decision*, 1996) before any of it is shown to a player.
+Inside the game the real event is named only in the DRAFT dedication
+(section 14.3).
+
+What docs/STORY.md records, and Frost Morning borrows because it made the
+loss preventable:
+
+- **The event.** The loss of the Space Shuttle Challenger (STS-51-L) on 28
+  January 1986.
+- **A seal that stops working in the cold.** Rubber O-rings sealed the joints
+  between booster segments; cold made them stiff and slow to spring back.
+  Launch-morning air was about 2 °C (36 °F). The coldest launch before it
+  (January 1985) had a calculated seal temperature of about 12 °C (53 °F),
+  with the air at about 17 °C (62 °F), and it came back with the worst seal
+  damage yet.
+- **Engineers who warned and were overruled.** The night before, engineers at
+  the booster maker (Roger Boisjoly and Allan McDonald among them)
+  recommended not launching until the seals were at least 12 °C (53 °F); under
+  schedule pressure their managers reversed the recommendation.
+- **"It worked last time."** Scorched seals on earlier flights that survived
+  made the next one seem acceptable (Diane Vaughan's "normalisation of
+  deviance").
+- **Evidence badly shown.** The charts that night plotted only the damaged
+  flights. With every flight on the chart, the link with temperature is plain.
+- **The simple demonstration.** At the inquiry Richard Feynman dropped a piece
+  of the seal material, squeezed in a clamp, into iced water and showed that
+  it did not spring back.
+- **No way out.** The shuttle had no system to pull the crew clear.
+
+Further details that the handbook's writer added from general knowledge. They
+are **not** in docs/STORY.md and are equally unverified: the vehicle broke
+apart about 73 seconds after liftoff from Kennedy Space Center in Florida; the
+seven crew were Francis R. (Dick) Scobee, Michael J. Smith, Judith Resnik,
+Ellison Onizuka, Ronald McNair, Gregory Jarvis and Christa McAuliffe, a
+teacher; the investigation was the Presidential (Rogers) Commission; the
+failed seal was in the aft joint of the right solid rocket booster; the
+booster maker was Morton Thiokol and the warning came in a teleconference
+with NASA; the earlier coldest launch was in January 1985; on the
+damaged-only chart one damaged flight had launched at about 75 °F (24 °C),
+while with every flight on the chart every launch below about 65 °F (18 °C)
+had seal damage, and the commission's report shows both versions; Feynman's
+demonstration was at a televised hearing in February 1986.
+
+### 14.2 How the story maps onto it
+
+| The real lesson | In Frost Morning |
+|---|---|
+| a seal that cannot spring back in the cold | the seal flown above the air comes back stiff (`stiff_seal`) |
+| launch-morning air far below anything flown before | dawn at minus 4 °C; the coldest earlier flights were plus 6 and plus 8, both badly scorched |
+| the warm damaged flight that clouded the picture (about 75 °F, 24 °C) | flight 4 at plus 24, the trap Sconce fairly points at |
+| every cold launch damaged (below about 65 °F, 18 °C) | "every one under plus nineteen came back sooty or worse" |
+| the chart of damaged flights only, against the chart of every flight | the two charts at the meeting: the first costs a point, the second persuades |
+| Feynman's iced water | the seal squeezed and dropped into meltwater: the strongest move, earned by flying well |
+| "it worked last time" | Tallow says it aloud at the meeting |
+| engineers overruled under pressure; no villain | Tallow warns; Sconce is a good person under a heavy load, and decides honestly on what is shown |
+| the plume at the side of the booster | the injected `joint_leak` on a booster, two seconds after liftoff |
+| no escape system | the Long Lantern has an escape tower and a parachute, so the worst ending is survivable |
+| the hurry was the danger | you hurry so the launch does not have to |
+
+The game changes the timescale (the real plume came at about a minute; the
+game's at two seconds, so a player can react inside a 5-minute story), the
+crew (three lantern-folk, not seven people), and the numbers (minus 4 °C rather
+than plus 2), while keeping the shape of each lesson. The real-world side of
+this table, the 75 °F and 65 °F figures and the plume's timing included, rests
+on section 14.1 and is unverified in the same way; the game's side was checked
+against `evidence.py`, `tuning.py` and the scripts.
+
+### 14.3 The line the game holds
+
+From [docs/STORY.md](../STORY.md) and the story README, enforced where it can
+be by the script lint (`game/content/story/lint.py`):
+
+- **No real names, mission names, places, dates, agencies or vehicles in the
+  game**, except in the dedication. The lint rejects `BANNED_TERMS`
+  (Challenger, Columbia, NASA, Thiokol, Morton, Boisjoly, McDonald, Feynman,
+  Rogers, six of the crew's surnames, Reagan, shuttle, STS, 51-L, SRB, 1986,
+  Florida, Kennedy, Canaveral, astronaut, O-ring, and for Red Dust SpaceX,
+  Starship, Musk, Apollo, Artemis, Ares, Watney) and the date in
+  `BANNED_DATES`, anywhere in a script, comments included.
+- **The dedication** is the last lines of the `credits` knot, the only place the
+  real event is named: the story is made up and its lesson is not; it is
+  dedicated to the seven crew of the Space Shuttle Challenger, lost on 28 January
+  1986, and to the engineers who warned about the cold the night before, and to
+  everyone who speaks up when it is hard to. It sits directly under a
+  `# DRAFT: a person must review this wording before it ships` comment, as one
+  block, which is exactly what the lint exempts. **A person must approve it
+  before release.**
+- **Nobody dies on screen.** The worst outcome is a lost rocket and a puff of
+  smoke; a missed abort is a retry. Both endings bring the crew home.
+- **No villain.** The antagonist is pressure: the schedule, a planet watching,
+  "it worked last time". Nobody is mocked.
+- **No likenesses and no imitated real voices.** The cast are flames in jars;
+  the voices are synthesised murmurs. The Long Lantern (a core stage, two side
+  boosters, a pod with an escape tower) is not shaped like the shuttle.
+- **No faces, no hands** for the lantern-folk in anything the player reads.
+  The lint's `FaceRule` for Frost Morning rejects `FACE_WORDS`, `HAND_WORDS`
+  and `NOD_WORDS` (`story/model.py`): face words, nods, and finger, thumb,
+  fist, shrug and shoulder. "Hand" itself is not on the list, which is how
+  Tallow's "None of us has hands" passes; the voice guide calls it the one
+  place hands come up.
+
+Red Dust's line: Mars and its two moons are real (the map labels Phobos and
+Deimos; the script never names them) and everything else is invented (the
+base, the crew, the year, the lander); no real missions, agencies, companies,
+people or named places on Mars; the crew's faces are never described (its
+`FaceRule` covers narration only); nobody gets hurt (a crash is a puff of
+dust, the storm a week indoors).
+
+---
+
+## 15. Saves: what survives quitting
+
+### 15.1 The two files
+
+`game/saves.py` keeps two JSON documents in `saves/` in the project folder
+(`config.SAVES_DIR`; the `FAR_LANTERN_SAVES` environment variable overrides
+it). Writes are atomic (written to `.json.tmp`, then replaced); a missing,
+unreadable or wrongly shaped file is treated as absent and never stops the
+game.
+
+| File | Holds | Written |
+|---|---|---|
+| `last_design.json` | `{"design": RocketDesign.to_dict(), "name": NameTag.to_dict()}`: the parts as `part_id`, `gx`, `gy`, `flip`, and the name's `base`, `mark` and `flown` signature | on every workshop edit and rename, on LAUNCH, on the first liftoff of a flight, on leaving the workshop |
+| `progress.json` | below | after flights, wakes, goals met, goal changes and every story beat |
+
+```json
+{
+  "seen_opening": true,
+  "logbook": {"flights": 7, "firsts": ["landing:nib", "liftoff", "orbit"], "best_height": 412.0},
+  "awake": {"awake": ["nib"]},
+  "records": {"goals": {"orbit": 37.25}},
+  "goal": "land_nib",
+  "stories": {
+    "version": 1,
+    "records": {"red_dust": {"runs": 1, "endings": ["rescued"], "last_ending": "rescued",
+                             "best": 142.0, "best_by_ending": {"rescued": 142.0}}},
+    "current": null
+  }
+}
+```
+
+`stories.current`, when a run is paused, is a `StoryState.to_dict()`:
+`version` (2), `story`, `beat`, `clock` (`left`, `running`, `announced`),
+`elapsed`, `finished`, `vars`, `evidence`, `quests` and `ending`. Loading never trusts it blindly: the
+clock's length comes from tuning, unknown stories and endings are dropped, and
+evidence variables are rebuilt from the evidence list.
+
+### 15.2 What is kept in memory only
+
+`Session` fields that are not saved: `clock` (real seconds since start, for
+cloud drift), `flights` (flights this run; the key hints go after three),
+`title_shown` (the big title has had its moment), `borrowed` (the workshop
+rocket came from `--preset` or `--design`, so it is not written until the
+player edits it), and `story` (the run being played).
+
+### 15.3 Which runs touch the files
+
+`App._start_session`, first match wins:
+
+1. `AppOptions(saves_dir=DIR)` (tools only): files in `DIR`.
+2. `--fresh`: memory only.
+3. `--frames` or `--hidden`, unless `FAR_LANTERN_SAVES` is set: memory only.
+4. Otherwise `$FAR_LANTERN_SAVES`, else `saves/`.
+
+To start over as a player, delete the `saves/` folder. There is no in-game
+reset, and no save slot choice.
+
+---
+
+## 16. Sound
+
+Every sound is synthesised with numpy when the game starts (about 0.3 s;
+`game/audio/`). Nobody has heard it yet; it was checked by numbers and
+spectrograms.
+
+- **One-shots** (`oneshots.py`): click, place, remove, error, launch, stage,
+  booster_drop, touchdown_soft, touchdown_hard, crash, awaken (a rising
+  arpeggio), toast, relight (a match strike), snuff (the flame going out),
+  tick (a story clock threshold in a talking scene, and the optional landing
+  tick, `config.AUDIO_LANDING_TICK`, off by default).
+- **Continuous layers** (`loops.py`), mixed every frame from `AudioState`:
+  the engine and its hull rumble, the wind (dynamic pressure), a quiet warm
+  ambience (`pad`), and the orbit sound: an uneasy interval while sub-orbital
+  that resolves into a chord once the low point clears the air
+  (`config.AUDIO_ORBIT_RESOLVE`). Every pitch is tuned from D3
+  (`AUDIO_ROOT_HZ` = 146.83 Hz).
+- **Murmur voices** (`murmur.py`): story dialogue chirps a syllable every few
+  characters as the line types, pitched and paced per speaker and mood,
+  deterministic per line id.
+
+There is no music, no volume setting in the game and no mute key; `--no-audio`
+silences a run, and hidden runs are always silent.
+
+---
+
+## 17. How the code is organised
+
+The reader's map; the deep version, with every interface, is
+[architecture_advanced.md](architecture_advanced.md), and module ownership is
+in [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+
+```
+main.py                  flags -> game.app.run(AppOptions)
+game/app.py              window, GL context, main loop, scene registry (SCENES), Esc rule, the Session
+game/config.py           cross-module numbers and the feature switches
+game/theme.py            colour and font roles (Sprue and Decals is ACTIVE)
+game/visuals.py          how a world looks, shared by the sim and the renderer
+game/saves.py            the two JSON save files
+game/sim/                the simulation: pure Python, no pygame, deterministic, tested headless
+game/render/             moderngl pipeline: HDR scene, worlds, atmospheres, bloom, particles, sprites
+game/art/                procedural rocket-part sprites and the pad
+game/ui/                 every interface surface: the kit, HUD, workshop, cards, menu, dialogue, portraits
+game/audio/              synthesised sound and murmur voices
+game/content/            the hook, goals, the report's rules, names, every player-facing string
+game/content/story/      the story engine, the two stories as data, the .story scripts, their labels
+game/scenes/             where the modules meet: menu, workshop, flight, story scenes and director
+tests/                   pytest, headless
+tools/                   smoke runs, screenshot tools, reports, the script lint
+assets/fonts/            the one bundled font and its licence
+docs/                    the documents (this handbook is docs/handbook/)
+```
+
+The rule that holds it together: **the modules do not talk to each other.**
+The sim reports what happened as `SimEvent`s and never calls rendering, audio
+or content. The UI and audio layers never import the sim. The content layer
+may use the sim's types and tables (`SimEvent`, `SolarSystem`, the part
+catalogue, the pad angles), as [docs/ARCHITECTURE.md](../ARCHITECTURE.md)
+section 2 allows, but never steps it. A scene reads the `World`, fills plain
+dataclasses (`HudState` from `game/ui`, `AudioState` from `game/audio`,
+`LanternInput` and the report's `Sample` from `game/content`; the filling is
+all in `game/scenes/hud_feed.py`) and hands them over. One known exception:
+`game/ui/dialogue.py` and `game/ui/evidence.py` import story text and data
+from `game.content.story`.
+
+**Where to look for a behaviour:**
+
+| To change | Look in |
+|---|---|
+| what a key does in flight | `game/scenes/flight_controls.py` (bindings at the top) |
+| what an event looks or sounds like, and its toast | `game/scenes/flight_effects.py` (`on_<event>`) |
+| any player-facing sentence | `game/content/strings.py`; story labels in `game/content/story/text.py`; dialogue in `game/content/story/scripts/*.story`; part and world names in `game/sim/parts.py` and `system_gen.py`; the workshop's placement and warning sentences in `game/sim/design.py` |
+| a part or a world | the data rows in `game/sim/parts.py`, `game/sim/system_gen.py` |
+| physics numbers | the Simulation section of `game/config.py` |
+| camera, controls, effects, report pacing | `game/scenes/tuning.py` |
+| the hook, report thresholds, goals, the candle | `game/content/tuning.py` |
+| story clocks, sites, limits, budgets | `game/content/story/tuning.py` |
+| a story's beats, quests, objectives, radio triggers | `game/content/story/stories/<story>.py` |
+| the card's rules | `CRASH_RULES`, `LANDED_RULES` in `game/content/report.py` |
+| the flight report's pacing and the adrift rule | `game/scenes/flight_report.py` |
+| what state survives a scene change | `game/scenes/session.py` |
+| the menu | `game/scenes/menu.py`, `game/ui/menu.py` |
+| interface sizes and labels | `game/ui/style.py`; pieces in `game/ui/kit.py` |
+| colours | roles in `game/theme.py` (world palettes in `game/visuals.py`, particles in `game/render/particles.py`) |
+
+---
+
+## 18. Switches, commands and checks
+
+### 18.1 Feature switches (`game/config.py`)
+
+| Switch | On (default) | Off |
+|---|---|---|
+| `HOOK_AWAKEN` | worlds start dormant and wake when landed on | every world starts awake |
+| `HOOK_LANTERN` | the flame in its jar | no flame, no jar |
+| `FLIGHT_CLOCK` | free-flight goals, the clock decal and the candle | no clock, the plain flame |
+| `FLIGHT_REPORT` | slow motion and the card | toasts only (the logbook is still kept) |
+| `COLD_OPEN` | a first-timer's free flight goes straight to the pad | free flight always opens the workshop |
+| `STORY_MODE` | the menu offers STORY | story mode hidden; `--story` accepts nothing |
+
+### 18.2 The command line (`main.py`)
+
+| Flag | Does |
+|---|---|
+| `--scene NAME` | open `flight`, `build`, `menu`, `stories` or `story` (`story_flight` needs a run in progress; use `--story`) |
+| `--story NAME` | start `frost_morning` or `red_dust` at once (resumes a paused run) |
+| `--preset NAME` | jump to a flight situation: `pad`, `ascent` (the autopilot flies a gravity turn; touch a key to take over), `orbit` (200 m round Tarn), `moon` (60 m round Nib, Explorer, lower stage dropped), `landed` (standing on Nib, which wakes), `map` (in orbit, map view), `crash` (falling toward the pad with dry tanks; run 480 frames to see the card) |
+| `--design NAME` | Starter, Explorer or Hopper (shown, not saved until edited) |
+| `--seed N` | solar-system seed (default 7) |
+| `--size WxH` | window size (default 1280x720; at least 320x200) |
+| `--frames N` | run N fixed 1/60 s frames, then exit and print timings |
+| `--screenshot PATH` | save a PNG of the last frame (needs `--frames`) |
+| `--hidden` | no visible window, silent (needs `--frames`) |
+| `--no-audio` | no sound |
+| `--fresh` | ignore the save files and write none |
+
+### 18.3 Checks
+
+Always the project venv, never a global Python:
+
+```bash
+.venv/bin/python -m pytest tests -q                       # every headless test
+.venv/bin/python tools/smoke.py --out DIR                 # free flight end to end, hidden; prints SMOKE OK
+.venv/bin/python tools/story_smoke.py --out DIR           # both stories to every ending, hidden; prints STORY SMOKE OK
+.venv/bin/python tools/story_lint.py                      # the script lint
+.venv/bin/python tools/shots.py --out DIR                 # a PNG per preset, the workshop, the menu, the picker
+.venv/bin/python tools/sim_report.py                      # the tables in sections 4 and 10
+.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot /tmp/shot.png
+```
+
+Never open a visible window from a script or a test; look at the PNGs.
+
+---
+
+## 19. Documents that lag the code
+
+Read with care; the code is right where these disagree (checked 2026-11-28):
+
+| Document | Says | The code |
+|---|---|---|
+| `README.md` | no menu, the game boots onto the pad; "Eleven parts"; "there are no image, font or audio files"; no parachutes, so no gentle way home; Esc quits | a menu first; 14 parts; one bundled font; a parachute part; Esc offers the menu (section 2.5) |
+| `game/scenes/README.md` | "There are two scenes"; the eleventh part (leg) is click-only; Esc quits | six registered scenes; Shift + `1`-`4` pick the second sprue |
+| `game/ui/README.md` | glass panels, system-font chains, "no image or font files" | Sprue and Decals on a pixel grid with Jersey 10 |
+| `docs/PHYSICS.md` sections 6 and 14 | an 11-row part table; "no parachutes" | 14 parts including the parachute, canister and escape tower |
+| `docs/STORY.md` | "nothing is playable yet"; DAWN IN 05:00 (and 04:30 in one place), STORM IN 04:00 | both stories play end to end; 225 s (03:45) and 270 s (04:30) (`story/tuning.CLOCK_S`) |
+| `PRODUCT.md` | the game boots straight onto the pad | the menu comes first; the pad is free flight's cold open |
+| docstrings of `story/stories/frost_morning.py`, `red_dust.py`, `story/clock.py` | DAWN IN 05:00, STORM IN 04:00 | as above |
+| docstrings of `game/scenes/build.py` and `flight_controls.py` | Esc with nothing held quits; "The App itself keeps Esc (quit)" | Esc offers the menu first (section 2.5) |
+| docstring of `game/app.py` `AppOptions.scene` | "flight" or "build" | six scene names (`game.app.SCENES`) |
+
+The old `CLAUDE.md` listed four switches; it now imports
+[AGENTS.md](../../AGENTS.md), which lists all six.
+
+---
+
+## 20. What the game does not have yet
+
+So that nobody looks for them: no tutorial beyond the call-outs and key hints;
+no about page; no controls screen (the key hints strip is the only list in the
+game); no game-controller support; no music; no settings, pause, volume or
+window resize; no in-game way to reset saves or pick a save slot; no
+confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for
+these are in [tocome.md](tocome.md).
+
+---
+
+## 21. Glossary
+
+| Word | Meaning |
+|---|---|
+| high point, low point | apoapsis and periapsis: the highest and lowest points of the predicted path, shown as HIGH and LOW |
+| prograde, retrograde | along, and against, the direction of travel |
+| pull, sphere of influence | the region where one world's gravity is the one that counts |
+| stage | the part of the rocket below a decoupler; Space lets it go |
+| delta-v | how much the rocket can change its speed with the fuel it has, in m/s |
+| TWR | thrust divided by weight; above 1 it can lift off |
+| rails warp | time warp at 10x and above, where the orbit is computed by formula |
+| the line | the trajectory line |
+| beat | one step of a story: a scene, a flight or the card |
+| knot | a named block of a `.story` script |
+| quest | a story flight as data: rocket, start, objectives, failures, radio |
+| sandbox session | the throwaway session story flights fly in, so they never touch free-flight progress |
+| K | the whole-number scale of the interface's pixel grid |
+| kit, sprue, decal | the visual world: kit boxes, plastic part frames, waterslide stickers |

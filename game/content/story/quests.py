@@ -1,0 +1,383 @@
+"""A story flight as data (`Quest`, `Flight`), and `QuestTracker`, which watches one and says how it is going.
+
+Each story (stories/) lists its quests: one per flight beat. A `Flight` is the
+setup (the sim system, where it starts, the time of day, the rocket), the
+objectives, what counts as failing, a failure to inject, and a triggers table
+that maps moments to radio knots.
+
+`QuestTracker(quest, clock=state.clock).observe(events, world)` takes a frame's
+`SimEvent`s and the `World` (read, never changed) and returns `StoryEvent`s:
+objective_done, quest_done, quest_failed (a FAIL_REASONS reason) and radio.
+
+Trigger moments (`Trigger.on`):
+    "event:<sim event kind>"     a SimEvent this frame
+    "objective:<id>"             an objective was ticked
+    "missed:<id>"                an objective's deadline passed
+    "too_fast"                   came to rest at a landing objective's place after touching down faster
+                                 than it allows (the hardest touchdown since liftoff counts)
+    "off_target"                 came to rest away from every landing place
+    "landed_early"               came to rest at a landing place before the objectives it waits for
+    "part_lost"                  a kept part is gone after liftoff, or one the rocket started with has come off
+    "start", "after_start"       the first frame watched; `delay` seconds after it
+    "after_liftoff"              `delay` seconds after the first liftoff
+    "deorbit"                    the predicted low point first dips into the ground or the air
+    "near:<site>"                within tuning.NEAR_BASE_M of a site (along the ground), below NEAR_BASE_ALT_M
+    "clock:warning|danger|out"   the story clock is at or past that moment; once per run (Clock.announced)
+A landing that breaks the rocket is a crash, not "too_fast".
+
+STORY_PARTS and STORY_EVENTS are what the stories need from game.sim;
+PENDING_PARTS and PENDING_EVENTS are the ones it does not have yet (worked
+out, so they empty themselves as the sim catches up). Until a part exists the
+tracker does not require it, so a stand-in rocket can fly the flight.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from game.content.story import text, tuning
+from game.sim.events import EVENT_KINDS, SimEvent
+from game.sim.orbit import wrap_angle
+from game.sim.parts import CATALOG
+
+STORY_PARTS = frozenset({"canister", "parachute", "escape_tower"})
+STORY_EVENTS = frozenset({"chute_open", "chute_torn", "escape_fired"})   # expected data keys: body
+PENDING_PARTS = frozenset(STORY_PARTS - set(CATALOG))
+PENDING_EVENTS = frozenset(STORY_EVENTS - set(EVENT_KINDS))
+OBJECTIVE_KINDS = ("above_air", "reach_orbit", "land_near", "land_anywhere", "chute_open", "escape_fired")
+EVENT_OBJECTIVES = ("chute_open", "escape_fired")       # ticked by the sim event of the same name
+LANDING_KINDS = ("land_near", "land_anywhere")
+FAIL_REASONS = ("crashed", "part_lost", "off_target", "too_fast", "landed_early", "missed")
+START_KINDS = ("pad", "orbit", "landed")
+
+
+@dataclass(frozen=True)
+class Objective:
+    quest: str                                # the quest it belongs to (with id, the text.OBJECTIVES key)
+    id: str
+    kind: str                                 # OBJECTIVE_KINDS
+    body: str
+    site: str | None = None                   # land_near: a Story.sites name
+    radius: float = 0.0                       # land_near: metres along the ground from the site
+    max_speed: float = math.inf               # landing kinds: the sim's touchdown speed
+    parts: tuple[str, ...] = ()               # part ids that must still be on the vessel
+    after: tuple[str, ...] | None = None      # objectives to finish first (None: the previous one, if ordered)
+    deadline: float | None = None             # seconds after `deadline_from` (it can be missed after that)
+    deadline_from: str = "liftoff"            # a sim event kind; the deadline counts from its first one
+
+    @property
+    def label(self) -> str:
+        return text.OBJECTIVES[f"{self.quest}.{self.id}"].format(radius=self.radius, speed=self.max_speed)
+
+
+@dataclass(frozen=True)
+class Trigger:
+    on: str                                   # a moment (see the module docstring)
+    radio: str                                # the radio knot to play
+    delay: float = 0.0                        # "after_start" and "after_liftoff" only
+    unless: str | None = None                 # skip once this objective is done
+    after: str | None = None                  # only once this objective is done
+    once: bool = True                         # at most once per flight
+
+
+@dataclass(frozen=True)
+class FailurePlan:
+    """A failure the director injects: World.inject_failure(part, kind, at_time) at liftoff + after_liftoff."""
+
+    part: str
+    kind: str
+    after_liftoff: float
+
+
+@dataclass(frozen=True)
+class Start:
+    """Where a flight begins: on the pad, in a circular orbit, or standing at a site."""
+
+    kind: str                                 # START_KINDS
+    body: str
+    site: str | None = None                   # "landed": a Story.sites name
+    altitude: float | None = None             # "orbit": metres above the base radius (None: the body's low orbit)
+
+
+@dataclass(frozen=True)
+class Flight:
+    system: str                               # a game.sim.SYSTEMS name ("tarn", "red_dust")
+    start: Start
+    time: str                                 # runner.BACKDROP_TIMES: the time of day at the start
+    design: str                               # a game.sim.mission_designs() id (its name: text.DESIGN_NAMES)
+    objectives: tuple[Objective, ...]
+    triggers: tuple[Trigger, ...] = ()
+    ordered: bool = True                      # objectives wait for the one before them
+    fail_on: tuple[str, ...] = ("crashed",)
+    keep_parts: tuple[str, ...] = ()          # losing one of these fails the flight
+    failure: FailurePlan | None = None
+    retry_rewind: float | None = None         # a retry restarts this long before liftoff (None: from the start)
+    autopilot: bool = False                   # the player may watch instead of flying (the director's choice)
+    fuel: float | None = None                 # every tank's fill at the start, and on a retry (None: the mission's)
+
+    @property
+    def design_name(self) -> str:
+        return text.DESIGN_NAMES[self.design]
+
+    def required_parts(self) -> set[str]:
+        """Part ids the rocket must carry for this flight."""
+        return set(self.keep_parts).union(*(o.parts for o in self.objectives))
+
+    def prerequisites(self, obj: Objective) -> tuple[str, ...]:
+        if obj.after is not None:
+            return obj.after
+        i = self.objectives.index(obj)
+        return (self.objectives[i - 1].id,) if self.ordered and i > 0 else ()
+
+    def referenced_parts(self) -> set[str]:
+        out = set(self.keep_parts)
+        if self.failure is not None:
+            out.add(self.failure.part)
+        for o in self.objectives:
+            out.update(o.parts)
+        return out
+
+
+@dataclass(frozen=True)
+class Quest:
+    id: str                                   # what @quest start|done names; also the flight beat's quest
+    flight: Flight
+
+    @property
+    def title(self) -> str:
+        return text.QUEST_TITLES[self.id]
+
+    @property
+    def teaches(self) -> str:
+        return text.QUEST_TEACHES[self.id]
+
+    @property
+    def radio_knots(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(t.radio for t in self.flight.triggers))
+
+
+def _real(parts: tuple[str, ...]) -> tuple[str, ...]:
+    """The parts the sim has: a pending part cannot be required yet, so a stand-in rocket can still fly."""
+    return tuple(p for p in parts if p not in PENDING_PARTS)
+
+
+# ============================================================================ the tracker
+@dataclass(frozen=True)
+class StoryEvent:
+    kind: str                       # "objective_done" | "quest_done" | "quest_failed" | "radio"
+    time: float
+    objective: str | None = None    # objective_done, and quest_failed for "missed"
+    reason: str | None = None       # quest_failed: FAIL_REASONS
+    knot: str | None = None         # radio
+
+
+class QuestTracker:
+    """Watches one flight. Call observe() once per frame with that frame's events, after spending the clock."""
+
+    def __init__(self, quest: Quest, *, sites=None, clock=None):
+        self.quest = quest
+        self.flight = quest.flight
+        self.sites = {} if sites is None else sites
+        self.clock = clock                    # the run's Clock (clock.py), or None for no clock moments
+        self.done: list[str] = []
+        self.finished = False
+        self.failed_reason: str | None = None
+        self._start: float | None = None
+        self._liftoff: float | None = None
+        self._seen: dict[str, float] = {}     # sim event kind -> the time of its first one
+        self._touchdown = 0.0                 # hardest touchdown since the last liftoff
+        self._deorbited = not any(t.on == "deorbit" for t in self.flight.triggers)   # nothing to listen for
+        self._fired: set[int] = set()
+        self._had: frozenset[str] = frozenset()   # kept parts the vessel carried when watching began
+
+    @property
+    def succeeded(self) -> bool:
+        return self.finished and self.failed_reason is None
+
+    def is_active(self, obj: Objective) -> bool:
+        return obj.id not in self.done and all(p in self.done for p in self.flight.prerequisites(obj))
+
+    def observe(self, events: list[SimEvent], world) -> list[StoryEvent]:
+        out: list[StoryEvent] = []
+        if self._start is None:
+            self._start = world.time
+            aboard = {p.part_id for p in world.vessel.design.parts}
+            self._had = frozenset(p for p in _real(self.flight.keep_parts) if p in aboard)
+            self._moment("start", world.time, out)
+        for e in events:
+            if self.finished:
+                break
+            self._on_event(e, world, out)
+        if not self.finished:
+            self._on_state(world, out)
+        return out
+
+    # ------------------------------------------------------------ events
+    def _on_event(self, e: SimEvent, world, out: list[StoryEvent]) -> None:
+        d = e.data
+        self._seen.setdefault(e.kind, e.time)
+        if e.kind == "liftoff":
+            if self._liftoff is None:
+                self._liftoff = e.time
+            self._touchdown = 0.0
+        elif e.kind == "touchdown":
+            self._touchdown = max(self._touchdown, float(d.get("speed", 0.0)))
+        self._moment("event:" + e.kind, e.time, out)
+        for obj in [o for o in self.flight.objectives if self.is_active(o)]:
+            if self.finished:
+                return
+            hit = ((e.kind == "atmo_exit" and obj.kind == "above_air" and d.get("body") == obj.body)
+                   or (e.kind == "orbit_reached" and obj.kind == "reach_orbit" and d.get("body") == obj.body)
+                   or (e.kind == obj.kind and obj.kind in EVENT_OBJECTIVES and d.get("body", obj.body) == obj.body))
+            if hit and self._parts_ok(obj, world):
+                self._complete(obj, e.time, out)
+        if self.finished:
+            return
+        if e.kind == "landed":
+            self._on_landed(e, world, out)
+        elif e.kind == "crash":
+            self._fail("crashed", e.time, out)
+
+    def _on_landed(self, e: SimEvent, world, out: list[StoryEvent]) -> None:
+        landing = [o for o in self.flight.objectives if o.kind in LANDING_KINDS and self._at_place(o, e.data, world)]
+        reason = None
+        for obj in landing:
+            if not self.is_active(obj):
+                continue
+            if self._touchdown > obj.max_speed:
+                reason = reason or "too_fast"
+            elif not self._parts_ok(obj, world):
+                reason = reason or "part_lost"
+            else:
+                self._complete(obj, e.time, out)
+                return
+        if reason is None:
+            if any(o.id not in self.done for o in landing):
+                reason = "landed_early"            # at a landing place whose turn has not come
+            elif landing:
+                return                             # back at a place already ticked off: nothing to say
+            else:
+                reason = "off_target"
+        self._moment(reason, e.time, out)
+        self._fail(reason, e.time, out)
+
+    # ------------------------------------------------------------- state
+    def _on_state(self, world, out: list[StoryEvent]) -> None:
+        v = world.vessel
+        t = world.time
+        present = {p.part_id for p in v.design.parts}
+        gone = [p for p in _real(self.flight.keep_parts) if p not in present]
+        # A kept part is lost once the rocket has flown, or as soon as one it started with comes off (a flight
+        # that starts in orbit never lifts off: a hard landing can still knock its engine away).
+        if gone and not v.destroyed and (self._liftoff is not None or any(p in self._had for p in gone)):
+            self._moment("part_lost", t, out)
+            if self._fail("part_lost", t, out):
+                return
+        for obj in [o for o in self.flight.objectives if self.is_active(o)]:
+            if self.finished:
+                return
+            if v.destroyed or v.body.id != obj.body or not self._parts_ok(obj, world):
+                continue
+            if obj.kind == "above_air":
+                top = v.body.atmosphere_height
+                if not v.landed and top > 0.0 and v.altitude_asl() >= top:
+                    self._complete(obj, t, out)
+            elif obj.kind == "reach_orbit" and world.situation() == "orbiting":
+                self._complete(obj, t, out)
+        if self.finished:
+            return
+        self._timed(world, t, out)
+
+    def _timed(self, world, t: float, out: list[StoryEvent]) -> None:
+        v = world.vessel
+        for i, trig in enumerate(self.flight.triggers):
+            on = trig.on
+            if on == "after_start" and t - self._start >= trig.delay:
+                self._fire(i, trig, t, out)
+            elif on == "after_liftoff" and self._liftoff is not None and t - self._liftoff >= trig.delay:
+                self._fire(i, trig, t, out)
+            elif on.startswith("clock:") and self.clock is not None and self.clock.reached(on[6:]):
+                if i not in self._fired and self._fire(i, trig, t, out):
+                    self.clock.announce(on[6:])
+            elif on.startswith("near:") and not v.destroyed and not v.landed and self._near(on[5:], world):
+                self._fire(i, trig, t, out)
+        if not self._deorbited and not v.destroyed and not v.landed and self._dips(world):
+            self._deorbited = True
+            self._moment("deorbit", t, out)
+        for obj in self.flight.objectives:
+            began = self._seen.get(obj.deadline_from)
+            if obj.deadline is not None and began is not None and obj.id not in self.done \
+                    and t - began > obj.deadline:
+                self._moment("missed:" + obj.id, t, out)
+                if self._fail("missed", t, out, objective=obj.id):
+                    return
+
+    # ----------------------------------------------------------- helpers
+    def _at_place(self, obj: Objective, data: dict, world) -> bool:
+        if data.get("body") != obj.body:
+            return False
+        if obj.kind == "land_anywhere":
+            return True
+        site = self.sites.get(obj.site)
+        if site is None or site.body != obj.body or "angle" not in data:
+            return False
+        try:
+            radius = world.system.get(obj.body).radius
+        except KeyError:
+            return False                          # a world from another system
+        return abs(wrap_angle(float(data["angle"]) - site.angle)) * radius <= obj.radius
+
+    def _near(self, site_name: str, world) -> bool:
+        site = self.sites.get(site_name)
+        v = world.vessel
+        if site is None or v.body.id != site.body:
+            return False
+        ground = abs(wrap_angle(v.up_angle() - site.angle)) * v.body.radius
+        return ground <= tuning.NEAR_BASE_M and v.altitude() <= tuning.NEAR_BASE_ALT_M
+
+    def _dips(self, world) -> bool:
+        body = world.vessel.body
+        floor = max(body.atmosphere_height if body.atmosphere_density0 > 0.0 else 0.0, body.terrain_max)
+        try:
+            _, pe = world.apsides()
+        except (ValueError, ZeroDivisionError):
+            return False
+        return pe < floor
+
+    def _parts_ok(self, obj: Objective, world) -> bool:
+        if not obj.parts:
+            return True
+        present = {p.part_id for p in world.vessel.design.parts}
+        return all(p in present for p in _real(obj.parts))
+
+    def _complete(self, obj: Objective, t: float, out: list[StoryEvent]) -> None:
+        self.done.append(obj.id)
+        out.append(StoryEvent("objective_done", t, objective=obj.id))
+        self._moment("objective:" + obj.id, t, out)
+        if all(o.id in self.done for o in self.flight.objectives):
+            self.finished = True
+            out.append(StoryEvent("quest_done", t))
+
+    def _fail(self, reason: str, t: float, out: list[StoryEvent], objective: str | None = None) -> bool:
+        if reason not in self.flight.fail_on or self.finished:
+            return False
+        self.finished = True
+        self.failed_reason = reason
+        out.append(StoryEvent("quest_failed", t, objective=objective, reason=reason))
+        return True
+
+    def _moment(self, name: str, t: float, out: list[StoryEvent]) -> None:
+        for i, trig in enumerate(self.flight.triggers):
+            if trig.on == name:
+                self._fire(i, trig, t, out)
+
+    def _fire(self, i: int, trig: Trigger, t: float, out: list[StoryEvent]) -> bool:
+        if (trig.once and i in self._fired) or (trig.unless is not None and trig.unless in self.done) \
+                or (trig.after is not None and trig.after not in self.done):
+            return False
+        if trig.on.startswith("clock:") and self.clock is not None and trig.on[6:] in self.clock.announced:
+            self._fired.add(i)
+            return False                      # already heard this run, in an earlier flight
+        self._fired.add(i)
+        out.append(StoryEvent("radio", t, knot=trig.radio))
+        return True

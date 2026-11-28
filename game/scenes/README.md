@@ -1,0 +1,692 @@
+# game/scenes
+
+Scenes are where the modules meet. The simulation, the renderer, the art, the
+UI, the audio and the content layer never import each other; a scene reads
+one and feeds the next. `game/app.py` owns the window, keeps a registry of
+scenes (`SCENES`) and calls the active one every frame. What must outlive a
+scene change lives in the session (`session.py`).
+
+The full account, function by function, is
+[docs/handbook/architecture_advanced.md](../../docs/handbook/architecture_advanced.md)
+sections 3 and 6 to 8 (the app and the free-flight scenes) and 15 (the story
+scenes). This file is the module's working notes.
+
+```bash
+.venv/bin/python main.py                          # the menu: 1 FREE FLIGHT, 2 STORY
+.venv/bin/python main.py --scene build            # the workshop
+.venv/bin/python main.py --scene stories          # the menu on its story picker
+.venv/bin/python main.py --story red_dust         # a story at once
+.venv/bin/python main.py --preset orbit           # jump straight to a flight situation
+.venv/bin/python main.py --preset landed --design Hopper
+.venv/bin/python tools/shots.py --out /tmp/shots  # every preset, the workshop, the menu and the picker, hidden, plus a contact sheet
+.venv/bin/python tools/smoke.py --out /tmp/smoke  # the free-flight loop, hidden: menu, workshop, flight, the card, saves
+.venv/bin/python tools/story_smoke.py --out /tmp/story   # both stories to every ending, hidden
+```
+
+Add `--hidden --frames N` to any `main.py` line when a script runs it.
+
+## Contents
+
+- [The scenes](#the-scenes)
+- [Files](#files)
+- [Controls](#controls)
+- [One frame](#one-frame)
+- [The camera](#the-camera)
+- [The session](#the-session)
+- [The menu](#the-menu)
+- [The workshop](#the-workshop)
+- [The flight report and the goal clock](#the-flight-report-and-the-goal-clock)
+- [The opening](#the-opening)
+- [Flight toasts worth knowing](#flight-toasts-worth-knowing)
+- [Story mode](#story-mode)
+- [Presets](#presets)
+- [Driving the game from a script](#driving-the-game-from-a-script)
+- [Adding a scene](#adding-a-scene)
+- [Changing direction](#changing-direction)
+- [Measured cost](#measured-cost)
+- [Known limits](#known-limits)
+
+## The scenes
+
+Six names in `game.app.SCENES`; each module is imported on first use.
+
+| Name | Class | What it is | Entered by |
+|---|---|---|---|
+| `menu` | `menu.MenuScene` | The title: the lid of a model-kit box | a plain start; Esc twice; the workshop's MENU button; a story run put down or finished (`page="stories"`, the picker) |
+| `stories` | `menu.StoryPickerScene` | The same scene, opened on its story picker | `--scene stories`; `tools/shots.py` |
+| `build` | `build.BuildScene` | The workshop, which is the launch pad | FREE FLIGHT after the first launch; `B` in flight |
+| `flight` | `flight.FlightScene` | Free flight | FREE FLIGHT the first time (the cold open); LAUNCH; `--preset` |
+| `story` | `story.StoryScene` | Story mode's dialogue scenes and the story card | `start_story`; the director handing back |
+| `story_flight` | `story_flow.StoryFlightScene` | A story's flight: `FlightScene` with a `StoryDirector` | a flight beat (`StoryFlow.go`) |
+
+`App.opening_scene()` is `--scene` if given, `flight` for `--preset`, else
+the menu. `App.free_flight_scene()` is what FREE FLIGHT opens: the pad for a
+first-time player (`session.cold_open`), the workshop afterwards.
+`--story NAME` calls `start_story`. `--scene story_flight` cannot start on
+its own (it needs a run): use `--story`.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `base.py` | The `Scene` contract and a do-nothing `BaseScene` |
+| `session.py` | `Session`: the rocket on the workbench, its name, the logbook, awake worlds, goal bests, story progress; reads and writes `saves/` |
+| `menu.py` | `MenuScene` and `StoryPickerScene`: the lid, the picker, the box art; `start_story` |
+| `build.py` | `BuildScene`: the workshop, which is the launch pad |
+| `build_edit.py` | Placing and removing parts with mirror symmetry (pure functions, tested headless) |
+| `build_info.py` | What the workshop tells the builder UI besides the numbers: the parts list, where each note points, the goal rows |
+| `flight.py` | `FlightScene`: owns the `World` and wires everything together |
+| `flight_controls.py` | Keyboard and mouse: one tuple of keys per action |
+| `flight_camera.py` | `FlightCamera`: one continuous zoom from the rocket to the solar system |
+| `flight_view.py` | Sprite cache, worlds, orbit circles, trajectory, pad, canopies, the craft |
+| `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out |
+| `flight_effects.py` | `ScreenFeel` (shake, flash, the big title), `EventReactions` (one `on_<kind>` per sim event) and `say` (every flight toast) |
+| `flight_report.py` | `FlightReport`: telemetry, slow motion, the report card, the goal clock |
+| `hud_feed.py` | `World` to `HudState`, `AudioState`, `LanternInput` and the report's telemetry `Sample`; a `ClockFace` to `HudState` |
+| `presets.py` | The `--preset` situations |
+| `mars_base.py` | The Mars base sprite, drawn where a system has a `base` site |
+| `story.py` | `StoryScene`: a script knot over a backdrop, against the story's clock; the story card |
+| `story_stage.py` | The backdrops story scenes play on, and the boarding animation |
+| `story_flow.py` | `StoryFlow` (one run across scenes), `start_story`, `StoryFlightScene` |
+| `story_director.py` | `StoryDirector`: runs a story flight inside the flight scene |
+| `story_overlay.py` | What a story flight draws over the flight scene (radio strip, objectives, call-outs, hint card) and Red Dust's `Storm` |
+| `tuning.py` | The free-flight scenes' numbers: camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop. The menu and story scenes keep theirs in a table at the top of their own file |
+
+## Controls
+
+Every table here is read from the code. The root
+[README](../../README.md#controls) has the same tables for players.
+
+### Everywhere
+
+The App keeps three keys (`App._handle_event`): `Esc` (below), `F3` (frame
+times) and `F12` (a PNG into the project's `captures/`).
+
+**Esc** goes to the scene's `on_escape()` first. If the scene does not use
+it, `App.escape()` quits on the menu; anywhere else the first Esc shows
+`strings.MENU_ESC_AGAIN` ("Esc again for the menu. Your rocket will wait."),
+or in a story's flight `strings.MENU_ESC_AGAIN_STORY` ("Esc again for the
+menu. The story waits here."), and a second within `ESC_AGAIN_S` (2.5 s)
+goes to the menu, keeping the session. What `on_escape()` does in each
+scene:
+
+| Scene | Esc |
+|---|---|
+| Menu | the picker goes back to the lid; on the lid, the App quits |
+| Workshop | puts the held part away; with nothing held, the App's rule |
+| Flight | puts a landing or adrift card away; from a crash card goes to the workshop; otherwise the App's rule |
+| Story scene | saves the run and goes to the story picker (one press) |
+| Story flight | the App's rule; the second Esc saves the run and opens the picker (`StoryFlow.to_menu`) |
+
+### Menu
+
+| Input | Does |
+|---|---|
+| `1`, `2` (and the keypad), or a click | Pick a kit: FREE FLIGHT, STORY; on the picker, a story (`DIGITS`) |
+| Up / `W` / Left, Down / `S` / Right / `Tab` | Move the selection |
+| `Enter`, keypad Enter, `Space` | Do the selected item |
+| `R` | On the picker, with a run paused: start that story over (`RESTART_KEY`) |
+| `Backspace` | On the picker: back to the lid |
+
+### Workshop
+
+| Input | Does |
+|---|---|
+| Left click | Pick a part on a sprue, place it on the mat, press a button |
+| Right click | Remove the part under the cursor; off the mat (or on an empty cell) it puts the held part away |
+| `1`-`9`, `0` (and the keypad) | Pick a part on the first sprue: pod, short tank, tall tank, Bell engine, Wick engine, booster, decoupler, girder, nose cone, fin |
+| `Shift` + `1`-`4` | Pick a part on the second sprue: landing leg, parachute, sample canister, escape tower |
+| `M`, or MIRROR | Mirror symmetry on and off |
+| `G`, or the goal arrows | The next free-flight goal to be timed against (saved) |
+| `Tab`, or the die button | Roll a new name (the mark number is kept) |
+| STARTER, EXPLORER, HOPPER | Load a starter (a new name, back to Mk I) |
+| CLEAR | Clear the mat |
+| `Enter` (or keypad Enter), or LAUNCH | Launch if `RocketDesign.validate()` agrees; otherwise the reason shakes |
+| MENU | Back to the menu |
+
+The number keys follow the order on screen: the categories in
+`game/ui/style.py` `CATEGORIES`, then `PALETTE_ORDER` (`game/sim/parts.py`)
+inside a category. The first `style.WS_SPRUE_MAIN` (10) parts get `1`-`9`,
+`0`; the rest `Shift` with `1`-`9`. A new tank or engine therefore moves
+every later key. The keys are in `BuilderUI._key` (`game/ui/builder.py`);
+Tab is caught by `BuildScene.handle_event`. The tooltip lines are built in
+`build_info.part_infos()` from `strings.PART_STAT_*`.
+
+### Flight
+
+| Key | Does |
+|---|---|
+| `A` `D` or `Left` `Right` | Steer (A turns the nose to the left) |
+| `W` `S` or `Shift` `Ctrl` | Throttle up, throttle down (hold). Slow near zero for hovering: the rate is `THROTTLE_RATE` times `max(THROTTLE_FINE_FLOOR, throttle)`, about 3.25 s from off to full |
+| `Z`, `X` | Full throttle, engine off |
+| `Space` | Light the engine when standing on the ground; otherwise let go of a stage |
+| `T` | Cycle the steering help: hold, prograde, retrograde, up, off (`tuning.SAS_CYCLE`) |
+| `C` | Parachute: open now if falling through air, otherwise arm it (`World.deploy_parachutes`) |
+| `E` | Fire the escape tower (`World.fire_escape`) |
+| `,` `.` | Slower, faster time. A refusal says why in a toast |
+| `M` | Map view on and off |
+| mouse wheel, `-` `=` (also `+`, keypad `+` `-`) | Zoom |
+| `R` | Strike a match: back to the pad with the same rocket |
+| `H` | Hide or show the HUD (a note says "H brings it back" for `HUD_HIDDEN_NOTE_SECONDS`, 3 s) |
+| `F1` | Hide or show the key strip. It shows by itself in the first `tuning.HINT_FLIGHTS` (3) flights of a run and folds away `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, never over the map or a card; F1 brings it back and pins it, map view included (`FlightScene.toggle_hints`, `_hints_showing`) |
+| `B` | Back to the workshop with the rocket that was launched |
+
+The bindings are the tuples at the top of `flight_controls.py`. Any key in
+`PILOT_KEYS` (steering, throttle, Space, T, C, E) takes over from an
+autopilot. The key strip (`strings.HINTS_PAD`, `HINTS_FLIGHT`,
+`HINTS_CRASHED`, short labels so the ten flight keys stay two rows deep at
+1024x576) does not list `C` or `E`; story flights show
+`strings.HINT_CHUTE` and `HINT_ESCAPE` as call-outs when the step needs
+them, and their throttle, steering and braking call-outs borrow the `W`,
+`A` and `Z` entries of `HINTS_FLIGHT` (so braking reads "Z X Full /
+off"). Which list shows is the scene's choice (`FlightScene._hud_state`):
+the pad keys before the first liftoff, the flight keys after it, and after
+a crash the crash keys, which show in every free flight (not only the
+first three) until the card comes up, and all the time with
+`FLIGHT_REPORT` off. `F1` after a crash puts the crash keys away and
+brings them back (`FlightScene.crash_keys_hidden`). A story flight shows
+none (`StoryDirector.fill_hud`).
+
+With a report card up: after a crash `R` flies again and `B` or `Esc` goes to
+the workshop; after a landing (or the "adrift" card) `Space`, `Enter` or `Esc`
+puts the card away (`DISMISS_KEYS` in `flight_report.py`), and lifting off
+does the same. The card ignores keys for `REPORT_KEY_GRACE` (0.35 s).
+
+### Story scenes and story flights
+
+| Where | Key | Does |
+|---|---|---|
+| Story scene | `Space`, `Enter`, keypad Enter, a click | Finish typing the line, then go on (and skip a `@wait`) |
+| Story scene | `1`-`9` (and the keypad), a click | Pick a choice |
+| Story card | `Enter`, `Space` | Back to the story picker |
+| Story card | `R` | The same story again from its first beat |
+| Story flight | the flight keys | As in free flight, except `B` (swallowed: no workshop) |
+| Story flight | `R` | This flight again from its start; not in a watched flight |
+| Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again; a missed abort also restarts by itself after `AUTO_RETRY_AFTER_S` (3.5 s) |
+| Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight |
+| Story flight, countdown or watched | the pilot keys | Swallowed (the crew fly) |
+
+## One frame
+
+```
+App                       FlightScene
+---                       -----------
+events ----------------->  App keeps Esc, F3, F12; a story director may swallow a key;
+                           the report card may use it; then FlightControls:
+                           scene.throttle, scene.steer, world.stage(), world.set_warp(), C, E, camera zoom
+scene.update(dt) ------->  autopilot (if any) or the player's throttle -> vessel.input_*
+                           world.step(dt)
+                           world.drain_events() -> EventReactions: particles, sound, toasts, shake
+                                                -> Discoveries (the hook): a world wakes
+                                                -> FlightReport: telemetry, the goal tracker, the card
+                                                -> the story director (in a story): objectives, radio, the clock
+                           camera, exhaust particles, HUD easing, lantern flame and candle, audio layers
+ui.fill(clear)
+scene.draw(renderer, ui)   begin_frame -> background -> orbit circles -> star and worlds (far to near)
+                           -> trajectory -> pad, debris, canopies, vessel -> particles -> flame (screen space)
+                           -> labels and HUD onto the UI surface -> card or story overlay -> end_frame(ui)
+flip
+```
+
+Particles live in the frame of the body the vessel is around, and are advanced
+by simulated time (so they stay with the rocket under time warp). Clouds and
+star twinkle use real time (`session.clock`).
+
+## The camera
+
+There is no separate map scene. The camera is a function of where the vessel
+is plus one eased number, the half-height (metres from the screen centre to
+its top edge), and two small pieces of state carried from frame to frame
+(below):
+
+- **Zoom follows altitude.** Close on the pad; as the rocket climbs the view
+  pulls back until the whole world is on screen from orbit. The wheel
+  multiplies that framing. `M` swaps to the map framing, which fits the moons'
+  orbits; wheel out further and the whole system comes into view.
+- **Focus frames whatever fits.** It slides from the vessel to the centre of
+  the world it is around, then to that world's parent, as the view widens.
+- **Up is local near the ground.** The ground is always down for launches and
+  landings. Higher up, or zoomed out, up is fixed to world +y so orbits read
+  as circles.
+- **The vessel becomes an icon.** It never draws smaller than
+  `tuning.VESSEL_MIN_PX`; its exhaust plume and the big bursts grow with it,
+  so a burn is visible from the orbit view.
+- **The roll is carried.** The rotation is kept within half a turn and moved
+  the short way each frame, so laps of a low orbit cannot bank whole turns
+  that would spin the view on the way down or after `R`. With no lap in
+  between it equals the formula exactly.
+- **A sphere-of-influence change is eased.** On the frame another world
+  captures the vessel the focus would jump to the new world's centre; the
+  difference is kept and eased away at `tuning.CAM_SOI_EASE_RATE` (2 per
+  second). It is zero at all other times. Side effect: `R` pressed around
+  another world eases back to the pad over about a second instead of cutting.
+
+## The session
+
+`app.session` (a `Session`, created by the App) is what the scenes share:
+
+| Field | What | Saved in |
+|---|---|---|
+| `design`, `name` | The rocket on the workbench and its `NameTag` | `saves/last_design.json`, on every edit, on LAUNCH, on the first liftoff of a flight, and when leaving the workshop |
+| `borrowed` | The rocket was handed over by `--preset` or `--design`: `save_design()` writes nothing until an edit, a new name or LAUNCH makes it the player's, so their saved rocket is kept | not saved |
+| `logbook` | Flights flown, firsts achieved, the height record | `saves/progress.json` |
+| `awake` | Which worlds have been woken | `saves/progress.json` |
+| `records` | The best time for each free-flight goal | `saves/progress.json` |
+| `goal_id` | The goal the player picked in the workshop (`""`: the first not yet met) | `saves/progress.json` (`"goal"`) |
+| `stories` | Story progress: endings reached, best times, the run in progress (`StoryProgress.to_dict()`) | `saves/progress.json` |
+| `seen_opening` | The player has launched at least once: later FREE FLIGHTs open the workshop | `saves/progress.json` |
+| `story` | The `StoryFlow` being played, if any | not saved (it saves `stories`) |
+| `clock`, `flights`, `title_shown` | Cloud drift time, flights this run (the key strip shows for the first `HINT_FLIGHTS`), the title has had its moment | not saved |
+
+`Session.start(SaveStore(dir))` reads the files; `SaveStore(None)` keeps
+everything in memory. Whatever part of a save cannot be read, or is valid
+JSON of the wrong shape, is left out as if it were missing (the design and
+its name load together or not at all) and is overwritten by the next save;
+nothing tells the player. `Session.cold_open` says whether FREE FLIGHT
+should open on the pad, and `mark_opening_seen()` is called on the first
+liftoff. `story_progress()` and `save_story(progress)` read and write the
+story slot.
+
+How a run picks its saves (`App._start_session`), first match wins:
+
+1. `AppOptions(saves_dir=DIR)` (scripts only, no command-line flag): files in `DIR`.
+2. `--fresh`: memory only, even if `FAR_LANTERN_SAVES` is set.
+3. `--frames` or `--hidden` without `FAR_LANTERN_SAVES`: memory only.
+4. Otherwise `$FAR_LANTERN_SAVES`, else `saves/` in the project folder.
+
+So screenshots and tests always see a first-time player and never touch a
+real save. `tools/smoke.py` and `tools/story_smoke.py` use the first: their
+files go to `<out>/saves`. Scripted runs also seed the name generator, so
+the rocket's name repeats; a visible `--fresh` run does not. F12 is not
+covered by any of this: it always writes into the project's `captures/`.
+Story flights fly in a separate in-memory sandbox session
+(`StoryFlow.session`), so nothing a story flight does reaches free flight's
+rocket, logbook, worlds or bests.
+
+The `--seed` given at start is carried across `B`, LAUNCH and the menu
+(every switch passes `seed=self.system.seed`).
+
+## The menu
+
+`MenuScene` draws the lid of a model-kit box (`game/ui/menu.py`) over live
+box art from the real renderer: the rocket FREE FLIGHT will fly, on its pad
+at `t = 0`; on the picker, the highlighted story's last flight with its
+clock decal. Items: FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
+and there is a story), Quit. The picker lists `stories.listing()` with run
+times, the best ending reached and the best time to it (`best_ending`), a
+paused run's clock, a "Start over" row under a paused run (item id
+`restart:<id>`, `strings.PICKER_RESTART` with the key cap
+`PICKER_RESTART_KEY`; the key itself is `RESTART_KEY`, `R`), and Back.
+
+Opening a kit slides the lid off (`SLIDE_S`, 0.45 s). For free flight the
+camera eases (`EASE_S`, 0.6 s) onto the flight scene's first framing, then
+switches to `app.free_flight_scene()` (the pad with `intro=True`, or the
+workshop, which eases in from there): no cut. A story calls
+`start_story(app, id, seed, resume=True)`, which resumes a saved run of
+that story or starts a new one; Start over passes `resume=False`, which
+begins the story again from the top with a full clock. The menu's numbers
+are the table at the top of `menu.py`.
+
+## The workshop
+
+`BuildScene` draws the same world with the same renderer as the flight scene.
+Its camera sits at the pad at exactly `BuilderUI.cell_px` pixels per grid
+cell, placed so that the grid's bottom-centre point is the pad's ground point;
+the rocket is one GPU sprite (cached by `RocketDesign.signature()`) drawn
+under the UI's mostly transparent cutting mat.
+
+```
+pygame event -> BuilderUI.handle_event -> BuilderAction -> BuildScene._apply
+                                                         -> build_edit.place / remove (mirror symmetry)
+                                                         -> name.note_edit (a new mark?) -> stats -> save
+BuildScene.draw: background -> home world -> pad -> rocket sprite -> held part's preview -> BuilderUI.draw -> end_frame
+```
+
+`_apply` handles the action kinds `hover`, `select_part`, `place`, `remove`,
+`toggle_symmetry`, `reroll_name`, `clear`, `load_design`, `launch`,
+`pick_goal` and `menu`. The decal sheet shows the numbers, the goal picker
+(`build_info.goal_rows`, empty when `config.FLIGHT_CLOCK` is off) and the
+notes, each numbered with a leader to the part it means
+(`build_info.warning_targets`, which finds parts by keywords in the
+sentences of `game/sim/design.py`).
+
+LAUNCH does not cut. `_flight_frame()` stands the design on the pad in a
+throwaway `World` and asks a `FlightCamera` where it would look; the workshop
+camera eases to exactly that framing over `BUILD_EASE_OUT` (0.9 s) while the
+panels slide off the edges (`BuilderUI.reveal`), then
+`app.switch("flight", design=..., intro=True)` swaps the scenes on a frame
+where both draw the same picture. Arriving in the workshop runs the same
+ease the other way, with the HUD's pieces sliding in.
+
+## The flight report and the goal clock
+
+`FlightReport` (in `flight_report.py`) is the scene side; the rules, the
+wording, the goals and the logbook are in `game/content/` (see its README).
+
+```
+every frame      hud_feed.telemetry_sample(world) -> FlightRecorder.record
+every SimEvent   FlightRecorder.note; GoalTracker.note
+
+crash            world.time_scale = config.SLOW_MO_SCALE for REPORT_SLOWMO_SECONDS, then the card
+landed           (after a real flight) wait REPORT_LANDING_DELAY, or REPORT_AWAKEN_DELAY if a world
+                 just woke, then the card as a celebration
+adrift           nothing left to do for REPORT_ADRIFT_SECONDS (FlightReport._is_lost): the card
+```
+
+"Nothing left to do" is checked only round the home world, with the engine
+silent, in three cases:
+
+- **Escaping on dry tanks, no stage left**, unless the path is about to
+  arrive at a moon (the first patch enters a moon's pull and the next ends
+  in an impact or a closed orbit). A fly-past, or a meeting after the home
+  world has been left, still counts as drifting.
+- **Escaping after the player cut the engine** with fuel left on a flight
+  that never reached orbit, unless the first patch meets a moon (there is
+  fuel to brake with, so that is a plan).
+- **A dry lob still climbing** whose high point is more than
+  `REPORT_ADRIFT_LOB_SECONDS` (60) away.
+
+While the card is up the HUD steps aside: `FlightScene._card_cover` rises
+to 1 over `tuning.HUD_CARD_SLIDE` (0.2 s) and drives `Hud.aside`, so every
+piece slides off its own edge in whole pixels (no fade), and back when the
+card goes. World labels and the flame are hidden while it slides; the key
+strip never shows under the card. The card can be put away to keep
+watching. A crash is judged by the
+telemetry from the moment before the first knock, because a crash is often
+a second-long sequence (fins, engine, tank, pod) and by the end of it every
+rocket looks as if it "ran out of fuel".
+
+**The goal clock.** `FlightReport.goals` is a `GoalTracker`
+(`game/content/goals.py`). It is armed only when the rocket stands on the
+home pad and no story clock is in use, so a preset that starts in orbit is
+never timed. `clock_face()` gives the decal its face (the story's countdown
+if one was set with `use_clock`, else the goal's stopwatch);
+`hud_feed.fill_clock` copies it into `HudState`; `candle` feeds the
+lantern. Meeting a goal toasts its time and tier and saves a new best in
+`session.records`.
+
+## The opening
+
+- A plain `python main.py` opens the menu. FREE FLIGHT asks
+  `App.free_flight_scene()`: the pad for a first-time player
+  (`config.COLD_OPEN` and no `seen_opening` flag), the workshop afterwards.
+- On the pad before the first liftoff of a flight, with the key hints on
+  and the throttle idle, one call-out points at the rocket with
+  `strings.OPENING_HINT` (`FlightScene._opening`, `_draw_opening_hint`),
+  and the key strip stays folded while it is up. In a story flight it shows
+  only where the director's `wants_opening_hint()` says lighting the engine
+  is the next step: not from orbit, not in the climb after a landing, never
+  while the crew fly. While the call-out greets the flight the `ON_PAD`
+  toast ("{name} is ready on the pad.") is not said.
+- The key hints stay up for the first `HINT_FLIGHTS` (3) flights of a run,
+  and in each of those they fold away `HINT_FOLD_SECONDS` (20 s) after
+  liftoff (`hint_clock` counts real seconds off the ground).
+- The first time a vessel leaves the atmosphere in a run, the game's title
+  card is pressed onto an edge of the screen and its letters arrive one by
+  one (`EventReactions.on_atmo_exit`, `strings.TITLE` from `config.TITLE`;
+  where it goes is in [game/ui/README.md](../ui/README.md#flight-hud)).
+- The first liftoff sets `seen_opening`.
+
+## Flight toasts worth knowing
+
+Every flight toast goes through `flight_effects.say(scene, topic, text,
+kind, seconds)` with a topic (`"liftoff"`, `"crash"`, `"warp"`,
+`"high_enough"`, ...), which asks a story director (if any) whether that
+topic may show (`StoryDirector.allows_toast`). A story lets through only
+the topics in `story_director.STORY_TOASTS` (the answers to the player's
+own keys and the warnings that help them fly: `steering`, `stage_none`,
+`chute_armed`, `chute_torn`, `chute_none`, `escape_none`, `warp`, `fuel`,
+`escaping`), only
+while counting down or flying, and clears the toasts when its hint card
+comes up. Free flight says every topic. Three kinds of toast skip `say`:
+the `ON_PAD` greeting (free flight only), the App's messages through
+`FlightScene.notify` (the Esc note, "screenshot saved") and the `ascent`
+preset's autopilot note. Most come
+from `EventReactions` (one `on_<kind>` per sim event); a few come from
+rules in `FlightScene.update`:
+
+| Toast | When | Where |
+|---|---|---|
+| "High enough! X now, then burn flat at the top." (`strings.HIGH_ENOUGH`, topic `high_enough`) | once per flight, round the home world, engine burning, still `flying` or `suborbital` (no orbit yet), when the high point passes `tuning.HIGH_ENOUGH_ORBITS` (2) times the low-orbit height | `FlightScene._high_enough_hint` |
+| "In orbit around Tarn! X, engine off, before it runs away." (`strings.ORBIT_REACHED_BURNING`, topic `orbit`) | the orbit closes while the engine is still lit (otherwise `ORBIT_REACHED`) | `EventReactions.on_orbit_reached` |
+| "You are leaving Tarn for good. X cuts the engine." (`strings.ESCAPING`) | once per flight, engine burning, the path round the home world escapes and does not meet a moon | `FlightScene._escape_hint` |
+| "On course to meet Nib. X keeps it." (`strings.MEET_AHEAD`) | once per moon per flight, burning from an orbit, when the path first enters a moon's pull | `FlightScene._meet_hint` |
+| "This stage is dry. Space lets it go." (`strings.FUEL_OUT_STAGE`) | again every `STAGE_REMINDER_SECONDS` (8) while a dry stage is carried with the throttle open and another stage waits, never while a card is busy | `FlightScene._stage_reminder` |
+| "HUD hidden. H brings it back." (`strings.HUD_HIDDEN`) | a note for `HUD_HIDDEN_NOTE_SECONDS` (3), then gone (nothing fades) | `FlightControls.key_down`, drawn in `FlightScene.draw` |
+| The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
+
+A toast with the same text and kind as one still showing restarts that
+toast's clock instead of stacking a copy (`Hud.toast`). `EventReactions` has
+no handlers for the parachute, escape, failure and break-up events; their
+feedback comes from the keys' own toasts and, in stories, the director.
+
+The landing ruler shows while descending low in the situations `flying`,
+`suborbital` and `escaping` (`hud_feed.fill_hud`); the last one is there
+because every direct arrival at a moon is on an open path.
+
+## Story mode
+
+The engine is pure and lives in `game/content/story/`; these scenes play it.
+
+- **`StoryFlow`** (`story_flow.py`) is one run across scenes, kept in
+  `app.session.story`. `start_story(app, id, seed, resume=True)` resumes a
+  saved run of that story at the start of its beat, or starts a new one.
+  `save()` writes `session.stories` after every beat; `go()` enters the
+  scene for the current beat (`story` for a scene or the card,
+  `story_flight` for a flight); `to_menu()` saves and opens the picker. Its
+  `session` is an in-memory sandbox for story flights.
+- **`StoryScene`** (`story.py`) plays a scene knot line by line over a
+  backdrop (`story_stage.py`, drawn by the real renderer), with the chapter
+  decal, the clock decal (spent in real seconds), portraits, the evidence
+  board and the dialogue strip (`game/ui/dialogue.py`), and the murmur. It
+  also draws the story card (`dialogue.Card`). `ScenePlayer` is its logic
+  without drawing, tested headless. `tools/story_smoke.py` reads
+  `scene.player`, `scene.type` and `scene.card`: keep those names.
+- **`StoryDirector`** (`story_director.py`) runs a story flight inside
+  `FlightScene` through hooks the scene calls (`build_world`, `attach`,
+  `handle_event`, `update`, `fill_hud`, `draw_world`, `draw`,
+  `allows_toast`, `wants_opening_hint`, `on_escape`, `exit`; listed in its
+  docstring). It spends the story clock in sim seconds, plants the seal leak
+  at liftoff, ticks objectives, plays radio lines without pausing, shows a
+  kind hint card on a failure and restarts the attempt, counts down and
+  flies crewed launches with the autopilot, and keeps the landed lander for
+  the climb home, refitted as `R` would start it: the engine off, the tanks
+  at the flight's fill (`Flight.fuel`; Red Dust's climb uses
+  `story_tuning.CLIMB_FUEL`, 0.7) and the steering help set from
+  `START_STEERING` (`"hold"` for the climb, never the descent's
+  retrograde, which points straight down on a climb). Coming to rest, a
+  steering help that follows the path becomes `GROUND_STEERING` (`"hold"`),
+  so a hop never flips the rocket. Its numbers are the table at the top of
+  the file.
+- **`story_overlay.py`** draws the radio strip, the objectives, call-outs
+  and the hint card with the kit, and `Storm`, Red Dust's dust front. It
+  reserves its decals on the HUD every frame (`Hud.reserve`), so toasts and
+  world labels keep clear of them. Story call-outs are paper plates placed
+  by their real size (`callouts.plate_size`). Off screen, the landing place
+  and the storm's front are shown by an edge tag (`_edge_tag`: paper for
+  the place, hazard for the storm) that steps aside from tags already
+  drawn. Low and falling faster than `BRAKE_HINT_FALL` (8 m/s), the descent
+  call-out says `Z X` (full power) instead of `W S`.
+
+## Presets
+
+`--preset NAME` calls one small function in `presets.py`:
+
+| Name | Situation |
+|---|---|
+| `pad` | On the launch pad (the default) |
+| `ascent` | The autopilot flies a gravity turn from the pad; touch a control to take over |
+| `orbit` | Circular orbit of the home world at 200 m |
+| `moon` | Low orbit of the near moon, lower stage dropped (Explorer by default) |
+| `landed` | Standing on the near moon; the landing wakes it, so this shows the hook |
+| `map` | In orbit, map view |
+| `crash` | Falling toward the pad with dry tanks: slow motion, then the report card (run 480 frames to see it settled) |
+
+A preset that does not start on the home pad is never timed.
+
+To add one:
+
+1. Write `_<name>(scene)` in `presets.py`. It calls the sim's `place_*`
+   helpers (or sets `scene.autopilot`, `scene.cam.map_mode`). The helpers emit
+   no events, so a preset that should wake a world or bring up a card must
+   queue a `SimEvent` in `scene.pending_events`, as `_landed` does.
+2. Add it to `PRESETS` and its name to `PRESET_NAMES` (both; an unknown name
+   in `PRESETS` falls back to the pad). `main.py --preset` takes its choices
+   from `PRESET_NAMES`, and `tools/shots.py` shoots every name in it.
+3. Optionally give it a frame count in `FRAMES` in `tools/shots.py` (the
+   default is 240), and a default design in `presets.default_design`.
+4. The list of presets is repeated in prose in `README.md`, `AGENTS.md`,
+   `main.py`'s docstring, `presets.py`'s docstring, ARCHITECTURE section 4.6
+   and the table above. Add the new name there.
+
+## Driving the game from a script
+
+`tools/smoke.py` and `tools/story_smoke.py` are the worked examples. The
+short version (checked: it lights the engine, holds A for half a second and
+saves a picture):
+
+```python
+import os; os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+import pygame
+from game.app import App, AppOptions
+
+app = App(AppOptions(hidden=True))            # hidden = scripted: silent, saves in memory, seeded names
+app.switch("flight", preset="pad")            # app.opening_scene() is the menu; app.free_flight_scene() is
+for _ in range(30):                           # what FREE FLIGHT opens
+    app.step(1 / 60)                          # one whole frame: events, update, draw, flip
+
+# a one-shot key: post it; the next step delivers it to the scene
+pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, mod=0, unicode=""))
+for _ in range(120):
+    app.step(1 / 60)
+
+# a held key: the controls read pygame.key.get_pressed(), which posted events do not change
+held = set()
+class Held:
+    def __getitem__(self, key): return key in held
+real_get_pressed = pygame.key.get_pressed
+pygame.key.get_pressed = lambda: Held()
+held.add(pygame.K_a)                          # hold A ...
+for _ in range(30):
+    app.step(1 / 60)
+held.clear()                                  # ... and let go
+pygame.key.get_pressed = real_get_pressed
+
+app.save_frame("/tmp/shot.png")
+app.shutdown()
+```
+
+- Always pass `hidden=True` (or a `frames` count). Pass `saves_dir=<scratch
+  folder>` to test real save files. Never let a script reach the project's
+  `saves/`.
+- Posted events work for the one-shot keys (Space, Z, X, T, C, E, `,` `.`,
+  M, R, B, H, F1, Enter, Tab, Esc, the digits) and for mouse clicks. Held
+  keys (A/D, W/S, the zoom keys) need the `get_pressed` stand-in above;
+  writing `scene.steer` does not work, because the controls overwrite it
+  every frame. Writing `scene.throttle` does work. To fly a course instead,
+  set `vessel.sas_mode = "hold"` and `vessel.hold_angle`, or give the scene
+  an autopilot (`scene.autopilot = GravityTurnAutopilot(scene.world, 200.0)`).
+- Use `app.save_frame(path)`, not F12: F12 writes into the project's
+  `captures/` even in a scripted run.
+- Esc takes two presses (within 2.5 s) to reach the menu from a flight or
+  the workshop; one press shows a note. On the menu, `1` opens free flight
+  and `2` the story picker.
+- To start a story: `from game.scenes.menu import start_story;
+  start_story(app, "frost_morning")`.
+- In the workshop, `app.scene.builder.part_rect(part_id)` and
+  `button_rect(button_id, name)` give click targets; post `MOUSEMOTION`,
+  `MOUSEBUTTONDOWN` and `MOUSEBUTTONUP` with `pos=` their centre (`click` in
+  `tools/smoke.py` does exactly that).
+- `FlightControls.key_down(key)` and the scene's methods can also be called
+  directly, without events.
+
+[AGENTS.md](../../AGENTS.md#7-driving-the-game-from-a-script) section 7 has
+a longer example that also goes to the menu and starts a story.
+
+## Adding a scene
+
+1. Create `game/scenes/<name>.py` with a class that has the five methods in
+   `base.py` (subclass `BaseScene`), and add it to `game.app.SCENES` (it
+   then also appears in `--scene`).
+2. Switch to it with `app.switch("<name>", **kwargs)`; the kwargs arrive in
+   `enter`. Read and write shared state through `app.session`.
+3. In `draw`, do not clear the UI surface (the App does) and finish with
+   `renderer.end_frame(ui)`. A scene that switches scene from its own
+   `update` must return at once. Release GPU sprites in `exit`.
+4. Optional hooks the App looks for: `notify(text, kind)` for messages such
+   as "screenshot saved" and the Esc note, and `on_escape() -> bool` to let
+   Esc close something smaller than the scene.
+5. Add it to `tools/shots.py` if it should be screenshotted, and to the
+   tables in this file.
+
+## Changing direction
+
+| If we decide to... | Touch | Leave alone |
+|---|---|---|
+| Rebind keys | flight: the tuples at the top of `flight_controls.py` (held keys and one-shot keys; `tests/test_sim_keys.py` rejects clashes); the card: `DISMISS_KEYS` in `flight_report.py`; a story flight: `RETRY_KEYS`, `SKIP_KEYS` in `story_director.py`; the story scene: `StoryScene._key`; the menu: `MenuScene._key`; the workshop: `BuilderUI._key` in `game/ui/builder.py`, and Tab in `BuildScene.handle_event`; Esc, F3, F12: `App._handle_event`. Then the key caps the player reads: `strings.HINTS_*`, `OPENING_HINT`, `HINT_CHUTE`, `HINT_ESCAPE`, `REPORT_HINTS_*`, the labels in `game/ui/style.py`, the call-outs in `story_overlay.py`, the `.story` scripts (search for the key's letter), and the controls tables (here and in the root README) | everything else |
+| Always open the workshop (no cold open) | `COLD_OPEN = False` in `game/config.py` | scenes |
+| Drop the report card and the slow motion | `FLIGHT_REPORT = False` in `game/config.py` (the logbook is still kept) | scenes |
+| Drop the timed goals | `FLIGHT_CLOCK = False` in `game/config.py` (no clock, no candle, no goal picker) | scenes |
+| Drop story mode | `STORY_MODE = False` in `game/config.py` (the menu offers no STORY) | scenes |
+| Change the report's pacing | `REPORT_*` in `tuning.py` | `flight_report.py` logic |
+| Make LAUNCH a plain cut | `BUILD_EASE_OUT = 0` in `tuning.py` | `build.py` |
+| Stop saving anything | run with `--fresh`, or pass a `SaveStore(None)` in `App._start_session` | scenes |
+| Build somewhere other than the pad (Leapfrog) | `BuildScene._workshop_frame` and `_flight_frame`, the pad position and angle set in `BuildScene.enter`, the fixed `t = 0.0` in `BuildScene.draw`; in the flight scene a `World.place_landed` start instead of `load_design` (which puts the rocket on the pad, also after `R`) and the pad drawing in `FlightScene.draw`. Not traced end to end | `build_edit.py`, the UI |
+| Make the camera calmer, closer, wider | `CAM_*` in `tuning.py` | `flight_camera.py` logic |
+| Stop the zoom following altitude | `CAM_FOLLOW_ALTITUDE = False` in `tuning.py` | the map |
+| Change what an event looks or sounds like | the matching `on_<kind>` method in `flight_effects.py` | the sim |
+| Reword anything | `game/content/strings.py`; story words in `game/content/story/text.py` and the `.story` scripts (the exceptions are in the root README) | scenes |
+| Drop the lantern or the waking worlds | `HOOK_LANTERN`, `HOOK_AWAKEN` in `game/config.py` | scenes (they already cope with both off; pytest and `tools/smoke.py` stay green) |
+| Swap the hook | `game/content/`, then every call site listed by file and function in `game/content/README.md`, "Swapping the hook" | camera, controls |
+| Add a preset | see "Presets" above | the sim |
+| Add a second vessel | `World.vessel` becomes a list; give `FlightScene` a focus index and loop `draw_craft` | camera maths (it only needs a position) |
+
+## Measured cost
+
+Hidden window, fixed 1/60 s steps, Apple M3 Pro, 2026-11-28. At 1024x576
+(`tools/shots.py --size 1024x576`) the presets cost 1.5 to 2.4 ms of CPU per
+frame (average 1.74 ms), the workshop 2.0, the menu 1.2, against a budget
+of 8. In `tools/smoke.py` at 1280x720 (re-run on 2026-11-28 after the HUD
+changes) the flight stages run at 1.7 to 2.1 ms and the workshop at 3.3.
+`main.py --frames N` prints these numbers
+at the end of every run and `tools/smoke.py` prints them per stage.
+
+One-off costs: entering a scene bakes its UI and runs a garbage collection
+(about 0.13 s, on a frame where nothing is moving); a report card bakes
+during the slow motion or the pause after a landing; a story scene
+re-enters on every hand-back from a flight (a new backdrop, about 40 ms).
+The smoke's menu stage, which holds the run's very first frames, shows a
+worst frame of about 0.4 s.
+
+## Known limits
+
+- One window size per run. Widgets are laid out once; there is no live resize.
+- The trajectory is the sim's vacuum prediction; inside an atmosphere it is
+  drawn dashed. Patches after a sphere-of-influence change are hung on the end
+  of the patch before them so the line is unbroken; the moon you will meet is
+  drawn as a dashed ring where it will be. The marker labels (HIGH, LOW,
+  MEET) each try a short list of sides starting away from their world, stay
+  inside the window and step round labels already placed
+  (`MARKER_LABEL_GAP_PX`, `MARKER_LABEL_EDGE_PX`).
+- Debris does not get an exhaust plume (the sim does not thrust debris), so
+  dropped boosters go dark the moment they leave.
+- The vacuum plume is kept tighter than physics says
+  (`tuning.EXHAUST_AIR_FLOOR`) because the full vacuum fan reads as brown
+  smoke at icon scale.
+- There is no pause key and no window resize.
+- `B` and `R` act at once, with no confirmation, even mid-flight.
+- Reaching orbit shows a toast, not a card; its "first" appears on the next
+  card.
+- The "adrift" ending only watches the home world. Drifting away from a moon
+  with dry tanks still just drifts.
+- The "Space lets it go" reminder repeats every 8 s for as long as the
+  throttle stays open, with no cap. Whether that nags is for a playtest.
+- The workshop always shows the pad as a new flight finds it (time zero), so
+  after a long flight the light is back to morning when you return.
+- A rocket built above the grid's bottom row is set down on the pad at
+  launch, and a lopsided one is centred on its centre of mass, so it can
+  shift a little during the launch ease.
+- Free flight always flies Tarn's system; Red Dust's only exists in story
+  mode.
+- Nothing here has been played by a human. Every picture was checked by
+  script; the feel of the controls has not been.

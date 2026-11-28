@@ -1,0 +1,76 @@
+{
+ "verdicts": [
+  {
+   "name": "Cold Open: the launch you were always going to lose",
+   "verdict": "simplify",
+   "fun": 4,
+   "uniqueness": 3,
+   "effort_hours": 11,
+   "reason": "Strongest answer to the 'wow in 30 seconds' goal, and not any one game's signature. The 7 h estimate is low: as pitched it is about 11 h. The cloud-deck punch-through, conditional tilt glyphs, scripted fairing gag, deterministic-outcome guard and secret stamp are each small, but together they form a second, hand-timed game mode that must be retuned every time the flight model changes. A forced loss also annoys the rater who flies well. Most of the value comes from two things: booting on the pad instead of a menu, and the title card at the edge of the atmosphere.",
+   "simplified_version": "About 3 h. First boot skips the menu and loads a prebuilt, honestly under-fuelled rocket on the pad in the real sim, with a countdown and one pulsing SPACE glyph. The only scripted beat is the title fading in when altitude crosses the atmosphere edge, with the engine audio ducked. The real physics produces the fall and the Black Box handles the crash, with one special first-flight cause line ('not enough rocket'). The builder then opens with that rocket loaded and the larger tank highlighted. A save flag skips this on later boots. No cloud set-piece, no tilt-glyph logic, no fairing gag, no secret stamp."
+  },
+  {
+   "name": "The Black Box: slow-mo, incident report, director's replay",
+   "verdict": "simplify",
+   "fun": 5,
+   "uniqueness": 3,
+   "effort_hours": 22,
+   "reason": "Best fun per hour on the list, because the genre's most common outcome becomes the reward and the recommendation line teaches. Originality is only middling. An end-of-flight results log with deadpan failure humour is close to the tone of the best-known rocket sandbox, ghost runs are a racing staple, and built-in death-replay GIFs are a known feature of a famous roguelike. The rule-driven 'probable cause' line and stamp are the original part. Three tiers at 13 h is really about 22 h. Tier 1 is 7-8 h, not 6: each of the 25 rules needs a reproducible test flight, and a misfire kills the joke. Tier 2 is 10 h or more, not 5, because it forces rendering to be a pure function of recorded state, including debris, across the whole codebase. Tier 3 is 3-4 h and depends on Tier 2.",
+   "simplified_version": "About 7 h, Tier 1 only. A 10-second telemetry ring buffer feeds 10-12 prioritised cause rules (not 25), each with 2 phrasings, a real hint line and a generic fallback. On a crash: 0.25x slow-mo for 1.2 s (free if the base loop has a fixed timestep with a time scale), desaturated freeze, typewriter sheet, one of four stamps. R relaunches in under a second, B opens the builder. Successes use the same form with a list of firsts. Add the previous attempt as a dotted ghost arc, which is just a stored polyline (about 1 h, included). Cut the director's replay, ribbon timeline and GIF export. A plain F12 PNG of the report covers sharing."
+  },
+  {
+   "name": "The Pilot Lights: a crew of living flames",
+   "verdict": "simplify",
+   "fun": 4,
+   "uniqueness": 4,
+   "effort_hours": 9,
+   "reason": "The best candidate for the single hook. It is an original silhouette made entirely of particles and glow, and it is a working instrument: it leans with acceleration and rounds into a blue sphere in free fall, which is real physics. Failure is non-lethal, and it gives the thumbnail a mascot. Two originality cautions. A corner crew-cam showing fear and joy is structurally the portrait feature of the best-known rocket sandbox, so do not put it in a bottom-corner portrait strip. A flame with eyes also reads as a famous animated fire spirit, so keep it abstract. The 6 h estimate is really about 9 h with three flames, names and trades, 40 dialogue templates, leaning toward secrets and co-pilot brightening. The dialogue will be the blandest part.",
+   "simplified_version": "About 4 h. One flame in one glass jar, drawn large as the central HUD instrument, not a corner portrait. It replaces the g-meter and warning lights. Lean is the negative of ship-frame acceleration, low-pass filtered. It rounds into a blue-edged sphere after 1 s of free fall. Colour and size follow one smoothed danger score: amber, flickering white, blue bead. No face, or at most two dark gaps and never a mouth. On a crash: 'pfft' and a smoke thread, then a match-strike relight on the pad as the respawn transition. No names, trades, dialogue or secret-sensing. The danger score reuses the Black Box telemetry buffer."
+  },
+  {
+   "name": "The Orbit Is the Instrument",
+   "verdict": "simplify",
+   "fun": 4,
+   "uniqueness": 4,
+   "effort_hours": 14,
+   "reason": "Dissonance that resolves when periapsis clears the atmosphere is a real, original idea, and it teaches orbits by ear. With no sound designer, synthesised audio is the only audio the game can have, so about half the cost is unavoidable baseline. The 9 h estimate is really about 14 h. The mixer cannot bend pitch or schedule sample-accurately, the coding agent cannot hear its own output, and loops click until a human has listened and sent corrections at least twice. The arpeggio, per-world keys, apsis bells and three-layer engine crossfade are where the hours go, for the least audible gain. numpy has to be installed next to pygame first (see the environment note in best_combo).",
+   "simplified_version": "About 6 h, of which roughly 3 h is audio the game needs anyway. One noise engine loop with volume tied to throttle. A low-passed 'through the hull' variant crossfaded by air density. Wind tied to dynamic pressure. Five pre-rendered dyads (minor 2nd up to a perfect fifth) crossfaded by how far periapsis sits below the atmosphere top, with one resolved major chord when it clears. A landing tick whose rate follows altitude. A soft chord or a crunch on touchdown. No arpeggio, no key changes, no bells. Dump every sound to WAV for one human listening pass."
+  },
+  {
+   "name": "The Steady Hand: assists that are your co-pilot",
+   "verdict": "simplify",
+   "fun": 3,
+   "uniqueness": 1,
+   "effort_hours": 12,
+   "reason": "This is the genre standard with a new label. Heading hold to prograde or retrograde is the stock stability assist of every rocket sandbox, the trajectory preview belongs to the core loop, and the burn-timing cue is a well-known community add-on. It earns no originality points, but part of it is mandatory: a rater who cannot land in three minutes never sees the rest. The 8 h estimate is really about 12 h with gamepad, remapping, one-handed layout, the three-icon picker, option sliders and PD gain scheduling on arbitrary player-built rockets, which is an open-ended tuning job. Treat the essentials as core-loop cost, not as a stand-out feature.",
+   "simplified_version": "About 4 h, charged to the core loop. Heading hold with T cycling prograde, retrograde, up and free. Implement it kinematically: when the assist is on, ease the angle directly with a critically damped spring and skip the torque physics, so it cannot oscillate on any design. Hold Shift for 0.3x time, which is free with a fixed timestep. A landing ladder bar with the burn chevron from v_safe = sqrt(2*a_max*h) and a 15% margin. Assists are on by default with one key to turn them off. Cut the picker, gamepad, remapping, sliders, orbit band and glowing burn segment."
+  },
+  {
+   "name": "Christening and Epithets",
+   "verdict": "simplify",
+   "fun": 3,
+   "uniqueness": 2,
+   "effort_hours": 9,
+   "reason": "Naming your vessel is genre standard, and wreckage that persists where it fell is a known trait of the big sandbox. Only the earned epithet is fresh, and it is very cheap because it reuses the incident-report classifier. The 5 h estimate is really about 9 h. Rotated stencil text on the hull is unreadable at flight zoom. Text entry, the bottle animation, a JSON save, a wall of one-eighth-scale silhouettes and wreck positions that persist on a rotating body are five separate small systems. A rater sees none of them in the first three minutes.",
+   "simplified_version": "About 1.5 h, built inside the Black Box and not as its own feature. Auto-generated 'adjective + humble noun' name with a Mk number that increments on each edit. Tab rerolls it in the builder; no text entry. One epithet per flight comes from the same rule table as the probable cause. The full title ('Patient Kettle Mk IV, the Sideways') is the header of the report and appears in the HUD. Cut the hull stencil, bottle, lineage wall and wreck plaques."
+  },
+  {
+   "name": "The Cabinet of Oddities",
+   "verdict": "simplify",
+   "fun": 4,
+   "uniqueness": 2,
+   "effort_hours": 24,
+   "reason": "Penalised hard on originality. A small solar system where each world has one strange rule, secrets are found by perception and a log fills in as you go is the signature of a famous space-exploration mystery game. The joined twin worlds, the comet you land on and ride, the audio hot-and-cold signal hunt and the hole through a moon each echo specific content from it. It is also the biggest scope trap. Twelve hours for five to seven bespoke worlds plus a self-sketching notebook is really 24 h or more. The Pierced Moon alone needs non-circular collision and a different gravity model. The dark moon and the Bell are the original items, and the dark moon is nearly free.",
+   "simplified_version": "About 3 h for one oddity on the default route: an unlit moon drawn pure black, with no map icon, that shows only by blocking stars and by bending the predicted-trajectory line toward apparently empty space. Landing on it awards a discovery stamp on the flight report, so no notebook is needed. Keep one empty oddity slot (about 3 h) to fill after the theme is announced. The Bell is the first choice if synthesised audio exists. Cut the Twin, the comet ride, the Pierced Moon, the Quiet One and the notebook."
+  },
+  {
+   "name": "Postcards from Elsewhere",
+   "verdict": "cut",
+   "fun": 2,
+   "uniqueness": 2,
+   "effort_hours": 10,
+   "reason": "Photo modes with filters are standard, and postcard or stamp collections are familiar from several cosy photography games. No rater opens a photo mode in a three-minute session. The corkboard menu also contradicts the cold open, which removes the menu. The 6 h estimate is really about 10 h with the free camera, four lookup-table film stocks, per-glyph arc text for the postmark, the stamp generator, caption templates, the corkboard and arbitrary-size rendering. It also exposes rendering seams at 4x zoom. The only part worth keeping is a 30-minute developer tool: one key that hides the HUD and saves a PNG, used for the jam page's own screenshots."
+  }
+ ],
+ "best_combo": "Best combination: Black Box Tier 1 with the name and epithet header folded in (about 8 h), the single Pilot Light as the central HUD instrument (about 4 h), and the Cold Open lite (about 3 h). That is 15 h on top of the core loop. No idea survives as pitched; every one is simplified or cut.\n\nWhy these three reinforce each other:\n- They form one 90-second sequence that every rater sees. The game boots on the pad, the rocket ignites, the flame is pinned flat by g-force, the title appears at the edge of the atmosphere, the tank runs dry, the flame stands up and rounds into a blue sphere in free fall, then shrinks to a bead as the ground approaches. Then slow-mo, 'pfft', a deadpan report ('Patient Kettle Mk I, the Briefly Airborne. Probable cause: not enough rocket'), a match strike, and the builder with a bigger tank highlighted.\n- They share one piece of infrastructure. A single telemetry ring buffer drives the cause rules, the epithet and the flame's danger score. The flame reuses the additive glow path already needed for engine exhaust.\n- The crash and relight is both the respawn transition and the joke, so failure reads as the reward and not a punishment.\n- It gives one clear hook: a living flame that is your crew, your g-meter and your mascot. It is original, needs no artist, and appears in every screenshot.\n- All three are data tables (beat list, cause rules, flame mood mapping), so they can be re-skinned to an unknown theme in about an hour each.\n\nWhat this combo depends on in the core loop:\n- A fixed-timestep loop with a time-scale factor from day one. Slow-mo and focus time depend on it.\n- The Steady Hand essentials (heading hold, focus time, landing ladder, about 4 h) counted as core cost, because raters must be able to land.\n- Basic synthesised engine and crash sound. Without it the 'pfft' and match strike have nothing to sit in.\n\nStretch items, in order:\n1. The periapsis dissonance-to-chord resolve: about 3 h extra once the basic synth bank exists. Schedule it for when a human can listen, because the coding agent cannot hear.\n2. The dark moon: about 3 h.\n\nEnvironment note: I checked the interpreters, and the context's 'pygame is not installed' is only half true. /usr/local/bin/python3.12 (3.12.2) already has pygame-ce 2.4.1 but no numpy, Pillow or imageio. Anaconda 3.14.6 has numpy 2.4.6, Pillow 12.3.0 and imageio 2.37.3 but no pygame. Pick 3.12 in a venv and add numpy there; I installed nothing."
+}

@@ -1,0 +1,457 @@
+"""Story mode's talking scenes: a script knot played over a backdrop, against the story's clock.
+
+    app.switch("story", story="frost_morning")             a fresh run (resume=True carries on the saved one)
+    app.switch("story", state=state, progress=progress)    carry on a run at its current beat
+
+A run (game/content/story: flow.py, state.py) is a list of beats. This scene
+plays the scene beats one after another and the story card; a flight beat goes
+to the story director (game/scenes/story_flow.py: StoryFlow.go, FLIGHT_SCENE),
+which switches back here with the same state and progress when it is over.
+
+On screen: the backdrop (story_stage.py), the chapter decal top left, the
+clock decal top right (spent by real seconds here; put away once an ending
+plays), the evidence board when something is on the table, and the dialogue
+strip (game/ui/dialogue.py). When the clock runs out in a scene whose beat has
+an `out_knot` (Frost Morning's meeting), the next menu goes there instead.
+
+Keys: Space or Enter (or a click) shows the whole line, then goes on; 1-9 (or
+a click) pick a choice; Esc saves the run and goes to the menu. On the card,
+Enter goes to the menu and R plays the story again.
+
+ScenePlayer is the scene's logic without drawing (tested headless).
+"""
+from __future__ import annotations
+
+from typing import Any
+
+import pygame
+
+from game import config
+from game.audio import AudioState, murmur
+from game.content.story import flow, stories
+from game.content.story import text as story_text
+from game.content.story.cast import MOOD_FLAME
+from game.content.story.clock import format_seconds
+from game.content.story.records import StoryProgress
+from game.content.story.runner import End, MenuBeat, Runner
+from game.content.story.script import Line, load
+from game.scenes.base import BaseScene
+from game.scenes.story_stage import DEFAULT_BACKDROP, Backdrop, draw_boarding
+from game.ui import dialogue, evidence, kit
+
+FLIGHT_SCENE = "story_flight"     # the story director's flight scene: app.switch(FLIGHT_SCENE, state=, progress=)
+MENU_SCENE = "menu"
+MENU_PAGE = "stories"              # Esc and the card go back to the story picker
+
+# --------------------------------------------------------------------------
+# Tuning
+# --------------------------------------------------------------------------
+TYPE_CPS = 45.0                   # characters a second a line types out at, for a voice of REF_SYLLABLES ...
+REF_SYLLABLES = 10.0              # ... a slower voice types slower, a quicker one faster, within PACE_RANGE
+PACE_RANGE = (0.8, 1.25)
+BOARD_TOP_GAP = 6                 # the evidence board sits this far under the clock decal
+
+
+class ScenePlayer:
+    """Plays one scene knot: steps the Runner and keeps what the screen should show.
+
+    `serial` goes up whenever the line, the menu or the end changes, so the
+    scene knows to start typing again."""
+
+    def __init__(self, story, state, script, knot: str) -> None:
+        self.story = story
+        self.runner = Runner(script, state, knot)
+        self.line: Line | None = None
+        self.last_line: Line | None = None
+        self.menu: MenuBeat | None = None
+        self.done = False
+        self.wait = 0.0
+        self.title: str | None = None
+        self.title_age = 0.0
+        self.backdrop: tuple[str, str] | None = None
+        self.shown: str | None = None
+        self.demo: str | None = None
+        self.demo_age = 0.0
+        self.board = False
+        self.handled: list[str] = []        # every game command seen, by verb (tests and tools read it)
+        self.serial = 0
+
+    def next(self) -> None:
+        """On to the next line or menu, handling the commands between; stops early for a @wait."""
+        if self.line is not None:
+            self.last_line = self.line
+        self.line = self.menu = None
+        self.serial += 1
+        while True:
+            beat = self.runner.step()
+            if isinstance(beat, Line):
+                self.line = beat
+                return
+            if isinstance(beat, MenuBeat):
+                self.menu = beat
+                return
+            if isinstance(beat, End):
+                self.done = True
+                return
+            self._command(beat)
+            if self.wait > 0.0:
+                return
+
+    def choose(self, i: int) -> bool:
+        """Pick the i-th shown choice (0-based). False if there is no such choice."""
+        if self.menu is None or not 0 <= i < len(self.menu.choices):
+            return False
+        self.runner.choose(self.menu.choices[i].index)
+        self.next()
+        return True
+
+    def cut_to(self, knot: str) -> None:
+        """Drop the menu (or line) on screen and go on from `knot` (the clock ran out: Beat.out_knot)."""
+        self.runner.goto(knot)
+        self.menu = None
+        self.wait = 0.0
+        self.next()
+
+    def skip_wait(self) -> None:
+        if self.wait > 0.0:
+            self.wait = 0.0
+            self.next()
+
+    def update(self, dt: float) -> None:
+        self.title_age += dt
+        self.demo_age += dt
+        if self.wait > 0.0:
+            self.wait -= dt
+            if self.wait <= 0.0:
+                self.skip_wait()
+
+    def _command(self, cmd) -> None:
+        verb, args = cmd.verb, cmd.args
+        self.handled.append(verb)
+        if verb == "backdrop":
+            self.backdrop = (args[0], args[1])
+        elif verb == "title":
+            self.title, self.title_age = cmd.text, 0.0
+        elif verb == "wait":
+            self.wait = float(args[0])
+        elif verb == "show":
+            self.shown, self.demo, self.board = args[0], None, True
+        elif verb == "demo":
+            self.demo, self.demo_age = args[0], 0.0
+            item = self.story.demo_shows.get(args[0])
+            if item is not None:                     # the meltwater cup shows the stiff seal
+                self.shown, self.board = item, True
+            elif args[0] in evidence.DEMO_PANELS:
+                self.board = True
+        elif verb == "evidence":
+            self.board = True
+        # quest and ending were applied to the state by the runner; the card shows the ending
+
+
+# ==========================================================================
+# Moving between beats
+# ==========================================================================
+def save(app, state, progress: StoryProgress) -> None:
+    """Keep the run in the session's story save (in memory for --frames and --hidden runs)."""
+    if not state.finished:
+        progress.current = state
+    keep = getattr(app.session, "save_story", None)
+    if keep is not None:
+        keep(progress)
+    else:
+        app.session.stories = progress.to_dict()
+        app.session.save_progress()
+
+
+def _runs():
+    """The story director's run keeper (game/scenes/story_flow.py), or None without it."""
+    try:
+        from game.scenes import story_flow
+    except ImportError:
+        return None
+    return story_flow
+
+
+class StoryScene(BaseScene):
+    """Dialogue over a backdrop for the scene beats of a story run, and the story card."""
+
+    name = "story"
+
+    def enter(self, app: Any, story: str | None = None, state=None, progress: StoryProgress | None = None,
+              resume: bool = False, beat: str | None = None, **_unused: Any) -> None:
+        """
+        story     a stories.STORY_ORDER id for a new run (default: --story, else the first story)
+        state     a StoryState to carry on (from the story director or the menu)
+        progress  the StoryProgress it belongs to (default: read from the session)
+        resume    with `story`: carry on the saved run of that story if there is one
+        beat      with `story`: start the new run at this beat (tools and checks)
+        """
+        super().enter(app)
+        self.audio = app.audio
+        self.session = app.session
+        self.progress = progress or StoryProgress.from_dict(self.session.stories)
+        if state is None:
+            sid = story or getattr(app.options, "story", None) or stories.STORY_ORDER[0]
+            cur = self.progress.current
+            state = cur if resume and cur is not None and cur.story == sid else flow.start(sid)
+            if beat is not None and state is not cur:
+                state.beat = flow.story_of(state).beat(beat).id
+        self.state = state
+        self.story = flow.story_of(state)
+        self.script = load(self.story.script_path)
+        self.backdrop = Backdrop(app.renderer, app.size)
+        self.lay = dialogue.Layout.for_canvas(*kit.logical_size(app.size))
+        self.cast_order = list(self.story.cast)
+        self.hover: int | None = None
+        self.choice_rects: list[pygame.Rect] = []
+        self.handoff = False
+        self._cut_beat: str | None = None              # the beat whose clock-out jump has been made
+        self.card: dialogue.Card | None = None
+        self.player: ScenePlayer | None = None
+        self._begin(flow.current(state))
+        if self.backdrop.world is None:                 # a beat that sets none (or a flight about to start)
+            self.backdrop.set(self.story.id, *DEFAULT_BACKDROP.get(self.story.id, ("pad", "night")))
+
+    def exit(self) -> None:
+        self.backdrop.release()
+        self.app.renderer.exposure = float(config.POST_EXPOSURE)
+
+    # ------------------------------------------------------------- beats
+    def _begin(self, beat) -> None:
+        self.player = None
+        if beat.kind == "flight":
+            self.handoff = True                         # switched in update: never from inside enter()
+            return
+        if beat.kind == "card":
+            ending = self.state.ending or ""
+            before = self.progress.record(self.story.id).best_by_ending.get(ending)
+            self.progress.finish(self.state)
+            self.progress.current = None
+            save(self.app, self.state, self.progress)
+            rec = self.progress.record(self.story.id)
+            best = rec.best_by_ending.get(ending, rec.best)     # the best time to this ending
+            # NEW BEST is a celebration: only for the story's best ending, never for the second-best one
+            top = bool(self.story.endings) and ending == self.story.endings[0]
+            new_best = top and (before is None or self.state.elapsed < before)
+            self.card = dialogue.Card(self.story.title, story_text.ENDING_TITLES.get(ending, ""),
+                                      story_text.ENDING_LINES.get(ending, ""), format_seconds(self.state.elapsed),
+                                      format_seconds(best) if best is not None else "--:--", new_best)
+            return
+        self.player = ScenePlayer(self.story, self.state, self.script, beat.knot)
+        self._next()
+
+    def _next(self) -> None:
+        p = self.player
+        p.next()
+        self._sync()
+
+    def _sync(self) -> None:
+        """React to what the player now holds: a new backdrop, a new line to type, or the end."""
+        p = self.player
+        if p.backdrop is not None:
+            self.backdrop.set(self.story.id, *p.backdrop)
+        self._seen = p.serial
+        self.type = self.voice = None
+        if p.line is not None:
+            member = self.story.cast.get(p.line.speaker)
+            narrator = member is None or member.portrait is None
+            self.rows = self.lay.wrap(p.line.text, narrator)
+            joined = " ".join(self.rows)
+            mood = MOOD_FLAME.get(p.line.mood or "calm", MOOD_FLAME["calm"])
+            pace = min(max(member.voice.syllables_per_s / REF_SYLLABLES, PACE_RANGE[0]), PACE_RANGE[1]) if member \
+                else 1.0
+            cps = TYPE_CPS * pace * mood.pace
+            self.type = dialogue.Typewriter(len(joined), cps)
+            if member is not None:
+                self.voice = murmur.Murmur(member.voice, joined, cps, mood, key=p.line.line_id,
+                                           enabled=bool(getattr(self.audio, "enabled", False)))
+        elif p.done:
+            nxt = flow.advance(self.state, "done")
+            save(self.app, self.state, self.progress)
+            if nxt is None:
+                self._to_menu() or self.app.quit()
+            else:
+                self._begin(nxt)
+
+    def _to_menu(self) -> bool:
+        """To the menu's story picker (the run stays saved at its beat). False when there is no menu."""
+        app = self.app
+        if getattr(getattr(app.session, "story", None), "state", None) is self.state:
+            app.session.story = None                    # the director's run is put down too
+        if not app.has_scene(MENU_SCENE):
+            return False
+        app.switch(MENU_SCENE, page=MENU_PAGE)
+        return True
+
+    def on_escape(self) -> bool:
+        """Esc: keep the run and go to the menu (with no menu scene, the App's own Esc applies)."""
+        if self.card is None:
+            save(self.app, self.state, self.progress)
+        return self._to_menu()
+
+    # ------------------------------------------------------------- input
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            self._key(event.key)
+        elif event.type == pygame.MOUSEMOTION:
+            self.hover = self._choice_at(event.pos)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            i = self._choice_at(event.pos)
+            if i is not None:
+                self._choose(i)
+            elif self.card is None:
+                self._key(pygame.K_SPACE)
+
+    def _choice_at(self, pos) -> int | None:
+        k = kit.k_for(self.app.size)
+        lx, ly = kit.to_logical(pos[0], k), kit.to_logical(pos[1], k)
+        for i, r in enumerate(self.choice_rects):
+            if r.collidepoint(lx, ly):
+                return i
+        return None
+
+    def _choose(self, i: int) -> None:
+        if self.player is not None and self.player.choose(i):
+            self.audio.play("click")
+            self.hover = None
+            self._sync()
+
+    def _key(self, key: int) -> None:
+        if self.card is not None:
+            if key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                self._to_menu() or self.app.quit()
+            elif key == pygame.K_r:                     # the same story again, from its first beat
+                runs = _runs()
+                if runs is not None and self.app.has_scene("flight"):
+                    runs.start_story(self.app, self.story.id, resume=False)
+                else:
+                    self.app.switch("story", story=self.story.id, progress=self.progress)
+            return
+        p = self.player
+        if p is None:
+            return
+        digit = {pygame.K_1 + i: i for i in range(9)} | {pygame.K_KP1 + i: i for i in range(9)}
+        if key in digit:
+            self._choose(digit[key])
+        elif key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
+            if p.wait > 0.0:
+                p.skip_wait()
+                self._sync()
+            elif self.type is not None and not self.type.done:
+                self.type.finish()
+                if self.voice is not None:
+                    self.voice.finish()
+            elif p.line is not None:
+                self._next()
+
+    # ------------------------------------------------------------ update
+    def update(self, dt: float) -> None:
+        self.session.clock += dt
+        if self.handoff:
+            self.handoff = False
+            beat = flow.current(self.state)
+            runs = _runs()
+            if runs is not None and (self.app.has_scene(FLIGHT_SCENE) or self.app.has_scene("flight")):
+                runs.run_for(self.app, self.state, self.progress).go()     # the director's flight scene
+                return
+            if self.app.has_scene(FLIGHT_SCENE):
+                self.app.switch(FLIGHT_SCENE, state=self.state, progress=self.progress)
+                return
+            # no story director yet: pass the flight over so a run can still be walked end to end
+            print(f"story: no {FLIGHT_SCENE!r} scene; the {beat.id!r} flight is passed over")
+            self._begin(flow.advance(self.state, "skipped" if beat.skippable else "done"))
+            save(self.app, self.state, self.progress)
+            return
+        p = self.player
+        if p is not None:
+            for _moment in self.state.spend(dt):
+                self.audio.play("tick", 1.0)
+            p.update(dt)
+            if p.serial != self._seen:
+                self._sync()
+            self._clock_out_cut()
+            if self.type is not None:
+                shown = self.type.update(dt)
+                if self.voice is not None:
+                    for chirp in self.voice.due(shown):
+                        self.audio.play_murmur(self.voice.samples(chirp), 1.0, murmur.SAMPLE_RATE)
+        self.backdrop.update(dt)
+        self.audio.update(dt, AudioState())
+
+    def _clock_out_cut(self) -> None:
+        """The clock ran out during a scene that has somewhere to go when it does (Beat.out_knot): at its
+        next menu the scene goes on from there (dawn comes mid-meeting: the kettle boils and Sconce
+        decides with what has been shown). Once per scene."""
+        p = self.player
+        beat = flow.current(self.state)
+        if p is None or p.menu is None or beat.out_knot is None or not self.state.clock.out \
+                or self._cut_beat == beat.id or beat.out_knot not in self.script.knots:
+            return
+        self._cut_beat = beat.id
+        p.cut_to(beat.out_knot)
+        self.hover = None
+        self._sync()
+
+    def _shows_clock(self) -> bool:
+        """The clock decal belongs to the race: not in an ending, nor after one (the credits)."""
+        return flow.current(self.state).ending is None and self.state.ending is None
+
+    # -------------------------------------------------------------- draw
+    def draw(self, renderer, ui: pygame.Surface) -> None:
+        self.backdrop.draw(renderer, self.session.clock)
+        pen = kit.Pen(ui)
+        if self.card is not None:
+            dialogue.draw_card(pen, self.card)
+        elif self.player is not None:
+            self._draw_scene(pen)
+        renderer.end_frame(ui)
+
+    def _speaker(self, key: str) -> dialogue.Speaker | None:
+        m = self.story.cast.get(key)
+        if m is None or m.portrait is None:
+            return None
+        return dialogue.Speaker(m, f"{self.cast_order.index(key) + 1:02d}", m.name, m.role)
+
+    def _draw_scene(self, pen: kit.Pen) -> None:
+        p, lay, t = self.player, self.lay, self.session.clock
+        dialogue.draw_chapter(pen, self.story.title, p.title)
+        clock = self.state.clock
+        label = self.story.clock_out_label if clock.out else self.story.clock_label
+        if self._shows_clock():
+            cr = dialogue.draw_clock(pen, label, clock.readout(), clock.state)
+        else:                                           # the board hangs from where the clock would be
+            cr = pygame.Rect(pen.w - dialogue.EDGE, dialogue.EDGE, 0, kit.CAP)
+        board = None
+        if p.board:
+            held = [e for e in self.story.evidence if e in self.state.evidence]
+            diagram = "demo" if p.demo in evidence.DEMO_PANELS else \
+                "chart" if p.shown in evidence.CHARTS else None
+            board = evidence.board_rect(pen.w, pen.h, cr.bottom + BOARD_TOP_GAP, lay.strip_top - BOARD_TOP_GAP,
+                                        len(held), diagram)
+            evidence.draw_board(pen, board, tuple(self.story.evidence), held, p.shown, p.demo, p.demo_age)
+        if p.demo == "boarding":
+            draw_boarding(pen, self.backdrop, self.story.cast, p.demo_age)
+        dialogue.draw_strip(pen, lay)
+        self.choice_rects = []
+        if p.menu is not None:
+            you = self._speaker("YOU")
+            if you is not None:
+                dialogue.draw_speaker(pen, lay, you, MOOD_FLAME["calm"], t, 0.0, name_row=False)
+            last = p.last_line
+            if last is not None:
+                right = board.x - BOARD_TOP_GAP if board is not None else lay.text_right
+                sp = self.story.cast.get(last.speaker)
+                dialogue.draw_caption(pen, lay, sp.name if sp is not None else "",
+                                      dialogue.caption_rows(lay, last.text, right), right)
+            self.choice_rects = dialogue.draw_choices(pen, lay, [c.text for c in p.menu.choices], self.hover)
+        elif p.line is not None and self.type is not None:
+            sp = self._speaker(p.line.speaker)
+            mood = MOOD_FLAME.get(p.line.mood or "calm", MOOD_FLAME["calm"])
+            if sp is not None:
+                dialogue.draw_speaker(pen, lay, sp, mood, t, 0.0 if self.type.done else 1.0)
+            x = dialogue.text_x(lay, sp is None)
+            top = None if sp is not None else lay.strip_top + dialogue.PAD_TOP
+            dialogue.draw_text(pen, lay, self.rows, self.type.shown, x, top)
+            if self.type.done:
+                dialogue.draw_next_hint(pen, lay, t)
+        dialogue.draw_title_stamp(pen, p.title, p.title_age)
