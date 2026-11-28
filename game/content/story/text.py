@@ -101,7 +101,7 @@ CAST_ROLES: dict[str, dict[str, str]] = {
 # Quests (the flights) and their objectives
 # --------------------------------------------------------------------------
 QUEST_TITLES: dict[str, str] = {
-    "cold_soak": "Cold Soak",
+    "cold_soak": "Cold Joint Test",
     "afternoon_launch": "The Afternoon Launch",
     "dawn_launch": "The Dawn Launch",
     "down": "Down",
@@ -110,7 +110,7 @@ QUEST_TITLES: dict[str, str] = {
     "first_home": "Down for Tea",
 }
 QUEST_TEACHES: dict[str, str] = {
-    "cold_soak": "Take a seal up into the freezing night and bring it home.",
+    "cold_soak": "Take a pressed test joint above the air, let the cold soak it, and bring it home.",
     "afternoon_launch": "They waited. Watch the Long Lantern climb in the sun.",
     "dawn_launch": "Watch the booster. If the seal goes, pull the crew clear.",
     "down": "Leave orbit and land beside the base.",
@@ -121,9 +121,13 @@ QUEST_TEACHES: dict[str, str] = {
 
 # Objective labels, keyed "<quest>.<objective>" (stories/). Numbers come from tuning.py.
 OBJECTIVES: dict[str, str] = {
-    "cold_soak.above_air": "Carry the seal above the air",
+    # Frost Morning's Cold Booster Joint Test, one step a box, each but the last on one row at 1024x576 (a test
+    # checks). 140 m is the top of the home world's air in the sim (a test checks).
+    "cold_soak.light": "Lift off from the pad",
+    "cold_soak.above_air": "Up past the air, 140 m",
+    "cold_soak.soak": "Cold soak, {soak:.0f} s up there",           # tuning.SOAK_S
     "cold_soak.chute": "Open the parachute",
-    "cold_soak.home": "Land within {radius:.0f} m of the pad, slower than {speed:.0f} m/s",
+    "cold_soak.home": "Land within {radius:.0f} m of the pad, under {speed:.0f} m/s",
     "afternoon_launch.orbit": "Watch the Long Lantern reach orbit",   # the crew's autopilot flies it
     "dawn_launch.abort": "Fire the escape tower",
     "dawn_launch.chute": "Open the parachute",
@@ -160,6 +164,10 @@ FAIL_HINTS: dict[str, str] = {
 # "<reason>:<objective>" is the hint when that objective was the step in hand (the director looks that up
 # first, then "<reason>"): the same crash means a different slip at a different step.
 QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
+    "cold_soak": {        # the Cold Booster Joint Test's steps: light, above_air, soak, chute, home
+        "crashed:chute": "A puff of smoke, and nobody hurt. C for the chute before it falls back into the air.",
+        "landed_early:soak": "Back down before the cold soak was done. Fly straight up: it needs time above the air.",
+    },
     "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: Z is full power."},
     "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap A or D, a little at a time."},
     "first_up": {         # numbers: tuning.TEA_HIGH_POINT_M (a test checks)
@@ -283,4 +291,6 @@ CALLOUT_WAITS: dict[str, str] = {
     "chute": "Opens in the air",
     "ease": "Wait for {alt:.0f} m",
     "land": "Gently down",                          # steps.LANDING_CALLOUT: S or W only when one is due
+    "climb": "Up past {air:.0f} m",                 # Frost Morning's climb above the air: no key (steps.NO_KEY_KINDS)
+    "soak": "Soaking in the cold",                 # ... and its cold soak, while Gauge pulses the joint
 }

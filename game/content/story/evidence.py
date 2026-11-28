@@ -2,15 +2,17 @@
 
 `EVIDENCE` is the catalogue: what each item is called and which story it
 belongs to. Where each item comes from (the cold-soak flight, or the meeting,
-where Gauge brings both charts from the records) is the story's data
-(stories/frost_morning.py, `Story.evidence`). `FLIGHTS` is the record of the
+where Sconce opens with the records' damaged-only chart and Gauge brings the
+chart of every flight) is the story's data (stories/frost_morning.py,
+`Story.evidence`). `FLIGHTS` is the record of the
 twelve earlier flights of the Long Lantern's booster family: launch-morning
 temperature and how badly the joint seals came back. All of it is invented.
 
 The data is shaped to teach one thing. The records' damaged-only chart
 (`chart_points("chart_damaged")`, drawn after flight tuning.DAMAGED_CHART_UP_TO)
 shows only the flights that came back sooty: the dots wander about, and the
-worst of them is on a warm morning, so it looks like noise. The chart of every
+worst of them is on a warm morning, so it looks like noise (Sconce's case,
+"so it's not the cold"). The chart of every
 flight (`chart_points("chart_all")`) makes the picture plain: every cold
 morning came back damaged, the two coldest (flown since the old chart was
 drawn) badly, and nearly every warm one came back clean. `trend()` gives the
@@ -43,9 +45,9 @@ class Evidence:
 EVIDENCE: dict[str, Evidence] = {
     e.id: e
     for e in (
-        Evidence("stiff_seal", "frost_morning"),      # earned in flight: the canister came home safely
-        Evidence("chart_damaged", "frost_morning"),   # the meeting: Gauge brings it from the records (the trap)
-        Evidence("chart_all", "frost_morning"),       # the meeting: Gauge brings it too (every flight)
+        Evidence("stiff_seal", "frost_morning"),      # earned in flight: the test joint came home safely
+        Evidence("chart_damaged", "frost_morning"),   # the meeting: Sconce opens with it (MeetingRule.opener)
+        Evidence("chart_all", "frost_morning"),       # the meeting: Gauge's answer (every flight)
     )
 }
 EVIDENCE_IDS: tuple[str, ...] = tuple(EVIDENCE)
@@ -73,7 +75,7 @@ FLIGHTS: tuple[FlightRecord, ...] = (
     FlightRecord(1, 22.0, 0),
     FlightRecord(2, 19.0, 0),
     FlightRecord(3, 13.0, 2),
-    FlightRecord(4, 24.0, 2),       # the warm damaged flight: the director's point, and the trap
+    FlightRecord(4, 24.0, 2),       # the warm damaged flight: the director's point, which the full chart answers
     FlightRecord(5, 21.0, 0),
     FlightRecord(6, 16.0, 1),
     FlightRecord(7, 26.0, 0),

@@ -125,7 +125,8 @@ def test_demo_off_hides_the_seal_diagram_before_gauge_speaks_and_the_test_pad_fo
     assert squeeze and all(board for _, _, board, _ in squeeze) and squeeze[0][0] == "TALLOW"
     gauge = next(s for s in seen if s[0] == "GAUGE")
     assert gauge[1] is None and gauge[2] is False                 # the board is away before the weather
-    assert seen[-1][0] == "TALLOW" and seen[-1][3] == ("test_pad", "night")
+    on_test_pad = [s for s in seen if s[3] == ("test_pad", "night")]
+    assert on_test_pad and on_test_pad[0][0] == "TALLOW" and seen[-1] == on_test_pad[-1]   # Tallow brings the kettle
     assert seen[0][3] == ("shop", "night")
 
 

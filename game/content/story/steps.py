@@ -25,7 +25,9 @@ pygame.
 `callout_now(obj, world)` says which call-out a step that names its own
 (Objective.callout) shows now: the key, once it is due (a text.CALLOUTS key), or
 None while the step waits on the world (the plate then reads
-text.CALLOUT_WAITS[obj.callout], with no key). One rule throughout: a key on a
+text.CALLOUT_WAITS[obj.callout], with no key). A step of a kind in NO_KEY_KINDS
+("above_air", "soak": Frost Morning's climb and cold soak) never has a key due:
+its own call-out is only a CALLOUT_WAITS label. One rule throughout: a key on a
 plate means press it now; drawn pressed (`key_pressed`: Z at full power for a
 burn, A or D held, W opening the throttle), it means it is at work. `key_due(obj,
 world)` is the test for the "stalled" moments (quests.py): a helper line counts
@@ -48,6 +50,7 @@ from game.sim.flight import PROGRADE_MIN_SPEED
 from game.sim.vessel import SAS_MODES
 
 STATE_KINDS = ("lean", "steering", "engine_off", "cut", "warp", "map", "deorbit", "ease")
+NO_KEY_KINDS = ("above_air", "soak")            # steps that wait on the world alone: no key is ever due
 PATH_MODES = ("prograde", "retrograde")         # steering help modes that follow the path: the nose must come round
 BURN_KINDS = ("reach_orbit", "deorbit")         # the burns a steering step lines the nose up for
 LANDING_CALLOUT = "land"                        # a landing step's own call-out: the throttle while it comes down
@@ -185,6 +188,8 @@ def key_due(obj, world) -> bool:
     if v.destroyed or key_pressed(obj, world):
         return False
     kind = obj.kind
+    if kind in NO_KEY_KINDS:
+        return False                                      # the climb, the cold soak: nothing to press
     if kind == "engine_off":
         return high_point_clear(world, tuning.HIGH_POINT_CLEAR_M)
     if kind == "reach_orbit":
@@ -205,15 +210,15 @@ def landing_key(world, max_speed: float) -> str | None:
     engine, or the throttle is past tuning.EASE_MAX_THROTTLE (about a hover: too much), W while it falls
     faster than `max_speed` near the ground with less than the touch of throttle (tuning.EASE_THROTTLE)
     and fuel left. With the touch on, it is left to settle: the air thickens near the ground, and more
-    would only make it hover."""
+    would only make it hover. With the tank dry (the Sample Kettle after its climb) neither is asked for:
+    the throttle can do nothing."""
     v = world.vessel
-    if v.destroyed or not _flying(v):
+    if v.destroyed or not _flying(v) or v.fuel_fraction <= FUEL_EMPTY:
         return None
     vs = v.vertical_speed()
     if v.input_throttle > 0.0 and (vs > tuning.CLIMB_MS or v.input_throttle > tuning.EASE_MAX_THROTTLE):
         return "slower"
-    if (vs < -max_speed and v.altitude() < tuning.EASE_ALT_M and v.input_throttle < tuning.EASE_THROTTLE
-            and v.fuel_fraction > FUEL_EMPTY):
+    if vs < -max_speed and v.altitude() < tuning.EASE_ALT_M and v.input_throttle < tuning.EASE_THROTTLE:
         return "softer"
     return None
 
@@ -231,9 +236,11 @@ def callout_now(obj, world) -> str | None:
 
 
 def wait_label(obj, world) -> str:
-    """What a step's own call-out says while it waits (text.CALLOUT_WAITS), its numbers filled in."""
+    """What a step's own call-out says while it waits (text.CALLOUT_WAITS), its numbers filled in: {high}
+    the high point the X waits for, {alt} tuning.EASE_ALT_M, {air} the top of the air, {soak} tuning.SOAK_S."""
+    air = air_floor(world.vessel.body)
     return text.CALLOUT_WAITS.get(obj.callout, "").format(
-        high=air_floor(world.vessel.body) + tuning.HIGH_POINT_CLEAR_M, alt=tuning.EASE_ALT_M)
+        high=air + tuning.HIGH_POINT_CLEAR_M, alt=tuning.EASE_ALT_M, air=air, soak=tuning.SOAK_S)
 
 
 def steering_lost(objectives, active, vessel):
@@ -282,6 +289,10 @@ def check_quest(quest, sites=None) -> list[str]:
             if o.callout == LANDING_CALLOUT:
                 if o.kind not in q.LANDING_KINDS:
                     out.append(f"{where}: the '{LANDING_CALLOUT}' call-out is a landing step's")
+            elif o.kind in NO_KEY_KINDS:
+                if o.callout in text.CALLOUTS:
+                    out.append(f"{where}: a {o.kind} step has no key: its call-out '{o.callout}' belongs in "
+                               "text.CALLOUT_WAITS only")
             elif o.callout not in text.CALLOUTS:
                 out.append(f"{where}: no call-out '{o.callout}' in text.CALLOUTS")
             if o.callout not in text.CALLOUT_WAITS and _waits(o):
@@ -314,7 +325,8 @@ def check_quest(quest, sites=None) -> list[str]:
     return out
 
 
-WAITING_KINDS = ("engine_off", "reach_orbit", "steering", "chute_open", "ease", "land_near", "land_anywhere")
+WAITING_KINDS = ("engine_off", "reach_orbit", "steering", "chute_open", "ease", "land_near",
+                 "land_anywhere") + NO_KEY_KINDS
 
 
 def _waits(obj) -> bool:

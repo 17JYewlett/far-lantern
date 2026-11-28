@@ -226,10 +226,10 @@ def test_cold_soak_wants_the_canister_once_the_sim_has_one():
     out = tracker.observe([ev("liftoff", 0.0, body="earth", from_pad=True), ev("atmo_exit", 8.0, body="earth")],
                           world_of())                                        # the Starter has no canister
     from game.content.story.quests import PENDING_PARTS
-    if "canister" in PENDING_PARTS:
-        assert kinds(out) == ["radio_liftoff", "objective_done", "radio_above_air"]     # a stand-in can fly it
-    else:
-        assert kinds(out) == ["radio_liftoff", "quest_failed"] and out[-1].reason == "part_lost"
+    if "canister" in PENDING_PARTS:                                         # a stand-in can fly it
+        assert kinds(out) == ["radio_liftoff", "objective_done", "objective_done", "radio_above_air"]
+    else:                                                                   # the liftoff step needs no part
+        assert kinds(out) == ["radio_liftoff", "objective_done", "quest_failed"] and out[-1].reason == "part_lost"
 
 
 def test_kept_parts_are_only_checked_once_the_rocket_has_flown():
@@ -253,7 +253,7 @@ def test_dawn_launch_runs_end_to_end_on_sim_events():
     assert kinds(out) == ["objective_done", "radio_abort_fired"]
     world.time = leak + tuning.ABORT_WINDOW_S + 5.0                          # the window no longer matters
     out = tracker.observe([ev("chute_open", world.time, body="earth"), ev("crash", world.time, body="earth")], world)
-    assert kinds(out) == ["objective_done", "radio_chute_open", "radio_crashed", "quest_failed"]
+    assert kinds(out) == ["objective_done", "radio_abort_chute", "radio_crashed", "quest_failed"]
 
 
 def test_dawn_launch_pod_comes_home_gently():
@@ -348,3 +348,84 @@ def test_red_dust_up_reaches_orbit_around_mars():
     tracker = tracker_for(RED, "up")
     out = tracker.observe([ev("liftoff", 0.0, body="mars"), ev("orbit_reached", 40.0, body="mars")], world_of())
     assert kinds(out)[:1] == ["radio_liftoff"] and "quest_done" in kinds(out)
+
+
+# ===================================================== the cold soak (Frost Morning's joint test)
+def test_a_soak_counts_sim_seconds_above_the_air_in_all():
+    tracker = QuestTracker(quest_of(obj("soak", "soak")))
+    world = world_of()
+    world.place_in_orbit("earth", 200.0)                         # above the air (its top is 140 m)
+    assert tracker.observe([], world) == [] and tracker.soaked("soak") == 0.0
+    half = tuning.SOAK_S / 2.0
+    world.time += half
+    assert tracker.observe([], world) == [] and tracker.soaked("soak") == pytest.approx(half)
+    world.place_in_orbit("earth", 100.0)                         # back in the air: those seconds do not count
+    world.time += 10.0
+    assert tracker.observe([], world) == [] and tracker.soaked("soak") == pytest.approx(half)
+    world.place_in_orbit("earth", 200.0)
+    world.time += half + 0.01                                    # above it again: the total reaches SOAK_S
+    assert kinds(tracker.observe([], world)) == ["objective_done", "quest_done"]
+
+
+def test_the_sample_kettle_flown_straight_up_passes_the_joint_test():
+    from game.sim import mission_world
+    world = mission_world("cold_soak", time_of_day="night")
+    tracker = tracker_for(FROST, "cold_soak")
+    v = world.vessel
+    v.input_throttle = 1.0
+    out: list[StoryEvent] = []
+    for _ in range(int(60.0 / DT)):
+        if tracker.is_active(FROST.quests["cold_soak"].flight.objectives[3]) and world.chute_state() == "packed":
+            world.deploy_parachutes()                            # C once the chute is the step in hand
+        world.simulate(DT)
+        out += tracker.observe(world.drain_events(), world)
+        if tracker.finished:
+            break
+    assert tracker.succeeded and tracker.done == ["light", "above_air", "soak", "chute", "home"], kinds(out)
+    radio = [e.knot for e in out if e.kind == "radio"]
+    assert radio == ["radio_liftoff", "radio_above_air", "radio_pressure_pulse", "radio_chute_open", "radio_landed_ok"]
+    times = {e.objective: e.time for e in out if e.kind == "objective_done"}
+    assert times["soak"] - times["above_air"] == pytest.approx(tuning.SOAK_S, abs=2 * DT)
+    assert tracker.soaked("soak") >= tuning.SOAK_S
+
+
+def test_coming_down_before_the_soak_is_done_fails_kindly_with_its_own_hint():
+    from game.content.story import text
+    from game.sim import mission_world
+    tracker = tracker_for(FROST, "cold_soak")
+    world = mission_world("cold_soak", time_of_day="night")      # standing on the pad, canister aboard
+    tracker.observe([ev("liftoff", 0.0, body="earth", from_pad=True), ev("atmo_exit", 3.0, body="earth")], world)
+    assert tracker.done == ["light", "above_air"] and tracker.soaked("soak") == 0.0     # landed: no soak
+    step = next(o for o in tracker.flight.objectives if tracker.is_active(o))
+    out = tracker.observe([ev("touchdown", 9.0, body="earth", speed=3.0, angle=PAD),
+                           ev("landed", 9.5, body="earth", angle=PAD)], world)
+    assert step.id == "soak" and out[-1].kind == "quest_failed" and out[-1].reason == "landed_early"
+    assert f"landed_early:{step.id}" in text.QUEST_FAIL_HINTS["cold_soak"]       # the director's hint for it
+
+
+def test_the_climb_and_the_soak_never_show_a_key_and_their_plates_say_what_they_wait_for():
+    from game.content.story import steps, text
+    from game.sim import mission_world
+    world = mission_world("cold_soak", time_of_day="night")
+    world.place_in_orbit("earth", 180.0)
+    for kind, name in (("above_air", "climb"), ("soak", "soak")):
+        o = obj("x", kind, callout=name)
+        assert not steps.key_due(o, world) and steps.callout_now(o, world) is None
+        assert steps.wait_label(o, world) == text.CALLOUT_WAITS[name].format(air=140.0)
+    assert steps.check_quest(quest_of(obj("up", "above_air", callout="climb"), obj("soak", "soak", callout="soak"))) == []
+    problems = steps.check_quest(quest_of(obj("soak", "soak", callout="chute"), obj("up", "above_air", callout="nope")))
+    assert any("a soak step has no key" in p for p in problems)
+    assert any("'nope' needs a text.CALLOUT_WAITS label" in p for p in problems)
+
+
+def test_a_dry_tank_asks_for_no_throttle_on_the_way_down():
+    from game.content.story import steps
+    from game.sim import mission_world
+    world = mission_world("cold_soak", time_of_day="night")
+    world.place_in_orbit("earth", 30.0)
+    v = world.vessel
+    v.input_throttle = 1.0                                       # left at full after the climb burnt the tank dry
+    land = obj("home", "land_near", site="pad", radius=200.0, max_speed=6.0, callout=steps.LANDING_CALLOUT)
+    assert steps.callout_now(land, world) == "slower"           # fuel left: S, less throttle
+    v.set_fuel_fraction(0.0)
+    assert steps.callout_now(land, world) is None               # the Sample Kettle after its climb: nothing to press

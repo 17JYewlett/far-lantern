@@ -2,30 +2,37 @@
 #
 # The beats (docs/STORY.md) and where the game starts each one:
 #   1. shop                 the seal and the job; the clock is set (it runs only in flight)
-#   2. (the cold-soak flight)
-#                           radio_liftoff, radio_above_air, radio_chute_open, radio_landed_ok,
-#                           radio_landed_far, radio_too_fast, radio_crashed, radio_dawn_warning
+#   2. (the cold-soak flight: the Cold Booster Joint Test, stories/frost_morning.py)
+#                           radio_light_stall, radio_liftoff, radio_above_air,
+#                           radio_pressure_pulse, radio_chute_stall, radio_chute_open,
+#                           radio_landed_ok, radio_landed_far, radio_too_fast, radio_crashed,
+#                           radio_dawn_warning
 #   3. meeting              the case; leaves "held" at 1 (wait) or 0 (go at dawn)
 #      too_late             instead of the meeting, when dawn comes first; launched follows it
 #   4a. held                the afternoon pad; then radio_liftoff_held, radio_orbit_held
 #   4b. launched            the dawn pad; then radio_liftoff_dawn, radio_seal_leak,
-#                           radio_abort_fired, radio_chute_open, radio_pod_down,
+#                           radio_abort_fired, radio_abort_chute, radio_pod_down,
 #                           radio_abort_missed (and radio_abort_hint after two misses)
 #   5. ending_held or ending_pulled_away, then credits
 #
-# Evidence: the director sets stiff_seal when the canister comes home safely (the
-# script never adds it). Gauge brings chart_damaged and chart_all to the meeting.
+# Evidence: the director sets stiff_seal when the test joint comes home safely (the
+# script never adds it). The meeting adds chart_damaged (Sconce opens with it) and
+# chart_all (Gauge's).
 #
-# Numbers said aloud must agree with game/content/story/tuning.py and evidence.py:
+# Numbers said aloud must agree with game/content/story/tuning.py, evidence.py and the sim:
 #   DAWN IN 02:30 in the shop, held there (the clock runs only in flight), so Gauge says
 #   "two and a half minutes"; radio_dawn_warning says "under a minute" (CLOCK_WARN_S is
 #   60 s and it can play late);
-#   minus 4 at dawn, plus 13 in the afternoon; under 6 m/s for the canister and the pod
+#   the Sample Kettle's ten per cent fuel (game/sim/missions.py); the air ends at 140 metres
+#   (the home world's atmosphere height); three seconds of cold soak above it (SOAK_S);
+#   minus 4 at dawn, plus 13 in the afternoon; under 6 m/s for the canister
 #   (the 200 m from the pad is left to the objective panel); three seconds to fire the
 #   tower (ABORT_WINDOW_S); a missed abort goes back 10 s; twelve flights on the chart,
-#   every one under plus 19 damaged, the warm damaged one at plus 24.
+#   every one under plus 19 damaged, the warm damaged one (flight 4) at plus 24.
 # Keys said aloud match game/scenes/flight_controls.py: Space lights the engine, C the
 # chute, E the escape tower, R flies again. The afternoon launch is watched (autopilot).
+# The cold soak's own call-outs show its keys (Space, C); its radio names them only in the
+# helper lines (a key due and not pressed) and after a failure (C sooner, R).
 # The format and the voice guide: game/content/story/README.md.
 # Check it: .venv/bin/python tools/story_lint.py
 
@@ -45,29 +52,48 @@ TALLOW (worried): Then the fire finds it. Cold slows it, I think. I need proof b
 @demo off
 GAUGE (bright): Dawn in two and a half minutes, at minus four point nought. The nought is important to me.
 @backdrop test_pad night
-TALLOW: Take this seal above the air, where it's colder than dawn. Space, then C for the chute.
+TALLOW: So we test one. The Sample Kettle takes a pressed joint above the air, where it's colder than dawn.
+GAUGE (bright): Ten per cent fuel gets you past 140 metres. Three seconds up there, and I pulse the pressure.
 -> END
 
 
 # ---------------------------------------------------------------- 2. radio: the cold-soak flight
-# The pilot is flying while these show. Short, and each one says what to do next.
+# The Cold Booster Joint Test: a step a box, each with its own call-out. The pilot is flying
+# while these show, so they are short. Timed against the straight-up flight (tuning.SOAK_S):
+# out of the air 4.2 s after liftoff, the soak ticks at 7.2 s, back in the air at 12.6 s, when
+# the canopy opens. The liftoff and above-the-air lines end before the next step ticks, and
+# the pressure pulse ends before the canopy opens.
+
+# Space not pressed after tuning.STALL_S on the pad.
+=== radio_light_stall
+TALLOW (calm): Space lights the engine. Whenever you're ready.
+-> END
 
 === radio_liftoff
-TALLOW: Straight up is fine. Straight up comes straight down.
+TALLOW: Straight up. Straight up comes straight down.
 -> END
 
 === radio_above_air
-GAUGE (bright): Above the air! Colder than my best thermometer.
-TALLOW: C for the chute, if you haven't. It opens on the way down.
+GAUGE (bright): Above the air. Soaking.
 -> END
 
-# Plays for the canister and for the crew pod alike.
+# The soak is done: Gauge pulses the joint in the cold, and it lets the fire past.
+=== radio_pressure_pulse
+GAUGE (worried): Cold joint, full pressure. Hot gas got past the seal!
+-> END
+
+# C not pressed tuning.SOAK_CHUTE_STALL_S after the soak (never once the chute is armed).
+=== radio_chute_stall
+TALLOW (firm): C for the chute. It opens in the air.
+-> END
+
+# The canister's chute (the crew pod's has its own line: radio_abort_chute).
 === radio_chute_open
 GAUGE: Chute's open. Under six metres a second, please.
 -> END
 
 === radio_landed_ok
-TALLOW (glad): Down soft and close. Bring it in, quick.
+TALLOW (glad): Down soft and close. That's our proof.
 -> END
 
 === radio_landed_far
@@ -90,99 +116,79 @@ GAUGE (worried): Under a minute to dawn! Bring it home, quick.
 # ---------------------------------------------------------------- 3. the meeting
 
 === meeting
-# THE SCORE. Each thing shown adds to "heard". Sconce decides as soon as the seal and
-# the full chart have both been shown, or when the kettle boils after three things.
-# heard >= 8 holds the launch. Gauge always brings both charts; the seal is the
-# director's stiff_seal, earned by bringing the canister home safely.
+# THE SCORE. Sconce opens with his own chart of the damaged flights (the opener: no choice,
+# no score). Each answer adds to "heard"; heard >= 8 holds the launch. The seal is the
+# director's stiff_seal, earned by bringing the test joint home; Gauge brings the full chart.
 #
 #   move                                    needs            heard   knot
+#   Sconce's damaged-only chart (opener)    nothing           0      meeting
 #   squeeze the seal in meltwater           ev_stiff_seal     +4     show_seal
 #   the chart of every flight               nothing           +4     show_chart_all
-#   the usual chart, damaged flights only   nothing           -1     show_chart_damaged (the trap)
-#   ...both charts shown, either order      (the full chart   +1     chart_all_answer, trap_answered
-#                                            answers the warm dot)
-#   ask Tallow                              nothing           +1     ask_tallow
+#   ask Tallow ("it worked last time")      nothing           +1     ask_tallow
+#   ...or Tallow speaks up on his own       (seal and chart   +1     tallow_speaks_up, then ask_tallow
+#                                            shown, not yet heard)
 #
-#   seal and full chart, in any order, with or without one other move first:
-#                                           8 or 9            held
-#   seal and two others, no full chart:     4                 not held (dawn_seal_only)
-#   full chart and two others, no seal:     5                 not held (dawn_chart_only)
-#   without the seal at all:                at most 5         not held
+#   seal and full chart, any order, Tallow heard (asked, or on his own before Sconce decides):
+#                                           9                 held
+#   no seal (the test was left), chart and Tallow: the kettle boils
+#                                           5                 not held (dawn_chart_only)
+# Sconce decides as soon as the seal and the full chart are both shown (Tallow first, if he
+# has not spoken), or when the kettle boils with nothing left to show. If the clock is out
+# at a choice (Beat.out_knot), the kettle boils there, and decide says what was missing.
 # Every variable the meeting uses is reset here, so a replay starts clean.
 @backdrop meeting night
 @set heard 0
 @set held 0
-@set shown 0
 @set used_seal 0
 @set used_chart_all 0
-@set used_chart_damaged 0
 @set used_tallow 0
 @evidence add chart_damaged
 @evidence add chart_all
-SCONCE (tired): The whole planet will be watching. When the kettle boils, I decide. Give me a reason I can say out loud.
+SCONCE (tired): The whole planet will be watching. When the kettle boils, I decide.
+@show chart_damaged
+SCONCE (firm): Our damaged flights. Flight 4 was scorched at plus twenty-four. So it's not the cold.
+SCONCE: Give me a reason to wait that I can say out loud.
 -> table
 
 === table
-* Squeeze the seal and drop it in meltwater -> show_seal @if ev_stiff_seal and not used_seal
+* Squeeze the test seal and drop it in meltwater -> show_seal @if ev_stiff_seal and not used_seal
 * Show Gauge's chart of every flight -> show_chart_all @if not used_chart_all
-* Show the usual chart of damaged flights -> show_chart_damaged @if not used_chart_damaged
-* Ask Tallow to speak -> ask_tallow @if not used_tallow
+* Ask Tallow what he thinks -> ask_tallow @if not used_tallow
 
-# Strong: the demonstration nobody can argue with.
+# The demonstration nobody can argue with: the joint that flew.
 === show_seal
 @set used_seal
 @add heard 4
-@add shown 1
 @demo seal_cup
 NARRATOR: You squeeze the seal and drop it in meltwater. It stays squashed.
+TALLOW: That one flew, and the hot gas got past it. A slow seal is a late seal.
 SCONCE (small): Oh.
-TALLOW: A slow seal is a late seal. The fire won't wait for it.
 -> decide_check
 
-# Strong: every flight, warm and cold.
+# Every flight, warm and cold: it answers Sconce's warm dot.
 === show_chart_all
 @set used_chart_all
 @add heard 4
-@add shown 1
 @show chart_all
-GAUGE (bright): Twelve flights. Every one under plus nineteen came back sooty or worse.
-@if used_chart_damaged -> chart_all_answer
-YOU: And launch morning is minus four. Right off the cold end.
+GAUGE (bright): All twelve flights. Every one under plus nineteen came back sooty or worse.
+YOU: Flight 4 is the only warm one. And dawn is minus four, right off the cold end.
 -> decide_check
 
-# After the trap, Sconce answers the warm dot out loud, so the point comes back.
-=== chart_all_answer
-@add heard 1
-SCONCE (worried): There's my warm morning. The only one. And dawn is off the cold end.
--> decide_check
-
-# The trap: only the damaged flights. Sconce is right about the warm dot.
-=== show_chart_damaged
-@set used_chart_damaged
-@add heard -1
-@add shown 1
-@show chart_damaged
-SCONCE (firm): Plus twenty-four, scorched. A warm morning. So it's not the cold.
-@if used_chart_all -> trap_answered
-TALLOW (small): That chart only shows the bad days.
--> decide_check
-
-=== trap_answered
-@add heard 1
-SCONCE: Though your other chart says it's the only warm one. Fair.
--> decide_check
-
-# Weak: experience. This is where "it worked last time" gets said.
+# Experience. This is where "it worked last time" gets said, on every path that holds.
 === ask_tallow
 @set used_tallow
 @add heard 1
-@add shown 1
 TALLOW: Twelve flights, and every one came home. It worked last time. That's what worries me.
 -> decide_check
 
+=== tallow_speaks_up
+NARRATOR: Before Sconce can answer, Tallow's flame leans in.
+-> ask_tallow
+
 === decide_check
+@if used_seal and used_chart_all and not used_tallow -> tallow_speaks_up
 @if used_seal and used_chart_all -> decide
-@if shown >= 3 -> kettle_boils
+@if used_chart_all and used_tallow and not ev_stiff_seal -> kettle_boils
 -> table
 
 === kettle_boils
@@ -192,7 +198,8 @@ NARRATOR: The kettle clicks off.
 === decide
 @if heard >= 8 -> decide_held
 @if used_seal -> dawn_seal_only
--> dawn_chart_only
+@if used_chart_all -> dawn_chart_only
+-> dawn_no_case
 
 === decide_held
 @set held 1
@@ -201,12 +208,19 @@ SCONCE (small): They'll be disappointed. Disappointed and safe. I can live with 
 -> END
 
 # Each way of falling short gets its honest reason, which is also the hint for next time.
+# In play only dawn_chart_only is reached (the test left unfinished); the other two follow a
+# clock that was already out at a choice.
+=== dawn_chart_only
+SCONCE (worried): Your chart worries me. But charts get argued both ways.
+SCONCE: I needed to see the cold do it, with that test joint, here on the table.
+-> dawn
+
 === dawn_seal_only
 SCONCE (worried): That seal will keep me up. But one cup is one seal. I needed every flight.
 -> dawn
 
-=== dawn_chart_only
-SCONCE (worried): Charts get argued both ways. I needed to see it happen, here on the table.
+=== dawn_no_case
+SCONCE (tired): The kettle's boiled, and nobody has shown me otherwise.
 -> dawn
 
 === dawn
@@ -263,6 +277,12 @@ TALLOW (firm): That's the seal. E, now.
 
 === radio_abort_fired
 VOTIVE (shaken): Tower's fired, we're clear! C for the chute.
+-> END
+
+# The crew pod's canopy, after the abort: nothing left to press, only to wait.
+=== radio_abort_chute
+VOTIVE (shaken): Chute's out! We're coming down under it.
+TALLOW (firm): Nothing more to press. Let it bring you home.
 -> END
 
 === radio_pod_down

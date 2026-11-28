@@ -15,6 +15,8 @@ sim seconds).
 
 Objective kinds (`Objective.kind`, OBJECTIVE_KINDS), each on the world it names:
     "above_air"                  climbed above the air (the atmo_exit event, or the height)
+    "soak"                       tuning.SOAK_S sim seconds in all above the air, counted while the step is in
+                                 hand (Frost Morning's cold soak: the joint is pulsed up there; no key)
     "reach_orbit"                in orbit (the orbit_reached event, or World.situation())
     "land_near", "land_anywhere" came to rest at `site` within `radius` (or anywhere), touching down no
                                  faster than `max_speed`
@@ -78,7 +80,7 @@ STORY_PARTS = frozenset({"canister", "parachute", "escape_tower"})
 STORY_EVENTS = frozenset({"chute_open", "chute_torn", "escape_fired"})   # expected data keys: body
 PENDING_PARTS = frozenset(STORY_PARTS - set(CATALOG))
 PENDING_EVENTS = frozenset(STORY_EVENTS - set(EVENT_KINDS))
-OBJECTIVE_KINDS = ("above_air", "reach_orbit", "land_near", "land_anywhere", "chute_open", "escape_fired",
+OBJECTIVE_KINDS = ("above_air", "soak", "reach_orbit", "land_near", "land_anywhere", "chute_open", "escape_fired",
                    "liftoff") + steps.STATE_KINDS
 EVENT_OBJECTIVES = ("chute_open", "escape_fired", "liftoff")       # ticked by the sim event of the same name
 LANDING_KINDS = ("land_near", "land_anywhere")
@@ -109,7 +111,7 @@ class Objective:
     @property
     def label(self) -> str:
         return text.OBJECTIVES[f"{self.quest}.{self.id}"].format(radius=self.radius, speed=self.max_speed,
-                                                                  angle=steps.lean_deg(self))
+                                                                  angle=steps.lean_deg(self), soak=tuning.SOAK_S)
 
 
 @dataclass(frozen=True)
@@ -234,7 +236,9 @@ class QuestTracker:
         self._fired: set[int] = set()
         self._had: frozenset[str] = frozenset()   # kept parts the vessel carried when watching began
         self._frame_dt = 0.0                  # seconds since the last observe(): real ones when it is given them
+        self._sim_dt = 0.0                    # sim seconds since the last observe() (a "soak" step counts these)
         self._last_time: float | None = None  # world.time at the last observe()
+        self._soaked: dict[str, float] = {}   # "soak" objective id -> sim seconds above the air while in hand
         self._due: dict[str, float] = {}      # objective id -> seconds it has been in hand with its key due
         self._nudged: dict[int, float] = {}   # "stalled:" trigger index -> its objective's _due when it last played
         self._stall_ids = frozenset(t.on[8:] for t in self.flight.triggers if t.on.startswith("stalled:"))
@@ -254,10 +258,8 @@ class QuestTracker:
         last call (None: the sim seconds since then)."""
         out: list[StoryEvent] = []
         self._map_view = map_view
-        if real_dt is not None:
-            self._frame_dt = max(0.0, float(real_dt))
-        else:
-            self._frame_dt = 0.0 if self._last_time is None else max(0.0, world.time - self._last_time)
+        self._sim_dt = 0.0 if self._last_time is None else max(0.0, world.time - self._last_time)
+        self._frame_dt = max(0.0, float(real_dt)) if real_dt is not None else self._sim_dt
         self._last_time = world.time
         if self._start is None:
             self._start = world.time
@@ -342,8 +344,12 @@ class QuestTracker:
             if v.destroyed or v.body.id != obj.body or not self._parts_ok(obj, world):
                 continue
             if obj.kind == "above_air":
-                top = v.body.atmosphere_height
-                if not v.landed and top > 0.0 and v.altitude_asl() >= top:
+                if self._above_air(v):
+                    self._complete(obj, t, out)
+            elif obj.kind == "soak":
+                if self._above_air(v):
+                    self._soaked[obj.id] = self._soaked.get(obj.id, 0.0) + self._sim_dt
+                if self._soaked.get(obj.id, 0.0) >= tuning.SOAK_S:
                     self._complete(obj, t, out)
             elif obj.kind == "reach_orbit" and world.situation() == "orbiting":
                 self._complete(obj, t, out)
@@ -386,6 +392,15 @@ class QuestTracker:
                     return
 
     # ----------------------------------------------------------- helpers
+    @staticmethod
+    def _above_air(v) -> bool:
+        top = v.body.atmosphere_height
+        return not v.landed and top > 0.0 and v.altitude_asl() >= top
+
+    def soaked(self, objective_id: str) -> float:
+        """Sim seconds a "soak" step has had above the air so far (0 until it is in hand)."""
+        return self._soaked.get(objective_id, 0.0)
+
     def _at_place(self, obj: Objective, data: dict, world) -> bool:
         if data.get("body") != obj.body:
             return False

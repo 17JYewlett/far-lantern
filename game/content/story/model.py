@@ -75,15 +75,20 @@ class MeetingRule:
 
     The scene keeps a score in `score` and decides with `decision` (1 or 0).
     `decision` may only end 1 on a path where the player showed every item in
-    `must_show` (with @show, or a demo listed in Story.demo_shows), and must be
-    able to end 1 when the flight-earned evidence is in hand. `trap` is shown
-    too, but never raises the score: the director answers it."""
+    `must_show` (with @show, or a demo listed in Story.demo_shows), and every
+    knot in `must_hear` spoke a line, and it must be able to end 1 when the
+    flight-earned evidence is in hand. `opener` is the director's own item: the
+    scene shows it before its first choice on every path (it is never the
+    player's move), and showing it never raises the score (Frost Morning:
+    Sconce puts the damaged-only chart on the table; Tallow's "it worked last
+    time", in `must_hear`, is heard on every path that holds the launch)."""
 
     knot: str
     score: str
     decision: str
     must_show: tuple[str, ...]
-    trap: str | None = None
+    opener: str | None = None
+    must_hear: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

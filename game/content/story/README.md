@@ -195,7 +195,7 @@ item) and compares the longest path with the beat's budget in
 
 | Knot | Beat |
 |---|---|
-| `shop` | 1. The seal and the job; DAWN IN 02:30 is set (it runs in the cold soak). `@demo off` puts the seal diagram away before Gauge's weather; `@backdrop test_pad night` cuts to the Sample Kettle when Tallow sends you up |
+| `shop` | 1. The seal and the job; DAWN IN 02:30 is set (it runs in the cold soak). `@demo off` puts the seal diagram away before Gauge's weather; `@backdrop test_pad night` cuts to the Sample Kettle when Tallow brings out the joint test (ten per cent fuel, the air ends at 140 metres, three seconds of cold soak) |
 | `meeting` | 3. The case. Leaves `held` at 1 (the launch waits) or 0 (it goes at dawn) |
 | `too_late` | Instead of the meeting, when dawn comes first. `launched` follows it |
 | `held` | 4a. The afternoon pad, before the afternoon launch |
@@ -203,38 +203,60 @@ item) and compares the longest path with the beat's budget in
 | `ending_held`, `ending_pulled_away` | 5. The endings; each records its own `@ending` |
 | `credits` | Thanks, and the dedication |
 
+**The cold soak** is the Cold Booster Joint Test, taught like Round Before
+Tea's flights (`stories/frost_morning.py`): five boxes, each with its own
+call-out. Space lifts the Sample Kettle off; up past the air (140 m) and the
+cold soak (`tuning.SOAK_S`, 3 s in all above the air: the `soak` kind) have
+no key, so their plates only say what they wait for ("Up past 140 m",
+"Soaking in the cold"); then C, and land within 200 m of the pad under
+6 m/s. The radio lines are timed to the straight-up flight: each has said
+its piece before the next box ticks (a ticked box cuts the radio), and the
+pressure pulse ends before the canopy opens (`tests/test_story_director.py`
+checks).
+
 **Radio knots** start with `radio_` and play in the flight strip while the
-pilot flies: the cold soak plays `radio_liftoff`, `radio_above_air`,
-`radio_chute_open`, `radio_landed_ok`, `radio_landed_far`, `radio_too_fast`,
-`radio_crashed`, `radio_dawn_warning`; the afternoon launch, which the player
-watches (the crew's autopilot flies it, so its lines describe and never
-instruct), `radio_liftoff_held`, `radio_orbit_held`; the dawn launch `radio_liftoff_dawn`,
-`radio_seal_leak`, `radio_abort_fired`, `radio_chute_open` (shared, so it suits
-the canister and the pod), `radio_pod_down`, `radio_abort_missed` (which jumps
-to `radio_abort_hint` after two misses). Radio knots only speak, `@set`,
-`@add`, `@if`, and jump to radio knots or `END`. The abort window is about
-three seconds, so `radio_seal_leak` is one short line.
+pilot flies: the cold soak plays `radio_light_stall` (Space not pressed after
+`STALL_S`), `radio_liftoff`, `radio_above_air`, `radio_pressure_pulse` (the
+soak is done: Gauge pulses the joint and hot gas gets past the seal),
+`radio_chute_stall` (C not pressed `SOAK_CHUTE_STALL_S` after the soak),
+`radio_chute_open` (the canister's), `radio_landed_ok`, `radio_landed_far`,
+`radio_too_fast`, `radio_crashed`, `radio_dawn_warning`; the afternoon launch,
+which the player watches (the crew's autopilot flies it, so its lines describe
+and never instruct), `radio_liftoff_held`, `radio_orbit_held`; the dawn launch
+`radio_liftoff_dawn`, `radio_seal_leak`, `radio_abort_fired`,
+`radio_abort_chute` (the crew pod under its canopy: urgent, nothing left to
+press), `radio_pod_down`, `radio_abort_missed` (which jumps to
+`radio_abort_hint` after two misses). Radio knots only speak, `@set`, `@add`,
+`@if`, and jump to radio knots or `END`. The abort window is about three
+seconds, so `radio_seal_leak` is one short line.
 
 **Evidence.** `stiff_seal` is earned in flight: the game adds it when the
-canister comes home safely; the script never does. Gauge brings
-`chart_damaged` and `chart_all` to the meeting, which adds them.
+test joint comes home safely; the script never does. The meeting adds
+`chart_damaged` (Sconce's) and `chart_all` (Gauge's).
 
 **The meeting** keeps its score in `heard`; its table is the comment at the top
-of the knot. Sconce decides as soon as the seal (the meltwater cup) and the
-chart of every flight have both been shown, or when the kettle boils after
-three things. The meeting beat's `out_knot` is `kettle_boils` (`Beat.out_knot`,
+of the knot. Sconce opens it himself with the chart of only the damaged flights
+(`MeetingRule.opener`: flight 4, scorched at plus 24, "so it's not the cold"),
+before any choice and for no score. The player answers, in any order, with the
+seal in meltwater (only when the joint test came home), Gauge's chart of every
+flight (it answers the warm dot) and Tallow. Sconce decides as soon as the seal
+and the full chart are both shown; if Tallow has not spoken yet, he speaks up on
+his own first, so "it worked last time" is heard on every path that holds the
+launch (`MeetingRule.must_hear`). Without the seal there is nothing more to show
+once the chart and Tallow are heard: the kettle boils, and Sconce says what he
+was missing (the joint test, which is the hint for next time). The meeting
+beat's `out_knot` is `kettle_boils` (`Beat.out_knot`,
 `stories/frost_morning.py`): with the clock out the scene goes there at its
 next choice and Sconce decides with what has been shown. Since the clock holds
 in scenes (2026-11-28) dawn cannot come mid-meeting in play, so the jump only
 happens for a clock already out. The game makes that jump itself (`Runner.goto(knot)`);
 the script needs no line for it, and the lint checks that an `out_knot` is
 part of its scene. The lint plays every path and checks that `held` ends 1 only on
-a path that showed both, and can end 1 whenever the seal was earned. The chart
-of only the damaged flights is the trap: Sconce answers it fairly (the warm
-plus 24 flight, scorched), it costs a point, and the full chart wins it back
-because Sconce says out loud that it answers the warm dot. What Sconce says
-must match what the score does. The meeting resets every variable it uses
-when it starts; `shop` resets `held`, `launched` resets `abort_misses`.
+a path that showed both and heard Tallow, that it can end 1 whenever the seal was
+earned, that the opener is on the table before the first choice and that it never
+raises the score. What Sconce says must match what the score does. The meeting
+resets every variable it uses when it starts; `shop` resets `held`, `launched`
+resets `abort_misses`.
 
 **The dedication** in `credits` is the only place the real event is named. It
 sits directly under `# DRAFT: a person must review this wording before it
@@ -243,7 +265,9 @@ lint exempts. A person approves the wording before it ships.
 
 **Numbers said aloud** must agree with `tuning.py` and `evidence.py`: DAWN IN
 02:30 (`CLOCK_S`, held in the shop), so Gauge's "Dawn in two and a half minutes" in `shop`; "Under a
-minute to dawn" (`CLOCK_WARN_S`, 60 s); home under 6 m/s; minus 4 at dawn,
+minute to dawn" (`CLOCK_WARN_S`, 60 s); the Sample Kettle's ten per cent fuel,
+the air's top at 140 metres and three seconds of cold soak (`SOAK_S`) in
+`shop` (`tests/test_story_stories.py` checks); home under 6 m/s; minus 4 at dawn,
 plus 13 in the afternoon; three seconds to fire the tower (`ABORT_WINDOW_S`), a
 10 second rewind; twelve flights, every one under plus 19 damaged, the warm
 damaged one at plus 24. If one changes there, search the script.
@@ -372,8 +396,8 @@ engine off, when the line ends at the base").
 Red Dust's descent starts with the steering help already on retrograde, so
 `call` only says when to burn ("Burn when we're just ahead"); the climb
 starts on hold. If a binding changes, search the scripts and `text.py` for
-the key's letter (the lines that name keys today: Space and C in `shop`; C
-and R in the cold-soak radio; E and C in `launched` and the dawn radio; X,
+the key's letter (the lines that name keys today: Space and C in the
+cold-soak radio's helpers, R in its landing and crash lines; E and C in `launched` and the dawn radio; X,
 C and W in Red Dust's descent radio, and R in its landing and crash lines;
 in Round Before Tea nearly every radio line, and R in `crash`). The tutorial
 also names the full stop key (faster time) and the comma (slower), and the

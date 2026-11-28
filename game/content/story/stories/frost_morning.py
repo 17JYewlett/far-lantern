@@ -4,21 +4,45 @@
                                           `-> launched -> dawn_launch (flight) -> ending_pulled_away -^
     dawn (the clock) before the meeting: too_late -> launched -> ...
 
-DAWN IN 02:30 (tuning.CLOCK_S) is set in the shop and runs only while the
-cold soak is flown (a scene holds the clock); the meeting stops it. If the clock
-is already out when the meeting reaches a choice, the kettle boils there
-(Beat.out_knot): Sconce decides with what has been shown so far. The stiff seal is
-earned only when the cold-soak canister comes home safely: flow.advance adds
-it when that flight succeeds; the script never does. Gauge brings both charts
-to the meeting, which adds them. The launch is held only on a path where the
-player showed the stiff seal (the meltwater cup) and the chart of every flight.
+DAWN IN 02:30 (tuning.CLOCK_S, PROVISIONAL) is set in the shop and runs only
+while the cold soak is flown (a scene holds the clock); the meeting stops it.
+
+The cold soak is the Cold Booster Joint Test, taught a step at a time like
+Round Before Tea's flights: each objective names its own call-out
+(Objective.callout) and the objective panel numbers them. The Sample Kettle
+(10 % fuel) carries a pressurised test joint (the canister):
+
+    light       Space: lift off (a helper line after tuning.STALL_S on the pad)
+    above_air   up past the top of the air, 140 m (no key: the plate says what it waits for)
+    soak        tuning.SOAK_S sim seconds in all above the air (no key); its radio line is the pressure
+                pulse: Gauge pressures the joint in the cold and hot gas blows past the stiffened seal
+    chute       C (a helper line after tuning.SOAK_CHUTE_STALL_S); the canopy opens in the air
+    home        land within tuning.HOME_RADIUS_M of the pad, under HOME_MAX_TOUCHDOWN, with the canister
+
+The stiff seal is earned only when the canister comes home safely: flow.advance
+adds it when that flight succeeds; the script never does. A failed test can be
+flown again (R) or left (G, "Go on without it"): then the meeting has no seal.
+
+The meeting (Story.meeting, checked path by path by lint_meeting.py): Sconce
+opens it himself with the chart of damaged flights only (MeetingRule.opener:
+flight 4, scorched at plus 24, "so it's not the cold"); it is no choice of the
+player's and never raises the score. The player answers with Gauge's chart of
+every flight, the seal in meltwater (only when earned) and Tallow, in any
+order. The launch is held only on a path that showed the seal and the full
+chart, and every such path hears Tallow's "it worked last time"
+(MeetingRule.must_hear): asked, or speaking up on his own before Sconce
+decides. Without the seal the kettle boils once the rest is shown, and Sconce
+says what he was missing. If the clock is already out when the meeting reaches
+a choice, the kettle boils there (Beat.out_knot; in play the cold soak's own
+clock-out goes to too_late first).
 
 The rockets are game.sim.mission_designs() "cold_soak" and "long_lantern"
 (game.sim.mission_world(design, time_of_day=flight.time) sets one up). The
 dawn launch: the director injects the leak (World.inject_failure("booster",
 "joint_leak", liftoff + tuning.SEAL_LEAK_AFTER_LIFTOFF_S)); the sim's "failure"
 event plays radio_seal_leak and opens the abort window (tuning.ABORT_WINDOW_S);
-after World.fire_escape() world.vessel is the crew pod.
+after World.fire_escape() world.vessel is the crew pod, and its canopy has its
+own urgent line (radio_abort_chute), not the cold soak's.
 """
 from __future__ import annotations
 
@@ -53,13 +77,18 @@ CAST = (
 COLD_SOAK = Quest("cold_soak", Flight(
     SYSTEM, Start("pad", HOME), "night", design="cold_soak",
     objectives=(
-        Objective("cold_soak", "above_air", "above_air", HOME, parts=("canister",)),
-        Objective("cold_soak", "chute", "chute_open", HOME),
+        Objective("cold_soak", "light", "liftoff", HOME, callout="light"),
+        Objective("cold_soak", "above_air", "above_air", HOME, parts=("canister",), callout="climb"),
+        Objective("cold_soak", "soak", "soak", HOME, parts=("canister",), callout="soak"),
+        Objective("cold_soak", "chute", "chute_open", HOME, callout="chute"),
         Objective("cold_soak", "home", "land_near", HOME, site="pad", radius=T.HOME_RADIUS_M,
-                  max_speed=T.HOME_MAX_TOUCHDOWN, parts=("canister",)),
+                  max_speed=T.HOME_MAX_TOUCHDOWN, parts=("canister",), callout="land"),
     ),
     triggers=(
+        Trigger("stalled:light", "radio_light_stall", delay=T.STALL_S),
         Trigger("event:liftoff", "radio_liftoff"), Trigger("objective:above_air", "radio_above_air"),
+        Trigger("objective:soak", "radio_pressure_pulse"),
+        Trigger("stalled:chute", "radio_chute_stall", delay=T.SOAK_CHUTE_STALL_S),
         Trigger("objective:chute", "radio_chute_open"), Trigger("objective:home", "radio_landed_ok"),
         Trigger("off_target", "radio_landed_far"), Trigger("too_fast", "radio_too_fast"),
         Trigger("event:crash", "radio_crashed"), Trigger("clock:warning", "radio_dawn_warning"),
@@ -86,7 +115,7 @@ DAWN_LAUNCH = Quest("dawn_launch", Flight(
     triggers=(
         Trigger("event:liftoff", "radio_liftoff_dawn"),
         Trigger("event:failure", "radio_seal_leak"),
-        Trigger("objective:abort", "radio_abort_fired"), Trigger("objective:chute", "radio_chute_open"),
+        Trigger("objective:abort", "radio_abort_fired"), Trigger("objective:chute", "radio_abort_chute"),
         Trigger("objective:pod_down", "radio_pod_down"), Trigger("missed:abort", "radio_abort_missed"),
         Trigger("event:crash", "radio_abort_missed", unless="abort"),
         Trigger("event:crash", "radio_crashed", after="abort"), Trigger("too_fast", "radio_too_fast"),
@@ -120,17 +149,18 @@ STORY = Story(
     quests=frozen({q.id: q for q in (COLD_SOAK, AFTERNOON_LAUNCH, DAWN_LAUNCH)}),
     sites=frozen(T.FROST_SITES),
     endings=("held", "pulled_away"),
-    radio_knots=("radio_liftoff", "radio_above_air", "radio_chute_open", "radio_landed_ok", "radio_landed_far",
+    radio_knots=("radio_light_stall", "radio_liftoff", "radio_above_air", "radio_pressure_pulse",
+                 "radio_chute_stall", "radio_chute_open", "radio_landed_ok", "radio_landed_far",
                  "radio_too_fast", "radio_crashed", "radio_dawn_warning", "radio_liftoff_held", "radio_orbit_held",
-                 "radio_liftoff_dawn", "radio_seal_leak", "radio_abort_fired", "radio_pod_down",
-                 "radio_abort_missed"),
+                 "radio_liftoff_dawn", "radio_seal_leak", "radio_abort_fired", "radio_abort_chute",
+                 "radio_pod_down", "radio_abort_missed"),
     places=("pad", "shop", "records", "meeting", "test_pad"),     # test_pad: the Sample Kettle on the pad
     demos=("seal_squeeze", "seal_cup", "seal_stiff"),
     demo_shows=frozen({"seal_cup": "stiff_seal"}),            # the meltwater cup shows the stiff seal
     evidence=frozen({"stiff_seal": "flight:cold_soak", "chart_damaged": "scene:meeting",
                      "chart_all": "scene:meeting"}),
     meeting=MeetingRule("meeting", score="heard", decision="held", must_show=("stiff_seal", "chart_all"),
-                        trap="chart_damaged"),
+                        opener="chart_damaged", must_hear=("ask_tallow",)),
     faces=FaceRule(FACE_WORDS + HAND_WORDS + NOD_WORDS, narration_only=False,
                    why="the lantern-folk have no faces and no hands: show it in the flame "
                        "(it sinks, leans, gutters, brightens)"),

@@ -43,8 +43,10 @@ RUN_TIME_S: dict[str, float] = {   # the run time the story picker shows
 #   tea_home     240 s less 25 s of talk = 215 -> 210; left at home 168 s before, about 163 now
 # ==========================================================================
 CLOCK_S: dict[str, float] = {      # DAWN IN 02:30, STORM IN 03:45, TEA IN 03:30 (the whole run, failures included, stays near 5 minutes)
-    "frost_morning": 150.0,        # PROVISIONAL: Stage 4 lengthens the cold soak and Stage 7 rewrites the script; measure again
-                                   # then. The dawn clock only bounds the flying before the meeting; launch, ending and card follow
+    "frost_morning": 150.0,        # PROVISIONAL (Stage 7 rewrites the script; measure again then). The dawn clock only bounds the
+                                   # flying before the meeting; launch, ending and card follow. Stage 4 (the joint test, flown by
+                                   # its call-outs in the smoke's frost_held: Space after 0.9 s, 22.7 s to the pad) spends 24 s:
+                                   # 02:06 left at the meeting, as before, so it stays 150 (Gauge's "two and a half minutes")
     "red_dust": 225.0,             # leaves room for one missed landing before the snug ending (the scripted descent is 54 s)
     "round_before_tea": 210.0,     # flying only: a crash and a second go still make it (the scripted pilot flies 47 s)
 }
@@ -65,7 +67,16 @@ CLOCK_DANGER_S: dict[str, float] = {   # seconds left when it turns to danger (t
 FROST_SITES: dict[str, Site] = {
     "pad": Site("earth", PAD_ANGLE),
 }
-# Beat 2, Cold Soak: carry the sample canister above the air, open the parachute, land it home.
+# Beat 2, the Cold Booster Joint Test (quest "cold_soak"): lift off in the Sample Kettle, carry the pressurised
+# test joint above the air, soak it there while Gauge pulses the pressure, then the chute and home to the pad.
+SOAK_S = 3.0                       # "soak": sim seconds in all above the air (Earth's top, 140 m). The Sample Kettle
+                                   # flown straight up (10 % fuel) leaves the air 4.2 s after liftoff, tops out at
+                                   # 197 m at 8.4 s and is back in the air at 12.6 s: 8.5 s above it, so 3 s ticks
+                                   # just before the top, and the pressure-pulse radio line ends before the canopy
+                                   # opens at 140 m (measured 2026-11-28, Stage 4)
+SOAK_CHUTE_STALL_S = 5.0           # the C after the soak: its helper line ("stalled:chute") after this many real
+                                   # seconds, once the pulse line has been heard. C pressed even 7 s after the soak
+                                   # ticks (90 m up, falling) still lands at 4.6 m/s
 HOME_RADIUS_M = 200.0              # the canister comes down this close to the pad (along the ground)
 HOME_MAX_TOUCHDOWN = 6.0           # m/s, the sim's touchdown speed (along the ground normal)
 # Beat 4b, the dawn launch: the joint leaks, the escape tower pulls the crew pod clear.

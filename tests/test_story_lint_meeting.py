@@ -44,23 +44,49 @@ def test_holding_must_be_impossible_with_neither_strong_move_however_the_meeting
     odd = (FROST.replace("* That's everything. -> decide",
                          "* Just a hunch. -> hunch @if not shown_all and not shown_cup and not hunched\n"
                          "* That's everything. -> decide")
-           .replace("=== show_damaged", "=== hunch\n@set hunched\n@add heard 4\nYOU: It feels wrong.\n-> decide\n\n"
-                                        "=== show_damaged"))
+           .replace("=== show_all", "=== hunch\n@set hunched\n@add heard 4\nYOU: It feels wrong.\n-> decide\n\n"
+                                    "=== show_all"))
     assert messages(odd) == [(line_of(odd, "=== meeting"), "the player can end the meeting with held = 1 without "
                                                            f"showing 'stiff_seal' or 'chart_all'; {NEEDS}")]
 
 
 def test_the_damaged_chart_cannot_carry_the_meeting():
-    trap = FROST.replace("@show chart_damaged\n", "@show chart_damaged\n@add heard 4\n")
-    got = messages(trap)
-    assert (line_of(trap, "@show chart_damaged"), "in the meeting: showing the trap ('chart_damaged') raises "
-                                                  "'heard'; the director answers it, so it never should") in got
+    opener = FROST.replace("@show chart_damaged\n", "@show chart_damaged\n@add heard 4\n")
+    got = messages(opener)
+    assert (line_of(opener, "@show chart_damaged"), "in the meeting: showing the opener ('chart_damaged') raises "
+                                                    "'heard'; it is the director's case, so it never should") in got
     assert any("without showing 'stiff_seal' or 'chart_all'" in m for _, m in got)
 
 
-def test_the_trap_may_cost_a_point_and_win_it_back():
+def test_the_opener_may_cost_a_point_and_win_it_back():
     fair = FROST.replace("@show chart_damaged\n", "@show chart_damaged\n@add heard -1\n@add heard 1\n")
     assert problems(fair) == []
+
+
+def test_the_director_opens_with_the_damaged_chart_before_any_choice():
+    missing = FROST.replace("@show chart_damaged\n", "")
+    assert messages(missing) == [(line_of(missing, "=== meeting"), "the meeting must open with '@show chart_damaged' "
+                                  "before its first choice: the director puts it on the table, it is never the "
+                                  "player's move")]
+    a_choice = (missing.replace("* That's everything. -> decide",
+                                "* The damaged flights. -> show_damaged @if not shown_damaged\n"
+                                "* That's everything. -> decide")
+                .replace("=== show_all", "=== show_damaged\n@set shown_damaged\n@show chart_damaged\n"
+                                         "SCONCE (firm): Noise.\n-> pick\n\n=== show_all"))
+    assert [m for _, m in messages(a_choice)] == [m for _, m in messages(missing)]
+
+
+def test_every_path_that_holds_hears_tallow():
+    deaf = FROST.replace("@if asked and heard >= 4 -> wait_it", "@if heard >= 4 -> wait_it")
+    assert messages(deaf) == [(line_of(deaf, "=== meeting"), "the player can end the meeting with held = 1 without "
+                                                             "hearing 'ask_tallow'; every path that holds must hear it")]
+    gone = FROST.replace("=== ask_tallow\n@set asked\nTALLOW: It worked last time. That's what worries me.\n",
+                         "=== ask_tallow\n@set asked\n")
+    got = [m for _, m in messages(gone)]
+    assert "the player can end the meeting with held = 1 without hearing 'ask_tallow'; every path that holds must " \
+           "hear it" in got                                       # asked, but nothing said: not heard
+    assert any("can never end the meeting with held = 1 while showing 'stiff_seal' and 'chart_all' and hearing "
+               "'ask_tallow'" in m for m in got)
 
 
 def test_nothing_is_shown_before_it_is_found():
@@ -72,8 +98,8 @@ def test_nothing_is_shown_before_it_is_found():
 
 def test_a_meeting_path_that_can_never_end_is_a_softlock():
     stuck = (FROST.replace("* That's everything. -> decide", "* Wait and see. -> stall\n* That's everything. -> decide")
-             .replace("=== show_damaged", "=== stall\nSCONCE: Hm.\n* Hm. -> stall_more\n* Hmm. -> stall_more\n\n"
-                                          "=== stall_more\nSCONCE: Well.\n-> stall\n\n=== show_damaged"))
+             .replace("=== show_all", "=== stall\nSCONCE: Hm.\n* Hm. -> stall_more\n* Hmm. -> stall_more\n\n"
+                                      "=== stall_more\nSCONCE: Well.\n-> stall\n\n=== show_all"))
     assert messages(stuck) == [(line_of(stuck, "* Hm. -> stall_more"),
                                 "in the meeting: once here the meeting can never end (every choice leads back round)")]
 
@@ -85,7 +111,7 @@ def test_held_must_end_zero_or_one():
 
 def test_run_time_errors_in_the_meeting_are_reported():
     bad = FROST.replace("* That's everything. -> decide", "* That's everything. -> decide @if never")
-    assert (line_of(bad, "* The damaged flights."), "in the meeting: no choice in this menu can be shown right now") \
+    assert (line_of(bad, "* Every flight."), "in the meeting: no choice in this menu can be shown right now") \
         in messages(bad)
 
 
