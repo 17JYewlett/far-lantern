@@ -22,7 +22,7 @@ from game.ui import BuilderAction, BuilderState, BuilderUI, fonts, kit  # noqa: 
 from game.ui.builder import GoalRow  # noqa: E402
 
 SIZES = [(1280, 720), (1024, 576), (1920, 1080)]
-GOALS = [GoalRow("orbit", "Round Tarn", "Get into orbit round Tarn.", "01:00", "00:37"),
+GOALS = [GoalRow("orbit", "Round Earth", "Get into orbit round Earth.", "01:00", "00:37"),
          GoalRow("home", "Home again", "Up and back down by the pad.", "01:00", "--:--")]
 
 

@@ -18,7 +18,7 @@ from game.sim.system_gen import MARS_BASE_ANGLE, PAD_ANGLE
 class Site:
     """A named place on a world's surface."""
 
-    body: str            # body id, e.g. "tarn"
+    body: str            # body id, e.g. "earth"
     angle: float         # world angle of the place, radians
 
 
@@ -56,7 +56,7 @@ CLOCK_DANGER_S: dict[str, float] = {   # seconds left when it turns to danger (t
 # Frost Morning
 # ==========================================================================
 FROST_SITES: dict[str, Site] = {
-    "pad": Site("tarn", PAD_ANGLE),
+    "pad": Site("earth", PAD_ANGLE),
 }
 # Beat 2, Cold Soak: carry the sample canister above the air, open the parachute, land it home.
 HOME_RADIUS_M = 200.0              # the canister comes down this close to the pad (along the ground)
@@ -141,7 +141,7 @@ LINT_MAX_STATES = 20000            # how many meeting paths the lint explores be
 # ==========================================================================
 LEAN_DEG = 10.0                    # "lean": the nose this many degrees off straight up, after liftoff, is leaning over
 STALL_S = 13.0                     # a sensible delay for a "stalled:<id>" trigger: real seconds with a step in hand
-HIGH_POINT_CLEAR_M = 100.0         # "engine_off": the high point at least this far above the air (Tarn's top is 140 m,
+HIGH_POINT_CLEAR_M = 100.0         # "engine_off": the high point at least this far above the air (Earth's top is 140 m,
                                    # so HIGH must pass 240 m; Round Before Tea's Gauge says that number). Cut at 150 m, a
                                    # Starter could not close the orbit by full power at the high point; at 170 m it could.
                                    # 2026-11-28, story agent: 30 -> 100. A scripted novice in the tutorial's rocket (180
@@ -154,7 +154,7 @@ STEER_ALIGN_DEG = 15.0             # "steering" on PROGRADE or RETRO ticks once 
 TOP_KEY_S = 2.0                    # a climb's own Z call-out shows its key this many sim seconds before the high point
                                    # (and "warp" ticks there if time was never sped up); the director's faster time stops
                                    # itself at the same moment (story_director.HIGH_POINT_SLOW_S). Z pressed 5 to 8 s
-                                   # before the top sent the tutorial's rocket clean out of Tarn's pull
+                                   # before the top sent the tutorial's rocket clean out of Earth's pull
 EASE_ALT_M = 40.0                  # "ease": under an open canopy, below this height (m above the ground) ...
 EASE_THROTTLE = 0.2                # ... the throttle at least this (the HUD's THROTTLE reads 20%): the chute alone lands
                                    # a legged rocket at 6 to 7 m/s, over its legs' 6. At 20% the tutorial's rocket comes
@@ -165,14 +165,14 @@ EASE_MAX_THROTTLE = 0.45           # ... and past this, about a hover for the tu
 CLIMB_MS = 0.5                     # a landing step's own call-out: climbing faster than this (m/s) on the engine: S
 
 # ==========================================================================
-# Round Before Tea (the tutorial: stories/round_before_tea.py). Tarn, the sim's "tarn" system.
+# Round Before Tea (the tutorial: stories/round_before_tea.py). Earth, the sim's "sol" system.
 # Flown by a scripted novice in the pure sim (135 mixes of early and late) before they were set.
 # ==========================================================================
-TEA_SITES: dict[str, Site] = {}    # no landing place: the home flight lands anywhere on Tarn
+TEA_SITES: dict[str, Site] = {}    # no landing place: the home flight lands anywhere on Earth
 TEA_LEAN_DEG = 25.0                # "lean": hold A or D until the nose is this far over. A pilot who lets go right at
                                    # 15 degrees has too little sideways speed for the burn at the top; at 30, one slow to
                                    # let go leans so far that the climb sinks
-TEA_HIGH_POINT_M = 240.0           # what Gauge says HIGH must pass before X: Tarn's air top plus HIGH_POINT_CLEAR_M
+TEA_HIGH_POINT_M = 240.0           # what Gauge says HIGH must pass before X: Earth's air top plus HIGH_POINT_CLEAR_M
 TEA_HOME_ORBIT_M = 280.0           # the home flight starts in this circular orbit (above TEA_HIGH_POINT_M, so its X
                                    # step, "engine_off", ticks after the burn back: the high point stays at about 280)
 TEA_HOME_FUEL = 0.3                # the home flight's tank fill (what a first climb leaves, about): light enough that a
@@ -182,9 +182,9 @@ TEA_MAX_TOUCHDOWN = 6.0            # m/s, the legs' safe landing (config.SAFE_LA
 # The helper lines ("stalled:<id>") count real seconds while a step's key is due and nobody has pressed it
 # (steps.key_due): from HIGH 240 for the X, from the top for the Z, from 40 m for the W, never while the nose
 # comes round or the chute waits for the air. The climb does not wait, so its helpers come quickly.
-TEA_LEAN_STALL_S = 4.0             # the lean: straight up for long, at full power, is the way out of Tarn's pull
+TEA_LEAN_STALL_S = 4.0             # the lean: straight up for long, at full power, is the way out of Earth's pull
 TEA_OFF_STALL_S = 1.5              # the climb's X, from HIGH 240: the high point runs away fast there (an X 2.5 s late
-                                   # still closed the orbit, from a 2.3 km top; much later than 3 s, she leaves Tarn)
+                                   # still closed the orbit, from a 2.3 km top; much later than 3 s, she leaves Earth)
 TEA_QUICK_STALL_S = 3.0            # the climb's T, faster time and Z (from the top), and the X on the way home (the
                                    # tank is dry about 4 s after the line dips): none of them waits
 TEA_HOME_STALL_S = 8.0             # the way home's T and Z: in orbit, nothing hurries but the tea

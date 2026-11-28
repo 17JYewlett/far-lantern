@@ -48,33 +48,33 @@ def _uniform(surf: pygame.Surface, k: int) -> bool:
 
 def _goal(met=True, tier=2, time=31.4, best_before=37.2, new_best=True):
     best = time if new_best else best_before
-    return GoalResult("orbit", "Round Tarn", met, time, 60.0, tier if met else 0, best_before, best,
+    return GoalResult("orbit", "Round Earth", met, time, 60.0, tier if met else 0, best_before, best,
                       new_best and met, (60.0, 40.0, 25.0))
 
 
 def _reports() -> dict[str, dict]:
-    crash = FlightSummary(outcome="crash", cause="impact", body_id="tarn", home_id="tarn", flight_time=72.0,
+    crash = FlightSummary(outcome="crash", cause="impact", body_id="earth", home_id="earth", flight_time=72.0,
                           max_height=2100.0, max_speed=212.0, arrival_speed=48.0, arrival_vertical=40.0,
                           fuel_left=0.0, fuel_ran_out=True, engine_ok=False, left_atmosphere=True,
                           parts_start=9, parts_left=3)
-    landed = FlightSummary(outcome="landed", body_id="tarn", home_id="tarn", flight_time=95.0, max_height=4200.0,
+    landed = FlightSummary(outcome="landed", body_id="earth", home_id="earth", flight_time=95.0, max_height=4200.0,
                            max_speed=260.0, arrival_speed=3.0, fuel_left=0.2, left_atmosphere=True,
                            reached_orbit=True, parts_start=6, parts_left=6, has_legs=True)
-    adrift = FlightSummary(outcome="adrift", body_id="tarn", home_id="tarn", flight_time=180.0, max_height=9e4,
+    adrift = FlightSummary(outcome="adrift", body_id="earth", home_id="earth", flight_time=180.0, max_height=9e4,
                            fuel_left=0.0, fuel_ran_out=True, engine_ok=False, parts_start=5, parts_left=3)
     long_firsts = ["First liftoff", "First time above the air", "First orbit", "First landing in one piece"]
     return {
         "crash": build_report(crash, name="Thoughtful Teaspoon Mk VIII", flight_no=7, firsts=long_firsts,
-                              body_name="Tarn", goal=_goal(met=False, new_best=False)),
+                              body_name="Earth", goal=_goal(met=False, new_best=False)),
         "landed": build_report(landed, name="Patient Kettle Mk II", flight_no=12, firsts=["First orbit"],
-                               body_name="Tarn", goal=_goal(new_best=False),
+                               body_name="Earth", goal=_goal(new_best=False),
                                splits=[GoalResult("home", "Home again", True, 95.0, 60.0)]),
-        "new_best": build_report(landed, name="Brave Sparrow Mk I", flight_no=3, body_name="Tarn", goal=_goal()),
-        "first_best": build_report(landed, name="Brave Sparrow Mk I", flight_no=3, body_name="Tarn",
+        "new_best": build_report(landed, name="Brave Sparrow Mk I", flight_no=3, body_name="Earth", goal=_goal()),
+        "first_best": build_report(landed, name="Brave Sparrow Mk I", flight_no=3, body_name="Earth",
                                    goal=_goal(best_before=None)),
-        "adrift": build_report(adrift, name="Gentle Lantern Mk III", flight_no=21, body_name="Tarn",
+        "adrift": build_report(adrift, name="Gentle Lantern Mk III", flight_no=21, body_name="Earth",
                                goal=_goal(met=False, new_best=False, best_before=None)),
-        "untimed": build_report(crash, name="Small Kettle Mk I", flight_no=1, body_name="Tarn"),
+        "untimed": build_report(crash, name="Small Kettle Mk I", flight_no=1, body_name="Earth"),
         "bare": {"name": "Unnamed"},
     }
 
@@ -257,12 +257,12 @@ def test_the_story_card_keys_default_and_can_be_named():
 def test_a_landing_card_keeps_every_row_at_every_size(size):
     """A goal met on a landing: six parts-list rows, a split and two firsts all fit, even at 1024x576
     (the checklist and the stamp take the room under the instructions)."""
-    landed = FlightSummary(outcome="landed", body_id="nib", home_id="tarn", flight_time=5.0, max_height=13300.0,
+    landed = FlightSummary(outcome="landed", body_id="moon", home_id="earth", flight_time=5.0, max_height=13300.0,
                            max_speed=18.0, arrival_speed=5.2, fuel_left=1.0, parts_start=12, parts_left=12,
                            has_legs=True)
-    goal = GoalResult("nib", "Land on Nib", True, 5.0, 1200.0, 3, None, 5.0, True, (1200.0, 900.0, 600.0))
-    rep = build_report(landed, name="Tidy Button Mk I", flight_no=1, body_name="Nib", goal=goal,
-                       firsts=["First liftoff", "First landing on Nib"],
+    goal = GoalResult("land_moon", "Land on the Moon", True, 5.0, 1200.0, 3, None, 5.0, True, (1200.0, 900.0, 600.0))
+    rep = build_report(landed, name="Tidy Button Mk I", flight_no=1, body_name="the Moon", goal=goal,
+                       firsts=["First liftoff", "First landing on the Moon"],
                        splits=[GoalResult("wake", "Wake a world", True, 5.0, 1200.0)])
     assert len(rep["stats"]) == 6
     kit.set_window(size)
@@ -282,7 +282,7 @@ def test_a_landing_card_keeps_every_row_at_every_size(size):
         kit.Pen.text = real
     for label, _ in rep["stats"]:
         assert label in drawn, (label, size)
-    for line in ("Wake a world", "First liftoff", "First landing on Nib"):
+    for line in ("Wake a world", "First liftoff", "First landing on the Moon"):
         assert line in drawn, (line, size)
     lw, lh = kit.logical_size(size)
     page = card.layout(rep, size)["page"]

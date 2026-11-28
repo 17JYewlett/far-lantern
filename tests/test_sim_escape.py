@@ -120,7 +120,7 @@ def test_a_pad_abort_comes_down_safely_on_the_chute():
 
 def test_rails_warp_waits_for_the_escape_motor():
     w = lantern()
-    w.place_in_orbit("tarn", 400.0)
+    w.place_in_orbit("earth", 400.0)
     w.fire_escape()
     w.simulate(DT)
     ok, reason = w.set_warp(4)

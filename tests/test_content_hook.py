@@ -59,7 +59,7 @@ def test_other_worlds_start_dormant_and_home_is_awake(fresh_system):
     hook = Discoveries(fresh_system, enabled=True)
     home = fresh_system.home
     assert hook.is_awake(home.id) and home.visual.awaken == 1.0
-    assert not hook.is_awake("nib") and fresh_system.get("nib").visual.awaken < 0.5
+    assert not hook.is_awake("moon") and fresh_system.get("moon").visual.awaken < 0.5
     awake, total = hook.progress()
     assert awake == 0 and total == len(hook.candidates()) >= 3
 
@@ -67,20 +67,20 @@ def test_other_worlds_start_dormant_and_home_is_awake(fresh_system):
 @needs_hook
 def test_first_landing_wakes_a_world_once(fresh_system):
     hook = Discoveries(fresh_system, enabled=True)
-    found = hook.on_event(landed("nib"))
-    assert len(found) == 1 and found[0].body_id == "nib" and found[0].line == strings.AWAKEN["nib"]
+    found = hook.on_event(landed("moon"))
+    assert len(found) == 1 and found[0].body_id == "moon" and found[0].line == strings.AWAKEN["moon"]
     assert found[0].awake == 1 and not found[0].echo
-    assert hook.on_event(landed("nib")) == []           # a second landing is not news
+    assert hook.on_event(landed("moon")) == []          # a second landing is not news
     assert hook.on_event(landed(fresh_system.home.id)) == []        # nor is landing at home
-    assert hook.on_event(SimEvent("touchdown", 1.0, {"body": "corra"})) == []     # only coming to rest counts
+    assert hook.on_event(SimEvent("touchdown", 1.0, {"body": "mars"})) == []      # only coming to rest counts
 
 
 @needs_hook
 def test_waking_only_ever_brightens_and_finishes(fresh_system):
     hook = Discoveries(fresh_system, enabled=True)
-    visual = fresh_system.get("nib").visual
+    visual = fresh_system.get("moon").visual
     start = visual.awaken
-    hook.on_event(landed("nib"))
+    hook.on_event(landed("moon"))
     seen = [start]
     for _ in range(int((tuning.AWAKEN_SECONDS + 1.0) * 60)):
         hook.update(1.0 / 60.0)
@@ -93,35 +93,50 @@ def test_waking_only_ever_brightens_and_finishes(fresh_system):
 @needs_hook
 def test_a_moon_wakes_its_giant_a_moment_later(fresh_system):
     hook = Discoveries(fresh_system, enabled=True)
-    assert [d.body_id for d in hook.on_event(landed("mote"))] == ["mote"]
+    assert [d.body_id for d in hook.on_event(landed("io"))] == ["io"]
     echoes = []
     for _ in range(int((tuning.AWAKEN_ECHO_DELAY + 0.5) * 60)):
         echoes += hook.update(1.0 / 60.0)
-    assert [d.body_id for d in echoes] == ["gloam"] and echoes[0].echo
-    assert hook.is_awake("gloam")
+    assert [d.body_id for d in echoes] == ["jupiter"] and echoes[0].echo
+    assert hook.is_awake("jupiter")
+    assert not hook.is_awake("europa")                  # its other moon sleeps on until it is landed on
 
 
 @needs_hook
 def test_awake_worlds_round_trip_through_json(fresh_system):
     hook = Discoveries(fresh_system, enabled=True)
-    hook.on_event(landed("nib"))
+    hook.on_event(landed("moon"))
     saved = json.loads(json.dumps(hook.to_dict()))
     other = generate_system()
     again = Discoveries(other, enabled=True)
     again.load(saved)
-    assert again.is_awake("nib") and other.get("nib").visual.awaken == 1.0
-    assert not again.is_awake("corra")
-    assert again.on_event(landed("nib")) == []          # already awake after loading
+    assert again.is_awake("moon") and other.get("moon").visual.awaken == 1.0
+    assert not again.is_awake("mars")
+    assert again.on_event(landed("moon")) == []         # already awake after loading
+
+
+@needs_hook
+def test_a_world_woken_before_the_worlds_were_renamed_is_still_awake(fresh_system):
+    """A save from when the Moon was Nib (system_gen.LEGACY_IDS): the world it became wakes, by its new id."""
+    hook = Discoveries(fresh_system, enabled=True)
+    hook.load({"awake": ["nib"]})
+    assert hook.is_awake("moon") and fresh_system.get("moon").visual.awaken == 1.0
+    assert "nib" not in hook.awake and hook.to_dict() == {"awake": sorted({fresh_system.home.id, "moon"})}
+    assert not hook.is_awake("mars") and hook.on_event(landed("moon")) == []
+    assert hook.wake("nib") == []                     # nor by its old name (that once woke it a second time)
+    gone = Discoveries(generate_system(), enabled=True)
+    gone.load({"awake": ["corra"]})                   # Tarn's second moon has no successor: nothing wakes
+    assert gone.to_dict() == {"awake": [gone.system.home.id]} and not gone.is_awake("europa")
 
 
 def test_hook_switched_off_does_nothing(fresh_system):
     hook = Discoveries(fresh_system, enabled=False)
-    assert hook.on_event(landed("nib")) == [] and hook.wake("nib") == []
+    assert hook.on_event(landed("moon")) == [] and hook.wake("moon") == []
 
 
 @needs_hook
 def test_sideways_landing_still_counts(fresh_system):
-    found = Discoveries(fresh_system, enabled=True).on_event(landed("corra", upright=False))
+    found = Discoveries(fresh_system, enabled=True).on_event(landed("europa", upright=False))
     assert len(found) == 1 and found[0].line
 
 

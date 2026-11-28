@@ -15,10 +15,13 @@ Added for the stories (theme-free): parachutes, the escape tower and injected
 failures on `World` (features.py, parachute.py, escape.py, failure.py), named
 solar systems (`generate_system(seed, system="red_dust")`), the world clock
 (clock.py) and the mission rockets (missions.py).
+
+Added for the "Land on Mars" goal: flights between planets (interplanetary.py).
 """
 from . import clock
 from .autopilot import GravityTurnAutopilot, LandingAutopilot, TransferAutopilot
 from .bodies import Body, SolarSystem
+from .interplanetary import PlanetTransferAutopilot, fly_interplanetary, plan_departure
 from .design import DesignStats, PlacedPart, RocketDesign, starter_designs
 from .missions import MISSION_STARTS, mission_designs, mission_world
 from .orbit import Orbit
@@ -34,4 +37,5 @@ __all__ = [
     "mission_designs", "mission_world", "MISSION_STARTS",
     "Vessel", "Plume", "Canopy", "World", "SimEvent", "TrajectoryPatch", "Debris", "EVENT_KINDS",
     "Orbit", "GravityTurnAutopilot", "LandingAutopilot", "TransferAutopilot",
+    "PlanetTransferAutopilot", "fly_interplanetary", "plan_departure",
 ]

@@ -130,7 +130,7 @@ def test_stats_of_the_starter():
 def test_stats_use_the_given_body_for_twr(system):
     d = starter_designs()["Hopper"]
     on_home = d.stats(system.home).twr
-    on_moon = d.stats(system.get("nib")).twr
+    on_moon = d.stats(system.get("moon")).twr
     assert on_moon == pytest.approx(on_home * 9.0 / 1.8)
     assert d.stats().twr == pytest.approx(on_home)
 
@@ -162,7 +162,7 @@ def test_staged_delta_v_and_warnings():
 def flown_delta_v(design):
     """Delta-v a design really delivers: full throttle in vacuum, the next stage lit whenever one runs dry."""
     w = World(generate_system(), design)
-    w.place_in_orbit("tarn", 5000.0)
+    w.place_in_orbit("earth", 5000.0)
     v = w.vessel
     v.input_throttle = 1.0
     dt = config.PHYSICS_DT

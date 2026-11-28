@@ -19,7 +19,8 @@ from dataclasses import dataclass, replace
 
 RGB = tuple[float, float, float]
 
-VISUAL_KINDS = ("star", "terra", "desert", "ice", "lava", "gas", "moon", "dark", "mars")
+VISUAL_KINDS = ("star", "terra", "desert", "ice", "lava", "gas", "moon", "dark", "mars", "jupiter")
+# (new kinds go on the end: a kind's place in this tuple seeds its looks)
 
 
 @dataclass
@@ -177,6 +178,18 @@ def make_visual(kind: str, seed: int, atmosphere_height: float = 0.0) -> BodyVis
             roughness=0.7, feature_scale=1.35, banding=0.10, craters=0.45,
             cloud_cover=0.05, cloud_color=(1.0, 0.78, 0.58),
             atmosphere_color=(1.0, 0.58, 0.36), atmosphere_density=0.45,
+            atmosphere_height=atmosphere_height,
+        )
+    if kind == "jupiter":
+        # the Solar System's Jupiter: cream zones and tan-brown belts with a rusty tint, and no bright
+        # ring (that is the plain "gas" giant's, whose colours are left to chance)
+        t = j(0.015)
+        return replace(
+            base,
+            color_deep=(0.40 + t, 0.22, 0.12), color_low=(0.68 + t, 0.47, 0.30),
+            color_high=(0.88, 0.78 + t, 0.62), color_peak=(0.98, 0.95, 0.88),
+            roughness=0.5, feature_scale=2.0, banding=1.0,
+            atmosphere_color=(1.0, 0.84, 0.64), atmosphere_density=0.9,
             atmosphere_height=atmosphere_height,
         )
     # "dark": an unlit, nearly invisible world. It shows mainly by hiding stars.

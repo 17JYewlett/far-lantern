@@ -2,7 +2,7 @@
 
 Worlds do not spin (docs/PHYSICS.md), so the sun's height over the pad is set
 by where the home world is on its rail around the star: the pad's "day" is the
-home world's year (about 11.6 hours on Tarn, 16 on Red Dust's Mars). A story
+home world's year (about 11.6 hours on Earth, 16 on Red Dust's Mars). A story
 picks the time of day by starting its World at the right moment:
 
     t0 = clock.start_time(system, "dawn")

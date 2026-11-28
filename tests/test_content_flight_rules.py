@@ -23,9 +23,11 @@ from game.scenes.flight_controls import FlightControls
 from game.scenes.flight_report import FlightReport
 from game.scenes.session import Session
 from game.sim import starter_designs
+from game.sim.system_gen import SYSTEM
 from game.ui import HudState
 
 FRAME = 1.0 / 60.0
+WORLD_NAMES = {spec.id: spec.name for spec in SYSTEM}      # "moon" -> "the Moon"
 
 
 def patch(end: str, **more) -> SimpleNamespace:
@@ -62,11 +64,11 @@ def test_dry_tanks_leaving_the_home_world_is_adrift(make_world):
     world.predict = lambda *a, **k: [patch("escape"), patch("encounter"), patch("escape")]
     assert lost(world, engine_ok=False)
     # nor is flying past a moon with nothing to brake with ...
-    world.predict = lambda *a, **k: [patch("encounter", next_body_id="nib"), patch("escape"), patch("escape")]
+    world.predict = lambda *a, **k: [patch("encounter", next_body_id="moon"), patch("escape"), patch("escape")]
     assert lost(world, engine_ok=False)
     # ... but arriving at one is: the path hits it, or stays
     for arrival in ("impact", "closed"):
-        world.predict = lambda *a, arrival=arrival, **k: [patch("encounter", next_body_id="nib"), patch(arrival)]
+        world.predict = lambda *a, arrival=arrival, **k: [patch("encounter", next_body_id="moon"), patch(arrival)]
         assert not lost(world, engine_ok=False)
 
 
@@ -78,9 +80,9 @@ def test_an_engine_that_can_still_burn_is_not_adrift_unless_the_player_gave_up(m
     assert not lost(world, engine_ok=True)                  # the throttle is open: still flying
     v.input_throttle = 0.0                                  # obeyed "X cuts the engine", too late to stay
     assert lost(world, engine_ok=True)
-    assert not lost(world, engine_ok=True, orbits={"tarn"})     # a flight that made orbit is leaving on purpose
+    assert not lost(world, engine_ok=True, orbits={"earth"})     # a flight that made orbit is leaving on purpose
     # with fuel left, a moon on the way out is somewhere to brake: a plan
-    world.predict = lambda *a, **k: [patch("encounter", next_body_id="nib"), patch("escape"), patch("escape")]
+    world.predict = lambda *a, **k: [patch("encounter", next_body_id="moon"), patch("escape"), patch("escape")]
     assert not lost(world, engine_ok=True)
     world.predict = lambda *a, **k: [patch("escape"), patch("encounter"), patch("escape")]
     assert lost(world, engine_ok=True)
@@ -88,7 +90,7 @@ def test_an_engine_that_can_still_burn_is_not_adrift_unless_the_player_gave_up(m
 
 def test_adrift_is_only_about_the_home_world_and_a_silent_engine(make_world):
     world = make_world("Starter")
-    v = thrown(world, "nib", 300.0, 200.0)
+    v = thrown(world, "moon", 300.0, 200.0)
     assert world.situation() == "escaping"
     assert not lost(world, engine_ok=False)                 # leaving a moon: the home world will catch it
     v = thrown(world, world.system.home.id, 400.0, 300.0)
@@ -192,13 +194,13 @@ def test_the_liftoff_of_a_borrowed_rocket_leaves_the_saved_one_alone(tmp_path):
 # the landing aid (hud_feed.fill_hud)
 # ----------------------------------------------------------------------------
 def test_the_landing_aid_shows_on_a_direct_arrival_at_a_moon(make_world):
-    """Falling onto Nib faster than its escape speed is "escaping" to the sim, all the way to the ground."""
+    """Falling onto the Moon faster than its escape speed is "escaping" to the sim, all the way to the ground."""
     world = make_world("Hopper")
-    thrown(world, "nib", 200.0, -40.0)
+    thrown(world, "moon", 200.0, -40.0)
     state = hud_feed.fill_hud(HudState(), world)
     assert world.situation() == "escaping" and state.vertical_speed < 0.0
     assert state.landing_aid
-    thrown(world, "nib", 200.0, 40.0)                       # the same speed, going away
+    thrown(world, "moon", 200.0, 40.0)                       # the same speed, going away
     assert world.situation() == "escaping"
     assert not hud_feed.fill_hud(HudState(), world).landing_aid
 
@@ -222,12 +224,12 @@ class Said:
 
 def flight_stub(patches, situation: str = "escaping", **vessel):
     said = Said()
-    home = SimpleNamespace(name="Tarn")
+    home = SimpleNamespace(name="Earth")
     fields = dict(landed=False, destroyed=False, throttle=1.0, input_throttle=1.0, thrust_now=0.0, body=home,
                   stages_left=0, stage_fuel=0.0)
     fields.update(vessel)
     world = SimpleNamespace(vessel=SimpleNamespace(**fields), situation=lambda: situation, predict=lambda: patches)
-    system = SimpleNamespace(home=home, get=lambda body_id: SimpleNamespace(name=body_id.capitalize()))
+    system = SimpleNamespace(home=home, get=lambda body_id: SimpleNamespace(name=WORLD_NAMES[body_id]))
     scene = SimpleNamespace(world=world, system=system, hud=said, audio=said, report=SimpleNamespace(busy=False),
                             _warned_escape=False, _met=set(), _stage_wait=0.0)
     return scene, said
@@ -237,29 +239,29 @@ def test_the_leaving_for_good_warning_looks_only_at_the_path_round_the_home_worl
     scene, said = flight_stub([patch("escape"), patch("encounter"), patch("escape")])
     FlightScene._escape_hint(scene)
     FlightScene._escape_hint(scene)
-    assert said.toasts == [(strings.ESCAPING.format(body="Tarn"), "warn")]      # once
-    scene, said = flight_stub([patch("encounter", next_body_id="nib"), patch("escape")])
+    assert said.toasts == [(strings.ESCAPING.format(body="Earth"), "warn")]      # once
+    scene, said = flight_stub([patch("encounter", next_body_id="moon"), patch("escape")])
     FlightScene._escape_hint(scene)
     assert said.toasts == [] and not scene._warned_escape                      # on the way to a moon
 
 
 def test_a_burn_that_finds_a_moon_says_so_once_per_moon():
-    scene, said = flight_stub([patch("encounter", next_body_id="nib"), patch("escape")], "orbiting", throttle=0.18)
+    scene, said = flight_stub([patch("encounter", next_body_id="moon"), patch("escape")], "orbiting", throttle=0.18)
     for _ in range(5):
         FlightScene._meet_hint(scene)
-    assert said.toasts == [(strings.MEET_AHEAD.format(body="Nib"), "good")] and said.sounds == ["toast"]
-    scene.world.predict = lambda: [patch("encounter", next_body_id="corra")]
+    assert said.toasts == [(strings.MEET_AHEAD.format(body="the Moon"), "good")] and said.sounds == ["toast"]
+    scene.world.predict = lambda: [patch("encounter", next_body_id="mars")]
     FlightScene._meet_hint(scene)
-    assert len(said.toasts) == 2 and "Corra" in said.toasts[1][0]
+    assert len(said.toasts) == 2 and "Mars" in said.toasts[1][0]
     # coasting past a moon is not news, and neither is a path that meets nothing
-    scene, said = flight_stub([patch("encounter", next_body_id="nib")], "orbiting", throttle=0.0)
+    scene, said = flight_stub([patch("encounter", next_body_id="moon")], "orbiting", throttle=0.0)
     FlightScene._meet_hint(scene)
     scene, quiet = flight_stub([patch("escape")], "orbiting", throttle=1.0)
     FlightScene._meet_hint(scene)
     assert said.toasts == [] and quiet.toasts == []
     # a climb from the pad whose high point sweeps past a moon on its way out is not a transfer
     for situation in ("flying", "suborbital", "escaping"):
-        scene, climb = flight_stub([patch("encounter", next_body_id="nib"), patch("escape")], situation)
+        scene, climb = flight_stub([patch("encounter", next_body_id="moon"), patch("escape")], situation)
         FlightScene._meet_hint(scene)
         assert climb.toasts == [] and not scene._met, situation
 
@@ -422,7 +424,7 @@ def test_going_to_the_workshop_keeps_the_solar_system_seed():
 def test_a_climb_burning_past_a_good_high_point_is_told_to_cut_and_burn_flat_once():
     """2026-11-28 playtest: a first-timer at full throttle went from a 1 km high point to escape in about 2 s
     with nothing on screen saying when to stop."""
-    home = SimpleNamespace(name="Tarn", low_orbit_altitude=196.0)
+    home = SimpleNamespace(name="Earth", low_orbit_altitude=196.0)
     for ap, situation, throttle, wanted in ((150.0, "flying", 1.0, False), (500.0, "flying", 1.0, True),
                                             (500.0, "suborbital", 0.0, False), (500.0, "orbiting", 1.0, False)):
         scene, said = flight_stub([], situation, throttle=throttle, body=home)

@@ -13,7 +13,7 @@ from game.sim import orbit as O
 DT = config.PHYSICS_DT
 
 
-def orbiting(altitude=250.0, body="tarn", boost=1.0, name="Starter"):
+def orbiting(altitude=250.0, body="earth", boost=1.0, name="Starter"):
     w = World(generate_system(), starter_designs()[name])
     w.place_in_orbit(body, altitude)
     w.vessel.vx *= boost
@@ -35,7 +35,7 @@ def test_closed_orbit_patch():
     patches = w.predict()
     assert len(patches) == 1
     p = patches[0]
-    assert isinstance(p, TrajectoryPatch) and p.body_id == "tarn" and p.end == "closed"
+    assert isinstance(p, TrajectoryPatch) and p.body_id == "earth" and p.end == "closed"
     assert len(p.points) == 128
     assert all(isinstance(c, float) for pt in p.points[:4] for c in pt)
     assert p.points[0] == pytest.approx((v.x, v.y), abs=1e-6)          # starts at the ship
@@ -96,7 +96,7 @@ def test_vertical_launch_is_predicted_without_raising(make_world):
             assert w.predict() == []                                   # still held down while the engine spools up
         elif i % 10 == 0:
             patches = w.predict()                                      # straight up: a rectilinear orbit
-            assert len(patches) == 1 and patches[0].body_id == "tarn"
+            assert len(patches) == 1 and patches[0].body_id == "earth"
             seen.add(patches[0].end)
             assert patches[0].pe_alt == pytest.approx(-1000.0, abs=5.0)
             assert all(math.isfinite(x) and math.isfinite(y) for x, y in patches[0].points)
@@ -109,28 +109,42 @@ def test_vertical_launch_is_predicted_without_raising(make_world):
 def test_escape_gives_a_second_patch_around_the_parent():
     w = orbiting(altitude=200.0, boost=1.45)
     patches = w.predict()
-    assert [p.body_id for p in patches] == ["tarn", "auren"]
-    first, second = patches
+    # out of Earth's sphere, round the Sun, and (Jupiter's sphere is wide) on into a flyby of Jupiter
+    assert [p.body_id for p in patches] == ["earth", "sol", "jupiter"]
+    first, second, third = patches
     assert first.end == "escape" and first.ap_alt == math.inf and first.apoapsis is None
-    assert first.next_body_id == "auren" and first.period == math.inf
-    home = w.system.home
+    assert first.next_body_id == "sol" and first.period == math.inf
+    home, star, jupiter = w.system.home, w.system.root, w.system.get("jupiter")
     assert math.hypot(*first.end_point) == pytest.approx(home.soi_radius * config.SIM_SOI_EXIT_FACTOR, rel=1e-6)
     assert second.start_time == pytest.approx(first.end_time)
     # the second patch starts where the first ends, seen from the star
     hx, hy = home.local_position_at(first.end_time)
     assert second.points[0] == pytest.approx((first.end_point[0] + hx, first.end_point[1] + hy), rel=1e-9)
-    assert second.end == "closed" and second.pe_alt > 0.0
+    # round the Sun: an ellipse clear of the corona whose far end reaches into Jupiter's sphere
+    assert second.end == "encounter" and second.next_body_id == "jupiter"
+    assert second.pe_alt > 0.0 and second.eccentricity < 1.0
+    assert second.ap_alt + star.radius > jupiter.orbit_radius - jupiter.soi_radius
+    jx, jy = jupiter.local_position_at(second.end_time)
+    ex, ey = second.end_point
+    assert math.hypot(ex - jx, ey - jy) == pytest.approx(jupiter.soi_radius, rel=1e-6)
+    assert third.start_time == pytest.approx(second.end_time)
+    assert third.points[0] == pytest.approx((ex - jx, ey - jy), rel=1e-9)
+    assert third.end == "escape"                                       # a flyby, never a free capture
     assert len(w.predict(max_patches=1)) == 1
-    # an ellipse that reaches past the sphere of influence escapes too
+    assert [p.end for p in w.predict(max_patches=2)] == ["escape", "encounter"]
+    # an ellipse that reaches past the sphere of influence escapes too, here into a closed orbit of the Sun
     w = orbiting(altitude=200.0, boost=1.40)
     assert w.orbit().closed and w.orbit().ra > home.soi_radius
-    first = w.predict()[0]
+    patches = w.predict()
+    first = patches[0]
     assert first.end == "escape" and first.ap_alt == math.inf
+    assert [p.body_id for p in patches] == ["earth", "sol"]
+    assert patches[1].end == "closed" and patches[1].pe_alt > 0.0
     assert w.situation() == "escaping" and w.apsides()[0] == math.inf
 
 
 def test_hyperbola_around_the_star_is_clipped_not_infinite():
-    w = orbiting(altitude=2000.0, body="auren", boost=1.6)
+    w = orbiting(altitude=2000.0, body="sol", boost=1.6)
     patches = w.predict()
     assert len(patches) == 1 and patches[0].end == "escape" and patches[0].next_body_id is None
     assert math.hypot(*patches[0].points[-1]) == pytest.approx(w.system.extent, rel=1e-6)
@@ -140,29 +154,29 @@ def test_hyperbola_around_the_star_is_clipped_not_infinite():
 def test_encounter_patch_matches_the_flight():
     w = orbiting(altitude=200.0)
     v = w.vessel
-    nib = w.system.get("nib")
-    mu, r1, r2 = w.system.home.mu, 1200.0, nib.orbit_radius
+    moon = w.system.get("moon")
+    mu, r1, r2 = w.system.home.mu, 1200.0, moon.orbit_radius
     a_t = 0.5 * (r1 + r2)
     flight = math.pi * math.sqrt(a_t ** 3 / mu)
-    th = nib.orbit_phase + nib.mean_motion * (w.time + flight) - math.pi
+    th = moon.orbit_phase + moon.mean_motion * (w.time + flight) - math.pi
     speed = math.sqrt(mu * (2.0 / r1 - 1.0 / a_t))
     v.x, v.y = r1 * math.cos(th), r1 * math.sin(th)
     v.vx, v.vy = -speed * math.sin(th), speed * math.cos(th)
     w.invalidate_prediction()
     patches = w.predict()
-    assert [p.body_id for p in patches][:2] == ["tarn", "nib"]
+    assert [p.body_id for p in patches][:2] == ["earth", "moon"]
     first, second = patches[0], patches[1]
-    assert first.end == "encounter" and first.next_body_id == "nib"
+    assert first.end == "encounter" and first.next_body_id == "moon"
     assert second.end in ("escape", "impact")                          # a flyby or a hit, never a free capture
-    assert math.hypot(*second.points[0]) == pytest.approx(nib.soi_radius, rel=2e-3)
+    assert math.hypot(*second.points[0]) == pytest.approx(moon.soi_radius, rel=2e-3)
     assert second.eccentricity > 1.0 or second.end == "impact"
     # fly it for real and compare with what was drawn
-    while v.body is not nib and w.time < first.end_time + 30.0:
+    while v.body is not moon and w.time < first.end_time + 30.0:
         w._physics_step(DT)
-    assert v.body is nib
+    assert v.body is moon
     assert w.time == pytest.approx(first.end_time, abs=1.0)
     assert (v.x, v.y) == pytest.approx(second.points[0], abs=25.0)
-    assert w.orbit().rp - nib.radius == pytest.approx(second.pe_alt, abs=5.0)
+    assert w.orbit().rp - moon.radius == pytest.approx(second.pe_alt, abs=5.0)
 
 
 def test_prediction_is_cached_until_something_changes():
@@ -224,19 +238,19 @@ def test_predict_never_raises_on_awkward_states(system):
 
 def test_find_encounter_agrees_with_the_patch():
     w = orbiting(altitude=200.0)
-    nib = w.system.get("nib")
+    moon = w.system.get("moon")
     mu, r1 = w.system.home.mu, 1200.0
-    a_t = 0.5 * (r1 + nib.orbit_radius)
+    a_t = 0.5 * (r1 + moon.orbit_radius)
     flight = math.pi * math.sqrt(a_t ** 3 / mu)
-    th = nib.orbit_phase + nib.mean_motion * flight - math.pi
+    th = moon.orbit_phase + moon.mean_motion * flight - math.pi
     speed = math.sqrt(mu * (2.0 / r1 - 1.0 / a_t))
     state = (r1 * math.cos(th), r1 * math.sin(th), -speed * math.sin(th), speed * math.cos(th))
     o = O.elements(mu, *state)
     hit = prediction.find_encounter(o, 0.0, w.system.home, o.period)
-    assert hit is not None and hit[1] is nib and 0.0 < hit[0] < flight
+    assert hit is not None and hit[1] is moon and 0.0 < hit[0] < flight
     x, y, _, _ = O.state_at(o, hit[0])
-    nx, ny = nib.local_position_at(hit[0])
-    assert math.hypot(x - nx, y - ny) == pytest.approx(nib.soi_radius, rel=1e-3)
+    nx, ny = moon.local_position_at(hit[0])
+    assert math.hypot(x - nx, y - ny) == pytest.approx(moon.soi_radius, rel=1e-3)
     assert prediction.find_encounter(o, 0.0, w.system.home, hit[0] * 0.5) is None       # not within that horizon
-    assert prediction.find_encounter(o, 0.0, w.system.home, o.period, exclude=nib) is None
-    assert prediction.find_encounter(o, 0.0, nib, 100.0) is None                        # a moon has no moons
+    assert prediction.find_encounter(o, 0.0, w.system.home, o.period, exclude=moon) is None
+    assert prediction.find_encounter(o, 0.0, moon, 100.0) is None                       # a moon has no moons

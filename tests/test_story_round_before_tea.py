@@ -101,13 +101,13 @@ def test_every_step_label_fits_one_row_of_the_objectives_decal():
 
 
 def test_the_numbers_said_aloud_are_the_rules():
-    tarn = generate_system(system="tarn").home
-    assert T.TEA_HIGH_POINT_M == tarn.atmosphere_height + T.HIGH_POINT_CLEAR_M == 240.0
+    earth = generate_system(system="sol").home
+    assert T.TEA_HIGH_POINT_M == earth.atmosphere_height + T.HIGH_POINT_CLEAR_M == 240.0
     assert T.TEA_HOME_ORBIT_M > T.TEA_HIGH_POINT_M                  # so the home flight's X step can tick
     assert T.TEA_MAX_TOUCHDOWN == config.SAFE_LANDING_SPEED == 6.0
     said = " ".join(ln.text for ln in load(STORY.script_path).lines())
     assert f"HIGH passes {T.TEA_HIGH_POINT_M:.0f}" in said and f"{T.TEA_HIGH_POINT_M:.0f} m" in UP.objectives[2].label
-    assert f"above {tarn.atmosphere_height:.0f} metres" in said and f"LOW passes {tarn.atmosphere_height:.0f}" in said
+    assert f"above {earth.atmosphere_height:.0f} metres" in said and f"LOW passes {earth.atmosphere_height:.0f}" in said
     assert "Under six metres a second" in said and HOME.objectives[-1].label == "Land slower than 6 m/s"
     assert f"Below {T.EASE_ALT_M:.0f} metres" in said and f"W below {T.EASE_ALT_M:.0f} metres" in said
     assert HOME.objectives[4].label == f"Below {T.EASE_ALT_M:.0f} m: W to {T.EASE_THROTTLE * 100:.0f}%"
@@ -180,7 +180,7 @@ def test_the_teaspoon_is_gentle_lands_on_legs_and_starts_short_of_the_pad():
     stats = design.stats(generate_system().home)
     assert 1.2 < stats.twr < 1.4                       # slow enough to cut on time, never sinking
     spec = MISSION_STARTS["first_flight"]
-    assert (spec.system, spec.start) == ("tarn", "orbit") and spec.orbit_lead_deg > 0.0
+    assert (spec.system, spec.start) == ("sol", "orbit") and spec.orbit_lead_deg > 0.0
 
 
 def test_the_climb_starts_on_the_pad_and_the_way_home_in_orbit():
@@ -253,7 +253,7 @@ def test_up_and_round_flown_as_the_call_outs_say_with_faster_time_and_the_tea_ke
 def test_faster_time_stops_itself_just_before_the_high_point():
     from game.sim import orbit
     world = World(generate_system(), mission_designs()["first_flight"])
-    world.place_in_orbit("tarn", 200.0)
+    world.place_in_orbit("earth", 200.0)
     v = world.vessel
     up = v.up_angle()
     v.vx, v.vy = math.cos(up) * 25.0 - math.sin(up) * 30.0, math.sin(up) * 25.0 + math.cos(up) * 30.0

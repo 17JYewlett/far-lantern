@@ -21,7 +21,7 @@ def build(rows, name="test"):
 def in_orbit(design, altitude=300.0):
     """A world with this design coasting in vacuum above the home world."""
     world = World(generate_system(), design)
-    world.place_in_orbit("tarn", altitude)
+    world.place_in_orbit("earth", altitude)
     world.drain_events()
     return world
 
@@ -71,12 +71,12 @@ def test_flight_readouts(make_world):
     v = w.vessel
     assert v.altitude() == pytest.approx(0.0, abs=0.01)           # standing: base on the ground
     assert v.up_angle() == pytest.approx(math.pi / 2, abs=1e-6)
-    w.place_in_orbit("tarn", 200.0)
+    w.place_in_orbit("earth", 200.0)
     assert v.speed() == pytest.approx(86.6, abs=0.05)
     assert v.horizontal_speed() == pytest.approx(v.speed()) and v.tangential_speed() > 0.0
     assert v.vertical_speed() == pytest.approx(0.0, abs=1e-9)
     assert v.altitude_asl() == pytest.approx(200.0)
-    w.place_in_orbit("tarn", 200.0, ccw=False)
+    w.place_in_orbit("earth", 200.0, ccw=False)
     assert v.tangential_speed() == pytest.approx(-86.6, abs=0.05)
     t = 123.0
     hx, hy = w.system.home.position_at(t)

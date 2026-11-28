@@ -1,4 +1,4 @@
-"""The second solar system: a toy Mars, its moons and a distant Earth, beside the unchanged Tarn."""
+"""The second solar system: a toy Mars, its moons and a distant Earth, beside the default Solar System."""
 from __future__ import annotations
 
 import math
@@ -16,13 +16,15 @@ def red():
     return generate_system(system="red_dust")
 
 
-def test_systems_are_named_and_tarn_is_the_default():
-    assert set(SYSTEMS) == {"tarn", "red_dust"}
-    a, b = generate_system(), generate_system(system="tarn")
-    assert a.name == b.name == "tarn" and a.home.id == "tarn"
+def test_systems_are_named_and_sol_is_the_default():
+    assert set(SYSTEMS) == {"sol", "red_dust"}
+    a, b = generate_system(), generate_system(system="sol")
+    assert a.name == b.name == "sol" and a.home.id == "earth"
     assert [x.id for x in a.bodies] == [s.id for s in SYSTEM]
     assert np.array_equal(a.home.terrain, b.home.terrain)
-    assert a.sites == {"pad": ("tarn", a.pad_angle)}
+    assert a.sites == {"pad": ("earth", a.pad_angle)}
+    old = generate_system(system="tarn")                     # the old name still builds it
+    assert old.name == "sol" and np.array_equal(old.home.terrain, a.home.terrain)
     with pytest.raises(ValueError):
         generate_system(system="pluto")
 
@@ -30,7 +32,7 @@ def test_systems_are_named_and_tarn_is_the_default():
 def test_red_dust_has_a_sun_mars_two_moons_and_a_distant_earth(red):
     assert red.name == "red_dust" and red.root.id == "sol" and red.root.is_star
     assert [b.id for b in red.bodies] == [s.id for s in RED_DUST]
-    assert {b.name for b in red.bodies} == {"Sun", "Earth", "Mars", "Phobos", "Deimos"}
+    assert {b.name for b in red.bodies} == {"the Sun", "Earth", "Mars", "Phobos", "Deimos"}
     mars = red.home
     assert mars.id == "mars" and mars.parent is red.root
     assert {c.id for c in mars.children} == {"phobos", "deimos"}
@@ -42,10 +44,10 @@ def test_red_dust_has_a_sun_mars_two_moons_and_a_distant_earth(red):
 
 
 def test_mars_is_small_with_thin_shallow_air(red):
-    mars, tarn = red.home, generate_system().home
-    assert mars.surface_gravity < 0.5 * tarn.surface_gravity
-    assert mars.atmosphere_density0 <= 0.15 * tarn.atmosphere_density0
-    assert mars.atmosphere_height < tarn.atmosphere_height
+    mars, earth = red.home, generate_system().home
+    assert mars.surface_gravity < 0.5 * earth.surface_gravity
+    assert mars.atmosphere_density0 <= 0.15 * earth.atmosphere_density0
+    assert mars.atmosphere_height < earth.atmosphere_height
     period = mars.circular_period(mars.low_orbit_altitude)
     assert 120.0 < period < 180.0                            # flights of about a minute each way
 

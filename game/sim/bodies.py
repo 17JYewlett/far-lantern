@@ -225,14 +225,19 @@ class SolarSystem:
     home: Body
     pad_angle: float = math.pi / 2.0   # world angle of the launch pad on `home`
     # --- extras (not part of the frozen interface) ---------------------------
-    name: str = "tarn"                 # which table in system_gen.SYSTEMS built it
+    name: str = "sol"                  # which table in system_gen.SYSTEMS built it
     sites: dict[str, tuple[str, float]] = field(default_factory=dict)   # name -> (body id, world angle)
+    aliases: dict[str, str] = field(default_factory=dict)   # old body id -> id (system_gen.LEGACY_IDS)
 
     def __post_init__(self) -> None:
         self._by_id = {b.id: b for b in self.bodies}
 
     def get(self, body_id: str) -> Body:
-        return self._by_id[body_id]
+        """The body with this id; an old id in `aliases` ("nib") finds the body it became. KeyError if neither."""
+        body = self._by_id.get(body_id)
+        if body is None:
+            body = self._by_id[self.aliases.get(body_id, body_id)]
+        return body
 
     def site(self, name: str) -> tuple[Body, float]:
         """A named place on a surface ("pad" always exists): (body, world angle)."""

@@ -38,6 +38,7 @@ from game.content.lantern import candle_for_countdown, candle_for_par
 from game.content.logbook import Records
 from game.content.telemetry import fmt_clock, fmt_gap  # noqa: F401  (re-exported)
 from game.sim.events import SimEvent
+from game.sim.system_gen import SYSTEM
 
 if TYPE_CHECKING:
     from game.sim.bodies import SolarSystem
@@ -58,9 +59,9 @@ class Goal:
 GOALS: tuple[Goal, ...] = (
     Goal("orbit", "orbit"),
     Goal("home", "home"),
-    Goal("land_nib", "land", "nib"),
-    Goal("wake", "wake", via=("land_nib", "land_corra")),
-    Goal("land_corra", "land", "corra"),
+    Goal("land_moon", "land", "moon"),
+    Goal("wake", "wake", via=("land_moon", "land_mars")),
+    Goal("land_mars", "land", "mars"),
 )
 GOAL_IDS: tuple[str, ...] = tuple(g.id for g in GOALS)
 _BY_ID = {g.id: g for g in GOALS}
@@ -112,20 +113,25 @@ def tier_mark(times: Times, tier: int) -> float | None:
     return {1: times[0], 2: times[1], 3: times[2]}.get(tier)
 
 
-def goal_name(goal_id: str, names: Mapping[str, str] | None = None, home_id: str = "tarn") -> str:
-    """The goal, ready to print ("Land on Nib"). `names` maps world ids to their names."""
+def goal_name(goal_id: str, names: Mapping[str, str] | None = None, home_id: str = "earth") -> str:
+    """The goal, ready to print ("Land on the Moon"). `names` maps world ids to their names (default: the
+    Solar System's own, game/sim/system_gen.SYSTEM)."""
     return _fill(strings.GOAL_NAMES.get(goal_id, goal_id), goal_id, names, home_id)
 
 
-def goal_blurb(goal_id: str, names: Mapping[str, str] | None = None, home_id: str = "tarn") -> str:
+def goal_blurb(goal_id: str, names: Mapping[str, str] | None = None, home_id: str = "earth") -> str:
     """One line saying what the goal asks, for a goal picker."""
     return _fill(strings.GOAL_BLURBS.get(goal_id, ""), goal_id, names, home_id)
+
+
+_WORLD_NAMES = {spec.id: spec.name for spec in SYSTEM}
 
 
 def _fill(text: str, goal_id: str, names: Mapping[str, str] | None, home_id: str) -> str:
     goal = _BY_ID.get(goal_id)
     body = (goal.body if goal is not None else "") or home_id
-    return text.format(body=(names or {}).get(body, body.capitalize()))
+    known = _WORLD_NAMES if names is None else names
+    return text.format(body=known.get(body, _WORLD_NAMES.get(body, body.capitalize())))
 
 
 # ============================================================================

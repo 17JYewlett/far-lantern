@@ -58,7 +58,7 @@ def _laps(world, fc: FlightCamera, laps: int, frames_per_lap: int = 240) -> floa
 
 def test_laps_of_a_low_orbit_do_not_spin_the_view_on_the_way_down(make_world):
     world = make_world("Hopper")
-    world.place_in_orbit("nib", 40.0)
+    world.place_in_orbit("moon", 40.0)
     fc = FlightCamera(SIZE)
     for _ in range(120):                           # let the zoom settle on the orbit framing
         fc.update(DT, world)
@@ -88,7 +88,7 @@ def test_laps_of_a_low_orbit_do_not_spin_the_view_on_the_way_down(make_world):
 
 def test_after_laps_a_straight_up_climb_does_not_roll_the_view(make_world):
     world = make_world("Hopper")
-    world.place_in_orbit("nib", 40.0)
+    world.place_in_orbit("moon", 40.0)
     fc = FlightCamera(SIZE)
     for _ in range(120):
         fc.update(DT, world)
@@ -96,7 +96,7 @@ def test_after_laps_a_straight_up_climb_does_not_roll_the_view(make_world):
 
     # back on the ground at the top of the world (as R does: the camera is not snapped)
     angle = math.pi / 2                            # here "ground is down" and "world +y is up" agree
-    world.place_landed("nib", angle)
+    world.place_landed("moon", angle)
     for _ in range(300):
         fc.update(DT, world)
     turned = _Turned(fc)
@@ -113,7 +113,7 @@ def test_after_laps_a_straight_up_climb_does_not_roll_the_view(make_world):
 def test_ordinary_flight_roll_is_up_times_weight(make_world):
     """With no lap in between, the roll is exactly (up - pi/2) * weight, as it always was."""
     world = make_world("Hopper")
-    world.place_landed("nib", 2.0)
+    world.place_landed("moon", 2.0)
     fc = FlightCamera(SIZE)
     fc.update(DT, world)
     r0 = world.vessel.radius()
@@ -132,16 +132,16 @@ def _vessel_on_screen(fc: FlightCamera, world) -> tuple[float, float]:
 
 def test_capture_by_another_world_does_not_jump_the_view(make_world):
     world = make_world("Hopper")
-    world.place_in_orbit("nib", 2200.0)
-    tarn, nib = world.system.get("tarn"), world.system.get("nib")
-    world._switch_body(tarn)                       # the same spot, still Tarn's: just before the capture
+    world.place_in_orbit("moon", 2200.0)
+    earth, moon = world.system.get("earth"), world.system.get("moon")
+    world._switch_body(earth)                      # the same spot, still Earth's: just before the capture
     fc = FlightCamera(SIZE)
     for _ in range(240):
         fc.update(DT, world)
     assert fc._carry == (0.0, 0.0)
     before = _vessel_on_screen(fc, world)
 
-    world._switch_body(nib)                        # the vessel has not moved; only its world changed
+    world._switch_body(moon)                       # the vessel has not moved; only its world changed
     fc.update(DT, world)
     carried = math.hypot(*fc._carry)               # in half-heights: what the view would have jumped
     jump_px = carried * SIZE[1] * 0.5
@@ -156,7 +156,7 @@ def test_capture_by_another_world_does_not_jump_the_view(make_world):
 
 def test_steady_orbit_has_no_carry(make_world):
     world = make_world("Hopper")
-    world.place_in_orbit("tarn", 200.0)
+    world.place_in_orbit("earth", 200.0)
     fc = FlightCamera(SIZE)
     for _ in range(60):
         fc.update(DT, world)
@@ -166,12 +166,12 @@ def test_steady_orbit_has_no_carry(make_world):
 
 def test_snap_forgets_the_carry(make_world):
     world = make_world("Hopper")
-    world.place_in_orbit("nib", 2200.0)
-    world._switch_body(world.system.get("tarn"))
+    world.place_in_orbit("moon", 2200.0)
+    world._switch_body(world.system.get("earth"))
     fc = FlightCamera(SIZE)
     for _ in range(60):
         fc.update(DT, world)
-    world._switch_body(world.system.get("nib"))
+    world._switch_body(world.system.get("moon"))
     fc.update(DT, world)
     assert fc._carry != (0.0, 0.0)
     fc.snap()

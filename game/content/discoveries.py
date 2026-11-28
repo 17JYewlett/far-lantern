@@ -96,13 +96,13 @@ class Discoveries:
 
         Returns [] if the hook is off or the world is already awake.
         """
-        if not self.enabled or body_id in self.awake:
+        if not self.enabled:
             return []
         try:
-            body = self.system.get(body_id)
+            body = self.system.get(body_id)          # an old id ("nib") finds the body it became
         except KeyError:
             return []
-        if body.is_star:
+        if body.is_star or body.id in self.awake:
             return []
         found = [self._begin(body, angle, tipped, echo=False, delay=0.0)]
         # A giant that cannot be landed on wakes when one of its moons does.
@@ -179,7 +179,7 @@ class Discoveries:
                 continue
             if body.is_star:
                 continue
-            self.awake.add(body_id)
+            self.awake.add(body.id)           # an old id from an earlier save ("nib") is the body it became
             body.visual.awaken = 1.0
             body.visual.emissive_strength = tuning.AWAKEN_EMISSIVE.get(body.visual.kind,
                                                                          body.visual.emissive_strength)

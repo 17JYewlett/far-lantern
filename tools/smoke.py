@@ -63,7 +63,7 @@ from game.sim import starter_designs  # noqa: E402
 from game.sim.autopilot import GravityTurnAutopilot  # noqa: E402
 
 ORBIT_ALTITUDE = 200.0
-MOON = "nib"
+MOON = "moon"
 
 
 class SmokeFailure(AssertionError):
@@ -389,7 +389,7 @@ def stage_landing(d: Driver) -> None:
         report = scene.report.report
         rule = "woke_world" if hook else "landed_far"
         check(report["kind"] == "landed" and report["rule"] == rule, f"unexpected landing report: {report}")
-        check(any("Nib" in line for line in report["firsts"]), "the card should list the first landing on Nib")
+        check(any("the Moon" in line for line in report["firsts"]), "the card should list the first landing on the Moon")
         print(f"   card: {report['name']}, {report['epithet']} / {report['stamp']} / {report['cause']}")
         d.shot("12_landing_card")
         d.key(pygame.K_SPACE)
@@ -400,7 +400,7 @@ def stage_landing(d: Driver) -> None:
         d.frames(int((tuning.REPORT_AWAKEN_DELAY + 1.0) / FIXED_DT))
         check(not scene.report.busy and scene.report.report is None,
               "with config.FLIGHT_REPORT off no landing card should come")
-        check("landing:" + MOON in app.session.logbook.firsts, "the logbook should still count the landing on Nib")
+        check("landing:" + MOON in app.session.logbook.firsts, "the logbook should still count the landing on the Moon")
         check(world.vessel.landed, "the lander should still be standing")
     if hook:
         check(app.session.awake.get("awake") == [MOON] or MOON in app.session.awake.get("awake", ()),

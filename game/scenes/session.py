@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 
 from game import config, saves
 from game.content import Logbook, NameTag
-from game.content.logbook import Records
+from game.content.logbook import Records, current_goal
 from game.content.names import random_base
 from game.saves import SaveStore
 from game.sim import RocketDesign, starter_designs
@@ -107,7 +107,7 @@ class Session:
         except Exception:  # noqa: BLE001 - as above
             session.records = Records()
         goal = progress.get("goal", "")
-        session.goal_id = goal if isinstance(goal, str) else ""
+        session.goal_id = current_goal(goal) if isinstance(goal, str) else ""   # an old id: the goal it became
         stories = progress.get("stories")
         session.stories = stories if isinstance(stories, dict) else {}     # its own from_dict checks the rest
         return session

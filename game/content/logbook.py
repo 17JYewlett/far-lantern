@@ -2,7 +2,7 @@
 
 `Logbook.claim(summary)` is asked at the end of every flight what was done for
 the first time. It returns the lines for the report card ("First orbit",
-"First landing on Nib", "New height record: 412 m") and remembers them, so
+"First landing on the Moon", "New height record: 412 m") and remembers them, so
 each is only ever given once. JSON-safe through `to_dict` / `from_dict`; the
 scenes keep it in saves/progress.json.
 
@@ -12,6 +12,12 @@ The wording is in game/content/strings.py (`REPORT_FIRSTS`).
 free-flight goal (game/content/goals.py). The session keeps it in
 saves/progress.json under "records". Story mode keeps its own endings and
 best times (game/content/story/records.py), in the same file under "stories".
+
+Saves made before the worlds took real names (2026-11-28) still load: a first
+on an old world id ("landing:nib") and a best for an old goal id ("land_nib")
+are read as the world and goal they became (`LEGACY_GOALS`; the world ids are
+game/sim/system_gen.LEGACY_IDS). What went with its world (Corra's goal, its
+firsts) is dropped. The session maps a saved choice of goal the same way.
 """
 from __future__ import annotations
 
@@ -21,6 +27,26 @@ from typing import Mapping
 
 from game.content import strings, tuning
 from game.content.telemetry import FlightSummary, fmt_distance
+from game.sim.system_gen import LEGACY_IDS
+
+LEGACY_GOALS: dict[str, str | None] = {"land_nib": "land_moon", "land_corra": None}   # old id -> new (None: gone)
+
+
+LEGACY_GONE = frozenset({"corra"})      # old world ids with no successor
+
+
+def _current_first(key: str) -> str | None:
+    """A first's key with an old world id brought up to date ("reach:nib" -> "reach:moon"); None for a world
+    that is gone."""
+    kind, sep, body = key.partition(":")
+    if not sep:
+        return key
+    return None if body in LEGACY_GONE else kind + sep + LEGACY_IDS.get(body, body)
+
+
+def current_goal(goal_id: str) -> str:
+    """A goal id brought up to date ("land_nib" -> "land_moon"); "" for one that is gone."""
+    return LEGACY_GOALS.get(goal_id, goal_id) or ""
 
 
 @dataclass
@@ -90,7 +116,8 @@ class Logbook:
             flights, best = 0, 0.0
         firsts = data.get("firsts", ())
         return cls(flights=flights, best_height=best,
-                   firsts={str(x) for x in firsts} if isinstance(firsts, (list, tuple, set)) else set())
+                   firsts=({k for k in (_current_first(str(x)) for x in firsts) if k is not None}
+                           if isinstance(firsts, (list, tuple, set)) else set()))
 
 
 # ============================================================================
@@ -140,6 +167,7 @@ class Records:
         if isinstance(goals_in, dict):
             for key, value in goals_in.items():
                 t = _seconds(value)
-                if t is not None:
-                    goals[str(key)] = t
+                goal = LEGACY_GOALS.get(str(key), str(key))
+                if t is not None and goal is not None and (goal not in goals or t < goals[goal]):
+                    goals[goal] = t
         return cls(goals=goals)

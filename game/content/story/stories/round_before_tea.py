@@ -3,7 +3,7 @@
     morning -> first_up (flight) -> first_home (flight) -> ending_home -> card
     the tea (the clock) first, at any point: ending_tea -> card
 
-A gentle prequel to Frost Morning, in its world: Tarn, the booster shop, the
+A gentle prequel to Frost Morning, in its world: Earth, the booster shop, the
 lantern-folk, Tallow and Gauge, some while before the Long Lantern flies.
 TEA IN 04:00 (tuning.CLOCK_S) starts with the morning scene and runs until the
 rocket is down again. Both flights count it in real seconds
@@ -29,16 +29,18 @@ means "press it now". Every step is ticked on the real event or state:
                 EASE_ALT_M until the throttle reaches EASE_THROTTLE ("ease"), land under
                 TEA_MAX_TOUCHDOWN (its call-out: S if it climbs, W if it falls too fast)
 
-The home flight has no map step (M), though the plan had one: Tarn's map is
-framed to fit its moons' orbits (Corra's is 30 km out), so Tarn and the line
+The home flight has no map step (M), though the plan had one: the home
+world's map is framed to fit its moons' orbits, so the world and the line
 shrink to a dot there, while the flight view at orbit height already shows the
 whole world, the line and the air. The map is for the moons, another day.
+(Earth's only moon is 14 km out, but the map still spans about 36 km round
+Earth, as it did round the old home world: flight_camera.MAP_MOON_RADII.)
 
 A step whose key has been due a few seconds, with nobody pressing it, gets one
 radio line that says how ("stalled:<id>"; never while the nose comes round or
 the chute waits for the air). A crash is part of the lesson: the hint card,
 worded for the step in hand (text.QUEST_FAIL_HINTS "<reason>:<step>"), and R.
-Both flights also fail when the rocket is adrift (leaving Tarn's pull, or in
+Both flights also fail when the rocket is adrift (leaving Earth's pull, or in
 orbit with a dry tank), so nobody drifts until the tea is poured. The up
 flight fails on coming back down too (off_target: an early X lands it back on
 the pad, and the lean is already ticked, so a fresh start is the way on).
@@ -59,8 +61,8 @@ from game.content.story.model import FACE_WORDS, HAND_WORDS, NOD_WORDS, Beat, Fa
 from game.content.story.quests import Flight, Objective, Quest, Start, Trigger
 
 ID = "round_before_tea"
-SYSTEM = "tarn"                     # game.sim.SYSTEMS
-HOME = "tarn"
+SYSTEM = "sol"                     # game.sim.SYSTEMS
+HOME = "earth"
 DESIGN = "first_flight"             # game.sim.mission_designs()
 
 CAST = (

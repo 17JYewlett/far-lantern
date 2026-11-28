@@ -157,22 +157,32 @@ def test_a_first_flight_keeps_the_rocket_and_its_name(tmp_path):
 def test_progress_survives_a_restart(tmp_path):
     session = Session.start(SaveStore(tmp_path), seed=1)
     assert session.logbook.begin_flight() == 1
-    session.logbook.claim(FlightSummary(outcome="landed", body_id="nib", home_id="tarn", lifted_off=True,
-                                        left_atmosphere=True, max_height=13000.0), {"nib": "Nib"})
-    session.awake = {"awake": ["nib"]}
+    session.logbook.claim(FlightSummary(outcome="landed", body_id="moon", home_id="earth", lifted_off=True,
+                                        left_atmosphere=True, max_height=13000.0), {"moon": "the Moon"})
+    session.awake = {"awake": ["moon"]}
     session.mark_opening_seen()                         # writes progress.json
 
     again = Session.start(SaveStore(tmp_path), seed=1)
     assert again.seen_opening and not again.cold_open
-    assert again.logbook.flights == 1 and "landing:nib" in again.logbook.firsts
+    assert again.logbook.flights == 1 and "landing:moon" in again.logbook.firsts
     assert again.logbook.best_height == 13000.0
-    assert again.awake == {"awake": ["nib"]}
+    assert again.awake == {"awake": ["moon"]}
     # the awake list is what the hook reads back
     system = generate_system()
     if config.HOOK_AWAKEN:
-        assert system.get("nib").visual.awaken < 1.0
+        assert system.get("moon").visual.awaken < 1.0
         Discoveries(system).load(again.awake)
-        assert system.get("nib").visual.awaken == 1.0
+        assert system.get("moon").visual.awaken == 1.0
+
+
+def test_a_goal_chosen_before_the_worlds_were_renamed_is_the_goal_it_became(tmp_path):
+    store = SaveStore(tmp_path)
+    store.write(saves.PROGRESS, {"seen_opening": True, "goal": "land_nib",
+                                 "records": {"goals": {"orbit": 40, "land_nib": 900}}})
+    session = Session.start(store, seed=1)
+    assert session.goal_id == "land_moon" and session.records.goals == {"orbit": 40.0, "land_moon": 900.0}
+    store.write(saves.PROGRESS, {"seen_opening": True, "goal": "land_corra"})
+    assert Session.start(store, seed=1).goal_id == ""      # Corra's goal went with Corra: the first not done is timed
 
 
 def test_cold_open_can_be_switched_off(monkeypatch):
@@ -192,7 +202,7 @@ def test_a_saved_design_with_no_parts_is_ignored(tmp_path):
 _GOOD_DESIGN = {"design": starter_designs()["Hopper"].to_dict(),
                 "name": {"base": "Earnest Turnip", "mark": 2, "flown": None}}
 _GOOD_PROGRESS = {"seen_opening": True, "logbook": {"flights": 3, "firsts": ["liftoff"], "best_height": 120.0},
-                  "awake": {"awake": ["nib"]}}
+                  "awake": {"awake": ["moon"]}}
 _A_PART = _GOOD_DESIGN["design"]["parts"][0]
 # valid JSON of the wrong shape: a hand edit, or a file from another build. (file, what replaces one key of it)
 WRONG_SHAPES = {
@@ -208,10 +218,10 @@ WRONG_SHAPES = {
     "name_mark_is_infinite": (saves.LAST_DESIGN, {"name": {"base": "A B", "mark": float("inf")}}),
     "logbook_flights_is_infinite": (saves.PROGRESS, {"logbook": {"flights": float("inf")}}),
     "logbook_is_a_list": (saves.PROGRESS, {"logbook": [1, 2, 3]}),
-    "awake_is_a_list": (saves.PROGRESS, {"awake": ["nib"]}),
+    "awake_is_a_list": (saves.PROGRESS, {"awake": ["moon"]}),
     "awake_inner_is_a_number": (saves.PROGRESS, {"awake": {"awake": 5}}),
     "awake_inner_is_null": (saves.PROGRESS, {"awake": {"awake": None}}),
-    "awake_inner_is_nested": (saves.PROGRESS, {"awake": {"awake": [["nib"], 3, None, "corra"]}}),
+    "awake_inner_is_nested": (saves.PROGRESS, {"awake": {"awake": [["moon"], 3, None, "mars"]}}),
 }
 
 
@@ -239,7 +249,7 @@ def test_a_save_of_the_wrong_shape_never_stops_the_boot(tmp_path, case):
     if name == saves.PROGRESS:
         assert session.design is not None and session.name.base == "Earnest Turnip" and session.name.mark == 2
     else:
-        assert session.logbook.flights == 3 and session.awake == {"awake": ["nib"]} and session.seen_opening
+        assert session.logbook.flights == 3 and session.awake == {"awake": ["moon"]} and session.seen_opening
 
 
 def test_a_good_save_still_loads_whole(tmp_path):
@@ -250,7 +260,7 @@ def test_a_good_save_still_loads_whole(tmp_path):
     assert session.design.signature() == starter_designs()["Hopper"].signature()
     assert session.name.full.startswith("Earnest Turnip") and session.name.mark == 2
     assert session.logbook.flights == 3 and session.logbook.firsts == {"liftoff"}
-    assert session.awake == {"awake": ["nib"]} and session.seen_opening
+    assert session.awake == {"awake": ["moon"]} and session.seen_opening
 
 
 def test_session_and_saves_import_without_pygame():

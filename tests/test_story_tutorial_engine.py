@@ -39,11 +39,11 @@ OLD_STORIES = ("frost_morning", "red_dust")
 
 
 def quest_of(*objectives: Objective, triggers=(), **flight) -> Quest:
-    return Quest("test", Flight("tarn", Start("pad", "tarn"), "day", "long_lantern",
+    return Quest("test", Flight("sol", Start("pad", "earth"), "day", "long_lantern",
                                 tuple(objectives), tuple(triggers), **flight))
 
 
-def obj(id_: str, kind: str, body: str = "tarn", **kw) -> Objective:
+def obj(id_: str, kind: str, body: str = "earth", **kw) -> Objective:
     return Objective("test", id_, kind, body, **kw)
 
 
@@ -61,7 +61,7 @@ def world_of(name: str = "Starter") -> World:
 
 def in_orbit(name: str = "Starter") -> World:
     world = world_of(name)
-    world.place_in_orbit("tarn", world.system.home.low_orbit_altitude)
+    world.place_in_orbit("earth", world.system.home.low_orbit_altitude)
     world.drain_events()
     return world
 
@@ -126,7 +126,7 @@ def test_a_lean_step_can_ask_for_its_own_angle():
     v = world.vessel
     tracker = QuestTracker(quest_of(obj("lean", "lean", angle=25.0), obj("later", "map")))
     v.angle = v.up_angle() + math.radians(20.0)
-    assert tracker.observe([ev("liftoff", world.time, body="tarn")], world) == []
+    assert tracker.observe([ev("liftoff", world.time, body="earth")], world) == []
     assert tracker.observe([], world) == [] and steps.lean_deg(tracker.flight.objectives[0]) == 25.0
     v.angle = v.up_angle() - math.radians(26.0)           # either way round
     assert kinds(tracker.observe([], world)) == ["objective_done"]
@@ -232,7 +232,7 @@ def test_teaching_steps_wait_their_turn_and_tick_one_a_frame():
 
 def test_a_teaching_step_on_another_world_does_not_tick():
     world = in_orbit()
-    tracker = QuestTracker(quest_of(obj("map", "map", body="nib")))
+    tracker = QuestTracker(quest_of(obj("map", "map", body="moon")))
     assert tracker.observe([], world, map_view=True) == []
 
 

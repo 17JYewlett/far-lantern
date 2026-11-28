@@ -87,7 +87,7 @@ ORBIT_REACHED_BURNING = "In orbit around {body}! X, engine off, before it runs a
 HIGH_ENOUGH = "High enough! X now, then burn flat at the top."   # a climb burning past a good high point
 ESCAPING = "You are leaving {body} for good. X cuts the engine."
 MEET_AHEAD = "On course to meet {body}. X keeps it."      # once per moon per flight, burning from an orbit
-SOI_ENTER = "{body} has you now."
+SOI_ENTER = "Now in {body}'s keeping."
 SOI_EXIT = "Leaving {old}. Back in {body}'s keeping."
 HARD_TOUCHDOWN = "Oof. That was a firm one."
 LANDED = "Down safe on {body}."
@@ -101,7 +101,7 @@ PARTS_LOST = "{count} parts have left us. We press on."
 CRASH: dict[str, str] = {
     "impact": "Briefly airborne. The flame blew out.",
     "pod": "The pod took a knock. The flame blew out.",
-    "gas": "{body} has no ground, only weather. The flame blew out.",
+    "gas": "No ground on {body}, only weather. The flame blew out.",
     "star": "Too close to {body}. Much too close.",
 }
 CRASH_DEFAULT = "The flame blew out."
@@ -152,13 +152,15 @@ NO_WORKSHOP = "The workshop is not available. Flying instead."
 # --------------------------------------------------------------------------
 # The hook: waking worlds
 # --------------------------------------------------------------------------
-# One line per world id (see game/sim/system_gen.py), with fallbacks by kind.
+# One line per world id (see game/sim/system_gen.py), with fallbacks by kind. A world's name may
+# start with "the" ("the Moon"): a line that opens with {body} gets its first letter raised.
 AWAKEN: dict[str, str] = {
-    "nib": "Nib stirs. Dust glitters where you landed.",
-    "corra": "Corra wakes. Light runs through the ice.",
-    "kiln": "Kiln wakes. The embers remember.",
-    "mote": "Mote wakes, small and pleased.",
-    "gloam": "Gloam turns to look. Its bands begin to glow.",
+    "moon": "The Moon stirs. Dust glitters where you landed.",
+    "mercury": "Mercury wakes, warm right through. The embers remember.",
+    "mars": "Mars wakes. The red dust remembers rain.",
+    "jupiter": "Jupiter turns to look. Its bands begin to glow.",
+    "io": "Io wakes with a sulphur sneeze.",
+    "europa": "Europa wakes. Light runs through the ice.",
 }
 AWAKEN_BY_KIND: dict[str, str] = {
     "dark": "{body} opens its eyes. Violet veins light the dark.",
@@ -220,13 +222,13 @@ REPORT_CRASH: dict[str, dict] = {
     "star": {
         "cause": ("Flew into {body}. It is, as suspected, quite warm.",
                   "Went to see {body} up close. A little too close."),
-        "hint": "{body} is best admired from a long way off. Aim for a world with ground.",
+        "hint": "Admire {body} from a long way off. Aim for a world with ground.",
         "epithet": "the Sun-Kissed",
     },
     "gas": {
-        "cause": ("{body} has no ground. Only weather, all the way down.",
+        "cause": ("No ground on {body}. Only weather, all the way down.",
                   "Tried to land on {body}. There was nowhere to stand."),
-        "hint": "Orbit {body} instead, or set down on its little moon.",
+        "hint": "Orbit {body} instead, or set down on one of its moons.",
         "epithet": "the Cloud Diver",
     },
     "staged_away": {
@@ -325,19 +327,19 @@ REPORT_LANDED: dict[str, dict] = {
     },
     "woke_world": {
         "cause": ("Set down softly on {body}, and {body} woke up.",
-                  "A gentle landing. {body} opened its eyes."),
+                  "A gentle landing, and {body} opened its eyes."),
         "hint": "Other worlds are still asleep. The map (M) shows who is waiting.",
         "epithet": "the Lamplighter",
     },
     "landed_far": {
         "cause": ("Set down softly on {body}, a long way from the pad.",
-                  "{body}, safe and sound. Quite a trip."),
+                  "Safe and sound on {body}. Quite a trip."),
         "hint": "There is more sky to see. Space carries on from here.",
         "epithet": "the Far-Travelled",
     },
     "home_from_space": {
         "cause": ("Up past the air and home again, in one piece.",
-                  "There and back. {body} was glad to have you."),
+                  "There and back, and {body} was glad to have you."),
         "hint": "Next, try staying up: lean over after liftoff and burn sideways until the path closes.",
         "epithet": "the Homecoming",
     },
@@ -392,17 +394,22 @@ REPORT_HINTS_ADRIFT: list[tuple[str, str]] = [("R", "Fly again"), ("B", "Worksho
 # --------------------------------------------------------------------------
 # Helpers (formatting only; no game logic)
 # --------------------------------------------------------------------------
+def opening_capital(text: str) -> str:
+    """The text with its first letter raised: a world's name can start a line ("the Moon" -> "The Moon")."""
+    return text[:1].upper() + text[1:]
+
+
 def crash_line(cause: str, body: str) -> str:
     """The toast for a crash with the sim's cause code."""
-    return CRASH.get(cause, CRASH_DEFAULT).format(body=body)
+    return opening_capital(CRASH.get(cause, CRASH_DEFAULT).format(body=body))
 
 
 def awaken_line(body_id: str, body_name: str, kind: str = "", tipped: bool = False) -> str:
     """The line shown when a world wakes."""
     if tipped and body_id not in AWAKEN:
-        return AWAKEN_TIPPED.format(body=body_name)
+        return opening_capital(AWAKEN_TIPPED.format(body=body_name))
     line = AWAKEN.get(body_id) or AWAKEN_BY_KIND.get(kind) or AWAKEN_DEFAULT
-    return line.format(body=body_name)
+    return opening_capital(line.format(body=body_name))
 
 
 def awaken_progress(awake: int, total: int) -> str:
@@ -429,20 +436,21 @@ def warp_dropped(code: str, fallback: str = "") -> str:
 CLOCK_LABEL = "T+"                    # the stopwatch decal in free flight: time since liftoff
 CLOCK_BLANK = "--:--"                 # a time that does not exist yet (no best so far)
 
-# One per goal id. {body} is a world's name (the home world for "orbit" and "home").
+# One per goal id. {body} is a world's name (the home world for "orbit" and "home"), with its
+# article if it has one ("the Moon"), so it never starts a line here.
 GOAL_NAMES: dict[str, str] = {
     "orbit": "Round {body}",
     "home": "Home again",
-    "land_nib": "Land on {body}",
+    "land_moon": "Land on {body}",
     "wake": "Wake a world",
-    "land_corra": "Land on {body}",
+    "land_mars": "Land on {body}",
 }
 GOAL_BLURBS: dict[str, str] = {       # one line each, for a goal picker
     "orbit": "Get into orbit round {body}.",
     "home": "Up above the air, then back down by the pad.",
-    "land_nib": "Fly out to {body} and land on it, the right way up.",
+    "land_moon": "Fly out to {body} and land on it, the right way up.",
     "wake": "Land on a world that is still asleep.",
-    "land_corra": "The long way out: land on {body}, the right way up.",
+    "land_mars": "The long way out: across to {body}, and down the right way up.",
 }
 # Index = tier: 0 made it but over par, 1 at or under par, 2 and 3 quicker still.
 GOAL_TIER_NAMES: tuple[str, str, str, str] = ("Over par", "In time", "Nippy", "Like a shot")
@@ -450,18 +458,18 @@ GOAL_TIER_NAMES: tuple[str, str, str, str] = ("Over par", "In time", "Nippy", "L
 GOAL_EPITHETS: dict[str, tuple[str, str, str]] = {
     "orbit": ("the Punctual", "the Whistle-Stop", "the Greased Lightning"),
     "home": ("the Back for Tea", "the Round Tripper", "the Yo-Yo"),
-    "land_nib": ("the Moon Visitor", "the Moon Hopper", "the Moonshot"),
+    "land_moon": ("the Moon Visitor", "the Moon Hopper", "the Moonshot"),
     "wake": ("the Early Riser", "the Alarm Clock", "the Dawn Chorus"),
-    "land_corra": ("the Long Hauler", "the Cold Snap", "the Snowball"),
+    "land_mars": ("the Long Hauler", "the Red Rover", "the Planet Hopper"),
 }
 GOAL_EPITHET_SLOW = "the Scenic Route"     # met, but slower than par
 # One real tip per goal for getting there sooner (shown when it was over par, or not met).
 GOAL_HINTS: dict[str, str] = {
     "orbit": "Two short burns: up until the high point clears the air, X, then flat at the top.",
     "home": "Go straight up, only just past the air, and keep the fuel for the way down.",
-    "land_nib": "Burn a little past the moon's path: a faster arc gets there in about half the time.",
+    "land_moon": "Burn a little past the Moon's path: a faster arc gets there in about half the time.",
     "wake": "The nearest sleeping world is the quickest one to wake.",
-    "land_corra": "Burn a little past the moon's path: a faster arc gets there in about half the time.",
+    "land_mars": "Leave when Mars is an eighth of the way round ahead of Earth. Wait for it on the pad: the clock starts at liftoff.",
 }
 
 # Toasts. {goal} is a goal's name; {time} and {par} are clock readings ("00:41").

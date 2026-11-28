@@ -31,12 +31,12 @@ FRAME = 1.0 / 60.0
 
 
 def quest_of(*objectives: Objective, triggers=(), **flight) -> Quest:
-    return Quest("test", Flight("tarn", Start("pad", "tarn"), "day", "first_flight",
+    return Quest("test", Flight("sol", Start("pad", "earth"), "day", "first_flight",
                                 tuple(objectives), tuple(triggers), **flight))
 
 
 def obj(id_: str, kind: str, **kw) -> Objective:
-    return Objective("test", id_, kind, "tarn", **kw)
+    return Objective("test", id_, kind, "earth", **kw)
 
 
 def kinds(out) -> list[str]:
@@ -49,7 +49,7 @@ def teaspoon() -> World:
 
 def in_orbit(altitude: float = 280.0) -> World:
     world = teaspoon()
-    world.place_in_orbit("tarn", altitude)
+    world.place_in_orbit("earth", altitude)
     world.drain_events()
     return world
 
@@ -57,7 +57,7 @@ def in_orbit(altitude: float = 280.0) -> World:
 def falling(altitude: float, speed: float = 7.0) -> World:
     """The Teaspoon in the air above the pad, falling straight down at `speed`."""
     world = teaspoon()
-    world.place_in_orbit("tarn", altitude)
+    world.place_in_orbit("earth", altitude)
     v = world.vessel
     up = v.up_angle()
     v.vx, v.vy = -math.cos(up) * speed, -math.sin(up) * speed
@@ -195,8 +195,8 @@ def test_a_hard_landing_before_its_turn_is_too_fast_when_the_flight_fails_on_it(
     def landing(fail_on):
         q = quest_of(obj("ease", "map"), obj("land", "land_anywhere", max_speed=6.0), fail_on=fail_on)
         tracker = QuestTracker(q)
-        tracker.observe([SimEvent("touchdown", 3.0, {"body": "tarn", "speed": 7.5}),
-                         SimEvent("landed", 4.0, {"body": "tarn", "angle": 0.0})], teaspoon())
+        tracker.observe([SimEvent("touchdown", 3.0, {"body": "earth", "speed": 7.5}),
+                         SimEvent("landed", 4.0, {"body": "earth", "angle": 0.0})], teaspoon())
         return tracker.failed_reason
     assert landing(("too_fast", "landed_early")) == "too_fast"
     assert landing(("landed_early",)) == "landed_early"            # as before, where too_fast is not a failure
@@ -310,7 +310,7 @@ def test_no_burn_is_flown_in_faster_time_on_the_tutorials_climb():
     d = sd.StoryDirector(run)
     scene = FakeScene(d)
     world = scene.world
-    world.place_in_orbit("tarn", 260.0)
+    world.place_in_orbit("earth", 260.0)
     world.set_warp(1)
     fly(d, scene, 0.2)
     assert world.warp_index == 1
@@ -325,7 +325,7 @@ def test_the_canopy_opening_puts_the_steering_help_on_hold_on_the_way_home():
     scene = FakeScene(d)
     world = scene.world
     world.vessel.sas_mode = "retrograde"
-    d.update(FRAME, FRAME, [SimEvent("chute_open", world.time, {"body": "tarn"})])
+    d.update(FRAME, FRAME, [SimEvent("chute_open", world.time, {"body": "earth"})])
     assert world.vessel.sas_mode == sd.GROUND_STEERING
     run = run_at("red_dust", "down")                      # other stories: as before
     d = sd.StoryDirector(run)

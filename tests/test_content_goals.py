@@ -20,6 +20,7 @@ from game.saves import SaveStore
 from game.scenes.session import Session
 from game.sim import World, autopilot, generate_system, starter_designs
 from game.sim.autopilot import GravityTurnAutopilot, LandingAutopilot
+from game.sim.interplanetary import fly_interplanetary
 
 DT = config.PHYSICS_DT
 
@@ -74,7 +75,7 @@ def hop(world: World, tracker: G.GoalTracker, high_point: float) -> list[G.GoalR
 # ----------------------------------------------------------------------------
 def test_every_goal_has_times_and_wording():
     for goal in G.GOALS:
-        times = G.times_for(goal, asleep=("nib", "corra"))
+        times = G.times_for(goal, asleep=("moon", "mars"))
         assert times is not None and times[0] > times[1] > times[2] > 0.0, goal.id
         for table in (strings.GOAL_NAMES, strings.GOAL_BLURBS, strings.GOAL_EPITHETS, strings.GOAL_HINTS):
             assert goal.id in table, goal.id
@@ -83,9 +84,12 @@ def test_every_goal_has_times_and_wording():
     epithets = [e for three in strings.GOAL_EPITHETS.values() for e in three] + [strings.GOAL_EPITHET_SLOW]
     assert len(epithets) == len(set(epithets))
     assert len(strings.GOAL_TIER_NAMES) == 4
-    names = {"tarn": "Tarn", "nib": "Nib", "corra": "Corra"}
-    assert G.goal_name("orbit", names) == "Round Tarn" and G.goal_name("land_nib", names) == "Land on Nib"
-    assert "Corra" in G.goal_blurb("land_corra", names)
+    names = {"earth": "Earth", "moon": "the Moon", "mars": "Mars"}
+    assert G.goal_name("orbit", names) == "Round Earth" and G.goal_name("land_moon", names) == "Land on the Moon"
+    assert "Mars" in G.goal_blurb("land_mars", names)
+    # with no names given, the Solar System's own (game/sim/system_gen.SYSTEM), articles and all
+    assert G.goal_name("orbit") == "Round Earth" and G.goal_name("land_moon") == "Land on the Moon"
+    assert G.goal_name("land_mars") == "Land on Mars" and "the Moon" in G.goal_blurb("land_moon")
 
 
 def test_tiers_and_marks():
@@ -97,19 +101,19 @@ def test_tiers_and_marks():
 
 
 def test_a_wake_is_timed_like_landing_on_the_nearest_sleeping_world():
-    nib, corra = tuning.GOAL_TIMES["land_nib"], tuning.GOAL_TIMES["land_corra"]
+    moon, mars = tuning.GOAL_TIMES["land_moon"], tuning.GOAL_TIMES["land_mars"]
     wake = G.get("wake")
-    assert G.times_for(wake, ("nib", "corra")) == nib
-    assert G.times_for(wake, ("corra",)) == corra
+    assert G.times_for(wake, ("moon", "mars")) == moon
+    assert G.times_for(wake, ("mars",)) == mars
     assert G.times_for(wake, ()) is None and "wake" not in G.available(())      # every world awake, or the hook off
 
 
 def test_the_default_goal_is_the_first_not_yet_done():
     records = Records()
-    assert G.default_goal(records, ("nib",)) == "orbit"
+    assert G.default_goal(records, ("moon",)) == "orbit"
     records.note_goal("orbit", 50.0)
-    assert G.default_goal(records, ("nib",)) == "home"
-    assert G.default_goal(records, ("nib",), chosen="land_corra") == "land_corra"
+    assert G.default_goal(records, ("moon",)) == "home"
+    assert G.default_goal(records, ("moon",), chosen="land_mars") == "land_mars"
     assert G.default_goal(records, (), chosen="wake") == "home"          # nothing left asleep to wake
 
 
@@ -194,7 +198,7 @@ def test_a_steep_climb_reaches_the_top_tier():
 
 
 def test_time_warp_spends_the_clock():
-    world, tracker = armed("Starter", "land_nib", asleep=("nib",))
+    world, tracker = armed("Starter", "land_moon", asleep=("moon",))
     fly(world, tracker, GravityTurnAutopilot(world, 200.0, turn_end=105.0))
     assert tracker.running and "orbit" in tracker.results            # a split, but not the goal being timed
     before = tracker.elapsed
@@ -251,16 +255,24 @@ def test_no_clock_without_a_liftoff_from_the_pad():
     assert off.face().label == "" and off.candle is None
 
 
-def test_moon_missions_beat_par_and_wake_the_moon():
-    for target, design in (("nib", "Explorer"), ("corra", "Explorer")):
+def test_the_moon_and_mars_landings_beat_par_and_wake_the_world():
+    """The Moon by the moon autopilot (a Hohmann arc); Mars by the planner in game/sim/interplanetary.py,
+    which waits in low orbit for the window and coasts across, then a long fall warped through."""
+    legs = (
+        ("moon", lambda world: autopilot.fly_transfer(world, "moon"), {}),
+        ("mars", lambda world: fly_interplanetary(world, "mars"), {"timeout": 30000.0, "coast_warp": 5}),
+    )
+    for target, travel, landing in legs:
         goal = "land_" + target
-        world, tracker = armed(design, goal, asleep=("nib", "corra"))
+        world, tracker = armed("Explorer", goal, asleep=("moon", "mars"))
         discoveries = Discoveries(world.system, enabled=True)
         assert autopilot.fly_to_orbit(world, 200.0)
         feed(world, tracker, discoveries)
-        assert autopilot.fly_transfer(world, target)
+        assert travel(world), target
+        assert world.vessel.body.id == target
         world.stage()
-        assert autopilot.fly_landing(world)
+        assert autopilot.fly_landing(world, **landing), target
+        assert world.vessel.landed and world.vessel.body.id == target
         feed(world, tracker, discoveries)
         result = tracker.results.get(goal)
         assert result is not None and result.time < result.par, (goal, result)
@@ -268,6 +280,7 @@ def test_moon_missions_beat_par_and_wake_the_moon():
         wake = tracker.results.get("wake")
         if config.HOOK_AWAKEN:
             assert wake is not None and wake.time == pytest.approx(result.time)
+            assert discoveries.is_awake(target)
             assert tracker.card_result() is result                      # the goal being timed comes first
         assert G.fmt_clock(result.time) == G.fmt_clock(world.time - tracker.liftoff_time)
 
@@ -328,7 +341,7 @@ def test_the_flame_sits_on_the_wick_and_shrinks_with_the_candle():
 # the card and the bests
 # ----------------------------------------------------------------------------
 def result(**kw) -> G.GoalResult:
-    base = dict(goal_id="orbit", name="Round Tarn", met=True, time=38.0, par=60.0, tier=2, best_before=41.0,
+    base = dict(goal_id="orbit", name="Round Earth", met=True, time=38.0, par=60.0, tier=2, best_before=41.0,
                 best=38.0, new_best=True, times=tuning.GOAL_TIMES["orbit"])
     base.update(kw)
     return G.GoalResult(**base)
@@ -347,7 +360,7 @@ def test_the_card_tells_the_time_the_par_the_best_and_the_tier():
     assert slow["epithet"] == strings.GOAL_EPITHET_SLOW and slow["hint"] == strings.GOAL_HINTS["orbit"]
     assert "34 s" in slow["best_line"]
     unmet = goal_of(result(met=False, tier=0, new_best=False, time=12.0))
-    assert unmet["line"] == strings.GOAL_CARD_NOT_YET.format(goal="Round Tarn", time="00:12")
+    assert unmet["line"] == strings.GOAL_CARD_NOT_YET.format(goal="Round Earth", time="00:12")
     assert unmet["epithet"] == "" and unmet["tier_name"] == "" and len(unmet["rows"]) == 3
     plain = build_report(FlightSummary(), name="X", flight_no=1)
     assert plain["goal"] is None and plain["speed_epithet"] == ""
@@ -365,9 +378,18 @@ def test_bests_round_trip_and_survive_junk():
     assert not records.note_goal("home", float("nan")) and records.best("home") is None
     again = Records.from_dict(json.loads(json.dumps(records.to_dict())))
     assert again == records
-    junk = Records.from_dict({"goals": {"orbit": "fast", "home": -3, "land_nib": 900, "wake": float("nan")}})
-    assert junk.goals == {"land_nib": 900.0}
+    junk = Records.from_dict({"goals": {"orbit": "fast", "home": -3, "land_moon": 900, "wake": float("nan")}})
+    assert junk.goals == {"land_moon": 900.0}
     assert Records.from_dict(None) == Records() and Records.from_dict({"goals": [1, 2]}) == Records()
+
+
+def test_bests_saved_before_the_worlds_were_renamed_still_load():
+    """A save from when the Moon was Nib: its best is the Moon's now; Corra's went with Corra (logbook.LEGACY_GOALS)."""
+    old = Records.from_dict({"goals": {"land_nib": 900, "land_corra": 3000}})
+    assert old.goals == {"land_moon": 900.0} and old.best("land_moon") == 900.0
+    both = Records.from_dict({"goals": {"land_nib": 900, "land_moon": 950}})     # the old best and a new one
+    assert both.goals == {"land_moon": 900.0}                                    # the better of the two
+    assert Records.from_dict({"goals": {"land_moon": 850, "land_nib": 900}}).goals == {"land_moon": 850.0}
 
 
 def test_the_session_keeps_bests_and_the_chosen_goal(tmp_path):

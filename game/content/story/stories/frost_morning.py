@@ -27,8 +27,8 @@ from game.content.story.model import FACE_WORDS, HAND_WORDS, NOD_WORDS, Beat, Fa
 from game.content.story.quests import FailurePlan, Flight, Objective, Quest, Start, Trigger
 
 ID = "frost_morning"
-SYSTEM = "tarn"                     # game.sim.SYSTEMS
-HOME = "tarn"
+SYSTEM = "sol"                     # game.sim.SYSTEMS
+HOME = "earth"
 
 CAST = (
     # The free-flight lantern jar: the player.

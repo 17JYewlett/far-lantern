@@ -2,18 +2,26 @@
 
 There are two named systems (`SYSTEMS`):
 
-    "tarn"       the default: Auren, Tarn (home) and its moons, Kiln, Gloam and Mote
+    "sol"        the default: a pocket-sized Solar System. The Sun, Mercury, Earth (home)
+                 and the Moon, Mars, and Jupiter with Io and Europa
     "red_dust"   a sun, a toy Mars (home: red desert, thin air), Phobos, Deimos and a distant Earth
 
-`generate_system(seed, system="tarn")` builds one. To add or retune a world,
-edit its table (`SYSTEM` for Tarn's, `RED_DUST` for Mars's). Everything else
-(mu, orbital period, sphere of influence, speeds) is derived by formula in
-`generate_system`, so a table cannot get out of step with the physics.
-`tools/sim_report.py` prints the derived numbers.
+`generate_system(seed, system="sol")` builds one. To add or retune a world,
+edit its table (`SYSTEM` for the Solar System, `RED_DUST` for Red Dust's).
+Everything else (mu, orbital period, sphere of influence, speeds) is derived
+by formula in `generate_system`, so a table cannot get out of step with the
+physics. `tools/sim_report.py` prints the derived numbers.
 
-Scale: tiny storybook planets. Tarn is about 1 km in radius, so a whole world
-fits on screen and low orbit takes about a minute and a half. Mars is smaller,
-lighter and has a thinner, shallower atmosphere (its numbers are in RED_DUST).
+Scale: tiny storybook planets. Earth is about 1 km in radius, so a whole world
+fits on screen and low orbit takes about a minute and a half. The worlds keep
+their real order and rough sizes, not their real distances. Red Dust's Mars is
+bigger than this one on purpose (its landing and climb are each about a minute;
+its numbers are in RED_DUST).
+
+The worlds were renamed from invented ones on 2026-11-28 (the playtest asked for
+the real Solar System). `LEGACY_IDS` maps the old ids to the new, so a save or a
+caller that still says "tarn" or "nib" finds Earth or the Moon
+(`SolarSystem.get`, `generate_system`).
 """
 from __future__ import annotations
 
@@ -53,34 +61,55 @@ class BodySpec:
 
 
 # --------------------------------------------------------------------------
-# THE SYSTEM TABLE (parents before children)
+# THE SYSTEM TABLE: a pocket-sized Solar System (parents before children)
 # --------------------------------------------------------------------------
+# A body's terrain and look are seeded by its row number (and its look by its kind),
+# so Earth (row 2) and the Moon (row 3) keep the ground and the looks the story and
+# goal timings were measured on. Mars sits where it can be reached with a single
+# burn from a low orbit of Earth (about 8 hours on the clock, half a minute at the
+# top warp), clear of Jupiter's sphere of influence. Its first transfer window
+# opens about 20 minutes (on the clock) into a new flight: a flight scene starts its
+# World at t = 0 (R keeps the clock running, and the next window is a day later;
+# time warp works on the pad, and a goal's clock starts at liftoff). Measured in
+# tests/test_sim_interplanetary.py.
+MARS_PHASE_DEG = 300.0       # where Mars is at t = 0: sets when the first transfer window opens
+
 SYSTEM: tuple[BodySpec, ...] = (
-    BodySpec("auren", "Auren", "star", None, radius=6000.0, gravity=40.0,
+    BodySpec("sol", "the Sun", "star", None, radius=6000.0, gravity=40.0,
              atmo_height=2500.0, landable=False),                       # mu = 1.44e9; the "atmosphere" is the corona
-    BodySpec("kiln", "Kiln", "lava", "auren", radius=600.0, gravity=6.0,
+    BodySpec("mercury", "Mercury", "lava", "sol", radius=400.0, gravity=3.6,
              orbit_radius=180_000.0, phase_deg=20.0,
-             atmo_height=70.0, atmo_density=0.5, atmo_scale=16.0,
-             terrain="hills", terrain_amp=8.0),
-    BodySpec("tarn", "Tarn", "terra", "auren", radius=1000.0, gravity=9.0,
+             terrain="craters", terrain_amp=8.0),                        # scorched and airless
+    BodySpec("earth", "Earth", "terra", "sol", radius=1000.0, gravity=9.0,
              orbit_radius=400_000.0, phase_deg=245.0,
              atmo_height=140.0, atmo_density=1.2, atmo_scale=28.0,
              terrain="hills", terrain_amp=10.0, home=True),              # mu = 9.0e6
-    BodySpec("nib", "Nib", "moon", "tarn", radius=260.0, gravity=1.8,
+    BodySpec("moon", "the Moon", "moon", "earth", radius=260.0, gravity=1.8,
              orbit_radius=14_000.0, phase_deg=55.0,
              terrain="craters", terrain_amp=8.0),
-    BodySpec("corra", "Corra", "ice", "tarn", radius=180.0, gravity=1.2,
-             orbit_radius=30_000.0, phase_deg=160.0,
-             atmo_height=50.0, atmo_density=0.15, atmo_scale=12.0,
-             terrain="ridges", terrain_amp=5.0),
-    BodySpec("gloam", "Gloam", "gas", "auren", radius=4000.0, gravity=12.0,
-             orbit_radius=1_000_000.0, phase_deg=310.0,
+    BodySpec("mars", "Mars", "mars", "sol", radius=540.0, gravity=3.4,
+             orbit_radius=610_000.0, phase_deg=MARS_PHASE_DEG,
+             atmo_height=60.0, atmo_density=0.12, atmo_scale=18.0,
+             terrain="craters", terrain_amp=10.0),                       # mu = 9.9e5; a tenth of Earth's air
+    BodySpec("jupiter", "Jupiter", "jupiter", "sol", radius=4000.0, gravity=12.0,
+             orbit_radius=1_400_000.0, phase_deg=310.0,
              atmo_height=600.0, atmo_density=3.0, atmo_scale=130.0,
              landable=False),
-    BodySpec("mote", "Mote", "moon", "gloam", radius=150.0, gravity=1.0,
+    BodySpec("io", "Io", "desert", "jupiter", radius=150.0, gravity=1.0,
              orbit_radius=40_000.0, phase_deg=100.0,
-             terrain="craters", terrain_amp=6.0),
+             terrain="hills", terrain_amp=6.0),                          # sulphur plains, airless
+    BodySpec("europa", "Europa", "ice", "jupiter", radius=170.0, gravity=1.2,
+             orbit_radius=64_000.0, phase_deg=220.0,
+             terrain="ridges", terrain_amp=5.0),                         # cracked ice, airless
 )
+
+# The ids the worlds had before they took real names, and the system's old name. Corra,
+# the old home world's second moon, has no successor: what a save says about it is dropped.
+LEGACY_IDS: dict[str, str] = {
+    "auren": "sol", "kiln": "mercury", "tarn": "earth", "nib": "moon",
+    "gloam": "jupiter", "mote": "io",
+}
+LEGACY_SYSTEMS: dict[str, str] = {"tarn": "sol"}
 
 # Launch pad on the home world.
 PAD_ANGLE = math.pi / 2.0     # world angle (top of the planet)
@@ -93,10 +122,10 @@ PAD_BLEND_M = 70.0            # distance over which the pad blends into the hill
 # --------------------------------------------------------------------------
 # Mars is sized so that, with the Red Dust Lander, a landing from low orbit and
 # the climb back each take about a minute (measured in tests/test_sim_missions.py).
-# The air is a tenth as dense as Tarn's at the ground and thins out much lower
+# The air is a tenth as dense as Earth's at the ground and thins out much lower
 # down, so a parachute only takes the edge off and the engine does the rest.
 RED_DUST: tuple[BodySpec, ...] = (
-    BodySpec("sol", "Sun", "star", None, radius=6000.0, gravity=40.0,
+    BodySpec("sol", "the Sun", "star", None, radius=6000.0, gravity=40.0,
              atmo_height=2500.0, landable=False),
     BodySpec("earth", "Earth", "terra", "sol", radius=1000.0, gravity=9.0,
              orbit_radius=330_000.0, phase_deg=150.0,
@@ -127,10 +156,12 @@ class SystemDef:
     pad_height: float                      # metres above the base radius
     sites: tuple[tuple[str, str, float], ...]   # (site name, body id, world angle); "pad" is always added
     dormant: bool                          # with config.HOOK_AWAKEN, non-home worlds start asleep
+    aliases: tuple[tuple[str, str], ...] = ()   # (old id, id): old body ids SolarSystem.get still answers to
 
 
 SYSTEMS: dict[str, SystemDef] = {
-    "tarn": SystemDef("tarn", SYSTEM, PAD_ANGLE, PAD_HEIGHT, (), dormant=True),
+    "sol": SystemDef("sol", SYSTEM, PAD_ANGLE, PAD_HEIGHT, (), dormant=True,
+                     aliases=tuple(LEGACY_IDS.items())),
     "red_dust": SystemDef("red_dust", RED_DUST, MARS_BASE_ANGLE, MARS_BASE_HEIGHT,
                           (("base", "mars", MARS_BASE_ANGLE),), dormant=False),
 }
@@ -222,10 +253,12 @@ def make_terrain(spec: BodySpec, seed: int, pad_angle: float = PAD_ANGLE, pad_he
 
 
 # -------------------------------------------------------------------- system
-def generate_system(seed: int = config.DEFAULT_SEED, system: str = "tarn") -> SolarSystem:
-    """Build a named system from its table (`SYSTEMS`). The same seed always gives the same worlds."""
+def generate_system(seed: int = config.DEFAULT_SEED, system: str = "sol") -> SolarSystem:
+    """Build a named system from its table (`SYSTEMS`). The same seed always gives the same worlds.
+
+    An old system name (`LEGACY_SYSTEMS`: "tarn") builds the system it became."""
     try:
-        sysdef = SYSTEMS[system]
+        sysdef = SYSTEMS[LEGACY_SYSTEMS.get(system, system)]
     except KeyError:
         raise ValueError(f"unknown system {system!r}; expected one of {sorted(SYSTEMS)}") from None
     by_id: dict[str, Body] = {}
@@ -270,4 +303,4 @@ def generate_system(seed: int = config.DEFAULT_SEED, system: str = "tarn") -> So
     sites = {"pad": (home.id, sysdef.pad_angle)}
     sites.update({name: (body_id, angle) for name, body_id, angle in sysdef.sites})
     return SolarSystem(seed=seed, bodies=bodies, root=root, home=home, pad_angle=sysdef.pad_angle,
-                       name=sysdef.name, sites=sites)
+                       name=sysdef.name, sites=sites, aliases=dict(sysdef.aliases))

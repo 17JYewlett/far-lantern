@@ -15,7 +15,7 @@ TOP = len(config.WARP_LEVELS) - 1
 FIRST_RAILS = next(i for i, level in enumerate(config.WARP_LEVELS) if level > config.PHYSICS_WARP_MAX)
 
 
-def orbiting(name="Starter", altitude=250.0, body="tarn", boost=1.0):
+def orbiting(name="Starter", altitude=250.0, body="earth", boost=1.0):
     w = World(generate_system(), starter_designs()[name])
     w.place_in_orbit(body, altitude)
     w.vessel.vx *= boost
@@ -79,7 +79,7 @@ def test_rails_warp_is_refused_with_a_readable_reason(make_world):
     ok, why = w.set_warp(TOP)
     assert not ok and "air" in why.lower()
     # skimming an airless moon, lower than its hills allow
-    w = orbiting("Hopper", altitude=10.0, body="nib")
+    w = orbiting("Hopper", altitude=10.0, body="moon")
     ok, why = w.set_warp(FIRST_RAILS)
     assert not ok and "ground" in why.lower()
     # every refusal leaves physics warp available
@@ -187,9 +187,9 @@ def test_rails_warp_stops_just_above_the_atmosphere():
 
 
 def test_rails_warp_stops_above_the_hills_of_an_airless_moon():
-    w = orbiting("Hopper", altitude=600.0, body="nib", boost=0.5)
+    w = orbiting("Hopper", altitude=600.0, body="moon", boost=0.5)
     v = w.vessel
-    nib = w.system.get("nib")
+    moon = w.system.get("moon")
     assert w.set_warp(TOP)[0]
     for _ in range(3000):
         w.step(FRAME)
@@ -198,7 +198,7 @@ def test_rails_warp_stops_above_the_hills_of_an_airless_moon():
     assert w.warp_index == 0 and not v.destroyed
     assert [e.data["reason"] for e in w.drain_events() if e.kind == "warp_dropped"] == ["ground"]
     # with no air to slow the fall it lets go early: well above the floor, with time to brake
-    floor = nib.terrain_max + config.SIM_RAILS_GROUND_CLEARANCE
+    floor = moon.terrain_max + config.SIM_RAILS_GROUND_CLEARANCE
     assert v.altitude_asl() > floor + 2.0 * config.SIM_RAILS_MARGIN and v.vertical_speed() < 0.0
     ok, why = w.set_warp(FIRST_RAILS)                            # asking again this close is refused
     assert not ok and "ground" in why.lower() and w._rails is None
@@ -232,14 +232,14 @@ def test_a_refused_warp_request_leaves_nothing_stale():
     # An orbit that skims the top of the air, flown at 4x (physics warp).
     w = orbiting(altitude=500.0)
     v = w.vessel
-    tarn = w.system.home
-    ra, rp = tarn.radius + 500.0, tarn.radius + 125.0
-    scale = math.sqrt(tarn.mu * (2.0 / ra - 2.0 / (ra + rp))) / v.speed()
+    earth = w.system.home
+    ra, rp = earth.radius + 500.0, earth.radius + 125.0
+    scale = math.sqrt(earth.mu * (2.0 / ra - 2.0 / (ra + rp))) / v.speed()
     v.vx *= scale
     v.vy *= scale
     w.invalidate_prediction()
     assert w.set_warp(FIRST_RAILS - 1)[0]
-    floor = w._rails_floor(tarn)
+    floor = w._rails_floor(earth)
     refused = False
     for _ in range(60 * 400):
         w.step(FRAME)
@@ -308,7 +308,7 @@ def test_rails_warp_stops_at_the_edge_of_the_sphere_of_influence():
     assert v.body is w.system.root and w.warp_index == 0
     events = w.drain_events()
     change = next(e for e in events if e.kind == "soi_change")
-    assert (change.data["from"], change.data["to"]) == ("tarn", "auren")
+    assert (change.data["from"], change.data["to"]) == ("earth", "sol")
     assert [e.data["reason"] for e in events if e.kind == "warp_dropped"] == ["soi_exit"]
     # it left from exactly the boundary
     hx, hy = home.local_position_at(w.time)
@@ -325,15 +325,15 @@ def test_rails_warp_stops_at_the_edge_of_the_sphere_of_influence():
 def test_soi_switch_conserves_the_absolute_state_both_ways():
     w = orbiting()
     v = w.vessel
-    home, nib, star = w.system.home, w.system.get("nib"), w.system.root
+    home, moon, star = w.system.home, w.system.get("moon"), w.system.root
     w.time = 777.0
-    nx, ny = nib.local_position_at(w.time)
+    nx, ny = moon.local_position_at(w.time)
     v.x, v.y, v.vx, v.vy = nx + 900.0, ny - 1200.0, 7.0, -11.0
     local0 = (v.x, v.y, v.vx, v.vy)
     abs0 = absolute(w)
 
-    w._switch_body(nib)                                          # down into the moon's frame
-    assert v.body is nib
+    w._switch_body(moon)                                         # down into the moon's frame
+    assert v.body is moon
     assert (v.x, v.y) == pytest.approx((900.0, -1200.0), abs=1e-9)
     assert absolute(w) == pytest.approx(abs0, abs=1e-7)
 
@@ -347,17 +347,17 @@ def test_soi_switch_conserves_the_absolute_state_both_ways():
     w._switch_body(home)
     assert (v.x, v.y, v.vx, v.vy) == pytest.approx(local0, abs=1e-7)
     events = [(e.data["from"], e.data["to"]) for e in w.drain_events() if e.kind == "soi_change"]
-    assert events == [("tarn", "nib"), ("nib", "tarn"), ("tarn", "auren"), ("auren", "tarn")]
+    assert events == [("earth", "moon"), ("moon", "earth"), ("earth", "sol"), ("sol", "earth")]
 
 
 def test_flying_through_a_moon_switches_in_and_out_without_a_jump():
     w = orbiting()
     v = w.vessel
-    home, nib = w.system.home, w.system.get("nib")
+    home, moon = w.system.home, w.system.get("moon")
     # start just outside the moon's sphere of influence, on a fast pass that misses the surface
-    nx, ny = nib.local_position_at(w.time)
-    nvx, nvy = nib.local_velocity_at(w.time)
-    r0 = nib.soi_radius + 30.0
+    nx, ny = moon.local_position_at(w.time)
+    nvx, nvy = moon.local_velocity_at(w.time)
+    r0 = moon.soi_radius + 30.0
     v.x, v.y = nx - r0, ny + 700.0
     v.vx, v.vy = nvx + 40.0, nvy
     bodies, biggest_jump = [v.body.id], 0.0
@@ -372,42 +372,42 @@ def test_flying_through_a_moon_switches_in_and_out_without_a_jump():
         assert dv < 0.5 * DT + 1e-9                              # velocity is continuous too (gravity only)
         if v.body.id != bodies[-1]:
             bodies.append(v.body.id)
-    assert bodies == ["tarn", "nib", "tarn"]
+    assert bodies == ["earth", "moon", "earth"]
     assert biggest_jump < 1e-3
     events = [(e.data["from"], e.data["to"]) for e in w.drain_events() if e.kind == "soi_change"]
-    assert events == [("tarn", "nib"), ("nib", "tarn")]
+    assert events == [("earth", "moon"), ("moon", "earth")]
     assert v.body is home
 
 
 def test_warp_meets_a_moon_and_drops_at_its_doorstep():
     w = orbiting()
     v = w.vessel
-    nib = w.system.get("nib")
+    moon = w.system.get("moon")
     # a textbook Hohmann transfer, started when the moon is the right angle ahead
-    mu, r1, r2 = w.system.home.mu, 1200.0, nib.orbit_radius
+    mu, r1, r2 = w.system.home.mu, 1200.0, moon.orbit_radius
     a_t = 0.5 * (r1 + r2)
     flight = math.pi * math.sqrt(a_t ** 3 / mu)
-    moon_now = nib.orbit_phase + nib.mean_motion * w.time
-    th = moon_now + nib.mean_motion * flight - math.pi           # we arrive opposite to where we start
+    moon_now = moon.orbit_phase + moon.mean_motion * w.time
+    th = moon_now + moon.mean_motion * flight - math.pi          # we arrive opposite to where we start
     speed = math.sqrt(mu * (2.0 / r1 - 1.0 / a_t))
     v.x, v.y = r1 * math.cos(th), r1 * math.sin(th)
     v.vx, v.vy = -speed * math.sin(th), speed * math.cos(th)
     w.invalidate_prediction()
     patches = w.predict()
-    assert patches[0].end == "encounter" and patches[0].next_body_id == "nib"
+    assert patches[0].end == "encounter" and patches[0].next_body_id == "moon"
     predicted = patches[0].end_time
     assert w.set_warp(TOP)[0]
     for _ in range(4000):
         w.step(FRAME)
-        if v.body is nib:
+        if v.body is moon:
             break
-    assert v.body is nib and w.warp_index == 0
+    assert v.body is moon and w.warp_index == 0
     assert w.time == pytest.approx(predicted, abs=2.0)           # the line on the map told the truth
     assert w.time < flight                                       # the moon's pull starts before apoapsis
-    assert v.radius() == pytest.approx(nib.soi_radius, rel=2e-3)
+    assert v.radius() == pytest.approx(moon.soi_radius, rel=2e-3)
     events = w.drain_events()
     assert [e.data["reason"] for e in events if e.kind == "warp_dropped"] == ["soi_enter"]
-    assert [(e.data["from"], e.data["to"]) for e in events if e.kind == "soi_change"] == [("tarn", "nib")]
+    assert [(e.data["from"], e.data["to"]) for e in events if e.kind == "soi_change"] == [("earth", "moon")]
 
 
 def test_top_warp_does_not_miss_a_fast_pass_through_a_small_moon():
@@ -415,10 +415,10 @@ def test_top_warp_does_not_miss_a_fast_pass_through_a_small_moon():
     # seconds: shorter than the gap between two samples of the search the drawn path uses.
     w = World(generate_system(), starter_designs()["Hopper"])
     v = w.vessel
-    gloam, mote = w.system.get("gloam"), w.system.get("mote")
-    w.place_in_orbit("gloam", 20409.0, ccw=False, angle=4.0 * 6.283 / 24.0)
-    rp, ra = gloam.radius + 20409.0, gloam.radius + 41195.0
-    scale = math.sqrt(gloam.mu * (2.0 / rp - 2.0 / (rp + ra))) / v.speed()
+    jupiter, io = w.system.get("jupiter"), w.system.get("io")
+    w.place_in_orbit("jupiter", 20409.0, ccw=False, angle=4.0 * 6.283 / 24.0)
+    rp, ra = jupiter.radius + 20409.0, jupiter.radius + 41195.0
+    scale = math.sqrt(jupiter.mu * (2.0 / rp - 2.0 / (rp + ra))) / v.speed()
     v.vx *= scale
     v.vy *= scale
     w.invalidate_prediction()
@@ -428,19 +428,19 @@ def test_top_warp_does_not_miss_a_fast_pass_through_a_small_moon():
     first = None
     for i in range(int(10.0 * start.period / 0.5)):
         x, y, _, _ = O.state_at(start, 0.5 * i)
-        mx, my = mote.local_position_at(t0 + 0.5 * i)
-        if math.hypot(x - mx, y - my) < mote.soi_radius:
+        mx, my = io.local_position_at(t0 + 0.5 * i)
+        if math.hypot(x - mx, y - my) < io.soi_radius:
             first = 0.5 * i
             break
     assert first is not None and first > 2.0 * start.period      # several laps in, so the search ran more than once
     assert w.set_warp(TOP)[0]
     for _ in range(4000):
         w.step(FRAME)
-        if v.body is not gloam:
+        if v.body is not jupiter:
             break
-    assert v.body is mote and w.warp_index == 0
+    assert v.body is io and w.warp_index == 0
     assert w.time - t0 == pytest.approx(first, abs=2.0)          # on that pass, not laps later
-    assert v.radius() == pytest.approx(mote.soi_radius, rel=5e-3)
+    assert v.radius() == pytest.approx(io.soi_radius, rel=5e-3)
     assert [e.data["reason"] for e in w.drain_events() if e.kind == "warp_dropped"] == ["soi_enter"]
 
 

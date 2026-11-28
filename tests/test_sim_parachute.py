@@ -14,7 +14,7 @@ POD = [("pod", 4, 0), ("parachute", 4, 2)]
 CANISTER = [("canister", 4, 0), ("parachute", 4, 1)]
 
 
-def world_with(rows, body_id="tarn", angle=math.pi / 2, system="tarn"):
+def world_with(rows, body_id="earth", angle=math.pi / 2, system="sol"):
     w = World(generate_system(system=system), RocketDesign("t", [PlacedPart(*r) for r in rows]))
     if w.vessel.body.id != body_id:
         w.place_landed(body_id, angle)
@@ -57,7 +57,7 @@ def test_the_parachute_row_is_a_small_stack_cap_with_a_big_canopy():
     assert sum(1 for q in parts.CATALOG.values() if q.chute_area > 0.0) == 1
 
 
-def test_a_pod_dropped_from_the_top_of_tarns_air_lands_under_6_ms_on_its_chute():
+def test_a_pod_dropped_from_the_top_of_earths_air_lands_under_6_ms_on_its_chute():
     w = world_with(POD)
     lift(w, w.system.home.atmosphere_height - 3.0)
     assert w.deploy_parachutes() == "armed"                 # not falling yet: it waits
@@ -132,7 +132,7 @@ def test_an_armed_chute_waits_while_climbing_and_opens_on_the_way_down():
 
 
 def test_a_chute_does_nothing_without_air():
-    w = world_with(POD, body_id="nib", angle=1.0)
+    w = world_with(POD, body_id="moon", angle=1.0)
     v = lift(w, 60.0)
     assert w.chute_safe_speed() == math.inf
     assert w.deploy_parachutes() == "armed"

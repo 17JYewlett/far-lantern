@@ -37,12 +37,15 @@ def draw_body_labels(ui: pygame.Surface, cam: Camera, bodies: list, avoid: list[
     """Name labels beside worlds that are small on screen (the map). Awake worlds
     are named in sky ink, sleeping ones in the softer sky ink. A label is shown
     or not (no fading): it appears once its world is small enough. A label that
-    would sit under the HUD (``avoid``, screen rects) moves to the world's left, and
-    is left out when that side is covered too."""
+    would sit under the HUD (``avoid``, screen rects) or across a label already
+    written moves to the world's left, and is left out when that side is covered
+    too. Planets and moons are named before the star, so in a crowded middle the
+    star's name is the one left out (the star is plain to see, and the HUD's world
+    tag names it when it is the one you are round)."""
     w, h = cam.size
     k = kit.k_for(cam.size)
     blocked = list(avoid)
-    for item in bodies:
+    for item in sorted(bodies, key=lambda item: item.body.is_star):
         body = item.body
         show = 1.0 - _smoothstep(tuning.BODY_LABEL_FADE_PX, tuning.BODY_LABEL_MAX_PX, item.radius_px)
         if body.parent is not None and not body.parent.is_star:
@@ -59,8 +62,9 @@ def draw_body_labels(ui: pygame.Surface, cam: Camera, bodies: list, avoid: list[
                  kit.snap(item.sx - reach - tuning.BODY_LABEL_GAP_PX - text.get_width(), k))
         x = next((sx for sx in sides
                   if pygame.Rect(sx, y, text.get_width(), text.get_height()).collidelist(blocked) < 0), None)
-        if x is not None:                    # both sides under the HUD: the world's own disc will do
+        if x is not None:                    # both sides covered: the world's own disc will do
             ui.blit(text, (x, y))
+            blocked.append(pygame.Rect(x, y, text.get_width(), text.get_height()))
 
 
 # ============================================================================

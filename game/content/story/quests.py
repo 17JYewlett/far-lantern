@@ -143,7 +143,7 @@ class Start:
 
 @dataclass(frozen=True)
 class Flight:
-    system: str                               # a game.sim.SYSTEMS name ("tarn", "red_dust")
+    system: str                               # a game.sim.SYSTEMS name ("sol", "red_dust")
     start: Start
     time: str                                 # runner.BACKDROP_TIMES: the time of day at the start
     design: str                               # a game.sim.mission_designs() id (its name: text.DESIGN_NAMES)

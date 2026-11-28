@@ -170,7 +170,7 @@ def test_the_tracker_comes_wired_to_the_story():
     s = flow.start("frost_morning")
     flow.advance(s)
     t = flow.tracker(s)
-    assert t.quest.id == "cold_soak" and t.clock is s.clock and t.sites["pad"].body == "tarn"
+    assert t.quest.id == "cold_soak" and t.clock is s.clock and t.sites["pad"].body == "earth"
 
 
 def test_elapsed_time_counts_every_beat_and_stops_at_the_card():

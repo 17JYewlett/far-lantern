@@ -43,6 +43,13 @@ from game.sim.world import World
 
 _TWO_PI = 2.0 * math.pi
 
+# The map round a planet frames at least this many radii of its biggest moon, so that every moon is
+# small enough on the map to get its full marker glow (game/render/body_pass.py: full once the true
+# disc is under half of config.BODY_MIN_RADIUS_PX) and outshines the background stars. It only
+# matters for a big moon close in: Earth's Moon, 14 km out (the map spans about 36 km round Earth).
+# (A camera number, kept here beside the rule it serves; game/scenes/tuning.py holds the rest.)
+MAP_MOON_RADII = 125.0
+
 
 def _wrap(a: float) -> float:
     return (a + math.pi) % _TWO_PI - math.pi
@@ -140,6 +147,7 @@ class FlightCamera:
         else:
             reach = max((c.orbit_radius + min(c.soi_radius, c.orbit_radius * 0.2) for c in top.children),
                         default=top.radius * 6.0)
+            reach = max(reach, MAP_MOON_RADII * max((c.radius for c in top.children), default=0.0))
             reach = max(reach, away * 1.15)
         return reach * tuning.CAM_MAP_MARGIN
 

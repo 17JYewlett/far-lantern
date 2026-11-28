@@ -19,6 +19,16 @@ import pygame
 
 from game.ui import fonts, kit, lantern, stencil, style
 from game.ui import hud_parts as parts
+from game.ui.card_parts import clock_text
+
+
+def _time_to(seconds: float) -> tuple[str, str]:
+    """(number, unit) for the HIGH / LOW decal's "in" time, inside its 00:00 slot: minutes and seconds up to
+    99:59, then hours ("8.2" h, "16" h), as a coast round the Sun takes (to Mars, about eight hours)."""
+    if seconds < 6000.0:
+        return parts.fmt_clock(seconds), ""
+    hours = seconds / 3600.0
+    return (f"{hours:.1f}" if hours < 9.95 else f"{min(hours, 999.0):.0f}"), "h"
 from game.ui.hud_place import HudPlaceMixin
 from game.ui.state import HudState
 
@@ -170,7 +180,7 @@ class HudDrawMixin(HudPlaceMixin):
         if state.clock_label:
             note = ""
             if state.goal_par and not state.clock_countdown:
-                note = f"{self.labels['par']} {parts.fmt_clock(state.goal_par)}"
+                note = f"{self.labels['par']} {clock_text(state.goal_par)}"     # hours as on the card: 12:00:00
             text = state.clock_text or parts.fmt_clock(state.clock_seconds)
             surf = kit.clock(state.clock_label, text, self._clock_state(state), k, note)
             cw, ch = surf.get_width() // k, surf.get_height() // k
@@ -182,7 +192,7 @@ class HudDrawMixin(HudPlaceMixin):
                 if state.goal_met:
                     rt = state.goal_tier_name
                 else:
-                    rt = f"{self.labels['best']} {parts.fmt_clock(state.goal_best)}" if state.goal_best else ""
+                    rt = f"{self.labels['best']} {clock_text(state.goal_best)}" if state.goal_best else ""
                 tw = max(cw, parts.goal_tab_width(state.goal_name, rt, state.goal_met))
                 tab = parts.goal_tab(state.goal_name, rt, state.goal_met, tw, k)
                 surface.blit(tab, ((right - tw) * k, (y - 1 + off) * k))      # they share an edge row
@@ -219,7 +229,7 @@ class HudDrawMixin(HudPlaceMixin):
                 if tto is not None:
                     t = kit.text(self.labels["time_to"], kit.role("ink_soft"), k)
                     surface.blit(t, ((ax + tx) * k, (ry - kit.CAP_TOP) * k))
-                    self._small(surface, ax + tx + t.get_width() // k - 1 + 3, ry, parts.fmt_clock(tto))
+                    self._small(surface, ax + tx + t.get_width() // k - 1 + 3, ry, *_time_to(tto))
             x = ax - G
             row_h = face.get_height() // k
         active = state.warp_active

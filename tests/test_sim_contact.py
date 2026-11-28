@@ -11,7 +11,7 @@ from game.sim import PlacedPart, RocketDesign, World, flight, generate_system, p
 DT = config.PHYSICS_DT
 
 
-def drop(name, body_id="tarn", speed=2.0, angle=math.pi / 2, side=0.0, tilt_deg=0.0, seconds=8.0, design=None):
+def drop(name, body_id="earth", speed=2.0, angle=math.pi / 2, side=0.0, tilt_deg=0.0, seconds=8.0, design=None):
     """Stand a design on a body, lift it so it arrives at `speed`, let go, and return (world, events)."""
     world = World(generate_system(), design if design is not None else starter_designs()[name])
     world.place_landed(body_id, angle)
@@ -84,7 +84,7 @@ def test_stays_pinned_until_thrust_exceeds_weight(make_world):
     assert not v.landed and v.altitude() > 0.3 and v.vertical_speed() > 0.0
     events = w.drain_events()
     lift = [e for e in events if e.kind == "liftoff"]
-    assert len(lift) == 1 and lift[0].data["body"] == "tarn" and lift[0].data["from_pad"] is True
+    assert len(lift) == 1 and lift[0].data["body"] == "earth" and lift[0].data["from_pad"] is True
     assert w.situation() == "flying"
 
 
@@ -99,7 +99,7 @@ def test_a_two_metre_per_second_landing_survives():
     assert ev.index("touchdown") < ev.index("landed")        # touchdown, then landed
     touch = next(e for e in events if e.kind == "touchdown")
     assert touch.data["speed"] == pytest.approx(2.0, abs=0.2)
-    assert touch.data["safe"] is True and touch.data["body"] == "tarn"
+    assert touch.data["safe"] is True and touch.data["body"] == "earth"
     landed = next(e for e in events if e.kind == "landed")
     assert landed.data["upright"] is True and landed.data["parts"] == 5
     assert w.situation() == "landed"
@@ -115,7 +115,7 @@ def test_a_twenty_five_metre_per_second_impact_destroys_the_vessel():
     assert v.destroyed and not v.landed
     assert w.situation() == "crashed"
     crash = [e for e in events if e.kind == "crash"]
-    assert len(crash) == 1 and crash[0].data["speed"] > 20.0 and crash[0].data["body"] == "tarn"
+    assert len(crash) == 1 and crash[0].data["speed"] > 20.0 and crash[0].data["body"] == "earth"
     assert "landed" not in kinds(events)
     assert v.plumes() == [] and w.predict() == []
     w.simulate(1.0)                                          # a wreck does nothing, quietly
@@ -158,7 +158,8 @@ def test_legs_make_a_faster_touchdown_safe():
 
 
 def test_low_gravity_landing_with_some_sideways_speed_stays_upright():
-    for body_id, angle in (("nib", 2.0), ("nib", 1.0), ("corra", 0.5)):
+    # the Moon on craters; Europa on icy ridges at the gravity of the old ice moon; Mars for the thin-air case
+    for body_id, angle in (("moon", 2.0), ("moon", 1.0), ("europa", 0.5), ("mars", 0.5)):
         w, events = drop("Hopper", body_id=body_id, speed=2.0, angle=angle,
                          side=config.SAFE_LANDING_SIDE_SPEED, seconds=25.0)
         v = w.vessel
@@ -169,11 +170,11 @@ def test_low_gravity_landing_with_some_sideways_speed_stays_upright():
 
 
 def test_tipping_over_is_reported():
-    w, events = drop("Hopper", body_id="nib", speed=0.5, angle=0.3, tilt_deg=40.0, seconds=25.0)
+    w, events = drop("Hopper", body_id="moon", speed=0.5, angle=0.3, tilt_deg=40.0, seconds=25.0)
     ev = kinds(events)
     assert "tipped_over" in ev
     tip = next(e for e in events if e.kind == "tipped_over")
-    assert tip.data["tilt_deg"] > config.SIM_TIP_OVER_DEG and tip.data["body"] == "nib"
+    assert tip.data["tilt_deg"] > config.SIM_TIP_OVER_DEG and tip.data["body"] == "moon"
     assert ev.count("tipped_over") == 1
     v = w.vessel
     assert v.landed and not v.destroyed                       # low gravity: it just ends up lying down
@@ -192,12 +193,12 @@ def test_a_leaning_rocket_is_not_frozen_mid_fall():
 
 def test_place_landed_stands_on_the_slope_and_can_take_off_again():
     w = World(generate_system(), starter_designs()["Hopper"])
-    nib = w.system.get("nib")
+    moon = w.system.get("moon")
     for angle in (0.2, 1.0, 2.7, 4.4):
-        w.place_landed("nib", angle)
+        w.place_landed("moon", angle)
         v = w.vessel
-        assert v.landed and v.body is nib and w.situation() == "landed" and not w.on_pad()
-        nx, ny = nib.surface_normal(v.up_angle())
+        assert v.landed and v.body is moon and w.situation() == "landed" and not w.on_pad()
+        nx, ny = moon.surface_normal(v.up_angle())
         assert math.cos(v.angle) * nx + math.sin(v.angle) * ny > 0.995      # aligned with the ground
         assert v.altitude() == pytest.approx(0.0, abs=0.35)
         assert w.drain_events() == []
@@ -208,7 +209,7 @@ def test_place_landed_stands_on_the_slope_and_can_take_off_again():
     w.simulate(2.0)
     assert not v.landed and v.altitude() > 2.0
     lift = next(e for e in w.drain_events() if e.kind == "liftoff")
-    assert lift.data["body"] == "nib" and lift.data["from_pad"] is False
+    assert lift.data["body"] == "moon" and lift.data["from_pad"] is False
 
 
 def test_a_lopsided_craft_resting_near_the_edge_of_its_support_still_lands():
@@ -219,7 +220,7 @@ def test_a_lopsided_craft_resting_near_the_edge_of_its_support_still_lands():
     lopsided = RocketDesign("lopsided", [PlacedPart(*row) for row in rows])
     assert lopsided.validate()[0]
     w = World(generate_system(), lopsided)
-    w.place_landed("mote", 0.7)
+    w.place_landed("io", 0.7)
     w.drain_events()
     v = w.vessel
     up = v.up_angle()
@@ -262,7 +263,7 @@ def test_boosters_running_dry_on_the_step_a_part_breaks_do_not_confuse_which_par
     monkeypatch.setattr(flight, "advance", spy)
     w = World(generate_system(), starter_designs()["Explorer"])
     v = w.vessel
-    w.place_landed("tarn", w.system.pad_angle)
+    w.place_landed("earth", w.system.pad_angle)
     up = v.up_angle()
     v.x += math.cos(up) * height
     v.y += math.sin(up) * height
@@ -295,7 +296,7 @@ def test_boosters_running_dry_on_the_step_a_part_breaks_do_not_confuse_which_par
 
 
 # ------------------------------------------------ worlds you cannot land on
-@pytest.mark.parametrize("body_id,cause", [("gloam", "gas"), ("auren", "star")])
+@pytest.mark.parametrize("body_id,cause", [("jupiter", "gas"), ("sol", "star")])
 def test_touching_the_gas_giant_or_the_star_ends_the_flight(body_id, cause):
     w = World(generate_system(), starter_designs()["Starter"])
     body = w.system.get(body_id)
@@ -319,7 +320,7 @@ def test_touching_the_gas_giant_or_the_star_ends_the_flight(body_id, cause):
 def test_dropped_stage_falls_and_reports_its_impact():
     w = World(generate_system(), starter_designs()["Explorer"])
     v = w.vessel
-    w.place_in_orbit("tarn", 60.0)
+    w.place_in_orbit("earth", 60.0)
     v.vx = v.vy = 0.0                                         # hanging 60 m up, about to fall
     assert w.stage()
     lower = w.debris[0]
@@ -331,14 +332,14 @@ def test_dropped_stage_falls_and_reports_its_impact():
         events.extend(w.drain_events())
     hits = [e for e in events if e.kind == "debris_impact"]
     assert len(hits) == 1
-    assert hits[0].data["body"] == "tarn" and hits[0].data["speed"] > 10.0 and hits[0].data["parts"] == 7
+    assert hits[0].data["body"] == "earth" and hits[0].data["speed"] > 10.0 and hits[0].data["parts"] == 7
     assert lower not in w.debris                               # hit hard: gone
     assert not v.destroyed
 
 
 def test_gently_dropped_debris_comes_to_rest():
     w = World(generate_system(), starter_designs()["Explorer"])
-    w.place_landed("nib", 1.0)
+    w.place_landed("moon", 1.0)
     v = w.vessel
     assert w.stage()
     v.input_throttle = 1.0
@@ -355,7 +356,7 @@ def test_gently_dropped_debris_comes_to_rest():
 
 
 def test_a_tipped_lander_can_be_wiggled_upright_in_low_gravity():
-    w, events = drop("Hopper", body_id="nib", speed=0.5, angle=0.3, tilt_deg=40.0, seconds=25.0)
+    w, events = drop("Hopper", body_id="moon", speed=0.5, angle=0.3, tilt_deg=40.0, seconds=25.0)
     v = w.vessel
     assert v.landed and math.degrees(v.tilt()) > 60.0          # lying on its side
     first_landed = [e for e in events if e.kind == "landed"]

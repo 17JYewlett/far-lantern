@@ -42,7 +42,7 @@ from game.sim.events import SimEvent
 from game.ui import Hud, HudState
 
 
-# Rumble and the exhaust's shape measure the air against Tarn's (the first system's home world) on every
+# Rumble and the exhaust's shape measure the air against Earth's (the Solar System's home world) on every
 # world, so the thin air of Red Dust's Mars reads as thin rather than as a full home atmosphere.
 AIR_REFERENCE = next(spec.atmo_density for spec in _HOME_SYSTEM if spec.home)
 

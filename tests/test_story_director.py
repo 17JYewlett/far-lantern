@@ -138,9 +138,9 @@ def press(director: sd.StoryDirector, key: int) -> bool:
 
 # ============================================================================ worlds
 @pytest.mark.parametrize("story_id, beat, system, start, design", [
-    ("frost_morning", "cold_soak", "tarn", "pad", "cold_soak"),
-    ("frost_morning", "afternoon_launch", "tarn", "pad", "long_lantern"),
-    ("frost_morning", "dawn_launch", "tarn", "pad", "long_lantern"),
+    ("frost_morning", "cold_soak", "sol", "pad", "cold_soak"),
+    ("frost_morning", "afternoon_launch", "sol", "pad", "long_lantern"),
+    ("frost_morning", "dawn_launch", "sol", "pad", "long_lantern"),
     ("red_dust", "down", "red_dust", "orbit", "red_dust_lander"),
     ("red_dust", "up", "red_dust", "landed", "red_dust_lander"),
 ])
@@ -383,11 +383,11 @@ def test_a_whole_story_can_be_walked_with_no_screen_and_is_saved_after_every_bea
 
 def test_story_flights_fly_in_a_sandbox_session():
     app = FakeApp()
-    app.session.awake = {"awake": ["nib"]}
+    app.session.awake = {"awake": ["moon"]}
     run = StoryFlow(app, engine.start("frost_morning"))
     assert run.session is not app.session
     assert run.session.title_shown and run.session.seen_opening
-    assert run.session.awake == {"awake": ["nib"]} and run.session.store.persistent is False
+    assert run.session.awake == {"awake": ["moon"]} and run.session.store.persistent is False
 
 
 def test_keys_the_story_keeps_from_the_flight_controls():
@@ -399,12 +399,12 @@ def test_keys_the_story_keeps_from_the_flight_controls():
     assert d.on_escape() is False                       # Esc is the App's: it offers the menu
 
 
-def test_rumble_and_exhaust_measure_air_against_tarn_on_every_world():
+def test_rumble_and_exhaust_measure_air_against_earth_on_every_world():
     from game.scenes import flight
     from game.sim import generate_system
-    tarn = generate_system(config.DEFAULT_SEED).home
+    earth = generate_system(config.DEFAULT_SEED).home
     mars = generate_system(config.DEFAULT_SEED, system="red_dust").home
-    assert flight.AIR_REFERENCE == pytest.approx(tarn.atmosphere_density0)
+    assert earth.id == "earth" and flight.AIR_REFERENCE == pytest.approx(earth.atmosphere_density0)
     assert mars.atmosphere_density0 / flight.AIR_REFERENCE < 0.2
 
 

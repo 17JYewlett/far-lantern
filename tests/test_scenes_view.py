@@ -68,7 +68,7 @@ def test_label_keeps_inside_the_window(cam):
 
 
 def test_meet_label_keeps_its_place_and_the_others_step_round_it(cam):
-    meet = Marker(625.0, 203.0, "MEET NIB", COLOR)                      # away=None: placed first, as given
+    meet = Marker(625.0, 203.0, "MEET THE MOON", COLOR)                 # away=None: placed first, as given
     high = Marker(615.0, 222.0, "HIGH 13.1 km", COLOR, away=(-20.0, -140.0))
     rects = _place(cam, high, meet)
     meet_rect, high_rect = rects                   # MEET is drawn first whatever the list order
@@ -79,8 +79,8 @@ def test_meet_label_keeps_its_place_and_the_others_step_round_it(cam):
 # ------------------------------------------------------------------------- the map's smallest worlds
 def test_moons_get_their_full_marker_glow_on_the_default_map(make_world):
     """body_pass ramps a world's marker glow in as (1 - r_px / min_px) * 2: full once the true
-    disc is under half of BODY_MIN_RADIUS_PX. On the default map both moons must be there, or a
-    background star outshines the first landing target."""
+    disc is under half of BODY_MIN_RADIUS_PX. On the default map every moon of the home world (Earth
+    has one, the Moon) must be there, or a background star outshines the first landing target."""
     world = make_world("Starter")
     world.place_in_orbit(world.system.home.id, scene_tuning.PRESET_ORBIT_ALTITUDE)
     fc = FlightCamera(SIZE)
@@ -103,18 +103,25 @@ def test_a_woken_moon_lights_its_veins_and_a_sleeping_one_stays_plain():
 
     system = generate_system()
     hook = Discoveries(system, enabled=True)
-    moons = [b for b in system.bodies if not b.is_star and b.visual.kind == "moon"]
-    assert len(moons) >= 2
-    for m in moons:
+    moons = [b for b in system.bodies if b.parent is not None and not b.parent.is_star]   # the Moon, Io, Europa
+    veined = [m for m in moons if m.visual.kind == "moon"]                                # the Moon
+    assert veined and len(moons) >= 2
+    for m in veined:
         assert m.visual.emissive_strength == 0.0          # dormant: no glow at all
         assert m.visual.emissive_style == 2 and max(m.visual.emissive_color) > 0.0
-    first, other = moons[0], moons[1]
+    first = system.get("moon")
+    other = system.get("io")                       # a moon of Jupiter, asleep and plain
+    assert first in veined and other in moons and other.visual.emissive_strength == 0.0
+    asleep = {m.id: m.visual.emissive_strength for m in moons if m is not first}
     hook.wake(first.id)
     for _ in range(int(tuning.AWAKEN_SECONDS * 60) + 120):
         hook.update(1.0 / 60.0)
     assert first.visual.emissive_strength == pytest.approx(tuning.AWAKEN_EMISSIVE["moon"])
     assert tuning.AWAKEN_EMISSIVE["moon"] > 0.0
     assert other.visual.emissive_strength == 0.0
+    assert {m.id: m.visual.emissive_strength for m in moons if m is not first} == asleep   # the others as they were
+    assert [m.id for m in moons if hook.is_awake(m.id)] == [first.id]                # and still asleep
+    assert all(m.visual.awaken < 0.5 for m in moons if m is not first)              # and still look it
 
     again = generate_system()                      # a moon remembered awake in progress.json
     Discoveries(again, enabled=True).load(hook.to_dict())
@@ -144,7 +151,7 @@ def test_marker_labels_land_on_the_pixel_grid(cam):
 def test_a_world_name_moves_left_of_its_world_when_the_hud_covers_the_right():
     from types import SimpleNamespace
     from game.scenes.flight_labels import draw_body_labels
-    body = SimpleNamespace(name="Corra", parent=None, is_star=False, orbit_radius=0.0,
+    body = SimpleNamespace(name="Europa", parent=None, is_star=False, orbit_radius=0.0,
                            visual=SimpleNamespace(awaken=1.0))
     item = SimpleNamespace(body=body, sx=400.0, sy=300.0, radius_px=4.0)
     cam = SimpleNamespace(size=SIZE, zoom=1.0)

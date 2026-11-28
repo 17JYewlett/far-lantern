@@ -9,7 +9,7 @@ from game import config
 from game.sim import World, clock, generate_system, starter_designs
 
 
-@pytest.fixture(scope="module", params=["tarn", "red_dust"])
+@pytest.fixture(scope="module", params=["sol", "red_dust"])
 def named(request):
     return generate_system(system=request.param)
 
@@ -36,7 +36,7 @@ def test_a_story_lasts_minutes_while_the_sun_moves_a_few_degrees(named):
     assert 0.0 < moved < 4.0                                  # dawn stays dawn for a whole story
 
 
-def test_tarns_default_clock_is_the_morning_the_game_always_had():
+def test_earths_default_clock_is_the_morning_the_game_always_had():
     system = generate_system()
     assert math.degrees(clock.sun_elevation(system, 0.0)) == pytest.approx(65.0)
     assert clock.sun_rising(system, 0.0) and clock.time_of_day(system, 0.0) == "day"
@@ -59,5 +59,5 @@ def test_clock_errors_are_clear():
     with pytest.raises(ValueError):
         clock.start_time(system, "teatime")
     with pytest.raises(ValueError):
-        system.home = system.get("nib")        # a moon's sky is not modelled
+        system.home = system.get("moon")       # a moon's sky is not modelled
         clock.sun_elevation(system, 0.0)

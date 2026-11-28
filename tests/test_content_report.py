@@ -22,8 +22,8 @@ from game.content.report import FlightRecorder, FlightSummary, Logbook, Sample, 
 from game.sim.events import SimEvent
 
 ROOT = Path(__file__).resolve().parents[1]
-HOME = "tarn"
-NAMES = {"tarn": "Tarn", "nib": "Nib", "gloam": "Gloam", "auren": "Auren"}
+HOME = "earth"
+NAMES = {"earth": "Earth", "moon": "the Moon", "jupiter": "Jupiter", "sol": "the Sun"}
 
 
 # ----------------------------------------------------------------------------
@@ -114,13 +114,13 @@ def test_events_fill_the_whole_flight_facts():
     rec.record(Sample(time=1.0, body_id=HOME, height_home=10.0, speed=5.0))
     rec.note(ev("atmo_exit", 8.0, body=HOME))
     rec.note(ev("orbit_reached", 40.0, body=HOME))
-    rec.note(ev("soi_change", 600.0, **{"from": HOME, "to": "nib"}))
-    rec.note(ev("soi_change", 900.0, **{"from": "nib", "to": HOME}))      # coming home is not a visit
-    rec.note(ev("soi_change", 950.0, **{"from": HOME, "to": "nib"}))      # nor is a second arrival
-    rec.record(Sample(time=1000.0, body_id="nib", height_home=13000.0, speed=20.0))
+    rec.note(ev("soi_change", 600.0, **{"from": HOME, "to": "moon"}))
+    rec.note(ev("soi_change", 900.0, **{"from": "moon", "to": HOME}))      # coming home is not a visit
+    rec.note(ev("soi_change", 950.0, **{"from": HOME, "to": "moon"}))      # nor is a second arrival
+    rec.record(Sample(time=1000.0, body_id="moon", height_home=13000.0, speed=20.0))
     s = rec.summary()
     assert s.lifted_off and s.left_atmosphere and s.reached_orbit
-    assert s.visited == ("nib",)
+    assert s.visited == ("moon",)
     assert s.max_height == 13000.0 and s.max_speed == 20.0
     assert s.outcome == "aloft" and not s.at_home
 
@@ -134,7 +134,7 @@ def test_dry_tanks_is_not_enough_rocket():
     end = fall(rec, start=20.0, fuel=0.0, engine_ok=False)
     s = crashed(rec, end)
     assert s.fuel_ran_out and classify(s) == "dry"
-    card = build_report(s, name="Patient Kettle Mk I", flight_no=1, body_name="Tarn")
+    card = build_report(s, name="Patient Kettle Mk I", flight_no=1, body_name="Earth")
     assert card["cause"] == "Not enough rocket."
     assert card["epithet"] == "the Briefly Airborne"
     assert "tank" in card["recommendation"]            # a real hint, not just a joke
@@ -218,14 +218,16 @@ def test_dropping_a_dry_stage_is_not_letting_go_of_the_engine():
     assert not s.staged_away and classify(s) == "dry"
 
 
-@pytest.mark.parametrize("cause, rule", [("star", "star"), ("gas", "gas")])
-def test_worlds_without_ground(cause, rule):
+@pytest.mark.parametrize("cause, rule, body", [("star", "star", "sol"), ("gas", "gas", "jupiter")])
+def test_worlds_without_ground(cause, rule, body):
     rec = new_recorder()
-    end = fall(rec, start=100.0, spin=9.0, fuel=0.0, engine_ok=False, body="gloam")   # everything else is wrong too
-    s = crashed(rec, end, cause=cause, body="gloam")
+    end = fall(rec, start=100.0, spin=9.0, fuel=0.0, engine_ok=False, body=body)   # everything else is wrong too
+    s = crashed(rec, end, cause=cause, body=body)
     assert classify(s) == rule                          # ... but the specific cause wins
-    card = build_report(s, name="X", flight_no=1, body_name="Gloam")
-    assert "Gloam" in card["cause"] and "{" not in card["cause"] + card["recommendation"]
+    for flight_no in (1, 2):                            # both phrasings
+        card = build_report(s, name="X", flight_no=flight_no, body_name=NAMES[body])
+        assert NAMES[body] in card["cause"] and "{" not in card["cause"] + card["recommendation"]
+        assert card["cause"][0].isupper() and card["recommendation"][0].isupper()     # "the Sun" never opens a line
 
 
 def test_nothing_fits_falls_back_to_the_generic_line():
@@ -242,17 +244,17 @@ def test_nothing_fits_falls_back_to_the_generic_line():
 def test_a_burn_in_the_last_half_second_is_a_late_burn_not_a_mystery():
     """Z half a second before the ground gives a mean late throttle between COASTING and BURNING."""
     assert tuning.REPORT_COASTING < 0.23 < tuning.REPORT_BURNING
-    s = FlightSummary(outcome="crash", cause="impact", body_id="nib", home_id=HOME, flight_time=60.0,
+    s = FlightSummary(outcome="crash", cause="impact", body_id="moon", home_id=HOME, flight_time=60.0,
                       max_height=500.0, arrival_speed=27.0, arrival_vertical=27.0, fuel_left=0.8,
                       engine_ok=True, throttle_late=0.23)
     assert classify(s) == "late_burn"
     # from telemetry: coasting, then full throttle for the last 0.5 s
     rec = new_recorder()
-    end = fall(rec, start=20.0, body="nib", fuel=0.8, throttle=0.0)
+    end = fall(rec, start=20.0, body="moon", fuel=0.8, throttle=0.0)
     for i in range(1, 11):
-        rec.record(Sample(time=end + 0.05 * i, body_id="nib", altitude=13.0 - i, height_home=300.0, speed=27.0,
+        rec.record(Sample(time=end + 0.05 * i, body_id="moon", altitude=13.0 - i, height_home=300.0, speed=27.0,
                           vertical_speed=-27.0, throttle=1.0, fuel=0.8))
-    s = crashed(rec, end + 0.5, body="nib")
+    s = crashed(rec, end + 0.5, body="moon")
     assert tuning.REPORT_COASTING < s.throttle_late < tuning.REPORT_BURNING
     assert classify(s) == "late_burn"
 
@@ -263,12 +265,12 @@ def test_above_the_air_and_back_down_with_fuel_is_about_the_second_burn():
                       max_height=300.0, arrival_speed=70.0, arrival_vertical=70.0, fuel_left=0.4,
                       engine_ok=True, throttle_late=0.0, left_atmosphere=True)
     assert classify(s) == "fell_back"
-    card = build_report(s, name="X", flight_no=1, body_name="Tarn")
+    card = build_report(s, name="X", flight_no=1, body_name="Earth")
     assert card["epithet"] == "the Boomerang" and "high point" in card["recommendation"]
     # having been in orbit, or coming down on another world, it is plain "no brakes" again
     fields = dict(s.__dict__)
     assert classify(FlightSummary(**{**fields, "reached_orbit": True})) == "no_brakes"
-    assert classify(FlightSummary(**{**fields, "body_id": "nib"})) == "no_brakes"
+    assert classify(FlightSummary(**{**fields, "body_id": "moon"})) == "no_brakes"
     assert classify(FlightSummary(**{**fields, "left_atmosphere": False})) == "no_brakes"
     # a late braking burn is still the more useful thing to say
     assert classify(FlightSummary(**{**fields, "throttle_late": 0.9})) == "late_burn"
@@ -278,12 +280,12 @@ def test_a_dry_stage_that_was_never_let_go_is_about_space_not_about_tanks():
     def crash_with(stages_left: int) -> FlightSummary:
         rec = new_recorder(parts=12)
         rec.note(ev("fuel_out", 5.0, stages_left=stages_left))
-        end = fall(rec, start=20.0, seconds=3.0, fuel=0.0, engine_ok=False, body="nib")
-        return crashed(rec, end, body="nib")
+        end = fall(rec, start=20.0, seconds=3.0, fuel=0.0, engine_ok=False, body="moon")
+        return crashed(rec, end, body="moon")
 
     s = crash_with(1)
     assert s.fuel_ran_out and s.stage_waiting and classify(s) == "unstaged"
-    card = build_report(s, name="X", flight_no=1, body_name="Nib")
+    card = build_report(s, name="X", flight_no=1, body_name="the Moon")
     assert "Space" in card["recommendation"] and card["epithet"] == "the Overpacked"
     s = crash_with(0)
     assert not s.stage_waiting and classify(s) == "dry"
@@ -338,15 +340,15 @@ def test_parts_let_go_on_purpose_are_not_still_attached_and_not_broken():
     s = rec.summary()
     assert s.parts_start == 12 and s.parts_dropped == 7 and s.parts_left == 5
     assert s.parts_lost == 0                            # "lost" keeps meaning "broke off"
-    s = landed(rec, 900.0, body="nib", parts=5)
+    s = landed(rec, 900.0, body="moon", parts=5)
     assert s.parts_left == 5 and s.parts_lost == 0
     assert classify(s) == "landed_far" and rp.stamp_for(s) == "textbook"
-    card = build_report(s, name="X", flight_no=1, body_name="Nib")
+    card = build_report(s, name="X", flight_no=1, body_name="the Moon")
     assert (strings.REPORT_STATS["parts"], "5 of 12") in card["stats"]
     # one leg breaks on the way down: that one is lost, the seven let go are still not
-    rec.note(ev("liftoff", 950.0, body="nib"))
+    rec.note(ev("liftoff", 950.0, body="moon"))
     rec.note(ev("part_destroyed", 960.0, part_id="leg"))
-    s = landed(rec, 961.0, body="nib", parts=4)
+    s = landed(rec, 961.0, body="moon", parts=4)
     assert s.parts_left == 4 and s.parts_lost == 1 and classify(s) == "landed_rough"
     # a summary built by hand, as older tests do, still reads as before
     assert FlightSummary(parts_start=5, parts_left=3).parts_lost == 2
@@ -383,17 +385,17 @@ def test_landing_rules():
     assert classify(landed(rec, 300.0)) == "home_from_space"
 
     rec = new_recorder()
-    s = landed(rec, 900.0, body="nib")
+    s = landed(rec, 900.0, body="moon")
     assert not s.at_home and classify(s) == "landed_far"
 
     rec = new_recorder()
-    rec.note_woke("nib")
-    s = landed(rec, 900.0, body="nib")
+    rec.note_woke("moon")
+    s = landed(rec, 900.0, body="moon")
     assert s.woke and classify(s) == "woke_world"
 
     rec = new_recorder()
-    rec.note_woke("nib")
-    assert classify(landed(rec, 900.0, body="nib", upright=False)) == "landed_tipped"
+    rec.note_woke("moon")
+    assert classify(landed(rec, 900.0, body="moon", upright=False)) == "landed_tipped"
 
     rec = new_recorder()
     rec.note(ev("part_destroyed", 19.0, part_id="fin"))
@@ -406,7 +408,7 @@ def test_landing_summary_uses_the_touchdown():
     s = landed(rec, 20.0, speed=2.0)
     assert s.outcome == "landed" and s.upright
     assert s.arrival_vertical == pytest.approx(2.0) and s.arrival_horizontal == pytest.approx(0.2)
-    card = build_report(s, name="X", flight_no=2, body_name="Tarn")
+    card = build_report(s, name="X", flight_no=2, body_name="Earth")
     assert card["kind"] == "landed" and card["stamp"] == "TEXTBOOK"
     assert ("Space", "Carry on") in card["hints"]       # a celebration can be put away
 
@@ -421,7 +423,7 @@ def test_taking_off_again_clears_the_landing():
 def test_rough_landing_hint_quotes_the_real_landing_speeds():
     rec = new_recorder()
     rec.note(ev("part_destroyed", 19.0, part_id="engine"))
-    card = build_report(landed(rec, 20.0), name="X", flight_no=1, body_name="Tarn")
+    card = build_report(landed(rec, 20.0), name="X", flight_no=1, body_name="Earth")
     assert f"{config.SAFE_LANDING_SPEED:g}" in card["recommendation"]
     assert f"{config.SAFE_LANDING_SPEED_NO_LEGS:g}" in card["recommendation"]
     assert card["stamp"] == "CLOSE ENOUGH"
@@ -437,12 +439,12 @@ def test_adrift_is_its_own_ending():
     rec.mark_adrift(23.0)
     s = rec.summary()
     assert s.outcome == rp.ADRIFT and classify(s) == rp.ADRIFT
-    card = build_report(s, name="Tidy Button Mk I", flight_no=1, firsts=["First liftoff"], body_name="Tarn")
+    card = build_report(s, name="Tidy Button Mk I", flight_no=1, firsts=["First liftoff"], body_name="Earth")
     assert card["kind"] == "adrift" and card["epithet"] == "the Far-Flung"
     assert not any(label == strings.REPORT_STATS["arrival"] for label, _ in card["stats"])
     assert any(text == "Keep drifting" for _, text in card["hints"])
     # a later crash (into the star, say) takes over
-    s = crashed(rec, 5000.0, cause="star", body="auren")
+    s = crashed(rec, 5000.0, cause="star", body="sol")
     assert s.outcome == "crash" and classify(s) == "star"
 
 
@@ -454,7 +456,7 @@ def test_every_rule_has_two_phrasings_a_hint_and_an_epithet():
     landed_ids = [r.id for r in rp.LANDED_RULES] + [rp.FALLBACK_LANDED]
     assert len(set(crash_ids)) == len(crash_ids)
     assert len(rp.CRASH_RULES) >= 10                    # "about ten" prioritised rules
-    fill = {"body": "Nib", "legs": "6", "bare": "2.5"}
+    fill = {"body": "the Moon", "legs": "6", "bare": "2.5"}
     for table, ids in ((strings.REPORT_CRASH, crash_ids), (strings.REPORT_LANDED, landed_ids)):
         for rule_id in ids:
             entry = table[rule_id]
@@ -463,6 +465,7 @@ def test_every_rule_has_two_phrasings_a_hint_and_an_epithet():
             for text in (*causes, entry["hint"]):
                 done = text.format(**fill)              # only known placeholders
                 assert done.strip() and "{" not in done, rule_id
+                assert not done[0].islower(), (rule_id, done)       # a name with its article never opens a line
             assert entry["epithet"].startswith("the "), rule_id
             assert len(entry["hint"]) > 20, rule_id     # a hint, not a shrug
     # no table entry is orphaned: every id is reachable from a rule
@@ -503,11 +506,11 @@ def test_report_dict_is_what_the_card_draws():
     rec.note(ev("fuel_out", 5.0, stages_left=0))
     end = fall(rec, start=20.0, fuel=0.0, engine_ok=False)
     card = build_report(crashed(rec, end), name="Patient Kettle Mk II", flight_no=7,
-                        firsts=[f"first {i}" for i in range(9)], body_name="Tarn")
+                        firsts=[f"first {i}" for i in range(9)], body_name="Earth")
     for key in ("name", "epithet", "flight_no", "world", "title", "stats", "cause", "recommendation",
                 "firsts", "stamp", "stamp_kind", "hints"):
         assert key in card
-    assert card["name"] == "Patient Kettle Mk II" and card["flight_no"] == 7 and card["world"] == "Tarn"
+    assert card["name"] == "Patient Kettle Mk II" and card["flight_no"] == 7 and card["world"] == "Earth"
     assert 1 <= len(card["stats"]) <= 7                 # the card shows at most seven rows
     assert all(isinstance(a, str) and isinstance(b, str) for a, b in card["stats"])
     assert card["firsts"] == [f"first {i}" for i in range(5, 9)]      # the most recent four
@@ -534,9 +537,9 @@ def test_firsts_are_given_once():
 
     assert book.begin_flight() == 2
     s = FlightSummary(outcome="crash", body_id=HOME, home_id=HOME, lifted_off=True, left_atmosphere=True,
-                      reached_orbit=True, visited=("nib",), max_height=14000.0)
+                      reached_orbit=True, visited=("moon",), max_height=14000.0)
     lines = book.claim(s, NAMES)
-    assert lines == ["First time above the air", "First orbit", "First visit to Nib", "New height record: 14.0 km"]
+    assert lines == ["First time above the air", "First orbit", "First visit to the Moon", "New height record: 14.0 km"]
     assert book.claim(s, NAMES) == []
 
 
@@ -545,15 +548,15 @@ def test_first_landings():
     hop = FlightSummary(outcome="landed", body_id=HOME, home_id=HOME, lifted_off=True, upright=True,
                         parts_start=5, parts_left=5, max_height=30.0)
     assert book.claim(hop, NAMES) == ["First liftoff", "First landing in one piece"]
-    moon = FlightSummary(outcome="landed", body_id="nib", home_id=HOME, lifted_off=True, upright=False,
+    moon = FlightSummary(outcome="landed", body_id="moon", home_id=HOME, lifted_off=True, upright=False,
                          parts_start=5, parts_left=5, max_height=30.0)
-    assert book.claim(moon, NAMES) == ["First landing on Nib"]        # even a sideways one counts
+    assert book.claim(moon, NAMES) == ["First landing on the Moon"]        # even a sideways one counts
     assert book.claim(moon, NAMES) == []
 
     book = Logbook()                                    # the very first landing is on the moon: one line says both
-    clean = FlightSummary(outcome="landed", body_id="nib", home_id=HOME, lifted_off=False, upright=True,
+    clean = FlightSummary(outcome="landed", body_id="moon", home_id=HOME, lifted_off=False, upright=True,
                           parts_start=5, parts_left=5)
-    assert book.claim(clean, NAMES) == ["First landing on Nib"]
+    assert book.claim(clean, NAMES) == ["First landing on the Moon"]
     assert "landing" in book.firsts
 
 
@@ -579,12 +582,23 @@ def test_height_record_needs_something_to_beat():
 def test_logbook_round_trips_through_json():
     book = Logbook()
     book.begin_flight()
-    book.claim(FlightSummary(outcome="landed", body_id="nib", home_id=HOME, lifted_off=True, left_atmosphere=True,
-                             visited=("nib",), max_height=13000.0), NAMES)
+    book.claim(FlightSummary(outcome="landed", body_id="moon", home_id=HOME, lifted_off=True, left_atmosphere=True,
+                             visited=("moon",), max_height=13000.0), NAMES)
     again = Logbook.from_dict(json.loads(json.dumps(book.to_dict())))
     assert again.flights == 1 and again.firsts == book.firsts and again.best_height == book.best_height
     assert Logbook.from_dict(None).flights == 0
     assert Logbook.from_dict({"flights": "many", "firsts": 7}).firsts == set()
+
+
+def test_firsts_saved_before_the_worlds_were_renamed_are_not_given_again():
+    """A save from when the Moon was Nib (system_gen.LEGACY_IDS): its firsts are the Moon's now."""
+    book = Logbook.from_dict({"flights": 2, "firsts": ["reach:nib", "landing:nib", "orbit"]})
+    assert book.firsts == {"reach:moon", "landing:moon", "orbit"} and book.flights == 2
+    again = FlightSummary(outcome="landed", body_id="moon", home_id=HOME, lifted_off=True, reached_orbit=True,
+                          visited=("moon",), upright=True, parts_start=5, parts_left=5)
+    assert book.claim(again, NAMES) == ["First liftoff"]          # only that is new: not the Moon's visit or landing
+    gone = Logbook.from_dict({"firsts": ["reach:corra", "landing:corra", "orbit"]})
+    assert gone.firsts == {"orbit"}                               # Tarn's second moon is gone, and its firsts with it
 
 
 # ----------------------------------------------------------------------------
@@ -659,7 +673,7 @@ def test_real_sim_engine_cut_early_falls_back_with_fuel(make_world):
 
 def test_real_sim_gentle_moon_landing_is_a_celebration(make_world):
     world = make_world("Hopper")
-    world.place_landed("nib", 1.0)
+    world.place_landed("moon", 1.0)
     v = world.vessel
     r = v.radius()
     v.x += v.x / r * 0.6
@@ -672,10 +686,10 @@ def test_real_sim_gentle_moon_landing_is_a_celebration(make_world):
     fly(world, rec, 20.0, stop=lambda w: w.vessel.landed)
     assert world.vessel.landed and not world.vessel.destroyed
     s = rec.summary()
-    assert s.outcome == "landed" and s.upright and s.body_id == "nib" and s.parts_lost == 0
+    assert s.outcome == "landed" and s.upright and s.body_id == "moon" and s.parts_lost == 0
     assert classify(s) == "landed_far"
-    rec.note_woke("nib")
-    card = build_report(rec.summary(), name="Hopeful Acorn Mk I", flight_no=4, body_name="Nib",
+    rec.note_woke("moon")
+    card = build_report(rec.summary(), name="Hopeful Acorn Mk I", flight_no=4, body_name="the Moon",
                         firsts=Logbook().claim(rec.summary(), NAMES))
     assert card["rule"] == "woke_world" and card["epithet"] == "the Lamplighter"
-    assert card["stamp"] == "TEXTBOOK" and "First landing on Nib" in card["firsts"]
+    assert card["stamp"] == "TEXTBOOK" and "First landing on the Moon" in card["firsts"]

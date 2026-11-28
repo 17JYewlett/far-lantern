@@ -13,7 +13,7 @@ may replace. Every design is flown end to end in tests/test_sim_missions.py:
     cold_soak         legs, Wick engine, short tank (10 % full), sample canister and
                       parachute on top; no pod (validate() says so: it never goes
                       through the workshop). Full throttle straight up with the
-                      parachute armed: out of Tarn's air (140 m), about 200 m up, back
+                      parachute armed: out of Earth's air (140 m), about 200 m up, back
                       on the pad on its legs at about 4.6 m/s, 23 s after liftoff. A
                       lean of under a second still comes down within 200 m
     long_lantern      escape tower, parachute, pod, a core stage (bell engine, tall and
@@ -66,12 +66,12 @@ class MissionStart:
 
 
 MISSION_STARTS: dict[str, MissionStart] = {
-    "cold_soak": MissionStart("tarn", "pad", fuel=0.10),   # 2026-11-28 playtest: was 0.15 (507 m, a 33 s coast)
-    "long_lantern": MissionStart("tarn", "pad"),
+    "cold_soak": MissionStart("sol", "pad", fuel=0.10),   # 2026-11-28 playtest: was 0.15 (507 m, a 33 s coast)
+    "long_lantern": MissionStart("sol", "pad"),
     "red_dust_lander": MissionStart("red_dust", "orbit", orbit_lead_deg=90.0, burn_lead_deg=10.0),
     # Round Before Tea: its climb is put on the pad (Start "pad"); the home flight raises this orbit and burns
     # back from it, so it comes down in daylight near the pad
-    "first_flight": MissionStart("tarn", "orbit", orbit_lead_deg=100.0),
+    "first_flight": MissionStart("sol", "orbit", orbit_lead_deg=100.0),
 }
 
 

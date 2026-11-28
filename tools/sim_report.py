@@ -6,9 +6,11 @@
     .venv/bin/python tools/sim_report.py --seed 3
     .venv/bin/python tools/sim_report.py --fly --missions   # only the mission flights (fast)
 
-Both solar systems are reported ("tarn" and "red_dust"), and the mission
+Both solar systems are reported ("sol" and "red_dust"), and the mission
 rockets of game/sim/missions.py are flown the way tests/test_sim_missions.py
-flies them, with their times.
+flies them, with their times. --fly also flies the Explorer to the Moon and to
+Mars (game/sim/interplanetary.py), the flights the goal times in
+game/content/tuning.py were measured from.
 
 Everything here is derived from the data tables (game/sim/system_gen.py and
 game/sim/parts.py) by the same code the game runs, so it cannot go stale.
@@ -29,7 +31,7 @@ if str(ROOT) not in sys.path:
 from game import config  # noqa: E402
 from game.sim import (GravityTurnAutopilot, World, autopilot, generate_system, parts,  # noqa: E402
                       starter_designs)
-from game.sim import missions  # noqa: E402
+from game.sim import interplanetary, missions  # noqa: E402
 from game.sim import orbit as O  # noqa: E402
 from game.sim.bodies import Body, SolarSystem  # noqa: E402
 
@@ -207,19 +209,42 @@ def fly_report(seed: int, markdown: bool) -> str:
     legs = []
     ok = autopilot.fly_to_orbit(world, 200.0)
     legs.append(["low orbit", "ok" if ok else "FAILED", fmt_time(world.time), f"{world.vessel.fuel:.0f}"])
-    ok = ok and autopilot.fly_transfer(world, "nib")
-    legs.append(["inside Nib's sphere of influence", "ok" if ok else "FAILED", fmt_time(world.time),
+    moon = world.system.get("moon")
+    ok = ok and autopilot.fly_transfer(world, moon.id)
+    legs.append([f"inside {moon.name}'s sphere of influence", "ok" if ok else "FAILED", fmt_time(world.time),
                  f"{world.vessel.fuel:.0f}"])
     world.stage()
     ok = ok and autopilot.fly_landing(world)
     v = world.vessel
-    legs.append(["standing on Nib", "ok" if ok else "FAILED", fmt_time(world.time), f"{v.fuel:.0f}"])
+    legs.append([f"standing on {moon.name}", "ok" if ok else "FAILED", fmt_time(world.time), f"{v.fuel:.0f}"])
     wall = time.perf_counter() - wall
     out.append("")
     out.append(table(["Explorer mission leg", "result", "mission clock", "tank fuel kg"], legs, markdown))
     out.append("")
     out.append(f"Lander after touchdown: {v.fuel_fraction * 100.0:.0f} % fuel, {v.delta_v_left():.0f} m/s of delta-v left, "
                f"{len(v.design.parts)} parts. Whole mission simulated in {wall:.2f} s of wall-clock time.")
+
+    # Mars: the half-ellipse and a faster arc (the "Land on Mars" goal times)
+    rows = []
+    for label, factor in (("half-ellipse", 1.0), ("faster arc (far side +15 %)", 1.15)):
+        world = World(generate_system(seed), starter_designs()["Explorer"])
+        wall = time.perf_counter()
+        ok = autopilot.fly_to_orbit(world, 200.0)
+        mars = world.system.get("mars")
+        reach = mars.orbit_radius * factor
+        plan = interplanetary.plan_departure(world, mars.id, reach=reach) if ok else None
+        ok = ok and plan is not None and interplanetary.fly_interplanetary(world, mars.id, reach=reach)
+        arrive = world.time
+        if ok:
+            world.stage()
+            ok = autopilot.fly_landing(world, timeout=30000.0, coast_warp=5)
+        rows.append([label, "landed" if ok else "FAILED",
+                     fmt_time(plan.burn_time) if plan else "-", f"{plan.delta_v:.1f}" if plan else "-",
+                     fmt_time(arrive), fmt_time(world.time), f"{world.vessel.delta_v_left():.0f}",
+                     f"{time.perf_counter() - wall:.2f}"])
+    out.append("")
+    out.append(table(["Explorer to Mars", "result", "burn at", "burn m/s", "in Mars's sphere", "standing on Mars",
+                      "delta-v left m/s", "wall s"], rows, markdown))
     return "\n".join(out)
 
 
@@ -305,7 +330,7 @@ def main() -> None:
         print(("\n### " if args.markdown else "\n== ") + title + ("" if args.markdown else " =="))
         print()
 
-    for name in ("tarn", "red_dust"):
+    for name in ("sol", "red_dust"):
         sys_n = generate_system(args.seed, system=name)
         h = sys_n.home
         section(f"System {name!r} (seed {args.seed}; transfers start from a {h.low_orbit_altitude:.0f} m orbit of {h.name})")

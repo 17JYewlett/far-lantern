@@ -102,14 +102,26 @@ class ReportCard:
         gap = style.CARD_GAP
 
         # ---- the header: the box-art label, the epithet beside it when it fits, the world tag top right
-        tag_w = 0
-        if report.get("flight_no") is not None:
-            tag_w += kit.text_width(f"{L['flight_no']} {int(report['flight_no']):03d}") + 10
-        if report.get("world"):
-            tag_w += kit.text_width(str(report["world"]).upper()) + kit.ROUNDEL_D + 4
-        label_room = inner - tag_w - 8
-        label_w = label_width(name, label_room)
-        epithet_inline = bool(epithet) and label_w + 8 + kit.text_width(epithet) <= label_room
+        # A world named with its article ("THE MOON") gives the article up first when the epithet
+        # would otherwise drop to a line of its own (a small window; the HUD's world tag keeps it).
+        world = str(report.get("world") or "").upper()
+
+        def header(world: str) -> tuple[int, int, bool]:
+            tag_w = 0
+            if report.get("flight_no") is not None:
+                tag_w += kit.text_width(f"{L['flight_no']} {int(report['flight_no']):03d}") + 10
+            if world:
+                tag_w += kit.text_width(world) + kit.ROUNDEL_D + 4
+            room = inner - tag_w - 8
+            width = label_width(name, room)
+            return room, width, bool(epithet) and width + 8 + kit.text_width(epithet) <= room
+
+        label_room, label_w, epithet_inline = header(world)
+        if epithet and not epithet_inline and world.startswith("THE "):
+            short = header(world[4:])
+            if short[2]:
+                world = world[4:]
+                label_room, label_w, epithet_inline = short
         top = style.CARD_TOP + stencil.MEDIUM + 2 * style.CARD_LABEL_PAD - 2
         if epithet and not epithet_inline:
             top += 4 + kit.CAP
@@ -213,8 +225,8 @@ class ReportCard:
         tx = x1                                          # the world tag and the flight number, top right
         if report.get("flight_no") is not None:
             tx = pen.text(x1, tag_y, f"{L['flight_no']} {int(report['flight_no']):03d}", ink_c, align="right").x - 10
-        if report.get("world"):
-            r = pen.text(tx, tag_y, str(report["world"]).upper(), ink_c, align="right")
+        if world:
+            r = pen.text(tx, tag_y, world, ink_c, align="right")
             tx = r.x - kit.ROUNDEL_D - 4
             pen.roundel(tx, tag_y + kit.CAP // 2 - kit.ROUNDEL_D // 2)
         label_r = label_box(pen, x0, style.CARD_TOP, name, label_room)

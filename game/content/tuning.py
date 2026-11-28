@@ -81,19 +81,26 @@ REPORT_MAX_FIRSTS = 4         # the card has room for this many "firsts" lines; 
 #               Hopper 38.6 / 18.1 s; Explorer 17.5 / 14.2 s
 #   home        straight up to a 170 m high point, engine off, then LandingAutopilot:
 #               Starter 23.2 s (1 m from the pad), Hopper 23.7 s, Explorer 41.9 s (38 m away)
-#   land_nib    Explorer, TransferAutopilot (Hohmann) then LandingAutopilot: 1025 s (955 s after a steep
+#   land_moon   Explorer, TransferAutopilot (Hohmann) then LandingAutopilot: 1025 s (955 s after a steep
 #               climb); a faster arc (a prograde burn to 124 m/s from the 200 m orbit): 621 s
-#   land_corra  the same: Hohmann 2923 s; a faster arc (130 m/s): 1598 s
+#               (was land_nib: Earth and the Moon kept the old home world's and moon's numbers and ground)
+# and on 2026-11-28, when the worlds took real names:
+#   land_mars   Explorer, interplanetary.fly_interplanetary then LandingAutopilot (game/sim/interplanetary.py):
+#               the half-ellipse 34561 s (35851 s after a steep climb); a faster arc (its far side 15 % past
+#               Mars's orbit) 26053 s. The first window opens about 1300 s into a new flight
+#               (system_gen.MARS_PHASE_DEG); the next is a day later (wait for it on the pad, under warp)
 # Real seconds for those runs, coasting at the warp a player would use (10x while waiting in orbit, the top
-# warp out to a moon, 10x on the fall): orbit 15-39, home 23-42, Nib 79-90, Corra 134-147. A first-time
-# player takes two or three times as long, so every goal fits the 4 to 5 minute run-through.
+# warp out to a moon, 10x on the fall): orbit 15-39, home 23-42, the Moon 79-90; Mars about a minute and a
+# half, worked out from its legs (100x to the window, the top warp across and down to the air). A first-time player takes two or three times as
+# long, so every goal fits the 4 to 5 minute run-through.
 # --------------------------------------------------------------------------
 GOAL_TIMES: dict[str, tuple[float, float, float]] = {
     # goal id: (par, tier 2 mark, tier 3 mark). Tier 1 is "at or under par".
     "orbit": (60.0, 40.0, 25.0),          # par 1.6x the gentle autopilot; 2 is about it; 3 needs a steep climb
     "home": (60.0, 40.0, 30.0),           # par 2.6x the autopilot (a hand-flown landing is careful); 3 is it +30 %
-    "land_nib": (1200.0, 900.0, 720.0),   # par: Hohmann autopilot +17 %; 3: the faster arc +16 %
-    "land_corra": (3300.0, 2400.0, 1800.0),   # par: Hohmann autopilot +13 %; 3: the faster arc +13 %
+    "land_moon": (1200.0, 900.0, 720.0),  # par: Hohmann autopilot +17 %; 3: the faster arc +16 %
+    "land_mars": (43200.0, 32400.0, 28800.0),   # 12, 9 and 8 hours. par: the half-ellipse +25 % (the steep
+                                                # climb's +20 %); 2: a little better than it; 3: the faster arc +11 %
 }
 GOAL_HOME_RADIUS_M = 100.0    # "home again": come to rest this close to the pad, along the ground
 GOAL_BEST_MARGIN = 0.05       # seconds a new best must beat the old one by (no "new best" for a rounding error)
