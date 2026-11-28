@@ -439,7 +439,8 @@ work at once, each on its own files, nobody commits until the lead says so.
 Never commit `saves/`, `.venv/` or anything secret (`.gitignore` covers the
 first two; `captures/` is ignored except the four images the documents
 show). `git diff` is the way to review your own work, and `git restore` the
-way to undo it: never discard someone else's changes. Keep a list of every
+way to undo it: never discard someone else's changes. Commit messages carry
+no AI co-author or "generated with" lines: the owner asked for none. Keep a list of every
 file you created or changed, and give it in your report.
 
 **Never write `saves/`.** A normal run of `main.py` writes
