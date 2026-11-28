@@ -4,7 +4,8 @@
 
 One frame:
 
-    events -> scene.handle_event           (the App keeps F3 and F12, and Esc unless the scene's on_escape uses it)
+    events -> pads, last device            (game/input: the controllers' state, and which device was used last)
+           -> scene.handle_event           (the App keeps F3 and F12, and Esc unless the scene's on_escape uses it)
     scene.update(dt)                       dt is real seconds, clamped to config.MAX_FRAME_DT
     ui.fill((0, 0, 0, 0))                  the UI surface is cleared here, once
     scene.draw(renderer, ui)               the scene ends with renderer.end_frame(ui)
@@ -25,6 +26,17 @@ menu; elsewhere the first Esc offers the menu and a second goes there
 (`App.escape`). "Before" is a flag in
 saves/progress.json; screenshot runs and `--fresh` keep their saves in memory,
 so they always see the first-time opening and never touch a real save.
+
+Controllers (config.CONTROLLER): the App owns the pads (`app.pads`,
+game/input/pad.py) and the last device used (game/input/device.py), and
+reads every event into them before its own keys. Scenes read `app.device`
+("keyboard", or the pad family whose pictures to draw). The pad's Options /
+Menu button is Esc: both call `press_escape`, the one entry point for the
+two-press rule. A pad plugged in or pulled out is said through the scene's
+`notify`; the last one pulled out hands back to the keyboard. A scene change
+latches what the pads hold (a trigger pulled to launch does not arrive held).
+A scripted run never starts SDL's controller support, but reads posted
+controller events all the same (tools/pad_smoke.py).
 
 Screenshot mode (`frames` set): every frame advances exactly 1/60 s instead of
 following the wall clock, so a run is reproducible; after the last frame the
@@ -47,7 +59,11 @@ import pygame
 from game import config, saves, theme
 from game.audio import AudioEngine
 from game.content import strings
+from game.input import device as input_device
+from game.input.pad import BUTTONS as PAD_BUTTONS
+from game.input.pad import Pads
 from game.render import GLWindow, Renderer, create_window
+from game.scenes import key_text
 from game.scenes.base import Scene
 from game.scenes.presets import PRESET_NAMES  # noqa: F401  (re-exported for main.py)
 from game.scenes.session import Session
@@ -134,6 +150,10 @@ class App:
         # A run nobody is watching is silent: a hidden window must not make noise either.
         self.audio = AudioEngine(enabled=opts.audio and not opts.scripted)
         self.session = self._start_session()
+        # controllers: never started in a scripted run (posted controller events still count)
+        self.pads = Pads(enabled=bool(getattr(config, "CONTROLLER", True)), start=not opts.scripted)
+        self.tracker = input_device.Device()          # the device used last
+        self._wire_pads()
         self.clock = pygame.time.Clock()
         self.scene: Scene | None = None
         self.scene_name = ""
@@ -158,6 +178,31 @@ class App:
         # a scripted run is repeatable, down to the rocket's generated name
         seed = (config.DEFAULT_SEED if opts.seed is None else int(opts.seed)) if opts.scripted else None
         return Session.start(store, seed)
+
+    # ---------------------------------------------------------------- devices
+    def _wire_pads(self) -> None:
+        """Give the run's bindings the pads to read (none with config.CONTROLLER off)."""
+        bindings = getattr(self.session, "bindings", None)
+        if bindings is not None and hasattr(bindings, "pad"):
+            want = self.pads if self.pads.enabled else None
+            if bindings.pad is not want:
+                bindings.pad = want
+
+    @property
+    def device(self) -> str:
+        """The device whose keys and buttons the scenes draw: "keyboard", or a pad family ("playstation",
+        "xbox", "generic"; the Controls page's "Button pictures" choice decides for a pad when it is set)."""
+        pictures = getattr(getattr(self.session, "bindings", None), "pictures", "auto")
+        return input_device.shown(self.tracker.current, pictures)
+
+    def _pad_note(self, note: tuple[str, str]) -> None:
+        """A pad was plugged in (say its name) or pulled out (the last one hands back to the keyboard)."""
+        what, name = note
+        if what == "ready":
+            self._notify(strings.PAD_READY.format(name=name or "A controller"), "good")
+        elif what == "gone" and self.pads.connected == 0:
+            self.tracker.to_keyboard()
+            self._notify(strings.PAD_GONE, "info")
 
     def opening_scene(self) -> str:
         """The scene a run starts in when the command line does not say."""
@@ -219,6 +264,9 @@ class App:
             cls = self._scene_class(name)
             if cls is None:
                 raise RuntimeError(f"no scene named {name!r}")
+        pads = getattr(self, "pads", None)   # (a test's bare App has none)
+        if pads is not None:
+            pads.latch()                     # a button or trigger held now is not pressed in the next scene
         if self.scene is not None:
             old, self.scene = self.scene, None
             old.exit()
@@ -235,6 +283,13 @@ class App:
         self.esc_offered = 0.0
         if note:
             self._notify(note, "warn")
+
+    def press_escape(self) -> None:
+        """Esc, from the key or the pad's Options / Menu button: the scene may use it first (a held part, a
+        card: its on_escape); otherwise the App's rule (`escape`)."""
+        used = getattr(self.scene, "on_escape", None)
+        if used is None or not used():
+            self.escape()
 
     def escape(self) -> None:
         """Esc that the scene did not use: quit from the menu; elsewhere, offer the menu first.
@@ -257,9 +312,11 @@ class App:
             self._notify(strings.MENU_ESC_AGAIN_STORY if in_story else strings.MENU_ESC_AGAIN)
 
     def _notify(self, text: str, kind: str = "info") -> None:
+        """A note for the scene to show; its key words are the device's ("Esc again", "The Options button
+        again": game/scenes/key_text.py)."""
         notify = getattr(self.scene, "notify", None)
         if notify is not None:
-            notify(text, kind)
+            notify(key_text.fill(self, text), kind)
 
     def quit(self) -> None:
         """Ask the main loop to stop after this frame."""
@@ -300,12 +357,21 @@ class App:
         if event.type == pygame.QUIT:
             self.quit()
             return
+        if self.pads.enabled:                 # the pads and the last device see every event first
+            note = self.pads.handle(event)
+            self.tracker.observe(event, self.pads)
+            if note is not None:
+                self._pad_note(note)
+            if event.type == pygame.CONTROLLERBUTTONDOWN and PAD_BUTTONS.get(event.button) == "start":
+                if self.pads.press_of(event) is not None:     # Options / Menu: Esc (not one held through a switch)
+                    self.press_escape()
+                return
+        else:
+            self.tracker.observe(event)
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 # a scene may have something smaller for Esc to close first (a held part, a card)
-                used = getattr(self.scene, "on_escape", None)
-                if used is None or not used():
-                    self.escape()
+                self.press_escape()
                 return
             if event.key == pygame.K_F3:
                 self.show_stats = not self.show_stats
@@ -327,6 +393,7 @@ class App:
         `pygame.event.post`.
         """
         self.esc_offered = max(0.0, self.esc_offered - dt)
+        self._wire_pads()
         for event in pygame.event.get():
             self._handle_event(event)
         scene = self.scene
@@ -411,6 +478,7 @@ class App:
         shut = getattr(self.audio, "shutdown", None)
         if shut is not None:
             shut()
+        self.pads.close()
         pygame.quit()
 
 

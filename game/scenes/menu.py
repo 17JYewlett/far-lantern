@@ -30,7 +30,7 @@ Which kits there are, their keys and who counts as new: game/scenes/menu_kits.py
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import pygame
@@ -43,6 +43,7 @@ from game.content.story import text as story_text
 from game.content.story.clock import format_seconds
 from game.content.story.records import StoryProgress
 from game.input import bindings as input_bindings
+from game.input import device as input_device
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.render import Camera, Renderer, sun_shade
 from game.scenes import flight_view as view
@@ -462,7 +463,28 @@ class MenuScene(BaseScene):
             v.callout_target = art.target
         if self._note and self._note_age < NOTE_S:
             v.caption = self._note
+        self._pad_caps(v)
         return v
+
+    def _pad_caps(self, v: MenuView) -> None:
+        """On a pad: the chosen card shows the button that picks it, and the plain rows the buttons that do
+        what they say (Back, Start over; Quit is Options / Menu, the App's Esc). The kits keep their numbers,
+        and the call-out keeps the chosen kit's number."""
+        device = input_device.of(self.app)
+        if device == input_device.KEYBOARD:
+            return
+        if v.callout_number is None:
+            v.callout_number = next((it.key for it in reversed(v.items[:v.selected + 1]) if it.key.isdigit()), "1")
+        caps = {"back": input_device.cap(self.app, "menu_back"),
+                "quit": input_device.picture("pad:start", device)}
+        items = []
+        for i, item in enumerate(v.items):
+            key = caps.get(item.id) or (input_device.cap(self.app, "picker_restart")
+                                        if item.id.startswith("restart:") else "")
+            if i == v.selected:
+                key = input_device.cap(self.app, "menu_choose") or key
+            items.append(replace(item, key=key) if key else item)
+        v.items = items
 
     def _story_print(self, v: MenuView, item: MenuItem, art: BoxArt) -> None:
         """What a story's box prints over its art: the clock decal, the blurb and the model's name."""

@@ -75,7 +75,7 @@ GAUGE (bright): The air ends at 140 metres. Ten per cent fuel is plenty. Three s
 
 # Space not pressed after tuning.STALL_S on the pad.
 === radio_light_stall
-TALLOW (calm): Space lights the engine. Whenever you're ready.
+TALLOW (calm): {key:stage} lights the engine. Whenever you're ready.
 -> END
 
 === radio_liftoff
@@ -93,7 +93,7 @@ GAUGE (worried): Full pressure. Hot gas got past the seal! Now the chute.
 
 # C not pressed tuning.SOAK_CHUTE_STALL_S after the soak (never once the chute is armed).
 === radio_chute_stall
-TALLOW (firm): C for the chute. It opens in the air.
+TALLOW (firm): {key:parachute} for the chute. It opens in the air.
 -> END
 
 # The canister's chute (the crew pod's has its own line: radio_abort_chute).
@@ -106,15 +106,15 @@ TALLOW (glad): Down soft, joint and all. Now we show the director.
 -> END
 
 === radio_landed_far
-TALLOW: Safe, but too far to walk before dawn. R to fly again.
+TALLOW: Safe, but too far to walk before dawn. {key:story_retry} to fly again.
 -> END
 
 === radio_too_fast
-TALLOW (worried): Bit of a thump. C sooner next time. R to fly again.
+TALLOW (worried): Bit of a thump. {key:parachute} sooner next time. {key:story_retry} to fly again.
 -> END
 
 === radio_crashed
-TALLOW (calm): Puff of smoke. That's all right. R strikes a match.
+TALLOW (calm): Puff of smoke. That's all right. {key:story_retry} strikes a match.
 -> END
 
 === radio_dawn_warning
@@ -273,7 +273,7 @@ TALLOW (proud): Worth the wait.
 @title Dawn
 @set abort_misses 0
 GAUGE (small): Dawn. Minus four point nought.
-TALLOW (firm): You saw what a cold joint does, so you're on the abort switch. If a booster leaks, E fires the escape tower.
+TALLOW (firm): You saw what a cold joint does, so you're on the abort switch. If a booster leaks, {key:escape_tower} fires the escape tower.
 VOTIVE (calm): All three aboard. You'll have three seconds, apprentice.
 -> END
 
@@ -283,11 +283,11 @@ VOTIVE (calm): Off the pad. Watch the boosters.
 -> END
 
 === radio_seal_leak
-TALLOW (firm): That's the seal. E, now.
+TALLOW (firm): That's the seal. {key:escape_tower}, now.
 -> END
 
 === radio_abort_fired
-VOTIVE (shaken): Tower's fired, we're clear! C for the chute.
+VOTIVE (shaken): Tower's fired, we're clear! {key:parachute} for the chute.
 -> END
 
 # The crew pod's canopy, after the abort: nothing left to press, only to wait.
@@ -305,11 +305,11 @@ TALLOW (small): All lit.
 === radio_abort_missed
 @add abort_misses 1
 @if abort_misses >= 2 -> radio_abort_hint
-TALLOW (calm): Not that time. Back ten seconds. Plume, then E.
+TALLOW (calm): Not that time. Back ten seconds. Plume, then {key:escape_tower}.
 -> END
 
 === radio_abort_hint
-TALLOW (warm): E is the tower. See the plume, press E straight away.
+TALLOW (warm): {key:escape_tower} is the tower. See the plume, press {key:escape_tower} straight away.
 -> END
 
 

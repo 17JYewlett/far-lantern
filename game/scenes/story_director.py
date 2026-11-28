@@ -50,7 +50,9 @@ from game.content.story.runner import End, MenuBeat, Runner
 from game.content.story.script import Line
 from game.input import actions as input_actions
 from game.input import bindings as input_bindings
+from game.input import pad as input_pad
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
+from game.scenes import key_text
 from game.sim import missions
 from game.sim import orbit as sim_orbit
 from game.sim.autopilot import GravityTurnAutopilot
@@ -366,6 +368,7 @@ class StoryDirector:
         elif se.kind == "quest_failed" and self.phase != "leaving":
             self.phase = "failed"
             self.timer = 0.0
+            input_pad.latch(getattr(self.run, "app", None))     # a button held as the hint card opens: not pressed
             scene.hud.clear_toasts()                  # the hint card speaks now, and only it
             scene.world.set_warp(0)                   # the card is read at 1x: warp would spend the clock
             self.fail_reason = se.reason
@@ -378,15 +381,17 @@ class StoryDirector:
             self.fail_hint = hint
 
     def radio_lines(self, knot: str) -> list[RadioLine]:
-        """Play a radio knot to its end on the run's state (its @set and @add apply now) and return its lines."""
+        """Play a radio knot to its end on the run's state (its @set and @add apply now) and return its lines,
+        their key words said for the device in use now ("Cross lights the engine": key_text.py)."""
         names = text.CAST_NAMES.get(self.story.id, {})
         runner = Runner(self.run.script, self.state, knot)
+        app = getattr(self.run, "app", None)
         out: list[RadioLine] = []
         for _ in range(RADIO_MAX_LINES):
             beat = runner.step()
             if isinstance(beat, Line):
-                out.append(RadioLine(beat.speaker, names.get(beat.speaker, ""), beat.mood, beat.text,
-                                     line_seconds(beat.text)))
+                said = key_text.fill(app, beat.text)
+                out.append(RadioLine(beat.speaker, names.get(beat.speaker, ""), beat.mood, said, line_seconds(said)))
             elif isinstance(beat, (End, MenuBeat)):
                 break                                 # radio knots have no menus (the lint checks)
         return out
@@ -409,6 +414,7 @@ class StoryDirector:
         if nxt is None or nxt.id != self.beat.id:
             self.phase, self.timer, self.hold, self.outcome, self.next_beat = "leaving", 0.0, 0.0, "failed", nxt
             return
+        input_pad.latch(getattr(self.run, "app", None))     # ... nor held as it closes
         scene.restart()                               # the rocket back on the pad, the record restarted
         self.place(scene.world)
         scene.settle()

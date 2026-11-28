@@ -38,6 +38,8 @@ import pygame
 
 from game.content import strings
 from game.content.story import steps, text
+from game.input import device as input_device
+from game.scenes import key_text
 from game.render.particles import SHAPE_PUFF, STORM_DUST, ParticleSystem
 from game.sim.orbit import wrap_angle
 from game.scenes.story_director import AUTO_RETRY_AFTER_S, AUTO_RETRY_REASONS, RETRY_KEY_CAP, SKIP_KEY_CAP
@@ -247,6 +249,11 @@ class Overlay:
         self._reserved: list[pygame.Rect] = []    # what was passed to Hud.reserve last frame
 
     # ------------------------------------------------------------------ helpers
+    @property
+    def _app(self):
+        """The App (its device and bindings decide the caps drawn); None for a stand-in run."""
+        return getattr(getattr(self.d, "run", None), "app", None)
+
     def _screen(self, pen: kit.Pen, wx: float, wy: float) -> tuple[int, int]:
         sx, sy = self.d.scene.cam.camera.world_to_screen(wx, wy)
         return int(sx) // pen.k, int(sy) // pen.k
@@ -332,7 +339,8 @@ class Overlay:
         label_w = OBJ_W_MAX - 2 * OBJ_PAD - kit.text_width("00 ") - kit.TICK - OBJ_PAD
         rows = []
         for i, o in enumerate(d.flight.objectives):
-            rows.append((str(OBJ_FIRST_NUMBER + i), face.wrap(o.label, label_w), o.id in d.tracker.done,
+            rows.append((str(OBJ_FIRST_NUMBER + i), face.wrap(key_text.fill(self._app, o.label), label_w),
+                         o.id in d.tracker.done,
                          d.tracker.is_active(o)))
         title = d.quest.title.upper()
         widest = max([kit.text_width(title)] + [kit.text_width(line) for r in rows for line in r[1]])
@@ -387,6 +395,10 @@ class Overlay:
                 continue
             shown = step_callout(d)
             n, hint, pressed = shown if shown is not None else (0, None, False)
+            if hint is not None and hint[0]:          # the key of the device in use (a pad's picture)
+                hint = (input_device.swap_key(self._app, hint[0], "flight"), hint[1])
+            if hint is not None:                      # ... and its words' key words
+                hint = (hint[0], key_text.fill(self._app, hint[1]))
             target = self._vessel(pen)
             drawn = False
             if hint is not None and target is not None:
@@ -640,16 +652,18 @@ class Overlay:
         """The hint card after a failure: what to try, and the keys (fly again; go on without it)."""
         d = self.d
         face = fonts.pixel_face(1)
-        lines = face.wrap(d.fail_hint, CARD_W - 2 * CARD_PAD_X)
+        hint = key_text.fill(self._app, d.fail_hint)       # its key words, for the device in use
+        lines = face.wrap(hint, CARD_W - 2 * CARD_PAD_X)
         keys = [(RETRY_KEY_CAP, text.RETRY_LABEL)]
         if d.beat.skippable:
             keys.append((SKIP_KEY_CAP, text.SKIP_LABEL))
+        keys = input_device.swap_caps(self._app, keys, "story_hint")      # the device in use
         auto = d.fail_reason in AUTO_RETRY_REASONS
         caps = [kit.keycap(cap, pen.k).get_width() // pen.k for cap, _ in keys]
         row_w = sum(c + CARD_KEY_GAP + kit.text_width(label) for c, (_, label) in zip(caps, keys))
         row_w += CARD_KEYS_GAP * (len(keys) - 1) + (CARD_KEYS_GAP + CARD_BAR_W if auto else 0)
         w = min(pen.w - 2 * MARGIN, max(CARD_W, row_w + 2 * CARD_PAD_X))
-        lines = fonts.pixel_face(1).wrap(d.fail_hint, w - 2 * CARD_PAD_X)
+        lines = fonts.pixel_face(1).wrap(hint, w - 2 * CARD_PAD_X)
         line_h = kit.CAP + kit.READOUT_GAP
         h = CARD_PAD + kit.SMALL + 6 + len(lines) * line_h + 4 + kit.KEY_H + CARD_PAD + 4
         x = (pen.w - w) // 2

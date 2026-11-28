@@ -58,6 +58,7 @@ See it without running the game:
 |---|---|
 | `kit.py` | The kit: K and the logical grid (`k_for`, `set_window`, `Pen`, `place`), and every piece: decal, strip, readout, hazard bar and tape, keycap, circled number, call-out, sprue frame, roundel, tick box, lines, the clock decal, the paper sheet, the kit-box lid |
 | `stencil.py` | Stencil glyphs drawn in code: the face of big numbers and titles (heights 10, 16, 24) |
+| `glyphs.py` | Controller button pictures drawn in code (Stage 7.5b): `glyph("pad:<style>:<input>", k, height, color, fill)` in the PlayStation and Xbox styles, at both cap heights, plain and filled. `kit.keycap` and `hud_parts.small_key` draw one when their label starts with `pad:` |
 | `fonts.py` | The bundled pixel face (`pixel_face(k)`), font fallback chains, the text cache, the digit atlas |
 | `draw.py` | Bake-time pixel rasterisers for the kit, and the older distance-field `Canvas` |
 | `callouts.py` | Call-outs over the world and the workshop mat, printed on small paper plates |
@@ -69,8 +70,8 @@ See it without running the game:
 | `hud_place.py` | Where the toasts and the title card go, and drawing them (`HudPlaceMixin`, which `HudDrawMixin` inherits) |
 | `attitude.py` | `AttitudeRing`: the attitude roundel in the bottom strip |
 | `lantern.py` | The lantern: a jar in a sprue frame as part No. 1, with the Be Fast candle in it (the only hook-specific drawing) |
-| `builder.py` | `BuilderUI`: layout, events to actions, click targets |
-| `builder_draw.py` | The workshop's drawing (`Faces`) |
+| `builder.py` | `BuilderUI`: layout, events to actions, click targets; for a pad, `pointer`, `act(action)` and `set_labels(labels)` (the scene's caps; lays the panels out again). Keys arrive as data with `set_keys` (`DEFAULT_KEYS` until then) |
+| `builder_draw.py` | The workshop's drawing (`Faces`), and a pad's pointer on top |
 | `builder_sprue.py` | The parts palette: numbered parts on two plastic sprues |
 | `builder_sheet.py` | The decal sheet: the rocket's numbers, the next goal (`GoalRow`), the notes |
 | `builder_overlay.py` | The cutting mat and what is drawn on the build grid: footprint, markers, note numbers, plate text |
@@ -135,7 +136,24 @@ pen.callout(400, 140, 1, "Space", "Light the engine", target=(330, 190))
 
 The clock decal has three states, `normal`, `warning` and `danger`
 (`kit.CLOCK_STATES`: decal, hazard, hot). The measures of every piece are the
-table at the top of `kit.py`. `tools/ui_sheet.py --only kit` draws every
+table at the top of `kit.py`.
+
+**Button pictures** (`glyphs.py`, Stage 7.5b). A key cap whose label starts
+with `pad:` is a controller button drawn in code instead of a key name:
+`pad:<style>:<input>`, style `playstation` or `xbox`, input SDL's position
+name (`south`, `east`, `r2`, `dpad_up`, `lstick`), and two inputs side by
+side joined by two spaces (`"pad:xbox:r2  pad:xbox:l2"`). `kit.keycap`,
+`pen.keycap`, `pen.callout` and `hud_parts.small_key` take one wherever they
+take a key cap; `glyphs.glyph(cap, k, height, color, fill)` bakes one picture
+(cached) at `kit.KEY_H` or the HUD's `HUD_KEY_H`, plain or `fill`ed (the
+pressed call-out plate, the chosen menu card), in one ink on the cap colour,
+on the K grid. A PlayStation picture is a round cap with a cross, circle,
+square or triangle; an Xbox one a round cap with a hand-drawn A, B, X or Y;
+shoulders, triggers, stick clicks and the small middle buttons are pills with
+their names; the D-pad is a cross with the pressed arm filled. The UI never
+picks a cap: the scenes pass the cap of the device in use
+(`game/input/device.py`), and a sentence that names a key reaches the UI
+already worded for it ("Cross lights the engine": `game/scenes/key_text.py`). `tools/ui_sheet.py --only kit` draws every
 piece on one sheet with the palette's contrast ratios.
 
 ## Flight HUD
@@ -263,6 +281,20 @@ EXPLORER, HOPPER, MIRROR M, CLEAR, LAUNCH Enter).
   (`style.WS_SPRUE_MAIN` = 10 on the first); Enter or keypad Enter
   launches; Esc puts the held part away; `M` toggles mirroring; `G` steps
   to the next goal. Tab belongs to the scene.
+- **Keys as data** (`set_keys(keys)`): the scene passes its bindings for
+  the "workshop" actions, `{action id: key codes}` (`part_1` .. `part_10`,
+  `launch`, `mirror`, `next_goal`), so a key changed on the Controls page
+  works here at once; until then `builder.DEFAULT_KEYS` (the keys above).
+  The UI never imports `game/input`: keys and labels reach it as data.
+- **A pad** (`game/scenes/build_pad.py`): the scene hands `handle_event`
+  the mouse events it builds for its pointer (never posted), sets
+  `pointer` (screen pixels, or None) for `builder_draw` to draw on top, and
+  calls `act(action)` for what has no mouse event behind it (`launch`,
+  `mirror`, `next_goal`, `prev_part`, `next_part`). When the device in use
+  changes it calls `set_labels(labels)` with the key caps to draw (a pad's
+  `pad:` picture instead of "Enter", "M", "G", "Tab"); `set_labels` keeps
+  the built-in labels under the ones given and lays the panels out again,
+  because a picture is not as wide as "Enter".
 - LAUNCH is refused inside the UI while `state.launch_ok` is false: Enter or
   a click shakes the reason and returns `None`. The scene still validates.
 - **Click targets for scripts:** `part_rect(part_id)` and
@@ -270,7 +302,8 @@ EXPLORER, HOPPER, MIRROR M, CLEAR, LAUNCH Enter).
   `toggle_symmetry`, `reroll_name`, `menu`, `goal_prev`, `goal_next`,
   `load_design` with the starter's name), in screen pixels
   (`tools/smoke.py` clicks them).
-- `notify(text, seconds)` shows a message under the name;
+- `notify(text, seconds)` shows a message under the name (the scene has
+  already said its key words: the UI draws text as given);
   `set_note_targets(targets)` gives each note's leader its part;
   `reveal` slides the pieces off and on around LAUNCH.
 

@@ -27,9 +27,10 @@ import pygame
 from game import config
 from game.content import Discoveries, LanternFlame, strings
 from game.content import tuning as content_tuning
+from game.input import device as input_device
 from game.render import ParticleSystem, Renderer, sun_shade
 from game.scenes import flight_view as view
-from game.scenes import hud_feed, presets, tuning
+from game.scenes import hud_feed, key_text, presets, tuning
 from game.scenes.base import BaseScene
 from game.scenes.flight_camera import FlightCamera
 from game.scenes.flight_controls import FlightControls
@@ -206,8 +207,9 @@ class FlightScene(BaseScene):
             self.director.exit()
 
     def notify(self, text: str, kind: str = "info") -> None:
-        """A message from the App (for example "screenshot saved"), shown as a toast."""
-        self.hud.toast(text, kind, 3.0)
+        """A message from the App (for example "screenshot saved"), shown as a toast; its key words are the
+        device's."""
+        self.hud.toast(key_text.fill(self.app, text), kind, 3.0)
 
     # ------------------------------------------------------------------- input
     def handle_event(self, event: pygame.event.Event) -> None:
@@ -543,11 +545,13 @@ class FlightScene(BaseScene):
         if self._opening_alpha <= 0.5:
             return
         target = view.vessel_screen_point(self.cam.camera, self.world, self.icon_anchor, self.icon_scale)
-        view.draw_opening_callout(ui, target, *strings.OPENING_HINT, self._clock)
+        cap, words = input_device.swap_cap(self.app, strings.OPENING_HINT, "flight") or strings.OPENING_HINT
+        view.draw_opening_callout(ui, target, cap, key_text.fill(self.app, words), self._clock)
 
     def _draw_hud_note(self, ui: pygame.Surface) -> None:
         """The one line left on screen after H hid the HUD, where the opening hint sits, until it runs out."""
-        view.draw_key_note(ui, "H", strings.HUD_HIDDEN)
+        view.draw_key_note(ui, input_device.swap_key(self.app, "H", "flight") or "H",
+                           key_text.fill(self.app, strings.HUD_HIDDEN))
 
     @staticmethod
     def _shade(pos: tuple[float, float], sun: tuple[float, float], occluders: list) -> float:
@@ -578,11 +582,13 @@ class FlightScene(BaseScene):
         hud_feed.fill_hud(state, world, mission_time=mission)
         hud_feed.fill_clock(state, self.report.clock_face())       # Be Fast: the clock, the goal, the candle
         if v.destroyed:
-            state.hints, state.show_hints = strings.HINTS_CRASHED, not (self.report.showing or self.crash_keys_hidden)
+            hints, state.show_hints = strings.HINTS_CRASHED, not (self.report.showing or self.crash_keys_hidden)
         else:
-            state.hints = strings.HINTS_PAD if (v.landed and self.liftoffs == 0) else strings.HINTS_FLIGHT
+            hints = strings.HINTS_PAD if (v.landed and self.liftoffs == 0) else strings.HINTS_FLIGHT
             # while the single pulsing "Space" hint is up it is the only hint on screen
             state.show_hints = self._hints_showing()
+        # the caps of the device in use (a rebound key, or a pad's pictures; rows a pad lacks drop out)
+        state.hints = input_device.swap_caps(self.app, hints, "flight")
         state.title_text = self.feel.title
         state.title_sub = self.feel.title_sub
         state.title_alpha = self.feel.title_alpha

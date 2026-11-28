@@ -6,7 +6,7 @@ circled numbers in the gutter with leaders to the parts they mean; the sprues;
 the decal sheet; the name's box-art label and the menu button; the bottom
 strip (starters as box-art tabs, mirror, clear, LAUNCH); then the call-outs
 (a blocked spot, the first steps on an empty pad), a message under the name,
-and a part's card on top.
+and a part's card on top; last, a pad's pointer (``BuilderUI.pointer``).
 
 Hot red is LAUNCH's alone, and only while the rocket can fly. Logical pixels
 throughout (``kit``), scaled by K.
@@ -14,6 +14,7 @@ throughout (``kit``), scaled by K.
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import pygame
@@ -23,6 +24,7 @@ from game.ui import builder_overlay as overlay
 from game.ui import builder_sprue as sprue
 from game.ui import callouts, fonts, kit, stencil, style
 from game.ui.builder_sheet import fit
+from game.ui.draw import blank, upscale
 from game.ui.state import BuilderState
 
 if TYPE_CHECKING:
@@ -52,6 +54,22 @@ def balanced(text: str, max_w: int) -> list[str]:
         else:
             lo = mid + 1
     return face.wrap(text, hi)
+
+
+# The pad's pointer, tip at the top left: "#" ink, "o" paper.
+POINTER = ("#.......", "##......", "#o#.....", "#oo#....", "#ooo#...", "#oooo#..", "#ooooo#.", "#oo####.",
+           "#o#o#...", "##.#o#..", "#...#o#.", "....##..")
+
+
+@lru_cache(maxsize=4)
+def pointer_arrow(k: int) -> pygame.Surface:
+    s = blank(len(POINTER[0]), len(POINTER))
+    ink, paper = kit.role("ink"), kit.role("paper")
+    for y, row in enumerate(POINTER):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                s.set_at((x, y), ink if ch == "#" else paper)
+    return upscale(s, k)
 
 
 class Faces:
@@ -85,6 +103,15 @@ class Faces:
         self._notice(surface)
         self._carried(surface, state)
         self._card(surface)
+        self._pointer(surface)
+
+    def _pointer(self, dest: pygame.Surface) -> None:
+        """A pad's pointer: an arrow, ink round paper, its tip on the pointer's logical pixel."""
+        p = self.ui.pointer
+        if p is None:
+            return
+        k = self.ui.k
+        kit.place(dest, pointer_arrow(k), kit.to_logical(p[0], k), kit.to_logical(p[1], k), k)
 
     def _sliding(self, surface: pygame.Surface, state: BuilderState, mat: pygame.Surface,
                  sheet: pygame.Surface, reveal: float) -> None:

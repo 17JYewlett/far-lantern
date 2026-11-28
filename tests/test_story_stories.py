@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from game import theme
+from game.content.key_words import keyboard as said_on_keys      # key words, as the keyboard says them
 from game.content.story import cast, evidence, quests, stories, text, tuning
 from game.content.story.model import BEAT_KINDS
 from game.content.story.quests import OBJECTIVE_KINDS, START_KINDS, STORY_EVENTS, STORY_PARTS
@@ -170,7 +171,7 @@ def test_quest_flights_are_well_formed(story):
         assert len(ids) == len(set(ids))
         for o in f.objectives:
             assert o.quest == q.id and o.kind in OBJECTIVE_KINDS
-            assert o.label and "{" not in o.label
+            assert o.label and "{" not in said_on_keys(o.label)
             assert set(f.prerequisites(o)) <= set(ids)
             if o.kind == "land_near":
                 assert story.sites[o.site].body == o.body and o.radius > 0 and o.site in text.SITE_NAMES
@@ -304,7 +305,7 @@ def test_frost_mornings_shop_says_who_is_aboard_what_a_seal_does_and_cuts_to_the
     assert "new hands" not in shop.lower()                               # Tallow has flown with you before
     meeting = " ".join(line.text for line in _knot_lines(frost, "meeting"))
     assert "Director Sconce" in meeting and "decide" in meeting           # who he is, and that it is his call
-    launched = " ".join(line.text for line in _knot_lines(frost, "launched"))
+    launched = said_on_keys(" ".join(line.text for line in _knot_lines(frost, "launched")))
     assert "abort switch" in launched and "E fires the escape tower" in launched and "three seconds" in launched
     assert "Europa" in " ".join(line.text for line in _knot_lines(frost, "ending_held"))
     credits = _knot_lines(frost, "credits")

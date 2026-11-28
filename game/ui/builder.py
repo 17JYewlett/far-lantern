@@ -13,7 +13,12 @@ Layout (logical pixels on the kit's grid, about 640 x 360)::
 
 The scene owns the design. Each frame it fills a ``BuilderState`` and calls
 ``draw``; each pygame event goes to ``handle_event``, which answers with a
-``BuilderAction`` (or None). The UI never changes the design itself. Besides
+``BuilderAction`` (or None). A pad (game/scenes/build_pad.py) hands
+``handle_event`` the mouse events it builds for its pointer, draws the pointer
+through ``pointer`` (screen pixels, None: hidden), and asks for what it has no
+mouse for with ``act`` ("launch", "mirror", "next_goal", "prev_part",
+"next_part"). ``set_labels`` swaps the key caps drawn (a pad's pictures are
+not as wide as "Enter") and lays the panels out again. The UI never changes the design itself. Besides
 the kinds listed in ``state.BuilderAction``, it answers "menu" (back to the
 menu, when ``menu_enabled``) and "pick_goal" (``name`` = a goal id).
 
@@ -98,6 +103,7 @@ class BuilderUI:
         self.menu_enabled = False
         self.reveal = 1.0                      # 0..1: how far the panels have slid in from the edges
         self.keys: dict[str, tuple[int, ...]] = dict(DEFAULT_KEYS)      # set_keys: the scene's bindings
+        self.pointer: tuple[int, int] | None = None   # a pad's pointer, screen pixels (None: not drawn)
         self._icon_provider = icon_provider
         self._parts: list[PartInfo] = []
         self._by_id: dict[str, PartInfo] = {}
@@ -345,6 +351,34 @@ class BuilderUI:
             return None
         if t == pygame.KEYDOWN:
             return self._key(event)
+        return None
+
+    def set_labels(self, labels: dict[str, str] | None) -> None:
+        """The labels to draw (the built-in ones, then these): the scene passes the key caps of the device in
+        use. The panels are laid out again, since a cap's width moves LAUNCH and its neighbours."""
+        self.labels = dict(style.LABELS)
+        if labels:
+            self.labels.update(labels)
+        self._layout()
+        self.faces = Faces(self)
+        self._designs_key = None              # the starters are placed again at the next draw
+        self._update_hover()
+
+    def act(self, action: str) -> BuilderAction | None:
+        """A "workshop" action with no mouse or key event behind it (a pad's button): "launch", "mirror",
+        "next_goal", "prev_part" or "next_part"."""
+        if action == "launch":
+            return self._press(self._btn_launch)
+        if action == "mirror":
+            return BuilderAction("toggle_symmetry")
+        if action == "next_goal":
+            return self._goal_step(1)
+        if action in ("prev_part", "next_part") and self._order:
+            now = self._selected or self._hover_part
+            i = self._order.index(now) if now in self._order else -1
+            if i < 0 and action == "prev_part":
+                i = 0
+            return self._select(self._order[(i + (1 if action == "next_part" else -1)) % len(self._order)])
         return None
 
     def set_keys(self, keys: dict[str, Sequence[int]]) -> None:

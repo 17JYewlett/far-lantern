@@ -16,6 +16,7 @@ import pygame
 import pytest
 
 from game.content import strings
+from game.content.key_words import keyboard as said_on_keys      # a toast's key words, as the keyboard says them
 from game.saves import SaveStore
 from game.scenes import flight_controls, hud_feed, tuning
 from game.scenes.flight import FlightScene
@@ -239,7 +240,7 @@ def test_the_leaving_for_good_warning_looks_only_at_the_path_round_the_home_worl
     scene, said = flight_stub([patch("escape"), patch("encounter"), patch("escape")])
     FlightScene._escape_hint(scene)
     FlightScene._escape_hint(scene)
-    assert said.toasts == [(strings.ESCAPING.format(body="Earth"), "warn")]      # once
+    assert said.toasts == [(said_on_keys(strings.ESCAPING.format(body="Earth")), "warn")]      # once
     scene, said = flight_stub([patch("encounter", next_body_id="moon"), patch("escape")])
     FlightScene._escape_hint(scene)
     assert said.toasts == [] and not scene._warned_escape                      # on the way to a moon
@@ -249,7 +250,7 @@ def test_a_burn_that_finds_a_moon_says_so_once_per_moon():
     scene, said = flight_stub([patch("encounter", next_body_id="moon"), patch("escape")], "orbiting", throttle=0.18)
     for _ in range(5):
         FlightScene._meet_hint(scene)
-    assert said.toasts == [(strings.MEET_AHEAD.format(body="the Moon"), "good")] and said.sounds == ["toast"]
+    assert said.toasts == [(said_on_keys(strings.MEET_AHEAD.format(body="the Moon")), "good")] and said.sounds == ["toast"]
     scene.world.predict = lambda: [patch("encounter", next_body_id="mars")]
     FlightScene._meet_hint(scene)
     assert len(said.toasts) == 2 and "Mars" in said.toasts[1][0]
@@ -271,7 +272,7 @@ def test_a_dry_stage_carried_with_the_throttle_open_is_mentioned_again():
     seconds = 3.0 * tuning.STAGE_REMINDER_SECONDS + 1.0
     for _ in range(int(seconds / FRAME)):
         FlightScene._stage_reminder(scene, FRAME)
-    assert said.toasts == [(strings.FUEL_OUT_STAGE, "warn")] * 3
+    assert said.toasts == [(said_on_keys(strings.FUEL_OUT_STAGE), "warn")] * 3
     for change in (dict(input_throttle=0.0), dict(stages_left=0), dict(stage_fuel=10.0), dict(thrust_now=5.0),
                    dict(landed=True), dict(destroyed=True)):
         scene, said = flight_stub([], **{"stages_left": 1, **change})
@@ -334,7 +335,7 @@ def test_hiding_the_hud_leaves_a_note_that_says_how_to_get_it_back():
     scene, controls = controls_stub()
     controls.key_down(pygame.K_h)
     assert not scene.hud_visible and scene.hud_note == tuning.HUD_HIDDEN_NOTE_SECONDS > 0.0
-    assert "H" in strings.HUD_HIDDEN
+    assert "H brings it back" in said_on_keys(strings.HUD_HIDDEN)
     controls.key_down(pygame.K_h)
     assert scene.hud_visible and scene.hud_note == 0.0
 
@@ -433,10 +434,10 @@ def test_a_climb_burning_past_a_good_high_point_is_told_to_cut_and_burn_flat_onc
         scene._warned_high = False
         FlightScene._high_enough_hint(scene)
         FlightScene._high_enough_hint(scene)
-        assert said.toasts == ([(strings.HIGH_ENOUGH, "info")] if wanted else []), (ap, situation, throttle)
+        assert said.toasts == ([(said_on_keys(strings.HIGH_ENOUGH), "info")] if wanted else []), (ap, situation, throttle)
 
 
 def test_the_orbit_and_adrift_hints_agree_on_how_to_make_an_orbit():
-    goal, adrift = strings.GOAL_HINTS["orbit"], strings.REPORT_CRASH["adrift"]["hint"]
+    goal, adrift = said_on_keys(strings.GOAL_HINTS["orbit"]), said_on_keys(strings.REPORT_CRASH["adrift"]["hint"].format())
     for hint in (goal, adrift):
         assert "X" in hint and "flat at the top" in hint and "lean over later" not in hint

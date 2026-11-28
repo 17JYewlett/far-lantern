@@ -22,6 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterator, Mapping
 
+from game.content import key_words
 from game.content.story import tuning
 from game.content.story.runner import DEMO_OFF, End, MenuBeat, RunError, Runner
 from game.content.story.script import END, Command, Line, Menu, Script
@@ -29,7 +30,9 @@ from game.content.story.state import StoryState
 
 
 def line_cost(text: str) -> float:
-    return tuning.READ_LINE_BASE_S + len(text) / tuning.READ_CHARS_PER_S
+    """Seconds to read a line, its key words ({key:ACTION}) said as the keyboard says them ("Space", "the full
+    stop key"), so a key word costs what the player reads, not the length of its id."""
+    return tuning.READ_LINE_BASE_S + len(key_words.keyboard(text)) / tuning.READ_CHARS_PER_S
 
 
 def command_cost(cmd: Command) -> float:

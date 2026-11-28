@@ -9,6 +9,12 @@ endings and the cast's names are here.
 Tone: cozy and wondrous, warm, short. British spelling. `{name}` fields are
 filled with str.format by the code that shows them (numbers come from
 tuning.py, so a label never disagrees with the rule it describes).
+
+A key is written as a key word, `{key:ACTION}` (game/content/key_words.py), so
+the line says the key of the device in use: "{key:parachute} for the chute" is
+"C for the chute" on the keyboard and "D-pad down for the chute" on a pad. In
+OBJECTIVES, which are str.format templates, it is doubled: `{{key:throttle_up}}`.
+The key caps in CALLOUTS stay plain keys (the scene swaps in the device's).
 """
 from __future__ import annotations
 
@@ -146,16 +152,16 @@ OBJECTIVES: dict[str, str] = {
     "first_home.burn": "Burn until the line dips",
     "first_home.off": "Engine off",
     "first_home.chute": "Open the parachute",
-    "first_home.ease": "Below 40 m: W to 20%",     # tuning.EASE_ALT_M, EASE_THROTTLE (a test checks)
+    "first_home.ease": "Below 40 m: {{key:throttle_up}} to 20%",     # tuning.EASE_ALT_M, EASE_THROTTLE (a test checks)
     "first_home.land": "Land slower than {speed:.0f} m/s",
 }
 
 # Kind hints when a flight does not work out, by failure reason (quests.FAIL_REASONS).
 FAIL_HINTS: dict[str, str] = {
     "crashed": "A puff of smoke, and nobody hurt. Strike a match and try again.",
-    "part_lost": "The canister broke on touchdown. Press C sooner for a softer landing.",
+    "part_lost": "The canister broke on touchdown. Press {key:parachute} sooner for a softer landing.",
     "off_target": "A lovely landing, just somewhere else. The line shows where you will come down.",
-    "too_fast": "Down, but a little hard. Press C sooner, so the parachute opens higher up.",
+    "too_fast": "Down, but a little hard. Press {key:parachute} sooner, so the parachute opens higher up.",
     "landed_early": "Back down before every step was ticked. The numbered list shows what is left.",
     "missed": "Ten seconds back, and a second go. Watch the side of the booster.",
     "adrift": "Off and away, with no way home. Strike a match and try again.",
@@ -165,30 +171,30 @@ FAIL_HINTS: dict[str, str] = {
 # first, then "<reason>"): the same crash means a different slip at a different step.
 QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
     "cold_soak": {        # the Cold Booster Joint Test's steps: light, above_air, soak, chute, home
-        "crashed:chute": "A puff of smoke, and nobody hurt. C for the chute before it falls back into the air.",
+        "crashed:chute": "A puff of smoke, and nobody hurt. {key:parachute} for the chute before it falls back into the air.",
         "landed_early:soak": "Back down before the cold soak was done. Fly straight up: it needs time above the air.",
     },
-    "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: Z is full power."},
-    "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap A or D, a little at a time."},
+    "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: {key:full_throttle} is full power."},
+    "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap {key:steer_left} or {key:steer_right}, a little at a time."},
     "first_up": {         # numbers: tuning.TEA_HIGH_POINT_M (a test checks)
-        "crashed": "A puff of smoke, and nobody hurt. After X: T, the full stop, then Z at the very top.",
-        "crashed:lean": "A puff of smoke, and nobody hurt. Lean a little: let go of A or D as the box ticks.",
-        "crashed:off": "A puff of smoke, and nobody hurt. Let go of A or D as box 2 ticks, and burn on to HIGH 240.",
-        "off_target": "Back on the ground, safe. After X: T to PROGRADE, the full stop, then Z at the top.",
-        "off_target:lean": "Back on the ground, safe. Keep the engine on, and hold A or D until box 2 ticks.",
+        "crashed": "A puff of smoke, and nobody hurt. After {key:cut_engine}: {key:sas}, {key:warp_faster}, then {key:full_throttle} at the very top.",
+        "crashed:lean": "A puff of smoke, and nobody hurt. Lean a little: let go of {key:steer_left} or {key:steer_right} as the box ticks.",
+        "crashed:off": "A puff of smoke, and nobody hurt. Let go of {key:steer_left} or {key:steer_right} as box 2 ticks, and burn on to HIGH 240.",
+        "off_target": "Back on the ground, safe. After {key:cut_engine}: {key:sas} to PROGRADE, {key:warp_faster}, then {key:full_throttle} at the top.",
+        "off_target:lean": "Back on the ground, safe. Keep the engine on, and hold {key:steer_left} or {key:steer_right} until box 2 ticks.",
         "off_target:off": "Back on the ground, safe. Keep the engine on until HIGH passes 240.",
-        "adrift": "Off she goes, out past Earth's pull. Z only at the very top: time slows itself there.",
-        "adrift:lean": "Straight up, she leaves Earth behind. Hold A or D until box 2 ticks, then let go.",
-        "adrift:off": "Off she goes, out past Earth's pull. X as soon as HIGH passes 240.",
+        "adrift": "Off she goes, out past Earth's pull. {key:full_throttle} only at the very top: time slows itself there.",
+        "adrift:lean": "Straight up, she leaves Earth behind. Hold {key:steer_left} or {key:steer_right} until box 2 ticks, then let go.",
+        "adrift:off": "Off she goes, out past Earth's pull. {key:cut_engine} as soon as HIGH passes 240.",
     },
     "first_home": {       # numbers: tuning.EASE_ALT_M (a test checks)
-        "crashed": "A puff of smoke, and nobody hurt. C for the parachute, and W near the ground.",
-        "too_fast": "Down, but a little hard. Below 40 metres, W until box 5 ticks, then let go.",
-        "too_fast:land": "Down, but a little hard. Let go of W as box 5 ticks, then keep that touch on to the ground.",
-        "adrift": "Round and round, and the tank is dry. T until RETRO, let the nose come round, then Z.",
+        "crashed": "A puff of smoke, and nobody hurt. {key:parachute} for the parachute, and {key:throttle_up} near the ground.",
+        "too_fast": "Down, but a little hard. Below 40 metres, {key:throttle_up} until box 5 ticks, then let go.",
+        "too_fast:land": "Down, but a little hard. Let go of {key:throttle_up} as box 5 ticks, then keep that touch on to the ground.",
+        "adrift": "Round and round, and the tank is dry. {key:sas} until RETRO, let the nose come round, then {key:full_throttle}.",
     },
 }
-FAIL_HINT_AGAIN = "When the plume shows, press E straight away. You have about three seconds."
+FAIL_HINT_AGAIN = "When the plume shows, press {key:escape_tower} straight away. You have about three seconds."
 COUNTDOWN_LABEL = "T-"             # the launch countdown on the clock decal before a story liftoff
 SKIP_LABEL = "Go on without it"               # leave a skippable flight unfinished (flow outcome "skipped")
 RETRY_LABEL = "Fly it again"
