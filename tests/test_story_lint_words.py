@@ -5,7 +5,7 @@ import pytest
 
 from test_story_lint import FROST, RED, line_at, line_of, messages, only, problems
 
-from game.content.story.lint import BANNED_TERMS
+from game.content.story.lint import ALLOWED_WORLDS, BANNED_TERMS
 
 
 # ----------------------------------------------------- real-world terms
@@ -34,6 +34,25 @@ def test_banned_terms_match_whole_words_and_plurals(sentence, caught):
 def test_more_real_world_names_dates_and_places_are_caught(sentence):
     bad = FROST.replace("Can you fly?", sentence)
     assert len(problems(bad)) == 1 and "real-world name" in problems(bad)[0].message, problems(bad)
+
+
+@pytest.mark.parametrize("world", ("Earth", "Europa"))
+def test_frost_morning_may_name_its_worlds_but_nothing_else_real(world):
+    """The person's decision (2026-11-28): Frost Morning may name the worlds it flies (Earth, Europa); real
+    people, missions, dates, agencies and vehicles stay banned everywhere but the DRAFT dedication."""
+    assert set(("Earth", "Europa")) <= set(ALLOWED_WORLDS)
+    assert not any(t.lower() == world.lower() for t in BANNED_TERMS)
+    ok = FROST.replace("Can you fly?", f"Can you fly to {world}? {world.upper()}'s sky is cold.")
+    assert problems(ok) == []
+    bad = FROST.replace("Can you fly?", f"Can you fly to {world} like NASA?")
+    line, _ = only(bad, "'NASA' is a real-world name")
+    assert line == line_of(bad, f"fly to {world} like")
+
+
+def test_no_banned_term_matches_an_allowed_world():
+    for world in ALLOWED_WORLDS:
+        for sentence in (world, f"{world}'s air", f"two {world}s", world.upper()):
+            assert problems(FROST.replace("Can you fly?", f"Over {sentence}.")) == [], (world, sentence)
 
 
 def test_comments_are_checked_too():

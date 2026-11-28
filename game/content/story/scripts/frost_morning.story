@@ -1,7 +1,8 @@
 # frost_morning.story: story 1, Frost Morning. Under five minutes, against DAWN IN 02:30.
 #
 # The beats (docs/STORY.md) and where the game starts each one:
-#   1. shop                 the seal and the job; the clock is set (it runs only in flight)
+#   1. shop                 the Long Lantern, her crew, the seal and the job; the clock is set (it runs
+#                           only in flight); then the test pad and the Sample Kettle
 #   2. (the cold-soak flight: the Cold Booster Joint Test, stories/frost_morning.py)
 #                           radio_light_stall, radio_liftoff, radio_above_air,
 #                           radio_pressure_pulse, radio_chute_stall, radio_chute_open,
@@ -10,25 +11,31 @@
 #   3. meeting              the case; leaves "held" at 1 (wait) or 0 (go at dawn)
 #      too_late             instead of the meeting, when dawn comes first; launched follows it
 #   4a. held                the afternoon pad; then radio_liftoff_held, radio_orbit_held
-#   4b. launched            the dawn pad; then radio_liftoff_dawn, radio_seal_leak,
+#   4b. launched            the dawn pad, the abort switch; then radio_liftoff_dawn, radio_seal_leak,
 #                           radio_abort_fired, radio_abort_chute, radio_pod_down,
 #                           radio_abort_missed (and radio_abort_hint after two misses)
 #   5. ending_held or ending_pulled_away, then credits
 #
+# Who is who: the lantern-folk live on Earth. The Long Lantern flies at dawn to land on Europa,
+# the sleeping ice moon, and wake it. Captain Votive, Ember and Moss are aboard (only Votive
+# speaks). Director Sconce runs the launch and decides at the meeting. Tallow already knows you
+# (Round Before Tea is your first flight with him), so he greets you as his apprentice.
+#
 # Evidence: the director sets stiff_seal when the test joint comes home safely (the
-# script never adds it). The meeting adds chart_damaged (Sconce opens with it) and
-# chart_all (Gauge's).
+# script never adds it): the scorched seal out of the joint that flew. The meeting adds
+# chart_damaged (Sconce opens with it) and chart_all (Gauge's).
 #
 # Numbers said aloud must agree with game/content/story/tuning.py, evidence.py and the sim:
 #   DAWN IN 02:30 in the shop, held there (the clock runs only in flight), so Gauge says
 #   "two and a half minutes"; radio_dawn_warning says "under a minute" (CLOCK_WARN_S is
 #   60 s and it can play late);
 #   the Sample Kettle's ten per cent fuel (game/sim/missions.py); the air ends at 140 metres
-#   (the home world's atmosphere height); three seconds of cold soak above it (SOAK_S);
+#   (Earth's atmosphere height); three seconds of cold soak above it (SOAK_S);
 #   minus 4 at dawn, plus 13 in the afternoon; under 6 m/s for the canister
 #   (the 200 m from the pad is left to the objective panel); three seconds to fire the
 #   tower (ABORT_WINDOW_S); a missed abort goes back 10 s; twelve flights on the chart,
-#   every one under plus 19 damaged, the warm damaged one (flight 4) at plus 24.
+#   every one under plus 19 damaged, the warm damaged one (flight 4) at plus 24, and every
+#   flight warmer than dawn.
 # Keys said aloud match game/scenes/flight_controls.py: Space lights the engine, C the
 # chute, E the escape tower, R flies again. The afternoon launch is watched (autopilot).
 # The cold soak's own call-outs show its keys (Space, C); its radio names them only in the
@@ -37,32 +44,34 @@
 # Check it: .venv/bin/python tools/story_lint.py
 
 # ---------------------------------------------------------------- 1. the shop
+# The Long Lantern is on screen first (@backdrop shop: she stands on the pad, close); the seal
+# diagram goes away once the seal is explained; the test pad (the Sample Kettle) comes with the test.
 
 === shop
 @backdrop shop night
 @title Frost Morning
 @set held 0
 @set abort_misses 0
-NARRATOR: At dawn the Long Lantern flies, on the coldest morning anyone can remember.
-TALLOW: Ah, new hands. That's what we call apprentices. None of us has hands.
+NARRATOR: The coldest night anyone remembers. At dawn the Long Lantern flies to wake Europa.
+TALLOW (warm): There you are. Captain Votive, Ember and Moss are aboard her, waiting for dawn.
 @demo seal_squeeze
-TALLOW: Squeeze a seal and let go. It springs back into the joint before the fire can.
-YOU: And if it's too slow?
-TALLOW (worried): Then the fire finds it. Cold slows it, I think. I need proof by dawn.
+TALLOW: Her boosters come in pieces, with a rubber seal in each joint. Squeeze it, and it springs back.
+YOU: And in the cold?
+TALLOW (worried): Slower. Too slow, and booster fire gets out sideways through the seam. She'd come apart.
 @demo off
 GAUGE (bright): Dawn in two and a half minutes, at minus four point nought. The nought is important to me.
 @backdrop test_pad night
-TALLOW: So we test one. The Sample Kettle takes a pressed joint above the air, where it's colder than dawn.
-GAUGE (bright): Ten per cent fuel gets you past 140 metres. Three seconds up there, and I pulse the pressure.
+TALLOW: Director Sconce will want proof. The Sample Kettle takes a test joint up where it's colder than dawn.
+GAUGE (bright): The air ends at 140 metres. Ten per cent fuel is plenty. Three seconds above it, then I pressure the joint.
 -> END
 
 
 # ---------------------------------------------------------------- 2. radio: the cold-soak flight
 # The Cold Booster Joint Test: a step a box, each with its own call-out. The pilot is flying
-# while these show, so they are short. Timed against the straight-up flight (tuning.SOAK_S):
-# out of the air 4.2 s after liftoff, the soak ticks at 7.2 s, back in the air at 12.6 s, when
-# the canopy opens. The liftoff and above-the-air lines end before the next step ticks, and
-# the pressure pulse ends before the canopy opens.
+# while these show, so they are short, and each says what comes next. Timed against the
+# straight-up flight (tuning.SOAK_S): out of the air 4.2 s after liftoff, the soak ticks at 7.2 s,
+# back in the air at 12.6 s, when the canopy opens. The liftoff and above-the-air lines end before
+# the next step ticks, and the pressure pulse ends before the canopy opens.
 
 # Space not pressed after tuning.STALL_S on the pad.
 === radio_light_stall
@@ -70,16 +79,16 @@ TALLOW (calm): Space lights the engine. Whenever you're ready.
 -> END
 
 === radio_liftoff
-TALLOW: Straight up. Straight up comes straight down.
+TALLOW: Straight up. Let her climb past 140 metres.
 -> END
 
 === radio_above_air
-GAUGE (bright): Above the air. Soaking.
+GAUGE (bright): Above the air. Now wait.
 -> END
 
-# The soak is done: Gauge pulses the joint in the cold, and it lets the fire past.
+# The soak is done: Gauge pressures the joint in the cold, and it lets the fire past.
 === radio_pressure_pulse
-GAUGE (worried): Cold joint, full pressure. Hot gas got past the seal!
+GAUGE (worried): Full pressure. Hot gas got past the seal! Now the chute.
 -> END
 
 # C not pressed tuning.SOAK_CHUTE_STALL_S after the soak (never once the chute is armed).
@@ -93,7 +102,7 @@ GAUGE: Chute's open. Under six metres a second, please.
 -> END
 
 === radio_landed_ok
-TALLOW (glad): Down soft and close. That's our proof.
+TALLOW (glad): Down soft, joint and all. Now we show the director.
 -> END
 
 === radio_landed_far
@@ -144,15 +153,16 @@ GAUGE (worried): Under a minute to dawn! Bring it home, quick.
 @set used_tallow 0
 @evidence add chart_damaged
 @evidence add chart_all
-SCONCE (tired): The whole planet will be watching. When the kettle boils, I decide.
+NARRATOR: Director Sconce runs the launch. Go or wait, it is his to say.
+SCONCE (tired): All of Earth is watching. When the kettle boils, I decide.
 @show chart_damaged
 SCONCE (firm): Our damaged flights. Flight 4 was scorched at plus twenty-four. So it's not the cold.
 SCONCE: Give me a reason to wait that I can say out loud.
 -> table
 
 === table
-* Squeeze the test seal and drop it in meltwater -> show_seal @if ev_stiff_seal and not used_seal
-* Show Gauge's chart of every flight -> show_chart_all @if not used_chart_all
+* Squeeze the scorched seal, drop it in meltwater -> show_seal @if ev_stiff_seal and not used_seal
+* Show Gauge's chart of all twelve flights -> show_chart_all @if not used_chart_all
 * Ask Tallow what he thinks -> ask_tallow @if not used_tallow
 
 # The demonstration nobody can argue with: the joint that flew.
@@ -160,8 +170,8 @@ SCONCE: Give me a reason to wait that I can say out loud.
 @set used_seal
 @add heard 4
 @demo seal_cup
-NARRATOR: You squeeze the seal and drop it in meltwater. It stays squashed.
-TALLOW: That one flew, and the hot gas got past it. A slow seal is a late seal.
+NARRATOR: You squeeze the scorched test seal and drop it in meltwater. It stays squashed.
+TALLOW: That one flew, and hot gas got past it. A slow seal is a late seal.
 SCONCE (small): Oh.
 -> decide_check
 
@@ -170,8 +180,8 @@ SCONCE (small): Oh.
 @set used_chart_all
 @add heard 4
 @show chart_all
-GAUGE (bright): All twelve flights. Every one under plus nineteen came back sooty or worse.
-YOU: Flight 4 is the only warm one. And dawn is minus four, right off the cold end.
+GAUGE (bright): The clean flights too, all twelve. Every one under plus nineteen came back sooty or worse.
+YOU: So Flight 4 is the odd one out. And dawn is colder than all twelve.
 -> decide_check
 
 # Experience. This is where "it worked last time" gets said, on every path that holds.
@@ -203,7 +213,7 @@ NARRATOR: The kettle clicks off.
 
 === decide_held
 @set held 1
-SCONCE (firm): Never mind the kettle. We hold, and fly this afternoon.
+SCONCE (firm): Never mind the kettle. We hold, and fly this afternoon in the warm.
 SCONCE (small): They'll be disappointed. Disappointed and safe. I can live with that.
 -> END
 
@@ -256,14 +266,15 @@ TALLOW (proud): Worth the wait.
 
 
 # ---------------------------------------------------------------- 4b. launched: the dawn
+# Tallow puts you on the pad's abort switch: you have seen what a cold joint does.
 
 === launched
 @backdrop pad dawn
 @title Dawn
 @set abort_misses 0
 GAUGE (small): Dawn. Minus four point nought.
-VOTIVE (calm): Apprentice, the escape tower is yours.
-TALLOW (firm): If the seal goes, a plume shows at a booster. Three seconds to press E. Then C for the chute.
+TALLOW (firm): You saw what a cold joint does, so you're on the abort switch. If a booster leaks, E fires the escape tower.
+VOTIVE (calm): All three aboard. You'll have three seconds, apprentice.
 -> END
 
 # The leak comes a few seconds after liftoff and the window is short: one line each.
@@ -306,7 +317,7 @@ TALLOW (warm): E is the tower. See the plume, press E straight away.
 
 === ending_held
 @backdrop pad night
-NARRATOR: A few nights later, Corra the ice moon lights up. The crew have woken it.
+NARRATOR: A few nights later, Europa lights up. The crew landed, and the sleeping moon woke.
 VOTIVE (calm): Long Lantern, all well. Thank you for the afternoon.
 SCONCE (warm): Next time that shop is worried, I'll put the kettle on sooner.
 TALLOW (proud): Good flying, apprentice. You hurried, so they didn't have to.
@@ -327,11 +338,10 @@ TALLOW (warm): The next one flies warm.
 # ---------------------------------------------------------------- credits
 # The dedication is the only place in the story that names the real event. It stays one
 # block of lines directly under the DRAFT comment (no blank line inside it): the lint
-# exempts exactly that block.
+# exempts exactly that block. Its words are never changed without a person.
 
 === credits
 @backdrop pad night
-TALLOW (warm): Thank you for playing, apprentice. And for flying the cold one.
 # DRAFT: a person must review this wording before it ships
 NARRATOR: This story is made up. Its lesson is not.
 NARRATOR: It is dedicated to the seven crew of the Space Shuttle Challenger, lost on 28 January 1986.

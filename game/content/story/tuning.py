@@ -43,10 +43,10 @@ RUN_TIME_S: dict[str, float] = {   # the run time the story picker shows
 #   tea_home     240 s less 25 s of talk = 215 -> 210; left at home 168 s before, about 163 now
 # ==========================================================================
 CLOCK_S: dict[str, float] = {      # DAWN IN 02:30, STORM IN 03:45, TEA IN 03:30 (the whole run, failures included, stays near 5 minutes)
-    "frost_morning": 150.0,        # PROVISIONAL (Stage 7 rewrites the script; measure again then). The dawn clock only bounds the
-                                   # flying before the meeting; launch, ending and card follow. Stage 4 (the joint test, flown by
-                                   # its call-outs in the smoke's frost_held: Space after 0.9 s, 22.7 s to the pad) spends 24 s:
-                                   # 02:06 left at the meeting, as before, so it stays 150 (Gauge's "two and a half minutes")
+    "frost_morning": 150.0,        # final (Stage 7, 2026-11-28). The dawn clock only bounds the flying before the meeting
+                                   # (the meeting stops it; launch, ending and card follow). The smoke's frost_held flies the
+                                   # joint test by its call-outs (Space after 0.9 s, 22.7 s to the pad) and spends 24.1 s:
+                                   # 120 + 24.1 = 144 -> 150, so 02:06 is left at the meeting (Gauge's "two and a half minutes")
     "red_dust": 225.0,             # leaves room for one missed landing before the snug ending (the scripted descent is 54 s)
     "round_before_tea": 210.0,     # flying only: a crash and a second go still make it (the scripted pilot flies 47 s)
 }

@@ -125,15 +125,19 @@ demonstration, and the University of Chicago Press page for Vaughan's book.
 They are here so writers understand the event, not to be reproduced; anything
 shown to a player still needs a person's review.
 
-The line: no real names, likenesses, mission names, dates or vehicle shapes
-in the game; the only mention of the real event is a short dedication in the
-credits, reviewed by a person before it ships. Nobody dies on screen. No
-villain: the antagonist is pressure. No imitated real voices. The script
-lint (`game/content/story/lint.py`, `BANNED_TERMS`) enforces the names part:
-real-world names and dates fail anywhere in a script, comments included,
-except in the block under the `# DRAFT` comment in the `credits` knot, which
-holds the dedication. **That dedication is still a draft** and needs a
-person's approval.
+The line: no real people, places, likenesses, mission names, dates, agencies
+or vehicle shapes in the game; the only mention of the real event is a short
+dedication in the credits, reviewed by a person before it ships and never
+reworded without one. The worlds are the exception: the lantern-folk live on
+Earth, and the Long Lantern flies to wake Europa (the person's decision,
+2026-11-28). Nobody dies on screen. No villain: the antagonist is pressure. No
+imitated real voices. The script lint (`game/content/story/lint.py`,
+`BANNED_TERMS`) enforces the names part: real-world names and dates fail
+anywhere in a script, comments included, except in the block under the
+`# DRAFT` comment in the `credits` knot, which holds the dedication; the sim's
+worlds (`ALLOWED_WORLDS`) are not on the list, and a test holds every banned
+term clear of them. **That dedication is still a draft** and needs a person's
+approval.
 
 ### Cast: lantern-folk
 
