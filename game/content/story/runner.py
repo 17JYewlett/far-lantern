@@ -5,7 +5,8 @@
     Line        show it (speaker, mood, text, line_id), then call step() again
     MenuBeat    show its choices (only the visible ones); call choose(choice.index)
     Command     a game command (@backdrop, @title, @wait, @quest, @evidence, @show, @demo, @ending);
-                the ones that change story progress have already been applied to `state`
+                the ones that change story progress have already been applied to `state`.
+                `@demo off` (DEMO_OFF) puts the evidence board away, diagram and all
     End         the scene is over; step() keeps returning End
 
 Game commands are checked against the story the script is named after
@@ -32,6 +33,7 @@ from game.content.story.state import StoryState
 BACKDROP_PLACES: tuple[str, ...] = stories.vocabulary("places")     # every story's; Story.places is one story's
 BACKDROP_TIMES: tuple[str, ...] = ("night", "dawn", "day", "afternoon")
 DEMOS: tuple[str, ...] = stories.vocabulary("demos")
+DEMO_OFF = "off"                   # @demo off: the board is put away (any story; never a demo's name)
 ENDINGS: tuple[str, ...] = stories.vocabulary("endings")
 QUEST_IDS: tuple[str, ...] = tuple(stories.all_quests())
 GAME_VERBS: tuple[str, ...] = ("backdrop", "title", "wait", "quest", "evidence", "show", "demo", "ending")
@@ -86,8 +88,8 @@ def check_command(verb: str, args: tuple[str, ...], story: Story | None = None) 
         if args[0] not in evidence:
             return f"unknown evidence '{args[0]}' (known: {', '.join(evidence) or 'none'})"
     elif verb == "demo":
-        if n != 1 or args[0] not in demos:
-            return f"@demo takes one of: {', '.join(demos) or 'none in this story'}"
+        if n != 1 or (args[0] not in demos and args[0] != DEMO_OFF):
+            return f"@demo takes one of: {', '.join(demos + (DEMO_OFF,))}"
     elif verb == "ending":
         if n != 1 or args[0] not in endings:
             return f"@ending takes one of: {', '.join(endings)}"

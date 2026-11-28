@@ -59,7 +59,7 @@ def test_it_is_the_third_story_and_the_picker_shows_it_only_with_the_switch(monk
 
 def test_the_beats_the_clock_and_the_endings():
     assert [b.id for b in STORY.beats] == ["morning", "up", "home", "ending_home", "ending_tea", "card"]
-    assert STORY.clock_seconds == 240.0 and T.CLOCK_WARN_S[ID] == 60.0 and STORY.run_time == 180.0
+    assert STORY.clock_seconds == 210.0 and T.CLOCK_WARN_S[ID] == 60.0 and STORY.run_time == 180.0
     assert all(STORY.beat(b).on_out == "ending_tea" for b in ("morning", "up", "home"))
     assert STORY.beat("up").interrupt and STORY.beat("home").interrupt and STORY.beat("home").stops_clock
     assert STORY.ending_knots() == {"home": "ending_home", "tea": "ending_tea"}
@@ -124,7 +124,7 @@ def test_the_numbers_said_aloud_are_the_rules():
     for quest, box in boxes.items():                                 # "box 2" is the lean, "box 5" the touch of W
         for hint in text.QUEST_FAIL_HINTS[quest].values():
             assert all(int(n) == box for n in re.findall(r"box (\d+)", hint)), hint
-    assert "Tea in under four minutes" in said and T.CLOCK_S[ID] == 4 * 60.0
+    assert "Tea in three and a half minutes" in said and T.CLOCK_S[ID] == 3.5 * 60.0   # held while they talk
     assert "Under a minute" in said and T.CLOCK_WARN_S[ID] == 60.0
 
 
@@ -233,8 +233,9 @@ def test_up_and_round_flown_as_the_call_outs_say_with_faster_time_and_the_tea_ke
     fly_up = up_pilot()
 
     def pilot(scene, d):
-        frames[0] += 1                                          # one call a frame
-        if scene.world.warp_index > 0:
+        if d.phase != "leaving":
+            frames[0] += 1                                      # one call a frame while flying (the hold after
+        if scene.world.warp_index > 0:                          # the flight is talk: the clock holds)
             warped.append(scene.world.vessel.vertical_speed())
         fly_up(scene, d)
     for _ in range(int(60.0 / 0.5)):

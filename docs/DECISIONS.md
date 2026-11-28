@@ -895,3 +895,36 @@ above 240 m, as it is); `CHUTE_STEERING = frozenset()`; `TOP_KEY_S` on the
 `warp` rule removed in `steps.done`; the `TEA_*_STALL_S` delays back to 13
 s; the `"<reason>:<step>"` hints deleted. The menu: `first_launch` without
 the story-records test.
+
+## 48. The story clock runs only in flight, and is shorter
+
+**Decision.** A story's countdown clock holds while people talk: story
+scenes, and the hold after a flight ends, count their seconds into the run's
+time on the story card (`StoryState.pass_time`) but no longer spend the
+clock. Only the story director spends it, while the player has a flight. The
+decal in a scene shows the held value. The clocks were shortened to keep the
+pressure, each by the reading the story smoke's scripted winning run spent on
+it, to a multiple of 15 s: DAWN IN 03:45 to 02:30 (225 s less 79 s of talk;
+provisional, as the cold soak and the script change in the next stages),
+STORM IN 04:30 to 03:45 (270 s less 47 s), TEA IN 04:00 to 03:30 (240 s less
+25 s). The scripted runs end with about as much clock left as before (02:06
+against 02:02, 02:28 against 02:25, 02:44 against 02:49). The opening lines now
+say the exact length ("Dawn in two and a half minutes", "The storm on the
+ridge will take under four minutes", "Tea in three and a half minutes").
+
+**Why.** The 2026-11-28 playtest: reading Frost Morning's seven opening lines
+at a normal pace took 85 s of the dawn clock before the player touched a key,
+and Gauge's "Dawn in under four minutes" sat under a decal reading 02:52. The
+person's rule: the timer only runs when the player has control.
+
+**Consequence.** Dawn can no longer come mid-meeting (entry 44): the meeting
+follows the cold soak, whose own clock-out goes to `too_late`, so its
+`out_knot` jump only happens for a clock already out. A slow reader is no
+longer hurried by the clock; the five-minute rule (entry 33) is kept by the
+scripts' reading budgets (`tuning.BEAT_BUDGET_S`, checked by the lint).
+
+**To reverse.** `StoryScene.update` spends `self.state.spend(dt)` again (and
+plays the `tick` on each moment), the director's `_leaving` spends too, the
+story smoke's `_spend` and `StoryFlow.play_scene` call `state.spend`; put
+`tuning.CLOCK_S` back to 225, 270 and 240 and the opening lines back to
+"under four minutes", "four and a half minutes" and "You've got four".

@@ -2,13 +2,21 @@
 
 Story mode: three short stories, each against a clock, each played start to
 finish in at most 4 to 5 minutes by someone new to it. **Frost Morning**
-(DAWN IN 03:45): one flight before dawn, the meeting, the launch. **Red Dust**
-(STORM IN 04:30): a rescue on Mars in an invented 2042. **Round Before Tea**
-(TEA IN 04:00): the tutorial, your first flight taught over the radio, about
+(DAWN IN 02:30): one flight before dawn, the meeting, the launch. **Red Dust**
+(STORM IN 03:45): a rescue on Mars in an invented 2042. **Round Before Tea**
+(TEA IN 03:30): the tutorial, your first flight taught over the radio, about
 three minutes; the menu offers it as kit 0 (`config.TUTORIAL`). The plan, the beats
 and the line we hold are in [docs/STORY.md](../../../docs/STORY.md). Read that
 first. The clock lengths are `tuning.CLOCK_S`; if they change, search the
 scripts for what is said aloud (below, "Numbers said aloud").
+
+**The clock runs only in flight.** While people talk (a story scene, the
+moment after a flight ends) it holds, and its decal shows the time left;
+the scene's seconds still count into the run's time on the story card
+(`StoryState.pass_time`). So a player can read at their own pace without
+losing flying time, and a scene can say its clock exactly ("Dawn in two and
+a half minutes"). The clocks were shortened when this changed (2026-11-28,
+docs/DECISIONS.md entry 48) so as much is left at the end as before.
 
 ## Checking a script
 
@@ -51,9 +59,11 @@ goes in `game/content/strings.py`" ([DECISIONS.md](../../../docs/DECISIONS.md), 
 
 Three pieces of story data a writer may meet outside the scripts:
 
-- **`Beat.out_knot`** (`model.py`): a scene the clock can run out in. Once
-  the clock is out, the scene goes to this knot at its next menu. Frost
-  Morning's meeting uses it (`kettle_boils`).
+- **`Beat.out_knot`** (`model.py`): where a scene goes at its next menu
+  when the clock is out. Frost Morning's meeting uses it (`kettle_boils`).
+  A scene no longer spends the clock, so only a clock that ran out before
+  the scene began makes the jump; the meeting follows the cold soak, whose
+  own clock-out goes to `too_late`, so in play the meeting never takes it.
 - **`Flight.fuel`** (`quests.py`): every tank's fill at the start of a
   flight and on each retry (`None`: the mission rocket's own fill). Red
   Dust's climb uses `tuning.CLIMB_FUEL` (0.7); the cold soak's 10 % is the
@@ -103,7 +113,7 @@ TALLOW: Squeeze a seal and let go.
 * How long have we got? -> time
 
 === time
-GAUGE: Dawn in under four minutes. The nought is important to me.
+GAUGE: Dawn in two and a half minutes. The nought is important to me.
 -> fly
 
 === fly
@@ -132,12 +142,13 @@ is terms joined by `and`: `var`, `not var`, or `var >= 2` (also `<=`, `>`,
 
 | Command | Does |
 |---|---|
-| `@backdrop PLACE TIME` | Frost Morning: `pad`, `shop`, `records`, `meeting`. Red Dust: `base`, `orbit`. Round Before Tea: `pad`, `shop`. TIME is `night`, `dawn`, `day` or `afternoon` |
+| `@backdrop PLACE TIME` | Frost Morning: `pad`, `shop` (the Long Lantern on the pad, close), `records`, `meeting`, `test_pad` (the Sample Kettle, the cold-soak rig). Red Dust: `base`, `orbit`. Round Before Tea: `pad`, `shop`. TIME is `night`, `dawn`, `day` or `afternoon` |
 | `@title Some words` | A big title card (about 2 s) |
-| `@wait 2` | A pause, more than 0 and at most 10 seconds. It spends the clock |
+| `@wait 2` | A pause, more than 0 and at most 10 seconds. It counts as reading time (the clock holds) |
 | `@evidence add ID` | Frost Morning only: records the item and sets `ev_ID` to 1 |
 | `@show ID` | Puts an evidence item on screen |
 | `@demo NAME` | A small animation. Frost Morning: `seal_squeeze`, `seal_cup` (shows the stiff seal), `seal_stiff`. Red Dust: `boarding` |
+| `@demo off` | Any story: puts the evidence board away, the diagram and whatever was on the table, until the next `@show`, `@demo` or `@evidence`. Frost Morning closes the seal diagram with it before Gauge's weather |
 | `@ending NAME` | Records the ending: `held`, `pulled_away`; `rescued`, `snug`; `home`, `tea` |
 | `@quest start ID`, `@quest done ID` | Not needed: the story's beats (`stories/`) start and finish the flights |
 
@@ -153,8 +164,8 @@ shifts the ids after it in that knot.
 
 ## Writing for five minutes
 
-The clock runs while a scene is read, so every word costs the player flying
-time. The lint estimates a scene's reading time (1 s a line, plus the text at
+The clock holds while a scene is read, but the five minutes count every
+word: the story card's run time counts the reading too. The lint estimates a scene's reading time (1 s a line, plus the text at
 20 characters a second, plus 3 s a menu, 2 s a title, 3 s a demo, 2 s a shown
 item) and compares the longest path with the beat's budget in
 `tuning.BEAT_BUDGET_S`: shop 40 s, meeting 60, call 30, morning 25, boarding
@@ -164,11 +175,12 @@ item) and compares the longest path with the beat's budget in
   characters and helps you fly: when to cut the engine, when to open the
   chute, how far to the base, how long until the storm.
 - One choice that matters per scene, or none.
-- Say the time out loud once a scene ("Dawn in under four minutes", "You've
-  got four", "When the kettle boils, I decide"). The clock keeps
-  running while lines are read, so a line that names its live value says
-  "under" ("Under a minute to dawn"): the warning radio can play a few seconds
-  late, and the decal shows the exact number.
+- Say the time out loud once a scene ("Dawn in two and a half minutes",
+  "You've got under four", "When the kettle boils, I decide"). A scene holds
+  the clock, so it may say the decal's exact value; a radio line in flight
+  says "under" ("Under a minute to dawn"): the clock runs while it plays, the
+  warning radio can play a few seconds late, and the decal shows the exact
+  number.
 - The endings never name the run's time; the story card shows it.
 - Cut filler and habits: no scene line that only reads out the objective
   panel (a radio line at the moment the number matters is different), no
@@ -183,7 +195,7 @@ item) and compares the longest path with the beat's budget in
 
 | Knot | Beat |
 |---|---|
-| `shop` | 1. The seal and the job; DAWN IN 03:45 starts |
+| `shop` | 1. The seal and the job; DAWN IN 02:30 is set (it runs in the cold soak). `@demo off` puts the seal diagram away before Gauge's weather; `@backdrop test_pad night` cuts to the Sample Kettle when Tallow sends you up |
 | `meeting` | 3. The case. Leaves `held` at 1 (the launch waits) or 0 (it goes at dawn) |
 | `too_late` | Instead of the meeting, when dawn comes first. `launched` follows it |
 | `held` | 4a. The afternoon pad, before the afternoon launch |
@@ -210,10 +222,11 @@ canister comes home safely; the script never does. Gauge brings
 **The meeting** keeps its score in `heard`; its table is the comment at the top
 of the knot. Sconce decides as soon as the seal (the meltwater cup) and the
 chart of every flight have both been shown, or when the kettle boils after
-three things. Dawn can also come mid-meeting: the meeting beat's `out_knot`
-is `kettle_boils` (`Beat.out_knot`, `stories/frost_morning.py`), so once the
-clock is out the scene goes there at its next choice and Sconce decides with
-what has been shown. The game makes that jump itself (`Runner.goto(knot)`);
+three things. The meeting beat's `out_knot` is `kettle_boils` (`Beat.out_knot`,
+`stories/frost_morning.py`): with the clock out the scene goes there at its
+next choice and Sconce decides with what has been shown. Since the clock holds
+in scenes (2026-11-28) dawn cannot come mid-meeting in play, so the jump only
+happens for a clock already out. The game makes that jump itself (`Runner.goto(knot)`);
 the script needs no line for it, and the lint checks that an `out_knot` is
 part of its scene. The lint plays every path and checks that `held` ends 1 only on
 a path that showed both, and can end 1 whenever the seal was earned. The chart
@@ -229,7 +242,7 @@ ships`, as one block with no blank line inside it, which is exactly what the
 lint exempts. A person approves the wording before it ships.
 
 **Numbers said aloud** must agree with `tuning.py` and `evidence.py`: DAWN IN
-03:45 (`CLOCK_S`), so Gauge's "Dawn in under four minutes" in `shop`; "Under a
+02:30 (`CLOCK_S`, held in the shop), so Gauge's "Dawn in two and a half minutes" in `shop`; "Under a
 minute to dawn" (`CLOCK_WARN_S`, 60 s); home under 6 m/s; minus 4 at dawn,
 plus 13 in the afternoon; three seconds to fire the tower (`ABORT_WINDOW_S`), a
 10 second rewind; twelve flights, every one under plus 19 damaged, the warm
@@ -237,7 +250,7 @@ damaged one at plus 24. If one changes there, search the script.
 
 ## Knot conventions: Red Dust
 
-**Entry knots:** `call` (STORM IN 04:30 starts), `boarding` (after the
+**Entry knots:** `call` (STORM IN 03:45 is set; it runs while the lander flies), `boarding` (after the
 landing), `ending_rescued` (back in orbit before the storm), `ending_snug` (the
 storm came first, at any point). Each ending records its own `@ending`.
 
@@ -261,9 +274,9 @@ ours. Go.", which matches the climb's start: the director refits the landed
 lander with the tanks at `tuning.CLIMB_FUEL` (0.7), the engine off and the
 steering help on hold, however the landing went.
 
-**Numbers said aloud** must agree with `tuning.py`: STORM IN 04:30
-(`CLOCK_S`), so the narrator's "four and a half minutes" in `call`, and Rhee's
-"You've got four" about 25 s later; "Under a minute to the storm"
+**Numbers said aloud** must agree with `tuning.py`: STORM IN 03:45
+(`CLOCK_S`, held in the call), so the narrator's "under four minutes" in `call`, and Rhee's
+"You've got under four"; "Under a minute to the storm"
 (`CLOCK_WARN_S`, 60 s); land within 100 m of the base under 5 m/s. Pip's rock,
 Four Minutes, is named after Rhee's line. Earth's twenty-minute delay and the
 six-month journey are story facts.
@@ -274,7 +287,7 @@ The tutorial, and a gentle prequel to Frost Morning: Tarn, the booster shop,
 Tallow and Gauge (the same jars and voices), some while before the Long
 Lantern flies. Both endings are kind; nobody is told off.
 
-**Entry knots:** `morning` (TEA IN 04:00 starts; one small choice that only
+**Entry knots:** `morning` (TEA IN 03:30 is set; it runs while the rocket flies; one small choice that only
 changes a line), `ending_home` (down before the tea is poured),
 `ending_tea` (the tea came first, at any point: Tallow calls you in). Each
 ending records its own `@ending` (`home`, `tea`). There is no scene between
@@ -337,8 +350,8 @@ not pressed for `delay` real seconds (`Trigger("stalled:<id>", ..., delay=...)`,
 the script, `crash` and `ready`, are the morning's own: the choice "What if I
 crash?" goes through `crash` to `ready`.
 
-**Numbers said aloud** must agree with `tuning.py` and the sim: TEA IN 04:00
-(`CLOCK_S`), so Gauge's "Tea in under four minutes" in `morning`; "Under a
+**Numbers said aloud** must agree with `tuning.py` and the sim: TEA IN 03:30
+(`CLOCK_S`, held in the morning), so Gauge's "Tea in three and a half minutes" in `morning`; "Under a
 minute till the tea is poured" (`CLOCK_WARN_S`, 60 s); X when HIGH passes 240
 (`TEA_HIGH_POINT_M`: Tarn's air top, 140 m, plus `HIGH_POINT_CLEAR_M`); the
 low point above 140 metres is an orbit; W below 40 metres (`EASE_ALT_M`)
@@ -454,7 +467,7 @@ Loves exact numbers and says them precisely. Cheerful and fussy, never smug.
 The precision is the joke and also the help: the number Gauge reads is the one
 the player needs.
 
-> Dawn in under four minutes, at minus four point nought. The nought is important to me.
+> Dawn in two and a half minutes, at minus four point nought. The nought is important to me.
 >
 > Under six metres a second, please.
 
@@ -513,7 +526,7 @@ point: nobody can help you be fast.
 **NARRATOR.** As in Frost Morning: present tense, short, what we can see.
 Helmets, dust and light; never a face.
 
-> Mars, 2042. Your lander took six months to get here. The storm on the ridge will take four and a half minutes.
+> Mars, 2042. Your lander took six months to get here. The storm on the ridge will take under four minutes.
 >
 > The storm gets there first. For a week the world outside is orange and dark.
 

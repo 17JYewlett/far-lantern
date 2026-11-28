@@ -4,9 +4,10 @@
                                           `-> launched -> dawn_launch (flight) -> ending_pulled_away -^
     dawn (the clock) before the meeting: too_late -> launched -> ...
 
-DAWN IN 03:45 (tuning.CLOCK_S) starts in the shop and runs through the meeting,
-which stops it. If dawn comes while they talk, the kettle boils at the next
-choice (Beat.out_knot): Sconce decides with what has been shown so far. The stiff seal is
+DAWN IN 02:30 (tuning.CLOCK_S) is set in the shop and runs only while the
+cold soak is flown (a scene holds the clock); the meeting stops it. If the clock
+is already out when the meeting reaches a choice, the kettle boils there
+(Beat.out_knot): Sconce decides with what has been shown so far. The stiff seal is
 earned only when the cold-soak canister comes home safely: flow.advance adds
 it when that flight succeeds; the script never does. Gauge brings both charts
 to the meeting, which adds them. The launch is held only on a path where the
@@ -123,7 +124,7 @@ STORY = Story(
                  "radio_too_fast", "radio_crashed", "radio_dawn_warning", "radio_liftoff_held", "radio_orbit_held",
                  "radio_liftoff_dawn", "radio_seal_leak", "radio_abort_fired", "radio_pod_down",
                  "radio_abort_missed"),
-    places=("pad", "shop", "records", "meeting"),
+    places=("pad", "shop", "records", "meeting", "test_pad"),     # test_pad: the Sample Kettle on the pad
     demos=("seal_squeeze", "seal_cup", "seal_stiff"),
     demo_shows=frozen({"seal_cup": "stiff_seal"}),            # the meltwater cup shows the stiff seal
     evidence=frozen({"stiff_seal": "flight:cold_soak", "chart_damaged": "scene:meeting",

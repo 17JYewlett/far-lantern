@@ -1,11 +1,11 @@
-# red_dust.story: story 2, Red Dust. Under five minutes, against STORM IN 04:30.
+# red_dust.story: story 2, Red Dust. Under five minutes, against STORM IN 03:45.
 #
 # Mars, 2042, all invented: the base, its crew and the year. Not based on any real
 # mission, agency, company or person. The crew wear helmets with tinted visors, so
 # nobody's face is ever described.
 #
 # The beats (docs/STORY.md) and where the game starts each one:
-#   1. call                 the rescue lander in orbit; the clock starts
+#   1. call                 the rescue lander in orbit; the clock is set (it runs only in flight)
 #   2. (down)               radio_deorbit, radio_chute_open, radio_near_base, radio_landed_ok,
 #                           radio_landed_far, radio_too_fast (both just lines: hop over, or
 #                           set down again, or R), radio_crashed
@@ -18,8 +18,9 @@
 # that is already over. That is the joke and the point: nobody can help you be fast.
 #
 # Numbers said aloud must agree with game/content/story/tuning.py:
-#   STORM IN 04:30 when the call starts (the narrator says "four and a half minutes"; by
-#   Rhee's last line about 25 s have gone, so "You've got four"); land within 100 m of
+#   STORM IN 03:45 in the call, held there (the clock runs only in flight), so the narrator
+#   says "under four minutes" and Rhee "You've got under four" (Pip's rock is named after
+#   it, "Four Minutes"); land within 100 m of
 #   the base, under 5 m/s; radio_storm_warning says "under a minute" (CLOCK_WARN_S is 60 s
 #   and it can play late); Earth's delay is twenty minutes (story fact). The endings never
 #   name the run's time: the card shows it.
@@ -37,12 +38,12 @@
 @title Red Dust
 @set took_rock 0
 @set earth_late 0
-NARRATOR: Mars, 2042. Your lander took six months to get here. The storm on the ridge will take four and a half minutes.
+NARRATOR: Mars, 2042. Your lander took six months to get here. The storm on the ridge will take under four minutes.
 RHEE (calm): Lander, this is Base. Three of us, and one ascent engine that won't light.
 JUNO (bright): I took it apart. It's lovely inside. It still won't light.
 MISSION: Base, this is Earth. A quiet week on the forecast. Enjoy it!
 PIP (small): That's Earth. Twenty minutes behind. They don't know yet, do they?
-RHEE: They'll know in twenty. You've got four. Burn when we're just ahead.
+RHEE: They'll know in twenty. You've got under four. Burn when we're just ahead.
 -> END
 
 

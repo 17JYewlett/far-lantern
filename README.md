@@ -145,9 +145,10 @@ timed and can set a personal best, which is saved. The numbers are
 ### Story mode
 
 Three stories, each at most about five minutes for someone new to it, each
-against a clock that runs in scenes and flights alike (warp spends it,
-except in the tutorial, whose flights count real seconds so that its lesson
-in faster time does not spend the clock).
+against a clock that runs only while you fly: it holds while people talk, so
+you can read at your own pace (warp spends it, except in the tutorial, whose
+flights count real seconds so that its lesson in faster time does not spend
+the clock).
 Running out of time changes the ending; it never ends the game, and nobody
 dies on screen. Scenes are dialogue over a backdrop; flights use a
 ready-made rocket (there is no workshop in a story). A story put down with
@@ -158,7 +159,7 @@ story card shows the time of this run and the best time to the ending you
 reached; it stamps **NEW BEST** only for the story's best ending (Held,
 Rescued, Home for Tea), never for the second-best one.
 
-- **Round Before Tea** (clock **TEA IN 04:00**), the tutorial, kit 0. Your
+- **Round Before Tea** (clock **TEA IN 03:30**), the tutorial, kit 0. Your
   first flight, taught over the radio, in Frost Morning's world some while
   before the big launch: Tallow, the old seal engineer, teaches; Gauge, the
   weather keeper, reads out the numbers. Fly once round Tarn and home before
@@ -180,7 +181,7 @@ Rescued, Home for Tea), never for the second-best one.
   coming back down on the climb or leaving Tarn's pull shows the hint card,
   worded for the step in hand, and `R`. Down in time: **Home for Tea**. If the tea comes first, the flight
   ends and Tallow calls you in (**Tea First**): "We'll finish after".
-- **Frost Morning** (clock **DAWN IN 03:45**). On the planet Tarn the
+- **Frost Morning** (clock **DAWN IN 02:30**). On the planet Tarn the
   biggest rocket anyone has built is to launch at dawn on the coldest
   morning anyone can remember. You are the newest apprentice in the booster
   shop, a lantern-folk flame in a jar like everyone else. Fly a seal above
@@ -196,7 +197,7 @@ Rescued, Home for Tea), never for the second-best one.
   story is fictional and carries the real lessons of the 1986 Challenger
   loss; the only mention of the real event is a short dedication in the
   credits, still marked DRAFT.
-- **Red Dust** (clock **STORM IN 04:30**). Mars, an invented 2042. A dust
+- **Red Dust** (clock **STORM IN 03:45**). Mars, an invented 2042. A dust
   storm is coming and the base's ascent engine will not light. Come down from
   orbit and land within 100 m of the base (an edge tag points to it when it
   is off screen), take the crew aboard (and, perhaps, Pip's first Mars

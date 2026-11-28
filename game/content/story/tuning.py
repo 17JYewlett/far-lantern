@@ -33,13 +33,20 @@ RUN_TIME_S: dict[str, float] = {   # the run time the story picker shows
 }
 
 # ==========================================================================
-# The clocks (clock.py). Spent by scenes and flights alike; time warp spends them, except in a flight
-# with Flight.warp_spends_clock False (Round Before Tea's: real seconds, so its lesson in warp keeps the tea).
+# The clocks (clock.py). Spent only in flight (2026-11-28 playtest: a scene holds the clock, so reading
+# costs no flying time; docs/DECISIONS.md, entry 48). Time warp spends them, except in a flight with
+# Flight.warp_spends_clock False (Round Before Tea's: real seconds, so its lesson in warp keeps the tea).
+# Shortened to keep the pressure: each is the old clock less the reading the smoke's scripted winning run
+# spent on it (tools/story_smoke.py), to a multiple of 15 s, so about as much is left at the end as before:
+#   frost_held   225 s less 79 s of talk = 146 -> 150; left at the meeting's end 122 s before, about 126 now
+#   red_rescued  270 s less 47 s of talk = 223 -> 225; left in orbit 145 s before, about 147 now
+#   tea_home     240 s less 25 s of talk = 215 -> 210; left at home 168 s before, about 163 now
 # ==========================================================================
-CLOCK_S: dict[str, float] = {      # DAWN IN 03:45, STORM IN 04:30 (2026-11-27: the whole run, failures included, must stay near 5 minutes;
-    "frost_morning": 225.0,        # the dawn clock only bounds the time to the meeting, and about 100 s of launch, ending and card follow it;
-    "red_dust": 270.0,             # the storm clock leaves room for one missed landing before the snug ending)
-    "round_before_tea": 240.0,     # TEA IN 04:00: about 3 min for a new pilot, so a crash and a second go still make it
+CLOCK_S: dict[str, float] = {      # DAWN IN 02:30, STORM IN 03:45, TEA IN 03:30 (the whole run, failures included, stays near 5 minutes)
+    "frost_morning": 150.0,        # PROVISIONAL: Stage 4 lengthens the cold soak and Stage 7 rewrites the script; measure again
+                                   # then. The dawn clock only bounds the flying before the meeting; launch, ending and card follow
+    "red_dust": 225.0,             # leaves room for one missed landing before the snug ending (the scripted descent is 54 s)
+    "round_before_tea": 210.0,     # flying only: a crash and a second go still make it (the scripted pilot flies 47 s)
 }
 CLOCK_WARN_S: dict[str, float] = {     # seconds left when the clock decal turns to its warning state
     "frost_morning": 60.0,             # a round minute, so the radio can say it

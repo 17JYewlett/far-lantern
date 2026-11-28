@@ -1,9 +1,12 @@
-"""The story clock: one countdown per story run (lengths in tuning.CLOCK_S: TEA IN 04:00, DAWN IN 03:45, STORM IN 04:30). Pure, deterministic.
+"""The story clock: one countdown per story run (lengths in tuning.CLOCK_S: TEA IN 03:30, DAWN IN 02:30, STORM IN 03:45). Pure, deterministic.
 
-Scenes spend it with real seconds, flights with sim seconds (so time warp
+Only flights spend it: the story director, with sim seconds (so time warp
 spends it faster), unless the flight sets `Flight.warp_spends_clock = False`
-(Round Before Tea's two flights), when the director spends real seconds. It never runs backwards and stops at 00:00; the story
-decides what that means (stories/, `Beat.on_out`, and flow.py).
+(Round Before Tea's two flights), when it spends real seconds. While people
+talk (a story scene, the hold after a flight) the clock holds and its decal
+shows the time left; the scene counts its seconds into the run's time only
+(`StoryState.pass_time`). It never runs backwards and stops at 00:00; the
+story decides what that means (stories/, `Beat.on_out`, and flow.py).
 
     clock = Clock.for_story("red_dust")
     moments = clock.spend(dt)       # the thresholds crossed this call: "warning", "danger", "out"
@@ -11,12 +14,12 @@ decides what that means (stories/, `Beat.on_out`, and flow.py).
     clock.state                     # "calm" | "warning" | "danger" | "out"
     clock.fraction                  # 1.0 full .. 0.0 out: the candle's height
     clock.out                       # time ran out
-    clock.readout()                 # "04:00", whole seconds rounded up (format_seconds for run times)
+    clock.readout()                 # "03:30", whole seconds rounded up (format_seconds for run times)
     clock.stop()                    # the deciding beat is over: spend() does nothing from now on
 
 `announced` remembers which moments the radio has already played this run
-(QuestTracker adds to it), so a warning that passed during a scene is still
-heard once at the start of the next flight, and never twice. Save with
+(QuestTracker adds to it), so a warning is heard once a run: never again in a
+retry or a later flight. Save with
 `to_dict()`; `from_dict(data, story)` takes the length and thresholds from the
 story's tuning, not from the save, and never raises.
 """

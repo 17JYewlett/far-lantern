@@ -1,10 +1,10 @@
-# round_before_tea.story: the tutorial, Round Before Tea. About three minutes, against TEA IN 04:00.
+# round_before_tea.story: the tutorial, Round Before Tea. About three minutes, against TEA IN 03:30.
 #
 # Your first flight, taught over the radio, in Frost Morning's world: Tarn, the booster
 # shop, Tallow and Gauge, some while before the Long Lantern flies. Both endings are kind.
 #
 # The beats (game/content/story/stories/round_before_tea.py) and where the game starts each one:
-#   1. morning              the job; the clock starts
+#   1. morning              the job; the clock is set (it runs only in flight)
 #   2. (first_up)           one step a key: Space, A or D, X, T to PROGRADE, the full stop, Z.
 #                           radio_liftoff, radio_leaning, radio_coasting_up, radio_prograde,
 #                           radio_warp, radio_orbit; a stall helper for each step (radio_*_stall);
@@ -22,7 +22,8 @@
 # nobody pressed it; never while the nose comes round or the chute waits for the air.
 #
 # Numbers said aloud must agree with game/content/story/tuning.py and the sim:
-#   TEA IN 04:00 when the morning starts (CLOCK_S), so Gauge says "under four minutes";
+#   TEA IN 03:30 in the morning (CLOCK_S), held there (the clock runs only in flight), so
+#   Gauge says "three and a half minutes";
 #   radio_tea_warning says "under a minute" (CLOCK_WARN_S is 60 s); X when HIGH passes 240
 #   (TEA_HIGH_POINT_M: Tarn's air top, 140 m, plus HIGH_POINT_CLEAR_M); the low point above
 #   140 is an orbit (the air top); W below 40 metres (EASE_ALT_M) until the box ticks at a
@@ -44,7 +45,7 @@
 @title Round Before Tea
 NARRATOR: One ordinary morning on Tarn. In the booster shop, the kettle goes on.
 TALLOW (warm): Your first flight. Once round Tarn and home before the tea is poured.
-GAUGE (bright): Tea in under four minutes. I timed the kettle. Twice.
+GAUGE (bright): Tea in three and a half minutes. I timed the kettle. Twice.
 TALLOW: I'll be on the radio, one key at a time.
 * I'm ready. -> ready
 * What if I crash? -> crash

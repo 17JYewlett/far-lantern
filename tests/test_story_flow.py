@@ -45,7 +45,7 @@ def test_the_clock_rounds_up_and_ignores_nonsense():
     c.spend(59.8)
     assert c.readout() == format_seconds(tuning.CLOCK_S["frost_morning"] - 60.0, round_up=True)
     for bad in (0.0, -3.0, float("nan")):
-        assert c.spend(bad) == () and c.left == tuning.CLOCK_S["frost_morning"] - 60.0
+        assert c.spend(bad) == () and c.left == pytest.approx(tuning.CLOCK_S["frost_morning"] - 60.0)
     assert format_seconds(61.4) == "01:01" and format_seconds(61.6) == "01:02" and format_seconds(float("inf")) == "00:00"
 
 
@@ -113,6 +113,7 @@ def test_dawn_before_the_meeting_is_too_late():
 
 
 def test_dawn_during_the_shop_still_leads_to_too_late_and_a_late_success_still_counts():
+    """A scene no longer spends the clock, but one that finds it out (a save) still goes to too_late."""
     s = flow.start("frost_morning")
     s.spend(400.0)
     assert not flow.interrupted(s)                                      # scenes finish; the clock decides after
@@ -175,12 +176,16 @@ def test_the_tracker_comes_wired_to_the_story():
 
 def test_elapsed_time_counts_every_beat_and_stops_at_the_card():
     s = flow.start("red_dust")
-    for spent in (20.0, 70.0, 10.0, 50.0, 15.0):
-        s.spend(spent)
+    for spent, flying in ((20.0, False), (70.0, True), (10.0, False), (50.0, True), (15.0, False)):
+        if flying:
+            s.spend(spent)                                              # a flight: the clock and the run's time
+        else:
+            assert s.pass_time(spent)                                   # a scene: the run's time; the clock holds
         flow.advance(s)
     assert flow.current(s).kind == "card" and s.elapsed == 165.0
+    assert s.clock.spent == 120.0
     s.spend(30.0)
-    assert s.elapsed == 165.0
+    assert s.elapsed == 165.0 and not s.pass_time(30.0)
 
 
 # ================================================================== saving

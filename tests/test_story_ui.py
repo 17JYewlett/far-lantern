@@ -317,8 +317,8 @@ def test_escape_keeps_the_run_and_numbers_pick_choices():
 
 # ------------------------------------------------------------------ 2026-11-28 playtest fixes
 def test_dawn_during_the_meeting_boils_the_kettle_at_the_next_choice():
-    """The meeting no longer ignores the clock: once dawn comes, the next choice is the kettle (Beat.out_knot),
-    and Sconce decides with what has been shown (a slow reader stays inside the run-time rule)."""
+    """The meeting does not spend the clock (it runs only in flight), but a clock that is out still boils the
+    kettle at the next choice (Beat.out_knot), and Sconce decides with what has been shown."""
     app = _App()
     app.switch("story", story="frost_morning", beat="meeting")
     sc = app.scene
@@ -329,9 +329,11 @@ def test_dawn_during_the_meeting_boils_the_kettle_at_the_next_choice():
         _press(sc, pygame.K_SPACE)
         _press(sc, pygame.K_SPACE)
     assert sc.player.menu is not None
-    sc.update(1 / 60)
-    assert sc.player.menu is not None                             # time left: the choice stays open
-    sc.state.clock.left = 0.01
+    left = sc.state.clock.left
+    for _ in range(120):
+        sc.update(1 / 60)
+    assert sc.player.menu is not None and sc.state.clock.left == left    # talk holds the clock: the choice stays
+    sc.state.clock.left = 0.0                                     # out already (a save, or a future flight before it)
     sc.update(1 / 60)
     assert sc.state.clock.out and sc.player.menu is None
     assert sc.player.runner.knot == "kettle_boils" and sc.player.line.speaker == "NARRATOR"
