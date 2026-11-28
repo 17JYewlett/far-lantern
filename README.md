@@ -499,3 +499,9 @@ section 20) list every file for each.
 10. **Go for a goal.** Do the pars feel fair? Moon pars read long (20:00 for
     Nib) because warp counts: does that confuse?
 11. **Look at it at 1024x576 and 1920x1080** on a real screen.
+
+## Licence
+
+The code and documents are under the MIT licence ([LICENSE](LICENSE)). The
+bundled font, Jersey 10 in `assets/fonts/`, keeps its own SIL Open Font
+License 1.1 ([assets/fonts/Jersey10-OFL.txt](assets/fonts/Jersey10-OFL.txt)).
