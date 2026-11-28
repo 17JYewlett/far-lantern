@@ -7,8 +7,8 @@ FlightScene (game/scenes/flight.py) calls these hooks; `director` is None in fre
     build_world()                 the story's system and time of day, the ready-made rocket at its start
                                   (the pad, low orbit, or standing where the last flight landed)
     attach(scene)                 the story clock and the candle, no report card; a crewed launch counts down
-    handle_event(event) -> bool   R / Space / Enter and G on the hint card; R retries; pilot keys while the
-                                  crew fly; B (no workshop in a story)
+    handle_event(event) -> bool   R / Space / Enter and G on the hint card ("story_hint" actions); R retries;
+                                  pilot keys while the crew fly; B (no workshop in a story)
     update(dt, sim_dt, events) -> bool    True when the story moved on and the scene was left
     fill_hud(state)               the launch clock (T- / T+) once the story clock has stopped
     draw_world(renderer), draw(ui)        the storm; the radio strip, objectives, call-outs, hint card
@@ -48,7 +48,9 @@ from game.content.story import tuning as story_tuning
 from game.content.story.clock import format_seconds
 from game.content.story.runner import End, MenuBeat, Runner
 from game.content.story.script import Line
-from game.scenes import flight_controls as keys
+from game.input import actions as input_actions
+from game.input import bindings as input_bindings
+from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.sim import missions
 from game.sim import orbit as sim_orbit
 from game.sim.autopilot import GravityTurnAutopilot
@@ -97,9 +99,10 @@ COUNTDOWN_LABEL = getattr(text, "COUNTDOWN_LABEL", "T-")
 STORY_TOASTS = frozenset({"steering", "stage_none", "chute_armed", "chute_torn", "chute_none", "escape_none",
                           "warp", "fuel", "escaping"})
 
-# Keys (the flight's own keys are in flight_controls.py)
-RETRY_KEYS = keys.RESTART + (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER)
-SKIP_KEYS = (pygame.K_g,)
+# Keys: the hint card's actions ("story_retry", "story_skip") and the flight's own are in game/input. These are
+# their default keys and the hint card's key caps (tests and tools/story_smoke.py read them).
+RETRY_KEYS = _DEFAULT_KEYS["story_retry"]
+SKIP_KEYS = _DEFAULT_KEYS["story_skip"]
 SKIP_KEY_CAP = "G"
 RETRY_KEY_CAP = "R"
 
@@ -420,29 +423,32 @@ class StoryDirector:
     # -------------------------------------------------------------- input
     def handle_event(self, event: pygame.event.Event) -> bool:
         """A pygame event. True when the story used it up and the flight controls must not see it."""
-        if event.type != pygame.KEYDOWN:
+        b = input_bindings.of(getattr(self.run, "app", None))
+        flight = b.pressed(event, "flight")           # what it would do in the flight
+        card = b.pressed(event, "story_hint") if self.phase == "failed" else None
+        if flight is None and card is None:
             return False
-        key = event.key
-        if key in keys.TO_WORKSHOP:
+        pilot = flight in input_actions.PILOT
+        if flight == "to_workshop":
             return True                               # no workshop in a story: the rocket is ready-made
         if self.phase == "leaving":
-            return key in keys.PILOT_KEYS or key in keys.RESTART
+            return pilot or flight == "restart"
         if self.phase == "failed":
-            if key in RETRY_KEYS:
+            if card == "story_retry":
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.retry()
                 return True
-            if key in SKIP_KEYS and self.beat.skippable:
+            if card == "story_skip" and self.beat.skippable:
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.skip()
                 return True
-            return key in keys.PILOT_KEYS
-        if key in keys.RESTART:
+            return pilot
+        if flight == "restart":
             if not self.watched:
                 self.retry()                          # strike a match: this flight from its start
             return True
         if self.watched or self.phase == "countdown":
-            return key in keys.PILOT_KEYS
+            return pilot
         return False
 
     def allows_toast(self, topic: str) -> bool:

@@ -77,7 +77,7 @@ its own (it needs a run): use `--story`.
 | `build_edit.py` | Placing and removing parts with mirror symmetry (pure functions, tested headless) |
 | `build_info.py` | What the workshop tells the builder UI besides the numbers: the parts list, where each note points, the goal rows |
 | `flight.py` | `FlightScene`: owns the `World` and wires everything together |
-| `flight_controls.py` | Keyboard and mouse: one tuple of keys per action |
+| `flight_controls.py` | Keyboard and mouse for flight: looks each press up as a "flight" action in the run's bindings (`game/input`) and carries it out (`act`); the old key tuples are the defaults, kept for tests and the smokes |
 | `flight_camera.py` | `FlightCamera`: one continuous zoom from the rocket to the solar system |
 | `flight_view.py` | Sprite cache, worlds, orbit circles, trajectory, pad, canopies, the craft |
 | `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out |
@@ -97,6 +97,19 @@ its own (it needs a run): use `--story`.
 
 Every table here is read from the code. The root
 [README](../../README.md#controls) has the same tables for players.
+
+Since Stage 7.5a every key is an **action** (`game/input/actions.py`): a
+named thing the player does (`stage`, `steer_left`, `card_again`,
+`story_retry`), in one context (flight, the flight card, a story flight's
+hint card, the story card, the workshop, the menu, the picker, a story
+scene). Scenes ask the run's bindings, `bindings.of(app)` (that is
+`app.session.bindings`, or the defaults when a stand-in scene has no App),
+"which action did this event press here?" (`pressed(event, context)`) and
+"is this held?" (`held(action)`), never a key. A card on screen is asked
+first: the flight card (`FlightReport.handle_event`) before the flight, a
+story flight's hint card in `StoryDirector.handle_event`. The default keys
+are `game/input/defaults.py`; `tools/controls_table.py --markdown` prints
+these tables from it. Esc, F3 and F12 stay the App's (`App._handle_event`).
 
 ### Everywhere
 
@@ -149,8 +162,12 @@ The number keys follow the order on screen: the categories in
 `game/ui/style.py` `CATEGORIES`, then `PALETTE_ORDER` (`game/sim/parts.py`)
 inside a category. The first `style.WS_SPRUE_MAIN` (10) parts get `1`-`9`,
 `0`; the rest `Shift` with `1`-`9`. A new tank or engine therefore moves
-every later key. The keys are in `BuilderUI._key` (`game/ui/builder.py`);
-Tab is caught by `BuildScene.handle_event`. The tooltip lines are built in
+every later key. The keys reach `BuilderUI._key` (`game/ui/builder.py`) as
+data: `BuildScene` hands it the bindings' "workshop" keys with
+`BuilderUI.set_keys` (the UI never imports `game/input`; it starts with the
+same defaults, `builder.DEFAULT_KEYS`). Shift with a slot's first key (the
+number row) picks from the second sprue. Tab (`rename`) is caught by
+`BuildScene.handle_event`. The tooltip lines are built in
 `build_info.part_infos()` from `strings.PART_STAT_*`.
 
 ### Flight
@@ -172,9 +189,10 @@ Tab is caught by `BuildScene.handle_event`. The tooltip lines are built in
 | `F1` | Hide or show the key strip. It shows by itself in the first `tuning.HINT_FLIGHTS` (3) flights of a run and folds away `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, never over the map or a card; F1 brings it back and pins it, map view included (`FlightScene.toggle_hints`, `_hints_showing`) |
 | `B` | Back to the workshop with the rocket that was launched |
 
-The bindings are the tuples at the top of `flight_controls.py`. Any key in
-`PILOT_KEYS` (steering, throttle, Space, T, C, E) takes over from an
-autopilot. The key strip (`strings.HINTS_PAD`, `HINTS_FLIGHT`,
+The keys are the "flight" actions' (`game/input/defaults.py`); the tuples at
+the top of `flight_controls.py` are their defaults under the old names. Any
+action in `actions.PILOT` (steering, throttle, Space, T, C, E; the keys are
+`PILOT_KEYS`) takes over from an autopilot. The key strip (`strings.HINTS_PAD`, `HINTS_FLIGHT`,
 `HINTS_CRASHED`, short labels so the ten flight keys stay two rows deep at
 1024x576) does not list `C` or `E`; story flights show
 `strings.HINT_CHUTE` and `HINT_ESCAPE` as call-outs when the step needs
@@ -190,8 +208,10 @@ none (`StoryDirector.fill_hud`).
 
 With a report card up: after a crash `R` flies again and `B` or `Esc` goes to
 the workshop; after a landing (or the "adrift" card) `Space`, `Enter` or `Esc`
-puts the card away (`DISMISS_KEYS` in `flight_report.py`), and lifting off
-does the same. The card ignores keys for `REPORT_KEY_GRACE` (0.35 s).
+puts the card away (`card_carry_on`; its default keys are `DISMISS_KEYS` in
+`flight_report.py`), and lifting off does the same. The card's `card_again`
+and `card_workshop` are `R` and `B`, the flight's own keys, so on the
+keyboard they also work in the slow motion before the card. The card ignores keys for `REPORT_KEY_GRACE` (0.35 s).
 
 ### Story scenes and story flights
 
@@ -277,6 +297,7 @@ its top edge), and two small pieces of state carried from frame to frame
 | `stories` | Story progress: endings reached, best times, the run in progress (`StoryProgress.to_dict()`) | `saves/progress.json` |
 | `seen_opening` | The player has launched at least once: later FREE FLIGHTs open the workshop | `saves/progress.json` |
 | `story` | The `StoryFlow` being played, if any | not saved (it saves `stories`) |
+| `bindings` | Which keys (and, from Stage 7.5b, pad buttons) do which action (`game/input/bindings.Bindings`); scenes find it with `bindings.of(app)`. A story flight's sandbox session has its own, unused: the scenes read the App's | not saved yet (Stage 7.5c: `saves/controls.json`) |
 | `clock`, `flights`, `title_shown` | Cloud drift time, flights this run (the key strip shows for the first `HINT_FLIGHTS`), the title has had its moment | not saved |
 
 `Session.start(SaveStore(dir))` reads the files; `SaveStore(None)` keeps
@@ -635,8 +656,10 @@ app.shutdown()
   `button_rect(button_id, name)` give click targets; post `MOUSEMOTION`,
   `MOUSEBUTTONDOWN` and `MOUSEBUTTONUP` with `pos=` their centre (`click` in
   `tools/smoke.py` does exactly that).
-- `FlightControls.key_down(key)` and the scene's methods can also be called
-  directly, without events.
+- `FlightControls.key_down(key)` (a key) or `FlightControls.act(action)`
+  (an action of `game/input/actions.py`) and the scene's methods can also be
+  called directly, without events. `MenuScene.act`, `StoryScene.act` and
+  `FlightReport.act` take an action the same way.
 
 [AGENTS.md](../../AGENTS.md#7-driving-the-game-from-a-script) section 7 has
 a longer example that also goes to the menu and starts a story.
@@ -661,7 +684,7 @@ a longer example that also goes to the menu and starts a story.
 
 | If we decide to... | Touch | Leave alone |
 |---|---|---|
-| Rebind keys | flight: the tuples at the top of `flight_controls.py` (held keys and one-shot keys; `tests/test_sim_keys.py` rejects clashes); the card: `DISMISS_KEYS` in `flight_report.py`; a story flight: `RETRY_KEYS`, `SKIP_KEYS` in `story_director.py`; the story scene: `StoryScene._key`; the menu: `MenuScene._key`; the workshop: `BuilderUI._key` in `game/ui/builder.py`, and Tab in `BuildScene.handle_event`; Esc, F3, F12: `App._handle_event`. Then the key caps the player reads: `strings.HINTS_*`, `OPENING_HINT`, `HINT_CHUTE`, `HINT_ESCAPE`, `REPORT_HINTS_*`, the labels in `game/ui/style.py`, the call-outs in `story_overlay.py`, the `.story` scripts (search for the key's letter), and the controls tables (here and in the root README) | everything else |
+| Rebind keys | the action's row in `game/input/defaults.py` (`KEYBOARD`, and `PAD` for both pad families); `tests/test_input_bindings.py` rejects a key bound twice in one context and checks every default cap. A new action: its id in `game/input/actions.py` (one context), a row in `KEYBOARD` and `PAD`, its branch in the scene's `act`, and, if a cap names it, a `CAP_ACTIONS` entry. Esc, F3, F12: `App._handle_event`. Then the key caps the player reads: `strings.HINTS_*`, `OPENING_HINT`, `HINT_CHUTE`, `HINT_ESCAPE`, `REPORT_HINTS_*`, the labels in `game/ui/style.py` and `game/ui/dialogue.py`, `text.CALLOUTS`, the director's `RETRY_KEY_CAP` / `SKIP_KEY_CAP`, the `.story` scripts (search for the key's letter), and the controls tables (here and in the root README; `tools/controls_table.py --markdown` prints them) | everything else |
 | Always open the workshop (no cold open) | `COLD_OPEN = False` in `game/config.py` | scenes |
 | Drop the report card and the slow motion | `FLIGHT_REPORT = False` in `game/config.py` (the logbook is still kept) | scenes |
 | Drop the timed goals | `FLIGHT_CLOCK = False` in `game/config.py` (no clock, no candle, no goal picker) | scenes |

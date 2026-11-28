@@ -43,14 +43,16 @@ and the pixel interface were built.
    run and tested headless, and it is deterministic for a given seed and input.
    The same holds for `game/content` and the story engine in
    `game/content/story`.
-2. **Dependencies point one way.** `scenes -> (sim, render, art, ui, audio, content)`.
-   Those six do not import each other, with four named exceptions: `art`
+2. **Dependencies point one way.** `scenes -> (sim, render, art, ui, audio, content, input)`.
+   Those seven do not import each other, with five named exceptions: `art`
    reads the part catalogue in `game/sim/parts.py`; `content` reads sim types
    and events; the story engine reads the part catalogue, the event list, one
-   orbit helper and two site angles from the sim; and two UI files
+   orbit helper and two site angles from the sim; two UI files
    (`game/ui/dialogue.py`, `game/ui/evidence.py`) read story words and data
-   from `game.content.story`. Keep new UI code from importing content: pass
-   words in.
+   from `game.content.story`; and `content` may import the pure action list
+   `game/input/actions.py` (never the rest of `game/input`). `game/ui` never
+   imports `game/input`: keys reach it as data (`BuilderUI.set_keys`). Keep
+   new UI code from importing content: pass words in.
 3. **Data, not code, describes content.** Parts are rows in `game/sim/parts.py`.
    Worlds are rows in `game/sim/system_gen.py`. How a world looks is a
    `BodyVisual` in `game/visuals.py`. Free-flight goals are rows in
@@ -95,6 +97,7 @@ and the pixel interface were built.
 | `game/ui/` | The pixel kit and fonts, the HUD, the workshop, the flight and story cards, the menu lid, dialogue, portraits, the evidence board, call-outs | pygame, numpy, `config`, `theme`; `content.story` in `dialogue.py` and `evidence.py` only |
 | `game/audio/` | Synthesised sound and the story murmur | pygame (`engine.py` only), numpy, `config` |
 | `game/content/` | The hook, the goals and the clock, the flight report rules, the logbook, names, strings | `config`, `theme`, sim types and events |
+| `game/input/` | The controls (Stage 7.5): the action ids and their contexts (`actions.py`), every action's default keys and pad buttons and the map from each default key cap to its action (`defaults.py`), `Bindings` (`bindings.py`), pad thresholds (`tuning.py`) | pygame, `config`, stdlib; `actions.py` imports nothing (game/content may import it) |
 | `game/content/story/` | The story engine (script parser, runner, flow, quests, clock, records, lint) and the two stories | its own package, `sim.events`, `sim.orbit`, `sim.parts`, `sim.system_gen`; never pygame |
 | `game/scenes/` | The scenes (menu, workshop, flight, story, story flight), the session, the story director | everything above |
 | `game/app.py` | Window, GL context, loop, scene registry and switching, Esc | everything above (scene modules are imported lazily) |
@@ -433,7 +436,8 @@ class BuilderUI:
     def grid_to_screen(self, gx: float, gy: float) -> tuple[float, float]
     def screen_to_grid(self, sx: float, sy: float) -> tuple[int, int]
     # extras: set_parts(parts), set_goals(rows, chosen), set_note_targets(targets), notify(text, seconds),
-    #         part_rect(part_id), button_rect(button_id, name=None), footprint_origin(...), update(dt)
+    #         part_rect(part_id), button_rect(button_id, name=None), footprint_origin(...), update(dt),
+    #         set_keys({action id: keys}) (the scene's "workshop" bindings; DEFAULT_KEYS until then)
 
 class ReportCard:
     def __init__(self, size: tuple[int, int] | None = None, labels: dict[str, str] | None = None) -> None
@@ -587,6 +591,7 @@ class Session:
     story: object | None              # the StoryFlow being played; not saved (it saves `stories`)
     clock: float; flights: int; title_shown: bool; seen_opening: bool
     borrowed: bool                    # handed over by --preset / --design: not saved until it is the player's
+    bindings: Bindings                # the controls (game/input; section 4.10); the defaults, not saved yet
     @classmethod
     def start(cls, store: SaveStore | None = None, seed: int | None = None) -> Session
     def current_design(self) -> RocketDesign
@@ -693,6 +698,55 @@ How they fit together, and the director's hooks, are in
 [handbook/architecture_advanced.md](handbook/architecture_advanced.md)
 sections 14 and 15; the script format is in
 [game/content/story/README.md](../game/content/story/README.md).
+
+### 4.10 `game/input`: actions and bindings
+
+Added in Stage 7.5a; the scenes, Stage 7.5b (pads) and 7.5c (the Controls
+page) code against these:
+
+```python
+# game/input/actions.py (pure: no pygame)
+ACTIONS: dict[str, tuple[str, ...]]   # context -> its action ids, in table order; an id is in one context only
+CONTEXTS; CONTEXT_OF; ALL             # "flight", "flight_card", "story_hint", "story_end", "workshop",
+                                      # "menu", "picker", "story", "controls"
+HELD, PILOT, FIXED                    # read while held; takes over from the autopilot; never rebound
+DEVICES = ("keyboard", "playstation", "xbox"); table_for(device) -> str    # any other pad: "xbox"
+
+# game/input/defaults.py
+KEYBOARD: dict[str, tuple[int, ...]]  # action -> pygame keys, the cap's key first
+PAD: dict[str, tuple[str, ...]]       # action -> pad inputs ("south", "r2", "dpad_up", "lstick_left", "lstick")
+RESERVED_KEYS, RESERVED_PAD, APP_CAPS # the App's: Esc, F3, F12; Options / Menu and Home
+CAP_ACTIONS: dict[str, dict[str, tuple[str, ...]]]   # context -> default key cap ("A  D") -> its action(s)
+
+# game/input/bindings.py
+class Bindings:
+    tables: dict[str, dict[str, tuple]]   # "keyboard", "playstation", "xbox"
+    pictures: str                         # "auto" | "playstation" | "xbox" (Stage 7.5c)
+    pad: PadSource | None                 # Stage 7.5b: pads() -> [(family, state)], press_of(event) -> (family, input)
+    def __init__(self, keyboard=None, playstation=None, xbox=None, pictures="auto") -> None
+    def pressed(self, event, context: str) -> str | None   # a KEYDOWN, or a pad's fresh press
+    def key_action(self, key: int, context: str) -> str | None
+    def held(self, action: str) -> bool                    # calls pygame.key.get_pressed() every time
+    def amount(self, action: str) -> float                  # 0..1 (a stick or trigger: how far)
+    def keys(self, action) -> tuple[int, ...]; def inputs(self, action, device="keyboard") -> tuple
+    def context_keys(self, context) -> dict[str, tuple[int, ...]]
+    def cap(self, action, device="keyboard") -> str         # "Space", "pad:south", "" (not set)
+    def caps(self, actions, device="keyboard") -> str       # "A  D"; a stick pair: "pad:lstick"
+    def swap_cap(self, hint, context, device="keyboard") -> tuple[str, str] | None
+    def swap_caps(self, hints, context, device="keyboard") -> list[tuple[str, str]]
+    def rebind(self, action, device, new) -> str | None     # a clash swaps (returns the other action);
+                                                            # ValueError: fixed action, App input, bad input
+    def reset(self, device=None) -> None
+    def to_dict(self) -> dict; @classmethod from_dict(data) -> Bindings     # saves/controls.json, lenient
+of(app) -> Bindings                   # app.session.bindings, or the shared defaults (never rebind those)
+key_cap(key), key_name(key), key_for_cap(cap), key_token(key), key_from_token(token)
+```
+
+Esc, F3 and F12 are the App's and never actions. The hint lists keep their
+shape, `(keyboard cap, words)` with the default caps (`strings.HINTS_*`,
+`text.CALLOUTS`, ...); a scene that draws one swaps in the cap to draw with
+`swap_caps`. `tests/test_input_bindings.py` checks that every default cap
+names an action bound to that key.
 
 ## 5. Data flow in one frame
 

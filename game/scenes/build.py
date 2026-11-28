@@ -42,6 +42,7 @@ import pygame
 from game import art, config, theme
 from game.audio import AudioState
 from game.content import Discoveries, strings
+from game.input import bindings as input_bindings
 from game.render import Camera, Renderer, sun_shade
 from game.scenes import build_edit as edit
 from game.scenes import build_info as info
@@ -103,6 +104,7 @@ class BuildScene(BaseScene):
                 self.renderer.set_terrain(body.id, body.terrain)
 
         self.builder = BuilderUI(self.size, art.part_icon, labels=strings.BUILDER_LABELS or None)
+        self.builder.set_keys(input_bindings.of(app).context_keys("workshop"))     # its keys, from the bindings
         self.builder.set_parts(info.part_infos())
         self.builder.menu_enabled = bool(getattr(app, "has_scene", lambda _n: False)("menu"))
         self.sprites = view.SpriteCache(self.renderer)
@@ -195,7 +197,7 @@ class BuildScene(BaseScene):
         """Mouse and keys go to the builder UI; what it answers is applied to the design."""
         if self._launching:
             return
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
+        if input_bindings.of(self.app).pressed(event, "workshop") == "rename":
             self._apply(BuilderAction("reroll_name"))
             return
         action = self.builder.handle_event(event)
