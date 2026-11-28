@@ -398,3 +398,43 @@ def test_call_outs_keep_clear_of_the_huds_pieces_on_the_edges():
     x, y = ov._near(pen, target, size, leader=True)
     cx, cy = so.callouts.circle_centre(x, y)
     assert not radio.clipline(int(cx), int(cy), *target)
+
+
+def test_mars_base_landing_guide_draws_purple_beacon_brackets_and_distance():
+    """Red Dust's descent draws the purple approach guide, base beacon, brackets and live distance on the grid."""
+    import numpy as np
+    import pygame
+    from game import theme
+    from game.scenes.flight_camera import FlightCamera
+    from game.ui import kit
+
+    pygame.init()
+    size = (1600, 900)
+    kit.set_window(size)
+    run = run_at("red_dust", "down")
+    d = sd.StoryDirector(run)
+    scene = FakeScene(d)
+    scene.cam = FlightCamera(size)
+    scene.cam.update(0.0, scene.world)
+    scene.cam.snap()
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    so.Overlay(d).draw(ui)
+
+    alpha = pygame.surfarray.array_alpha(ui)
+    assert set(np.unique(alpha)) <= {0, 255}                      # crisp pixel grid, no antialiasing
+    rgb = pygame.surfarray.array3d(ui)
+    purple = np.array(theme.ACTIVE.guide_line[:3])
+    assert int((rgb == purple).all(-1).sum()) > 40                # purple guide arc + beacon drawn
+
+    # Deorbit onto an impact trajectory: touchdown mark appears too, and nothing enters the bottom strip
+    v = scene.world.vessel
+    v.vx, v.vy = 0.0, 0.0
+    scene.world.invalidate_prediction()
+    ui2 = pygame.Surface(size, pygame.SRCALPHA)
+    ov = so.Overlay(d)
+    ov.draw(ui2)
+    assert "km" in ov._site_distance_label("base", "The base") or "m" in ov._site_distance_label("base", "The base")
+    k = kit.k_for(size)
+    strip_top_px = (size[1] // k - so.GUIDE_STRIP_CLEAR) * k
+    guide_below = (pygame.surfarray.array3d(ui2)[:, strip_top_px:] == purple).all(-1)
+    assert not guide_below.any()

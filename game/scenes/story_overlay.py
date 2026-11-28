@@ -87,6 +87,21 @@ STORM_TAG_PAD = 3             # inside the edge tag
 STORM_TAG_HEIGHT = 0.1        # the edge tag points at the front this far up its height (its foot)
 STORM_TAG_BOTTOM = 58         # the edge tag stays this far above the window's bottom (the strip)
 
+# Landing target guidance (land_near objectives: Mars Base, the pad): beacon mast, landing zone brackets,
+# trajectory touchdown marker and a subtle purple approach guide from orbit.
+GUIDE_STRIP_CLEAR = 46        # guide marks stay above the bottom HUD strip
+BEACON_MIN_PX = 24            # logical px: minimum on-screen height of the site's vertical beacon mast
+BEACON_MAX_BODY_SHARE = 0.28  # ... never taller than this fraction of the planet's radius on the map
+BEACON_HEAD_R = 3             # diamond radius at the top of the beacon mast
+ZONE_MIN_HALF_PX = 3          # draw surface landing-zone brackets once half-width reaches this many logical px
+ZONE_POST_PX = 6              # logical px height of the [ ] landing-zone boundary posts
+ZONE_CAP_PX = 3               # inward tick at the top of each landing-zone post
+ZONE_SEGMENTS = 12            # segments along the curved landing-zone ground arc
+GUIDE_LEAD_DEG = 55.0         # degrees upstream where the reference orbital descent arc peels off toward the site
+GUIDE_SEGMENTS = 28           # segments along the dashed purple reference descent curve
+GUIDE_MIN_ALT_M = 20.0        # hide the orbital approach curve once low over the landing strip
+IMPACT_MARK_R = 4             # logical px half-size of the predicted surface touchdown mark
+
 # --------------------------------------------------------------------------
 # The storm (Red Dust). Its look (colours, sizes, life, rate) is STORM_DUST in game/render/particles.py.
 # --------------------------------------------------------------------------
@@ -273,17 +288,21 @@ class Overlay:
             return
         pen = kit.Pen(ui)
         hud = getattr(d.scene, "hud", None)
+        self._avoid = self._hud_pieces(pen, hud)      # the HUD's own pieces on the edges (not what we reserved)
+        self._landing_guide(pen)                      # behind decals and call-outs: beacon, zone, purple approach
         obj = self._objectives(pen)
         radio = self._radio(pen, obj) if not d.card_up else pygame.Rect(0, 0, 0, 0)   # the card speaks instead
-        self._avoid = self._hud_pieces(pen, hud)      # the HUD's own pieces on the edges (not what we reserved)
         self._taken = [obj, radio]                    # call-outs keep clear of these
         self._lines = [r for r in (obj, radio) if r.w]     # ... and their leaders of these, where they can
         self._storm_map(pen)
         self._callouts(pen)
         if d.card_up:
             self._taken.append(self._card(pen))
-        if hud is not None and hasattr(hud, "reserve"):
+        if hud is not None and hasattr(hud, "occupied") and hasattr(hud, "reserve"):
             hud.reserve(self._taken)                  # toasts and the labels on the world keep clear of them too
+            self._reserved = [pygame.Rect(r) for r in self._taken if r.w > 0 and r.h > 0]
+        elif hud is not None and hasattr(hud, "reserve"):
+            hud.reserve(self._taken)
             self._reserved = [pygame.Rect(r) for r in self._taken if r.w > 0 and r.h > 0]
 
     def _hud_pieces(self, pen: kit.Pen, hud) -> list[pygame.Rect]:
@@ -385,16 +404,178 @@ class Overlay:
                 self._site_callout(pen, o.site, target if drawn else None)
             return
 
+    def _site_distance_label(self, site_name: str, base_label: str) -> str:
+        """Site name plus ground distance when meaningful ('The base · 1.4 km' or 'The base · 85 m')."""
+        site = self.d.story.sites.get(site_name)
+        world = self.d.scene.world
+        v = world.vessel
+        if site is None or v.destroyed or v.body.id != site.body:
+            return base_label
+        dist_m = abs(wrap_angle(v.up_angle() - site.angle)) * v.body.radius
+        if dist_m < 10.0:
+            return base_label
+        if dist_m >= 1000.0:
+            return f"{base_label} · {dist_m / 1000.0:.1f} km"
+        return f"{base_label} · {dist_m:.0f} m"
+
+    def _in_world_band(self, pen: kit.Pen, p: tuple[int, int]) -> bool:
+        return 0 <= p[0] < pen.w and 0 <= p[1] < pen.h - GUIDE_STRIP_CLEAR
+
+    def _draw_clipped_line(self, pen: kit.Pen, a: tuple[int, int], b: tuple[int, int], color,
+                           dashed: bool = False, phase: int = 0) -> None:
+        floor = pen.h - GUIDE_STRIP_CLEAR - 1
+        if a[1] > floor and b[1] > floor:
+            return
+        if (a[0] < -64 and b[0] < -64) or (a[0] > pen.w + 64 and b[0] > pen.w + 64):
+            return
+        if (a[1] < -64 and b[1] < -64):
+            return
+        x0, y0, x1, y1 = a[0], a[1], b[0], b[1]
+        if y0 > floor and y1 <= floor and y0 != y1:
+            t = (floor - y0) / (y1 - y0)
+            x0, y0 = int(round(x0 + (x1 - x0) * t)), floor
+        elif y1 > floor and y0 <= floor and y1 != y0:
+            t = (floor - y0) / (y1 - y0)
+            x1, y1 = int(round(x0 + (x1 - x0) * t)), floor
+        pen.line(x0, y0, x1, y1, color, dashed=dashed, phase=phase)
+
+    def _draw_diamond(self, pen: kit.Pen, cx: int, cy: int, r: int, color) -> None:
+        pts = ((cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy))
+        for p, q in zip(pts, pts[1:] + pts[:1]):
+            self._draw_clipped_line(pen, p, q, color)
+
+    def _landing_guide(self, pen: kit.Pen) -> None:
+        """Visual landing guidance for an active `land_near` objective:
+        1. Dashed purple approach curve from low orbit down into the target site.
+        2. Tall vertical beacon mast with a diamond head at the exact site coordinates.
+        3. Curved ground zone + upright [ ] brackets showing the exact `±radius` safe strip.
+        4. Live predicted trajectory touchdown mark on the surface (highlights when inside the zone).
+        """
+        d = self.d
+        if d.tracker is None or d.phase in ("failed", "leaving"):
+            return
+        o = next((obj for obj in d.flight.objectives if d.tracker.is_active(obj)), None)
+        if o is None or o.kind != "land_near" or not o.site:
+            return
+        site = d.story.sites.get(o.site)
+        world = d.scene.world
+        if site is None:
+            return
+        try:
+            body = world.system.get(site.body)
+        except KeyError:
+            return
+        bx, by = body.position_at(world.time)
+        zoom = max(d.scene.cam.camera.zoom, 1e-6)
+        purple = _role("guide_line")
+        paper = _role("paper")
+        ink = _role("ink_deep")
+
+        def at(angle: float, radius: float) -> tuple[int, int]:
+            return self._screen(pen, bx + radius * math.cos(angle), by + radius * math.sin(angle))
+
+        v = world.vessel
+        r_site = body.surface_radius(site.angle)
+
+        # 1. Dashed purple ideal-descent guide arc (while airborne and approaching)
+        if not v.destroyed and not v.landed and v.body.id == body.id:
+            delta = wrap_angle(site.angle - v.up_angle())
+            along_m = abs(delta) * body.radius
+            if v.altitude() > GUIDE_MIN_ALT_M or along_m > max(o.radius, 40.0):
+                rx, ry = v.x, v.y
+                ang_mom = rx * v.vy - ry * v.vx
+                side = 1.0 if ang_mom >= 0.0 else -1.0
+                lead = math.radians(GUIDE_LEAD_DEG)
+                in_corridor = (0.0 < side * delta <= lead) and v.altitude() < body.low_orbit_altitude * 0.92
+                if in_corridor:
+                    start_ang = v.up_angle()
+                    span = side * delta
+                    r_top = math.hypot(v.x, v.y)
+                else:
+                    top_alt = max(body.low_orbit_altitude, min(v.altitude(), body.low_orbit_altitude * 1.6))
+                    r_top = body.radius + top_alt
+                    start_ang = site.angle - side * lead
+                    span = lead
+                pts = []
+                for i in range(GUIDE_SEGMENTS + 1):
+                    s = i / GUIDE_SEGMENTS
+                    ease = 0.5 * (1.0 - math.cos(math.pi * s))
+                    r = r_top + (r_site - r_top) * (ease ** 1.35)
+                    pts.append(at(start_ang + side * span * s, r))
+                for j, (a, b) in enumerate(zip(pts, pts[1:])):
+                    self._draw_clipped_line(pen, a, b, purple, dashed=True, phase=j)
+                if not in_corridor:
+                    # small entry tick where the descent corridor peels off orbit
+                    gate_in = at(start_ang, r_top - max(8.0, 4.0 * pen.k / zoom))
+                    gate_out = at(start_ang, r_top + max(8.0, 4.0 * pen.k / zoom))
+                    self._draw_clipped_line(pen, gate_in, gate_out, purple)
+
+        # 2. ±radius surface landing-zone arc and upright [ ] boundary posts
+        if o.radius > 0.0:
+            half_ang = o.radius / body.radius
+            half_px = o.radius * zoom / pen.k
+            if half_px >= ZONE_MIN_HALF_PX:
+                arc_pts = []
+                for i in range(ZONE_SEGMENTS + 1):
+                    f = -1.0 + 2.0 * i / ZONE_SEGMENTS
+                    ang = site.angle + f * half_ang
+                    arc_pts.append(at(ang, body.surface_radius(ang)))
+                for a, b in zip(arc_pts, arc_pts[1:]):
+                    self._draw_clipped_line(pen, a, b, purple)
+                post_m = ZONE_POST_PX * pen.k / zoom
+                cap_ang = min(half_ang * 0.45, (ZONE_CAP_PX * pen.k / zoom) / body.radius)
+                for sign in (-1.0, 1.0):
+                    edge_ang = site.angle + sign * half_ang
+                    r_edge = body.surface_radius(edge_ang)
+                    foot = at(edge_ang, r_edge)
+                    top_pt = at(edge_ang, r_edge + post_m)
+                    inward = at(edge_ang - sign * cap_ang, r_edge + post_m)
+                    self._draw_clipped_line(pen, foot, top_pt, paper)
+                    self._draw_clipped_line(pen, top_pt, inward, paper)
+
+        # 3. Tall vertical beacon mast rising straight out of the exact landing spot
+        mast_m = min(body.radius * BEACON_MAX_BODY_SHARE, max(36.0, BEACON_MIN_PX * pen.k / zoom))
+        foot_pt = at(site.angle, r_site)
+        tip_pt = at(site.angle, r_site + mast_m)
+        self._draw_clipped_line(pen, foot_pt, tip_pt, purple, dashed=True)
+        if self._in_world_band(pen, tip_pt):
+            self._draw_diamond(pen, tip_pt[0], tip_pt[1], BEACON_HEAD_R, ink)
+            self._draw_diamond(pen, tip_pt[0], tip_pt[1], BEACON_HEAD_R - 1, purple)
+        if self._in_world_band(pen, foot_pt):
+            pen.cross(foot_pt[0], foot_pt[1], paper)
+
+        # 4. Live predicted trajectory touchdown marker on the body's surface
+        if not v.destroyed and not v.landed and hasattr(world, "predict"):
+            for patch in world.predict():
+                if patch.body_id != body.id:
+                    continue
+                if patch.end == "impact" and patch.end_point is not None:
+                    ex, ey = patch.end_point
+                    imp_ang = math.atan2(ey, ex)
+                    err_m = abs(wrap_angle(imp_ang - site.angle)) * body.radius
+                    on_zone = o.radius > 0.0 and err_m <= o.radius
+                    ip = self._screen(pen, bx + ex, by + ey)
+                    if self._in_world_band(pen, ip):
+                        r = IMPACT_MARK_R
+                        col = paper if on_zone else purple
+                        self._draw_clipped_line(pen, (ip[0] - r, ip[1] - r), (ip[0] + r, ip[1] + r), col)
+                        self._draw_clipped_line(pen, (ip[0] - r, ip[1] + r), (ip[0] + r, ip[1] - r), col)
+                        if on_zone:
+                            self._draw_diamond(pen, ip[0], ip[1], r + 2, purple)
+                break
+
     def _site_callout(self, pen: kit.Pen, site_name: str, vessel: tuple[int, int] | None) -> None:
         """Where to land: a label on a paper plate with its leader (no step number: the vessel's call-out
-        has it). Off screen, an edge tag points the way, so a landing short of the place can hop over.
-        Beside the vessel's own call-out, close up, it stays out of the way; on the map it always shows."""
+        has it) and live ground distance. Off screen, an edge tag points the way, so a landing short of
+        the place can hop over. Beside the vessel's own call-out, close up, the plate stays out of the way
+        (the surface beacon and brackets remain); on the map it always shows."""
         point = self._site_point(pen, site_name)
         if point is None:
             return
-        name = text.SITE_NAMES.get(site_name, site_name)
+        base_name = text.SITE_NAMES.get(site_name, site_name)
+        label = self._site_distance_label(site_name, base_name)
         if not self._on_screen(pen, point, MARGIN):
-            rect = self._edge_tag(pen, point, name.upper(), _role("paper"))
+            rect = self._edge_tag(pen, point, label.upper(), _role("paper"))
             if rect is not None:
                 self._taken.append(rect)
             return
@@ -402,14 +583,14 @@ class Overlay:
         if close and not self.d.scene.cam.map_mode:
             return
         side, above, below = SITE_PLATE_PAD
-        w, h = kit.text_width(name) - 1 + 2 * side, above + kit.CAP + below
+        w, h = kit.text_width(label) - 1 + 2 * side, above + kit.CAP + below
         x, y = self._near(pen, point, (w, h), left=True)
         plate = pygame.Rect(x, y, w, h)
         sx = max(plate.left, min(plate.right - 1, point[0]))
         sy = max(plate.top, min(plate.bottom - 1, point[1]))
         if abs(point[0] - sx) + abs(point[1] - sy) > kit.ARROW_LEN + 2:
             callouts.draw_cased_arrow(pen.dest, sx, sy, point[0], point[1], pen.k)
-        callouts.draw_plate_text(pen.dest, x + side, y + above, name, pen.k)
+        callouts.draw_plate_text(pen.dest, x + side, y + above, label, pen.k)
         self._taken.append(plate)
 
     def _near(self, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool = False,

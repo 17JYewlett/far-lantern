@@ -65,6 +65,7 @@ class Theme:
     # --- lines and markers ---------------------------------------------------
     orbit_line: Color = (140, 220, 255)
     orbit_next: Color = (255, 190, 120)   # the patch after a sphere-of-influence change
+    guide_line: Color = (188, 136, 246)   # reference approach / landing guide over the world
     marker_ap: Color = (255, 170, 120)
     marker_pe: Color = (130, 230, 200)
     body_orbit: Color = (110, 120, 170)

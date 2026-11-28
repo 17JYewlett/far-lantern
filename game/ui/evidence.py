@@ -54,16 +54,24 @@ DEMO_PANELS: dict[str, tuple[str, str, str]] = {      # what each panel shows
     "seal_cup": ("squeezed", "drop", "cup"),
     "seal_stiff": ("squeezed", "open_flat", "flat"),
 }
-DEMO_AREA_H = 62              # the height of a demo's three panels
+DEFAULT_DEMO_HEADING = "Booster joint seal"
+DEFAULT_DEMO_CAPTIONS: dict[str, tuple[str, str, str]] = {
+    "seal_squeeze": ("Ring", "Pressed", "Rebounds"),
+    "seal_cup": ("Pressed", "Ice water", "Stays flat"),
+    "seal_stiff": ("Pressed", "Released", "Stays flat"),
+}
+DEMO_HEAD_H = kit.SMALL + 8   # standalone diagram heading + rule when no evidence list is shown yet
+DEMO_CAP_H = kit.CAP + 2      # caption row beneath the three numbered seal panels
+DEMO_AREA_H = 64              # the height of a demo's three panels and their captions
 
 
 def board_rect(w: int, h: int, top: int, bottom: int, items: int = 0, diagram: str | None = None) -> pygame.Rect:
     """The board's rect on a w x h canvas, on the right, between `top` and `bottom`, sized to what it holds.
 
-    items    how many parts the list shows (0: no list, no header)
+    items    how many parts the list shows (0: standalone demo heading when diagram == 'demo', else none)
     diagram  "chart" (it takes the rest of the height), "demo" (DEMO_AREA_H of panels) or None"""
     bw = min(BOARD_W, int(w * BOARD_SHARE))
-    head = (kit.SMALL + 5 + items * ROW + 8) if items else 0
+    head = (kit.SMALL + 5 + items * ROW + 8) if items else (DEMO_HEAD_H if diagram == "demo" else 0)
     if diagram == "chart":
         bh = bottom - top
     else:
@@ -175,18 +183,22 @@ def _panel(kind: str, w: int, h: int) -> pygame.Surface:
 
 
 def draw_demo(pen: kit.Pen, r: pygame.Rect, demo: str, demo_t: float) -> None:
-    """Three numbered panels inside r; panel n appears PANEL_STEP_S after panel n-1."""
+    """Three numbered panels inside r with plain captions beneath each; panel n appears PANEL_STEP_S after n-1."""
     kinds = DEMO_PANELS.get(demo)
     if not kinds:
         return
+    captions = (getattr(text, "DEMO_CAPTIONS", None) or DEFAULT_DEMO_CAPTIONS).get(demo, ("", "", ""))
+    has_caps = any(captions) and r.h >= 36
     pw = (r.w - 2 * PANEL_GAP) // 3
-    ph = r.h
+    ph = r.h - (DEMO_CAP_H if has_caps else 0)
     for i, kind in enumerate(kinds):
         if demo_t < i * PANEL_STEP_S:
             break
         x = r.x + i * (pw + PANEL_GAP)
         pen.blit(upscale(_panel(kind, pw, ph - kit.CIRCLE_D // 2), pen.k), x, r.y + kit.CIRCLE_D // 2)
         pen.blit(kit.circled(i + 1, pen.k, kit.role("ink")), x, r.y)
+        if has_caps and i < len(captions) and captions[i]:
+            pen.text(x + pw // 2, r.bottom - kit.CAP, captions[i], kit.role("ink_soft"), align="center")
         if i < 2:
             pen.notch(x + pw + PANEL_GAP // 2, r.y + ph // 2, "right", kit.role("ink_soft"))
 
@@ -223,6 +235,12 @@ def draw_board(pen: kit.Pen, r: pygame.Rect, story_evidence, held, shown: str | 
         y += 2
         pen.line(r.x + INSET, y, r.right - INSET - 1, y, kit.role("paper_rule"))
         y += 6
+    elif demo in DEMO_PANELS:
+        heading = getattr(text, "DEMO_HEADING", DEFAULT_DEMO_HEADING)
+        pen.stencil(r.x + HEAD_X, y - 2, str(heading).upper(), kit.SMALL, ink)
+        y += kit.SMALL + 3
+        pen.line(r.x + INSET, y, r.right - INSET - 1, y, kit.role("paper_rule"))
+        y += 5
     area = pygame.Rect(r.x + INSET, y, r.w - 2 * INSET, r.bottom - CLEAR - y)
     if demo in DEMO_PANELS:
         draw_demo(pen, pygame.Rect(area.x, area.y, area.w, min(area.h, DEMO_AREA_H)), demo, demo_t)
