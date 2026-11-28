@@ -41,10 +41,16 @@ from game.ui.state import BuilderAction, BuilderState, PartInfo
 
 IconProvider = Callable[[str, int], pygame.Surface]
 
-_NUMBER_KEYS = (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5,
-                pygame.K_6, pygame.K_7, pygame.K_8, pygame.K_9, pygame.K_0)
-_KEYPAD_KEYS = (pygame.K_KP1, pygame.K_KP2, pygame.K_KP3, pygame.K_KP4, pygame.K_KP5,
-                pygame.K_KP6, pygame.K_KP7, pygame.K_KP8, pygame.K_KP9, pygame.K_KP0)
+# The keys, as data: action id -> keys (the "workshop" actions of game/input/actions.py; the UI never imports
+# game/input, so the scene hands its bindings over with set_keys). These are the defaults it starts with.
+# "part_N" picks the N-th part on the first sprue; Shift with a slot's first key picks from the second.
+SLOTS = 10                    # part_1 .. part_10: keys 1-9, 0
+DEFAULT_KEYS: dict[str, tuple[int, ...]] = {
+    **{f"part_{n}": (getattr(pygame, f"K_{n % 10}"), getattr(pygame, f"K_KP{n % 10}")) for n in range(1, SLOTS + 1)},
+    "launch": (pygame.K_RETURN, pygame.K_KP_ENTER),
+    "mirror": (pygame.K_m,),
+    "next_goal": (pygame.K_g,),
+}
 
 __all__ = ["BuilderUI", "GoalRow"]
 
@@ -91,6 +97,7 @@ class BuilderUI:
             self.labels.update(labels)
         self.menu_enabled = False
         self.reveal = 1.0                      # 0..1: how far the panels have slid in from the edges
+        self.keys: dict[str, tuple[int, ...]] = dict(DEFAULT_KEYS)      # set_keys: the scene's bindings
         self._icon_provider = icon_provider
         self._parts: list[PartInfo] = []
         self._by_id: dict[str, PartInfo] = {}
@@ -340,20 +347,28 @@ class BuilderUI:
             return self._key(event)
         return None
 
+    def set_keys(self, keys: dict[str, Sequence[int]]) -> None:
+        """Which keys do what, as {action id: keys} (the scene's bindings for its "workshop" actions). Actions
+        left out keep their keys; ones the workshop UI does not know are ignored."""
+        for action, codes in keys.items():
+            self.keys[action] = tuple(codes)
+
     def _key(self, event) -> BuilderAction | None:
         key = event.key
         shift = bool(getattr(event, "mod", 0) & pygame.KMOD_SHIFT)
-        for keys in (_NUMBER_KEYS, _KEYPAD_KEYS):
-            if key in keys:
-                i = keys.index(key) + (style.WS_SPRUE_MAIN if shift and keys is _NUMBER_KEYS else 0)
+        for slot in range(SLOTS):
+            codes = self.keys.get(f"part_{slot + 1}", ())
+            if key in codes:
+                # Shift with the slot's first key (the number row) picks from the second sprue
+                i = slot + (style.WS_SPRUE_MAIN if shift and key == codes[0] else 0)
                 return self._select(self._order[i]) if i < len(self._order) else None
-        if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+        if key in self.keys.get("launch", ()):
             return self._press(self._btn_launch)
         if key == pygame.K_ESCAPE and self._selected:
-            return self._select(None)
-        if key == pygame.K_m:
+            return self._select(None)            # Esc is the App's: in the game it arrives as on_escape
+        if key in self.keys.get("mirror", ()):
             return BuilderAction("toggle_symmetry")
-        if key == pygame.K_g:
+        if key in self.keys.get("next_goal", ()):
             return self._goal_step(1)
         return None
 

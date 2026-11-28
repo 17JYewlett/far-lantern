@@ -42,6 +42,8 @@ from game.content.story import stories as story_list
 from game.content.story import text as story_text
 from game.content.story.clock import format_seconds
 from game.content.story.records import StoryProgress
+from game.input import bindings as input_bindings
+from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.render import Camera, Renderer, sun_shade
 from game.scenes import flight_view as view
 from game.scenes import tuning
@@ -68,9 +70,10 @@ ART_GROUND_SHARE = 0.22       # the pad's ground point, up from the window's bot
 ART_PALE_SKY_DEG = -6.0       # sun higher than this (degrees; civil twilight): a pale sky, so the call-out is navy ink
 NOTE_S = 3.0                  # a message (from the App, or "not ready") shows this long in the caption
 WARM_S = 0.4                  # on the lid this long: bake the stories' box art, one per frame (no hitch on 2)
-DIGITS = {getattr(pygame, f"K_{n}"): str(n) for n in range(10)}          # number keys pick the kit with that key
-RESTART_KEY = pygame.K_r      # the picker's "Start over" (its key cap is strings.PICKER_RESTART_KEY)
-DIGITS.update({getattr(pygame, f"K_KP{n}"): str(n) for n in range(10)})
+# The keys are actions of the "menu" and "picker" contexts (game/input); these are their defaults (tests read them).
+KIT_ACTION = "kit_"           # kit_0 .. kit_9: the number key picks the kit with that key ("0" is LEARN TO FLY)
+DIGITS = {k: str(n) for n in range(10) for k in _DEFAULT_KEYS[f"{KIT_ACTION}{n}"]}
+RESTART_KEY = _DEFAULT_KEYS["picker_restart"][0]   # the picker's "Start over" (its key cap is strings.PICKER_RESTART_KEY)
 
 
 def _smooth(t: float) -> float:
@@ -318,9 +321,7 @@ class MenuScene(BaseScene):
     def handle_event(self, event: pygame.event.Event) -> None:
         if self._leaving is not None:
             return
-        if event.type == pygame.KEYDOWN:
-            self._key(event.key)
-        elif event.type == pygame.MOUSEMOTION:
+        if event.type == pygame.MOUSEMOTION:
             hit = self.ui.item_at(event.pos)
             if hit is not None and hit != self.selected:
                 self.selected = hit
@@ -329,26 +330,32 @@ class MenuScene(BaseScene):
             if hit is not None:
                 self.selected = hit
                 self.activate()
+        else:
+            b = input_bindings.of(self.app)
+            action = b.pressed(event, "menu") or b.pressed(event, "picker")
+            if action is not None:
+                self.act(action)
 
-    def _key(self, key: int) -> None:
+    def act(self, action: str) -> None:
+        """One "menu" or "picker" action (game/input/actions.py)."""
         items = self.items()
-        digit = DIGITS.get(key)
-        if digit is not None:
+        if action.startswith(KIT_ACTION):
+            digit = action[len(KIT_ACTION):]
             numbered = [j for j, it in enumerate(items) if it.key == digit]
             if numbered:
                 self.selected = numbered[0]
                 self.activate()
-        elif key in (pygame.K_UP, pygame.K_w, pygame.K_LEFT):
+        elif action == "menu_up":
             self.selected = (self.selected - 1) % len(items)
             self.audio.play("click", 0.5)
-        elif key in (pygame.K_DOWN, pygame.K_s, pygame.K_RIGHT, pygame.K_TAB):
+        elif action == "menu_down":
             self.selected = (self.selected + 1) % len(items)
             self.audio.play("click", 0.5)
-        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+        elif action == "menu_choose":
             self.activate()
-        elif key == pygame.K_BACKSPACE and self.page == "stories":
+        elif action == "menu_back" and self.page == "stories":
             self.set_page("main")
-        elif key == RESTART_KEY:
+        elif action == "picker_restart":
             again = [j for j, it in enumerate(items) if it.id.startswith("restart:")]
             if again:
                 self.selected = again[0]

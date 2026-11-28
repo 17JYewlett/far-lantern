@@ -19,11 +19,13 @@ The same card comes for a player who cut the engine on the way out without
 ever reaching orbit, and for a dry-tank lob whose top is more than a minute
 away (`FlightReport._is_lost` has the exact rules).
 
-Keys while the card is up: R flies the same rocket again at once and B goes to
-the workshop (both are the flight scene's ordinary keys, so they also work
-during the slow motion). After a landing the card is a celebration: Space or
-Enter puts it away and the flight carries on; lifting off does the same. The
-"adrift" card can be put away the same way, to keep watching the view.
+Keys while the card is up (the "flight_card" actions, game/input/actions.py,
+asked before the flight's own): R flies the same rocket again at once
+(`card_again`) and B goes to the workshop (`card_workshop`); on the keyboard
+both are the flight scene's ordinary keys too, so they also work during the
+slow motion. After a landing the card is a celebration: Space or Enter
+(`card_carry_on`) puts it away and the flight carries on; lifting off does the
+same. The "adrift" card can be put away the same way, to keep watching the view.
 
 Be Fast: this class also owns the flight's `GoalTracker` (game/content/goals.py),
 which runs the clock from the liftoff off the pad, times every goal met, keeps
@@ -49,6 +51,8 @@ from game import config
 from game.content import FlightRecorder, build_report, strings
 from game.content import tuning as content_tuning
 from game.content.goals import ClockFace, GoalResult, GoalTracker, countdown_face, fmt_clock
+from game.input import bindings as input_bindings
+from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.scenes import hud_feed, tuning
 from game.scenes.flight_effects import say
 from game.sim.events import SimEvent
@@ -57,7 +61,7 @@ from game.ui import ReportCard
 if TYPE_CHECKING:
     from game.scenes.flight import FlightScene
 
-DISMISS_KEYS = (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER)
+DISMISS_KEYS = _DEFAULT_KEYS["card_carry_on"]     # the default keys of `card_carry_on` (tests read them)
 AIRBORNE_ALTITUDE = 2.0       # metres clear of the ground before a later landing counts as "a landing"
 
 
@@ -355,11 +359,32 @@ class FlightReport:
         self.scene.world.time_scale = 1.0
 
     # -------------------------------------------------------------------- input
+    def _bindings(self) -> input_bindings.Bindings:
+        return input_bindings.of(getattr(self.scene, "app", None))
+
+    def handle_event(self, event: pygame.event.Event) -> bool:
+        """An event while the card may be up. Returns True if the card used it up (the flight must not see it)."""
+        action = self._bindings().pressed(event, "flight_card")
+        return self.act(action) if action is not None else False
+
     def key_down(self, key: int) -> bool:
         """A key press. Returns True if the card used it up (the flight controls must not see it)."""
-        if not self.showing or self.report is None or self.report.get("kind") == "crash":
-            return False                      # after a crash R and B are the scene's ordinary keys
-        if key in DISMISS_KEYS:
+        action = self._bindings().key_action(key, "flight_card")
+        return self.act(action) if action is not None else False
+
+    def act(self, action: str) -> bool:
+        """One "flight_card" action. Returns True if the card used it up."""
+        if not self.showing or self.report is None:
+            return False
+        if action == "card_again":
+            self.scene.restart()              # what R does in flight too: the same rocket, back on the pad
+            return True
+        if action == "card_workshop":
+            self.scene.to_workshop()
+            return True
+        if self.report.get("kind") == "crash":
+            return False                      # nothing to carry on with after a crash
+        if action == "card_carry_on":
             if self._timer >= tuning.REPORT_KEY_GRACE:
                 self.dismiss()
                 self.scene.audio.play("click")

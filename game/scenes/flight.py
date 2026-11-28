@@ -214,8 +214,8 @@ class FlightScene(BaseScene):
         """Keys and the mouse wheel: see flight_controls.py. A report card on screen gets first refusal."""
         if self.director is not None and self.director.handle_event(event):
             return                      # a key the story uses (its hint card, keys held while the crew fly)
-        if event.type == pygame.KEYDOWN and self.report.key_down(event.key):
-            return
+        if self.report.handle_event(event):
+            return                      # the card's own keys ("flight_card" actions) come first
         self.controls.handle_event(event)
 
     def on_escape(self) -> bool:

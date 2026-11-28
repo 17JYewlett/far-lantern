@@ -19,7 +19,8 @@ menu goes there instead.
 
 Keys: Space or Enter (or a click) shows the whole line, then goes on; 1-9 (or
 a click) pick a choice; Esc saves the run and goes to the menu. On the card,
-Enter goes to the menu and R plays the story again.
+Enter goes to the menu and R plays the story again. They are the "story" and
+"story_end" actions of game/input, looked up in the run's bindings (`act`).
 
 ScenePlayer is the scene's logic without drawing (tested headless).
 """
@@ -38,6 +39,7 @@ from game.content.story.clock import format_seconds
 from game.content.story.records import StoryProgress
 from game.content.story.runner import DEMO_OFF, End, MenuBeat, Runner
 from game.content.story.script import Line, load
+from game.input import bindings as input_bindings
 from game.scenes.base import BaseScene
 from game.scenes.story_stage import DEFAULT_BACKDROP, Backdrop, draw_boarding
 from game.ui import dialogue, evidence, kit
@@ -45,6 +47,7 @@ from game.ui import dialogue, evidence, kit
 FLIGHT_SCENE = "story_flight"     # the story director's flight scene: app.switch(FLIGHT_SCENE, state=, progress=)
 MENU_SCENE = "menu"
 MENU_PAGE = "stories"              # Esc and the card go back to the story picker
+CHOICE_ACTION = "choice_"          # choice_1 .. choice_9: the number keys pick a choice (game/input/actions.py)
 
 # --------------------------------------------------------------------------
 # Tuning
@@ -298,16 +301,19 @@ class StoryScene(BaseScene):
 
     # ------------------------------------------------------------- input
     def handle_event(self, event: pygame.event.Event) -> None:
-        if event.type == pygame.KEYDOWN:
-            self._key(event.key)
-        elif event.type == pygame.MOUSEMOTION:
+        if event.type == pygame.MOUSEMOTION:
             self.hover = self._choice_at(event.pos)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             i = self._choice_at(event.pos)
             if i is not None:
                 self._choose(i)
             elif self.card is None:
-                self._key(pygame.K_SPACE)
+                self.act("story_next")
+        else:
+            # the end card's actions ("story_end") while it is up, the scene's ("story") otherwise
+            action = input_bindings.of(self.app).pressed(event, "story" if self.card is None else "story_end")
+            if action is not None:
+                self.act(action)
 
     def _choice_at(self, pos) -> int | None:
         k = kit.k_for(self.app.size)
@@ -323,11 +329,12 @@ class StoryScene(BaseScene):
             self.hover = None
             self._sync()
 
-    def _key(self, key: int) -> None:
+    def act(self, action: str) -> None:
+        """One "story" action (the next line, a choice), or a "story_end" one while the end card is up."""
         if self.card is not None:
-            if key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            if action == "story_end_menu":
                 self._to_menu() or self.app.quit()
-            elif key == pygame.K_r:                     # the same story again, from its first beat
+            elif action == "story_end_again":             # the same story again, from its first beat
                 runs = _runs()
                 if runs is not None and self.app.has_scene("flight"):
                     runs.start_story(self.app, self.story.id, resume=False)
@@ -337,10 +344,9 @@ class StoryScene(BaseScene):
         p = self.player
         if p is None:
             return
-        digit = {pygame.K_1 + i: i for i in range(9)} | {pygame.K_KP1 + i: i for i in range(9)}
-        if key in digit:
-            self._choose(digit[key])
-        elif key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
+        if action.startswith(CHOICE_ACTION):
+            self._choose(int(action[len(CHOICE_ACTION):]) - 1)
+        elif action == "story_next":
             if p.wait > 0.0:
                 p.skip_wait()
                 self._sync()

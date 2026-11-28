@@ -23,6 +23,9 @@ the flight numbers and send every woken world back to sleep.
     session.borrowed        the rocket on the workbench was handed over by `--preset` or `--design`, not
                             chosen by the player: `save_design()` writes nothing until an edit, a new
                             name or LAUNCH makes it theirs (so their saved rocket is not replaced)
+    session.bindings        which keys and pad buttons do what (game/input/bindings.Bindings; the scenes
+                            find it with `bindings.of(app)`). The default table for now: Stage 7.5c
+                            loads and saves it (saves/controls.json)
 
 Two small JSON files hold the part that survives quitting (see game/saves.py):
 
@@ -37,6 +40,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from game import config, saves
 from game.content import Logbook, NameTag
@@ -45,7 +49,17 @@ from game.content.names import random_base
 from game.saves import SaveStore
 from game.sim import RocketDesign, starter_designs
 
+if TYPE_CHECKING:
+    from game.input.bindings import Bindings
+
 DEFAULT_STARTER = "Starter"
+
+
+def _default_bindings() -> "Bindings":
+    """The default controls. Imported here, not at the top: game/input needs pygame, and this module
+    imports without it (tests/test_content_session.py)."""
+    from game.input.bindings import Bindings
+    return Bindings()
 
 
 @dataclass
@@ -67,6 +81,7 @@ class Session:
     goal_id: str = ""               # the free-flight goal being timed ("" = goals.default_goal picks)
     stories: dict = field(default_factory=dict)            # StoryProgress.to_dict(), kept as it is
     story: object | None = None     # the story run being played (story_flow.StoryFlow): not saved; it saves `stories`
+    bindings: "Bindings" = field(default_factory=_default_bindings)   # the controls (game/input): defaults, not saved yet
 
     # ------------------------------------------------------------------ set-up
     @classmethod
