@@ -54,8 +54,9 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   screenshots: about 1025 tests (the count grows), an end-to-end smoke and a
   story smoke that plays both stories to every ending. No person has played
   it or listened to it.
-- **No version control.** The folder is not a git repository. There is no
-  history and no undo (section 8).
+- **Version control.** The project is a git repository (branch `main`, first
+  commit 2026-11-28). Commit only when the person you work for asks
+  (section 8).
 
 It is an original game. Take inspiration from the rocket-sandbox genre only,
 never the names, characters, art or interface of an existing game.
@@ -431,10 +432,15 @@ your own code work until it lands: read the new name with a fallback, as the
 code already does with `getattr(config, "FLIGHT_CLOCK", True)` and
 `getattr(text, "COUNTDOWN_LABEL", ...)`.
 
-**No version control.** This folder is not a git repository, so there is no
-diff, no history and no revert. Do not run `git init` or commit unless the
-user asks. Before a large edit, copy the file to your scratch folder. Keep a
-list of every file you created or changed, and give it in your report.
+**Version control.** The project is a git repository on branch `main`.
+Check `git status` before you start and leave unrelated changes alone. Commit,
+branch or push only when the person you work for asks; when several agents
+work at once, each on its own files, nobody commits until the lead says so.
+Never commit `saves/`, `.venv/` or anything secret (`.gitignore` covers the
+first two; `captures/` is ignored except the four images the documents
+show). `git diff` is the way to review your own work, and `git restore` the
+way to undo it: never discard someone else's changes. Keep a list of every
+file you created or changed, and give it in your report.
 
 **Never write `saves/`.** A normal run of `main.py` writes
 `saves/last_design.json` and `saves/progress.json`: those are the player's.

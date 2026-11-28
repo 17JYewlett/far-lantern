@@ -392,8 +392,7 @@ Honest list. More detail is in the module READMEs,
   collection), on frames where nothing moves.
 - **Some modules are over the ~400-line guide** (for example
   `game/ui/kit.py`, `game/scenes/flight.py`, `game/content/strings.py`).
-- **The folder is not under version control**, and the jam rules have not
-  been read. If code written beforehand is not allowed, this repository is a
+- **The jam rules have not been read.** If code written beforehand is not allowed, this repository is a
   rehearsal and a reference.
 
 ## Where things are

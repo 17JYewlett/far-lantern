@@ -1666,7 +1666,7 @@ From [docs/ROADMAP.md](../ROADMAP.md), checked against the code:
 |---|---|---|
 | One human playtest | Not done. A scripted playtest was running in the fix workflow; no person has played | A person plays the game start to finish with sound (README, "First things for a human to check"); write down the top three confusions |
 | Read the jam rules | Not done | Blocks: music option B, recorded voices, the About page's credits, code written before the jam |
-| Version control | The folder is not a git repository. AGENTS.md section 8 says not to `git init` unless the user asks | **Question for the user:** may an agent put the project under git before the parallel work in section 12 starts? It would make parallel lanes much safer |
+| Version control | Done 2026-11-28: a git repository on branch `main` (AGENTS.md section 8 has the rules) | Parallel lanes in section 12 can each work on their own branch if the user wants; ask before branching or committing |
 | Packaged build on Windows | Not tried | 11.7 |
 | Listening pass | Not done | Every sound, the murmur, and the music when it exists |
 | **Slow time** (a must-have in ROADMAP section 4) | Missing: `,` stops at normal time (`strings.WARP_SLOWEST`); the only slow motion is the 1.3 s after a crash (`REPORT_SLOWMO_SECONDS`) | Add slower levels below 1 (0.5 and 0.25) reached with `,`: either levels below 1 in `config.WARP_LEVELS` with an index for normal time, or `World.time_scale` (it exists for the crash slow motion). Goal clocks count sim seconds, so slow time gives no advantage on time. The warp chip shows "1/2X". Check `tests/test_sim_warp.py`. About 3 to 4 hours |
@@ -1887,8 +1887,8 @@ record:
    writing pass and the playtest) to finish, and read its report. It was
    editing `game/scenes/flight.py`, `flight_controls.py`, `menu.py`,
    `game/content/strings.py` and the HUD when this was written.
-2. **Ask the user** the questions that change the plan: version control;
-   music option A, B or C; the About page's change to the line in STORY.md;
+2. **Ask the user** the questions that change the plan: music option A, B
+   or C; the About page's change to the line in STORY.md;
    whether tutorial flights count; confirm-leaving by default; the Frost
    Morning run-time cap; recorded voices at all.
 3. **Read the jam rules** (the user or a person): pre-made assets, AI use,

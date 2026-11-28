@@ -67,7 +67,7 @@ how to back out of a choice.
       under `# DRAFT`)
 - [ ] **Read the jam rules.** Is code written before the theme allowed? Are
       there engine, asset or AI-use restrictions? Is a browser build required?
-- [ ] Put the project under version control before a second person touches it
+- [x] Put the project under version control before a second person touches it (git, 2026-11-28)
 - [ ] Try a packaged build on Windows once, before the jam, not during it
 - [ ] One human listening pass on the synthesised audio
 - [ ] Decide who owns which lane (section 6)
