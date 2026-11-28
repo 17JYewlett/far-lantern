@@ -3,8 +3,9 @@
     call -> down (flight) -> boarding -> up (flight) -> ending_rescued -> card
     the storm (the clock) first, at any point: ending_snug -> card
 
-STORM IN 04:30 (tuning.CLOCK_S) starts with the call and runs until the lander
-is back in orbit. When it runs out mid-flight the director ends the flight
+STORM IN 03:45 (tuning.CLOCK_S) is set in the call and runs while the lander
+flies (a scene holds the clock), until it is back in orbit. When it runs out
+mid-flight the director ends the flight
 (Beat.interrupt: radio_storm_hits plays first) and the story goes to
 ending_snug: the lander rides it out on the ground and the rescue flies when it
 clears. Landing far from the base or a little too hard is a radio line, not a

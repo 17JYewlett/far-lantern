@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Iterator, Mapping
 
 from game.content.story import tuning
-from game.content.story.runner import End, MenuBeat, RunError, Runner
+from game.content.story.runner import DEMO_OFF, End, MenuBeat, RunError, Runner
 from game.content.story.script import END, Command, Line, Menu, Script
 from game.content.story.state import StoryState
 
@@ -36,6 +36,8 @@ def command_cost(cmd: Command) -> float:
             return max(0.0, float(cmd.args[0]))
         except (IndexError, ValueError):
             return 0.0
+    if cmd.verb == "demo" and cmd.args[:1] == (DEMO_OFF,):
+        return 0.0                                  # @demo off puts the board away: nothing new to read
     return {"title": tuning.READ_TITLE_S, "demo": tuning.READ_DEMO_S, "show": tuning.READ_SHOW_S}.get(cmd.verb, 0.0)
 
 

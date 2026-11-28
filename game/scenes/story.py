@@ -9,10 +9,13 @@ to the story director (game/scenes/story_flow.py: StoryFlow.go, FLIGHT_SCENE),
 which switches back here with the same state and progress when it is over.
 
 On screen: the backdrop (story_stage.py), the chapter decal top left, the
-clock decal top right (spent by real seconds here; put away once an ending
-plays), the evidence board when something is on the table, and the dialogue
-strip (game/ui/dialogue.py). When the clock runs out in a scene whose beat has
-an `out_knot` (Frost Morning's meeting), the next menu goes there instead.
+clock decal top right (held here: the story clock runs only in flight, so a
+scene shows the time left and counts its real seconds into the run's time
+alone, StoryState.pass_time; put away once an ending plays), the evidence
+board when something is on the table (`@demo off` puts it away), and the
+dialogue strip (game/ui/dialogue.py). When a scene whose beat has an
+`out_knot` (Frost Morning's meeting) finds the clock already out, its next
+menu goes there instead.
 
 Keys: Space or Enter (or a click) shows the whole line, then goes on; 1-9 (or
 a click) pick a choice; Esc saves the run and goes to the menu. On the card,
@@ -33,7 +36,7 @@ from game.content.story import text as story_text
 from game.content.story.cast import MOOD_FLAME
 from game.content.story.clock import format_seconds
 from game.content.story.records import StoryProgress
-from game.content.story.runner import End, MenuBeat, Runner
+from game.content.story.runner import DEMO_OFF, End, MenuBeat, Runner
 from game.content.story.script import Line, load
 from game.scenes.base import BaseScene
 from game.scenes.story_stage import DEFAULT_BACKDROP, Backdrop, draw_boarding
@@ -74,6 +77,7 @@ class ScenePlayer:
         self.demo_age = 0.0
         self.board = False
         self.handled: list[str] = []        # every game command seen, by verb (tests and tools read it)
+        self.commands: list = []            # ... and the commands themselves, in the same order
         self.serial = 0
 
     def next(self) -> None:
@@ -128,6 +132,7 @@ class ScenePlayer:
     def _command(self, cmd) -> None:
         verb, args = cmd.verb, cmd.args
         self.handled.append(verb)
+        self.commands.append(cmd)
         if verb == "backdrop":
             self.backdrop = (args[0], args[1])
         elif verb == "title":
@@ -136,6 +141,8 @@ class ScenePlayer:
             self.wait = float(args[0])
         elif verb == "show":
             self.shown, self.demo, self.board = args[0], None, True
+        elif verb == "demo" and args[0] == DEMO_OFF:     # put the board away, diagram and all
+            self.demo, self.shown, self.board = None, None, False
         elif verb == "demo":
             self.demo, self.demo_age = args[0], 0.0
             item = self.story.demo_shows.get(args[0])
@@ -364,8 +371,7 @@ class StoryScene(BaseScene):
             return
         p = self.player
         if p is not None:
-            for _moment in self.state.spend(dt):
-                self.audio.play("tick", 1.0)
+            self.state.pass_time(dt)                    # the run's time; the clock holds while people talk
             p.update(dt)
             if p.serial != self._seen:
                 self._sync()
@@ -379,9 +385,10 @@ class StoryScene(BaseScene):
         self.audio.update(dt, AudioState())
 
     def _clock_out_cut(self) -> None:
-        """The clock ran out during a scene that has somewhere to go when it does (Beat.out_knot): at its
-        next menu the scene goes on from there (dawn comes mid-meeting: the kettle boils and Sconce
-        decides with what has been shown). Once per scene."""
+        """The clock is out in a scene that has somewhere to go when it is (Beat.out_knot): at its next
+        menu the scene goes on from there (the kettle boils and Sconce decides with what has been shown).
+        Once per scene. A scene no longer spends the clock, so only a clock that ran out before the scene
+        began (in a flight, or in a save) makes the jump."""
         p = self.player
         beat = flow.current(self.state)
         if p is None or p.menu is None or beat.out_knot is None or not self.state.clock.out \

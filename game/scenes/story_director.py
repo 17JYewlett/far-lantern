@@ -320,7 +320,7 @@ class StoryDirector:
     def _leaving(self, dt: float) -> bool:
         self.timer += dt
         self.radio.update(dt)
-        self.state.spend(dt)                          # the next beat's time (a scene spends real seconds)
+        self.state.pass_time(dt)                      # the run's time; the clock holds once the flight is over
         if self.timer < self.hold:
             return False
         self.run.go()

@@ -493,7 +493,9 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   `session` is an in-memory sandbox for story flights.
 - **`StoryScene`** (`story.py`) plays a scene knot line by line over a
   backdrop (`story_stage.py`, drawn by the real renderer), with the chapter
-  decal, the clock decal (spent in real seconds), portraits, the evidence
+  decal, the clock decal (held: the story clock runs only in flight, and a
+  scene counts its real seconds into the run's time alone,
+  `StoryState.pass_time`), portraits, the evidence
   board and the dialogue strip (`game/ui/dialogue.py`), and the murmur. It
   also draws the story card (`dialogue.Card`). `ScenePlayer` is its logic
   without drawing, tested headless. `tools/story_smoke.py` reads
@@ -504,7 +506,7 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   `allows_toast`, `wants_opening_hint`, `on_escape`, `exit`; listed in its
   docstring, with `own_callout()`). It spends the story clock in sim seconds
   (real seconds in a flight with `Flight.warp_spends_clock` False, as the
-  tutorial's are), tells the tracker each frame whether the map is open
+  tutorial's are; the hold after a flight ends spends none), tells the tracker each frame whether the map is open
   (`map_view`, read off the camera) and how many real seconds passed (for
   the `stalled:<id>` helper lines), stops faster time just before the high
   point in the tutorial's climb and whenever the engine is lit there

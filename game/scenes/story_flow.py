@@ -17,7 +17,8 @@ other at every change of kind:
 
 The order, the branches (held or not, too_late when dawn comes before the
 meeting, ending_snug when the storm comes first), the clock and the rewards
-are the engine's. This module keeps what a flight needs across the scenes
+are the engine's. The clock runs only in flight: a scene counts its time into
+the run's (StoryState.pass_time) and the clock holds. This module keeps what a flight needs across the scenes
 between flights in a StoryFlow (app.session.story): the sandbox session the
 flights fly in, and the lander where 'down' left it for the climb home. It
 saves the run after every beat (session.save_story; screenshot runs keep an
@@ -119,8 +120,8 @@ class StoryFlow:
         return engine.current(self.state)
 
     def spend(self, seconds: float) -> tuple[str, ...]:
-        """Spend the clock: scenes pass real seconds each frame (flights: the director, sim seconds, or real
-        seconds when the flight sets `Flight.warp_spends_clock = False`)."""
+        """Spend the clock: only a flight does (the director, sim seconds, or real seconds when the flight
+        sets `Flight.warp_spends_clock = False`). Scenes count their time with `state.pass_time`."""
         return self.state.spend(seconds)
 
     # ------------------------------------------------------------------ moving on
@@ -185,8 +186,8 @@ class StoryFlow:
     def play_scene(self, choose: Callable[[MenuBeat], int] | None = None, spend: bool = True) -> float:
         """Play the current scene beat to its End with no screen: lines are read, the first choice (or
         `choose(menu) -> ShownChoice.index`) is taken. Returns the seconds a new player would take (the
-        lint's reading estimate, tuning.READ_*), spent on the clock when `spend`. Tools and tests use it;
-        so does a story with no "story" scene."""
+        lint's reading estimate, tuning.READ_*), counted into the run's time when `spend` (the clock
+        holds: it runs only in flight). Tools and tests use it; so does a story with no "story" scene."""
         beat = self.beat
         if beat.kind != "scene":
             raise engine.FlowError(f"the '{beat.id}' beat is a {beat.kind}, not a scene")
@@ -204,7 +205,7 @@ class StoryFlow:
             elif isinstance(step, End):
                 break
         if spend:
-            self.state.spend(seconds)
+            self.state.pass_time(seconds)
         return seconds
 
 

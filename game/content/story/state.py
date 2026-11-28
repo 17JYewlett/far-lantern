@@ -2,8 +2,9 @@
 
 `StoryState.new("red_dust")` starts a run at the story's first beat with a
 full clock. The dialogue runner reads and writes the variables; flow.py moves
-the beat on; the director spends the clock (`spend`, which also counts the
-run's `elapsed` time for the story card). A bare `StoryState()` has no story
+the beat on; the director spends the clock in flight (`spend`, which also
+counts the run's `elapsed` time for the story card), and talking scenes only
+count the time (`pass_time`: the clock holds). A bare `StoryState()` has no story
 and no clock: a plain variable bag, which the lint and the tests use.
 
 `to_dict()` gives plain JSON; `from_dict()` never raises: anything missing,
@@ -71,10 +72,19 @@ class StoryState:
         the flight sets `Flight.warp_spends_clock = False`).
 
         Counts the run's elapsed time and runs the clock down; returns the clock moments crossed."""
-        if self.finished or not isinstance(seconds, (int, float)) or not seconds > 0.0 or not math.isfinite(seconds):
+        if not self.pass_time(seconds):
             return ()
-        self.elapsed += float(seconds)
         return self.clock.spend(seconds)
+
+    def pass_time(self, seconds: float) -> bool:
+        """Talking time (a scene, the hold after a flight): counts the run's elapsed time, the clock holds.
+
+        The story clock runs only while the player has a flight (docs/DECISIONS.md, entry 48); the run
+        time on the story card counts everything. False (nothing counted) when finished or for nonsense."""
+        if self.finished or not isinstance(seconds, (int, float)) or not seconds > 0.0 or not math.isfinite(seconds):
+            return False
+        self.elapsed += float(seconds)
+        return True
 
     # ------------------------------------------------------------- evidence
     def add_evidence(self, evidence_id: str) -> bool:

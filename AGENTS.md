@@ -147,7 +147,7 @@ runs them like this; add `--hidden --frames N` (below).
 |---|---|---|---|
 | `.venv/bin/python -m pytest tests -q` | Every headless test (51 test files) | `1162 passed in 39.19s` (the count grows) | 30 to 60 s |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
-| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All three stories to every ending with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`, `tea_home`, `tea_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | 2 to 5 min |
+| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All three stories to every ending with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`, `tea_home`, `tea_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | 2 to 5 min |
 | `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script (or the files given) | `story lint: 3 script(s), no problems`. Problems print as `file:line: message`, exit 1 | instant |
 | `.venv/bin/python tools/shots.py --out $OUT/shots` | One PNG per preset plus the workshop, the menu and the story picker, each through the real `main.py` in its own hidden process, and `sheet.png` | One `ok NAME ...` line per shot, `contact sheet: ...`, `average CPU per frame across presets: N ms (target: under 8 ms)` | 35 s |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot $OUT/shot.png` | One situation, one frame saved | `saved PATH`, then `frames 110 (after 10 warm-up)  update ... ms  draw ... ms ...` | 3 s |
@@ -283,8 +283,9 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
 12. **Story scripts.** After any edit to a `.story` file or to
     `game/content/story/`, run `tools/story_lint.py` and
     `tools/story_smoke.py`. Numbers said aloud must agree with
-    `game/content/story/tuning.py` (the clocks are `CLOCK_S`: DAWN IN 03:45,
-    STORM IN 04:30, TEA IN 04:00). Every story, played start to finish by
+    `game/content/story/tuning.py` (the clocks are `CLOCK_S`: DAWN IN 02:30,
+    STORM IN 03:45, TEA IN 03:30; they run only in flight and hold while
+    people talk, DECISIONS entry 48). Every story, played start to finish by
     someone new to it, takes at most 5 minutes (`RUN_TIME_MAX_S`, DECISIONS
     entry 33).
 13. **The line we hold** ([game/content/story/README.md](game/content/story/README.md#the-line-we-hold)).

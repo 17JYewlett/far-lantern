@@ -1,7 +1,7 @@
-# frost_morning.story: story 1, Frost Morning. Under five minutes, against DAWN IN 03:45.
+# frost_morning.story: story 1, Frost Morning. Under five minutes, against DAWN IN 02:30.
 #
 # The beats (docs/STORY.md) and where the game starts each one:
-#   1. shop                 the seal and the job; the clock starts
+#   1. shop                 the seal and the job; the clock is set (it runs only in flight)
 #   2. (the cold-soak flight)
 #                           radio_liftoff, radio_above_air, radio_chute_open, radio_landed_ok,
 #                           radio_landed_far, radio_too_fast, radio_crashed, radio_dawn_warning
@@ -17,8 +17,9 @@
 # script never adds it). Gauge brings chart_damaged and chart_all to the meeting.
 #
 # Numbers said aloud must agree with game/content/story/tuning.py and evidence.py:
-#   DAWN IN 03:45 when the shop starts, so Gauge says "under four minutes" there;
-#   radio_dawn_warning says "under a minute" (CLOCK_WARN_S is 60 s and it can play late);
+#   DAWN IN 02:30 in the shop, held there (the clock runs only in flight), so Gauge says
+#   "two and a half minutes"; radio_dawn_warning says "under a minute" (CLOCK_WARN_S is
+#   60 s and it can play late);
 #   minus 4 at dawn, plus 13 in the afternoon; under 6 m/s for the canister and the pod
 #   (the 200 m from the pad is left to the objective panel); three seconds to fire the
 #   tower (ABORT_WINDOW_S); a missed abort goes back 10 s; twelve flights on the chart,
@@ -41,7 +42,9 @@ TALLOW: Ah, new hands. That's what we call apprentices. None of us has hands.
 TALLOW: Squeeze a seal and let go. It springs back into the joint before the fire can.
 YOU: And if it's too slow?
 TALLOW (worried): Then the fire finds it. Cold slows it, I think. I need proof by dawn.
-GAUGE (bright): Dawn in under four minutes, at minus four point nought. The nought is important to me.
+@demo off
+GAUGE (bright): Dawn in two and a half minutes, at minus four point nought. The nought is important to me.
+@backdrop test_pad night
 TALLOW: Take this seal above the air, where it's colder than dawn. Space, then C for the chute.
 -> END
 

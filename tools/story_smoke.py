@@ -28,9 +28,11 @@ start_story, the story scene, the flight scene with its StoryDirector):
     tea_out          the tea forced during the home flight: Tea First.
 
 Dialogue goes as fast as the keys allow, and the time a new player would
-spend reading (the lint's estimate: game/content/story/paths.py) is spent on
-the story clock as each line, menu, title or demo goes by, so the clock and
-the run time are those of a real first run. A timed run fails above
+spend reading (the lint's estimate: game/content/story/paths.py) is counted
+into the run's time as each line, menu, title or demo goes by, so the run time
+is that of a real first run. The story clock holds while people talk (it runs
+only in flight: StoryState.pass_time), so reading never spends it, and the
+forced runs run it out in flight. A timed run fails above
 tuning.RUN_TIME_MAX_S (5 minutes, the card's own 10 s included). Held keys (A, W) are
 held through a pygame.key.get_pressed stand-in, as AGENTS.md section 7 shows.
 """
@@ -198,18 +200,19 @@ class Player:
             limit = TEA_LIMIT_S.get(self.name)
             check(limit is None or run_time <= limit, f"{self.name}: {run_time:.0f} s is over its {limit} s")
         return {"run": self.name, "ending": state.ending, "time": run_time, "beats": self.beats,
-                "frames": self.frames, "shots": self.shots}
+                "frames": self.frames, "shots": self.shots, "clock": state.clock.readout()}
 
     # ------------------------------------------------------------------ reading
     def read(self, scene, state) -> None:
-        """A story scene: show each line, take the run's choices, and spend a reader's time on the clock."""
+        """A story scene: show each line, take the run's choices, and count a reader's time into the run's."""
         p = scene.player
         if p is not self.reader:                   # a new scene beat: what the last one still owed first
             self.flush(state)
             self.reader, self.seen_serial, self.handled = p, -1, 0
         self.item_real += FIXED_DT
         while self.handled < len(p.handled):       # titles, demos and shown evidence take reading time too
-            self._spend(state, COMMAND_S.get(p.handled[self.handled], 0.0))
+            cmd = p.commands[self.handled]
+            self._spend(state, paths.command_cost(cmd) if cmd.verb in COMMAND_S else 0.0)
             self.handled += 1
         if p.serial != self.seen_serial:
             self.flush(state)
@@ -225,13 +228,14 @@ class Player:
             key(pygame.K_SPACE)                    # the line has typed out: on to the next
 
     def flush(self, state) -> None:
-        """The line or menu that just went: spend what a reader would have taken beyond its frames."""
+        """The line or menu that just went: count what a reader would have taken beyond its frames."""
         self._spend(state, max(0.0, self.item_cost - self.item_real))
         self.item_cost = self.item_real = 0.0
 
     def _spend(self, state, seconds: float) -> None:
+        """Reading time: into the run's time only (the clock holds while people talk)."""
         if seconds > 0.0:
-            state.spend(seconds)
+            state.pass_time(seconds)
             self.extra += seconds
 
     # ------------------------------------------------------------------- flying
@@ -395,8 +399,8 @@ def main(argv: list[str] | None = None) -> int:
         app.shutdown()
     for r in results:
         mm, ss = divmod(int(round(r["time"])), 60)
-        print(f"{r['run']:<16} {r['ending']:<12} {mm}:{ss:02d}  ({len(r['beats'])} beats, {r['frames']} frames, "
-              f"{len(r['shots'])} PNGs)")
+        print(f"{r['run']:<16} {r['ending']:<12} {mm}:{ss:02d}  clock left {r['clock']}  ({len(r['beats'])} beats, "
+              f"{r['frames']} frames, {len(r['shots'])} PNGs)")
     print(f"pictures in {out}")
     print("STORY SMOKE OK")
     return 0

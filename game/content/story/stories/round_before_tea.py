@@ -5,8 +5,9 @@
 
 A gentle prequel to Frost Morning, in its world: Earth, the booster shop, the
 lantern-folk, Tallow and Gauge, some while before the Long Lantern flies.
-TEA IN 04:00 (tuning.CLOCK_S) starts with the morning scene and runs until the
-rocket is down again. Both flights count it in real seconds
+TEA IN 03:30 (tuning.CLOCK_S) is set in the morning scene and runs while the
+rocket flies (a scene holds the clock), until it is down again. Both flights
+count it in real seconds
 (Flight.warp_spends_clock False), so the lesson in faster time never burns the
 tea. When it runs out mid-flight the director ends the flight (Beat.interrupt:
 radio_tea_poured plays first) and the story goes to ending_tea: Tallow calls

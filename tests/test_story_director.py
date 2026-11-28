@@ -218,7 +218,8 @@ def test_the_cold_soak_flown_home_earns_the_stiff_seal_and_goes_to_the_meeting()
     assert left, f"still flying: {d.phase} {d.tracker.done}"
     assert d.outcome == "done" and run.state.has_evidence("stiff_seal")
     assert d.next_beat.id == "meeting"
-    assert run.state.clock.left < run.state.clock.total - 30.0          # sim seconds were spent
+    assert run.state.clock.spent > 20.0                                 # sim seconds were spent in flight ...
+    assert run.state.elapsed > run.state.clock.spent + 20.0             # ... the meeting's talk is run time only
     heard = [line.text for line in d.radio.heard]
     assert any("Straight up" in t for t in heard)
 

@@ -8,9 +8,12 @@
 A place is a mission rocket in its world (game.sim.missions.mission_world)
 at a time of day (the sim's world clock), framed by the flight camera and
 lit by the renderer's exposure. Frost Morning's shop and meeting are the pad
-at night, framed closer and dimmer; its pad at night is empty (the Long
-Lantern has flown). Red Dust's base is the lander standing at Mars's base;
-its orbit is the lander sailing round Mars. The table is PLACES.
+at night, framed closer and dimmer, with the Long Lantern standing there (the
+rocket its story picker shows); its test pad is the Sample Kettle, the stubby
+cold-soak rig, cut to when Tallow sends the apprentice up. Its pad at night,
+and the shop in the afternoon of the pulled-away ending, are empty: the Long
+Lantern has gone (EMPTY_AT). Red Dust's base is the lander standing at Mars's
+base; its orbit is the lander sailing round Mars. The table is PLACES.
 """
 from __future__ import annotations
 
@@ -44,7 +47,8 @@ class Look:
 
 
 PLACES: dict[tuple[str, str], Look] = {
-    ("frost_morning", "shop"): Look("cold_soak", zoom=2.6, lift=0.20, exposure=0.85),
+    ("frost_morning", "shop"): Look("long_lantern", zoom=2.0, lift=0.20, exposure=0.85),
+    ("frost_morning", "test_pad"): Look("cold_soak", zoom=2.4, lift=0.20, exposure=0.9),
     ("frost_morning", "meeting"): Look("long_lantern", zoom=1.7, lift=0.20, exposure=0.8),
     ("frost_morning", "records"): Look("long_lantern", zoom=1.2, lift=0.18, exposure=0.8),
     ("frost_morning", "pad"): Look("long_lantern", zoom=1.0, lift=0.14),
@@ -54,7 +58,10 @@ PLACES: dict[tuple[str, str], Look] = {
     ("round_before_tea", "pad"): Look("first_flight", zoom=1.6, lift=0.16),
     ("round_before_tea", "shop"): Look("first_flight", zoom=2.6, lift=0.20, exposure=0.85),
 }
-EMPTY_AT_NIGHT = {("frost_morning", "pad")}       # the Long Lantern has flown by the night scenes on the pad
+EMPTY_AT: set[tuple[str, str, str]] = {          # (story, place, time) with no rocket: the Long Lantern has gone
+    ("frost_morning", "pad", "night"),            # flown, by the night scenes on the pad (the ending, the credits)
+    ("frost_morning", "shop", "afternoon"),       # lost, in the pulled-away ending (the crew are back in the shop)
+}
 DEFAULT_BACKDROP = {"frost_morning": ("pad", "dawn"), "red_dust": ("base", "day"), "round_before_tea": ("pad", "day")}
 
 
@@ -80,7 +87,7 @@ class Backdrop:
             return
         self.key = key
         self.look = look = PLACES.get((story_id, place), Look("long_lantern"))
-        self.rocket = look.rocket and not (time_name == "night" and (story_id, place) in EMPTY_AT_NIGHT)
+        self.rocket = look.rocket and (story_id, place, time_name) not in EMPTY_AT
         world = mission_world(look.design, time_of_day=time_name)
         if look.landed and not world.vessel.landed:
             world.place_on_pad()                        # Red Dust's pad is the base
