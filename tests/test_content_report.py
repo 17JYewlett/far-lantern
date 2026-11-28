@@ -18,6 +18,7 @@ import pytest
 from game import config
 from game.content import strings, tuning
 from game.content import report as rp
+from game.content.key_words import keyboard as said_on_keys      # key words, as the keyboard says them
 from game.content.report import FlightRecorder, FlightSummary, Logbook, Sample, build_report, classify
 from game.sim.events import SimEvent
 
@@ -286,7 +287,7 @@ def test_a_dry_stage_that_was_never_let_go_is_about_space_not_about_tanks():
     s = crash_with(1)
     assert s.fuel_ran_out and s.stage_waiting and classify(s) == "unstaged"
     card = build_report(s, name="X", flight_no=1, body_name="the Moon")
-    assert "Space" in card["recommendation"] and card["epithet"] == "the Overpacked"
+    assert "Space" in said_on_keys(card["recommendation"]) and card["epithet"] == "the Overpacked"
     s = crash_with(0)
     assert not s.stage_waiting and classify(s) == "dry"
     # letting the dry stage go clears it: what happens next is judged on the new stage
@@ -463,7 +464,7 @@ def test_every_rule_has_two_phrasings_a_hint_and_an_epithet():
             causes = entry["cause"]
             assert len(causes) == 2 and causes[0] != causes[1], rule_id
             for text in (*causes, entry["hint"]):
-                done = text.format(**fill)              # only known placeholders
+                done = said_on_keys(text.format(**fill))    # only known placeholders (and key words)
                 assert done.strip() and "{" not in done, rule_id
                 assert not done[0].islower(), (rule_id, done)       # a name with its article never opens a line
             assert entry["epithet"].startswith("the "), rule_id

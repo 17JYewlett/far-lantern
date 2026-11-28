@@ -8,7 +8,11 @@ empty when the script is good. `check_file(path)` parses and lints one file
 What it checks (the parser has already rejected anything not well formed):
 
 - speakers are the story's cast, moods are known, NARRATOR takes no mood
-- spoken lines, radio lines and choices fit (tuning.LINE_MAX_CHARS, RADIO_LINE_MAX_CHARS, CHOICE_MAX_CHARS)
+- spoken lines, radio lines and choices fit (tuning.LINE_MAX_CHARS, RADIO_LINE_MAX_CHARS, CHOICE_MAX_CHARS),
+  measured with the keyboard's words for their key words (key_words.keyboard), as paths.line_cost reads them
+- keys are key words, `{key:ACTION}` (game/content/key_words.py): every key word names a known action (or
+  `esc`), no other braces appear, and no key is named bare where a key word belongs (lint_keys.py: Space, the
+  full stop or comma key, a lone capital letter such as "C for the chute" or "R to fly again")
 - game commands have known names and good arguments, with the story's own places, quests, evidence,
   demos and endings; conditions only name evidence variables (ev_*) the story has
 - nothing sits after a jump where it can never run
@@ -35,6 +39,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from game.content import key_words
 from game.content.story import stories, tuning
 from game.content.story.cast import MOODS, NARRATOR
 from game.content.story.model import Story
@@ -62,8 +67,6 @@ BANNED_DATES: tuple[tuple[str, str], ...] = (
     ("28/1/86", r"(?<![0-9])(?:28[/.-]0?1|0?1[/.-]28)[/.-](?:19)?86(?![0-9])"),
 )
 DRAFT_MARK = "# DRAFT"
-
-
 def _term_pattern(term: str) -> re.Pattern[str]:
     body = r"[-‐-—\s]?".join(re.escape(part) for part in term.split("-"))   # O-ring, O ring, O–ring
     return re.compile(r"(?<![A-Za-z0-9])" + body + r"(?:['’]s|e?s)?(?![A-Za-z0-9])", re.IGNORECASE)
@@ -96,11 +99,13 @@ class Report:
 
 def lint(script: Script, story_id: str) -> list[Problem]:
     """Every problem in a parsed script, in line order."""
+    from game.content.story.lint_keys import check_key_words
     from game.content.story.lint_meeting import check_meeting
     rep = Report(script)
     story = stories.find(story_id)
     _check_banned(rep, story)
     _check_nodes(rep, story)
+    check_key_words(rep)
     if story is None:
         rep.add(1, f"unknown story '{story_id}' (known: {', '.join(stories.STORY_ORDER)}); "
                    "name the file after its story")
@@ -160,13 +165,15 @@ def _check_nodes(rep: Report, story: Story | None) -> None:
                         rep.add(node.source_line, "NARRATOR takes no mood")
                     elif node.mood not in MOODS:
                         rep.add(node.source_line, f"unknown mood '{node.mood}' (moods: {', '.join(MOODS)})")
-                if len(node.text) > limit:
+                said = len(key_words.keyboard(node.text))        # as the keyboard says its key words
+                if said > limit:
                     what = "radio line" if radio else "line"
-                    rep.add(node.source_line, f"{what} is {len(node.text)} characters; the most is {limit}")
+                    rep.add(node.source_line, f"{what} is {said} characters; the most is {limit}")
             elif isinstance(node, Menu):
                 for c in node.choices:
-                    if len(c.text) > tuning.CHOICE_MAX_CHARS:
-                        rep.add(c.source_line, f"choice is {len(c.text)} characters; "
+                    said = len(key_words.keyboard(c.text))
+                    if said > tuning.CHOICE_MAX_CHARS:
+                        rep.add(c.source_line, f"choice is {said} characters; "
                                                f"the most is {tuning.CHOICE_MAX_CHARS}")
                     if c.condition is not None:
                         _check_condition_vars(rep, c.condition.variables, c.source_line, story, evidence)

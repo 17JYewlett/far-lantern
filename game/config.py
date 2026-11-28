@@ -241,3 +241,10 @@ STORY_MODE = True                 # the menu offers STORY (short stories against
 TUTORIAL = True                   # kit 0, LEARN TO FLY, on the lid and the story picker: the tutorial story
                                   # (round_before_tea); it needs STORY_MODE. False: no kit 0, the menu as before
                                   # (the story itself, `--story` and its tests are untouched)
+
+# --------------------------------------------------------------------------
+# Controllers (game/input; docs/IMPLEMENTATION_PLAN.md Stage 7.5). The pads' dead zones and
+# thresholds are in game/input/tuning.py.
+# --------------------------------------------------------------------------
+CONTROLLER = True                 # PlayStation and Xbox pads, their button pictures and the last-device rule;
+                                  # False: the keyboard and mouse only, and no controller code starts

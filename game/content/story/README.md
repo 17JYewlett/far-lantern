@@ -29,7 +29,8 @@ The lint prints one `file:line: message` per problem, or a one-line
 all-clear, and exits 1 on problems. It is quick: run it after every edit. It
 checks the format, the cast and moods, the commands and their ids, that every
 entry and radio knot exists and every other knot is reached, the radio rules,
-line lengths, the words we never use, the meeting's rule (it plays every path),
+line lengths, that every key is a key word (`{key:ACTION}`, "Keys in
+dialogue"), the words we never use, the meeting's rule (it plays every path),
 the dedication's place, and each scene's reading time against its budget
 (`tuning.BEAT_BUDGET_S`; the full list is at the top of `lint.py`).
 
@@ -133,6 +134,7 @@ TALLOW (warm): Off you go, then.
 | `@set var`, `@set var 3`, `@add var -1` | Variables. Whole numbers; unset is 0 |
 | `@if condition -> knot` | Jump only if the condition is true; otherwise carry on |
 | `# text` | A comment |
+| `{key:ACTION}` | Inside a line or a choice: a **key word**, the key or button for that action on the device in use (below, "Keys in dialogue") |
 
 Every knot ends with a jump or a menu, and a menu ends its knot. A condition
 is terms joined by `and`: `var`, `not var`, or `var >= 2` (also `<=`, `>`,
@@ -386,25 +388,60 @@ every key a line names.
 
 ## Keys in dialogue
 
-The bindings are in `game/scenes/flight_controls.py`; a line names a key only
-as it is bound there. Space lights the engine or lets a stage go, Z is full
-power and X cuts the engine, W and S the throttle, T cycles the steering help,
-C opens the parachute (or readies it to open itself on the way down), E fires
-the escape tower, R strikes a match (flies again). The story flights show the
-key for the step in hand as a call-out, so a line names a key only when it
-says when to press it ("Three seconds to press E", "C sooner next time", "X,
-engine off, when the line ends at the base").
+**A key is always a key word**, `{key:ACTION}`, never a bare letter: the game
+says the player's own key or button, so one line reads "C for the chute" on
+the keyboard, "D-pad down for the chute" on a PlayStation or Xbox pad, and
+follows a key the player has changed. ACTION is an action id from
+`game/input/actions.py` (the keys of each are in `game/input/defaults.py`),
+or `esc` for the Esc key (Options or Menu on a pad):
+
+```
+TALLOW: {key:stage} lights the engine. Whenever you're ready.
+GAUGE: {key:warp_faster}, for faster time. {key:warp_slower} slows it.
+RHEE: Too far to walk in a storm. Hop over, or {key:restart} to try again.
+```
+
+They say "Space lights the engine", "The full stop key, for faster time. The
+comma key slows it." (a key word that opens a sentence gets a capital) and
+"Hop over, or R to try again." On a pad: "Cross lights the engine", "R1, for
+faster time. L1 slows it.", and, because a pad has no button for `restart`,
+"R on the keyboard". How each key is said is a word in `strings.KEY_WORDS`
+(keys) and `strings.PAD_WORDS` (each pad's buttons), never in the script.
+A line picks its words when it starts typing, so it never changes length on
+screen. The lint fails on an unknown action, on a brace that is not a key
+word, and on a key named bare: "Space", the full stop or comma key, or a lone
+capital letter ("C for the chute", "R to fly again"; "A" and "I" are words,
+so a lone A counts only before "to" or "is"). Line lengths and reading times
+are measured with the keyboard's words (`paths.line_cost`).
+
+Which action: in flight, `stage` lights the engine or lets a stage go,
+`full_throttle` is full power and `cut_engine` cuts the engine,
+`throttle_up` and `throttle_down` the throttle, `sas` cycles the steering
+help, `parachute` opens the parachute (or readies it to open itself on the
+way down), `escape_tower` fires the escape tower, `warp_faster` and
+`warp_slower` the time, `steer_left` and `steer_right` lean. Flying again
+after a failure is the hint card's `story_retry` (R, or Cross / A), which is
+what a radio line says once the flight has failed (a crash, and in Frost
+Morning and the tutorial a landing that missed or came down too hard); while
+the flight goes on (Red Dust's landing too far away, or too hard) it is the
+flight's own `restart` (R). The story flights show the key for the step in
+hand as a call-out, so a line names a key only when it says when to press it
+("Three seconds to press {key:escape_tower}", "{key:parachute} sooner next
+time", "{key:cut_engine}, engine off, when the line ends at the base").
 Red Dust's descent starts with the steering help already on retrograde, so
 `call` only says when to burn ("Burn when we're just ahead"); the climb
-starts on hold. If a binding changes, search the scripts and `text.py` for
-the key's letter (the lines that name keys today: Space and C in the
-cold-soak radio's helpers, R in its landing and crash lines; E in `launched`, E and C in the dawn radio; X,
-C and W in Red Dust's descent radio, and R in its landing and crash lines;
-in Round Before Tea nearly every radio line, and R in `crash`). The tutorial
-also names the full stop key (faster time) and the comma (slower), and the
-steering modes as the HUD shows them, PROGRADE and RETRO: T steps HOLD,
-PROGRADE, RETRO, UP, OFF, so from HOLD it is one press to PROGRADE and two
-to RETRO.
+starts on hold. A binding that changes needs no edit here: the key words follow
+it. (The lines that name keys today: `stage` and `parachute` in the
+cold-soak radio's helpers, `story_retry` in its landing and crash lines;
+`escape_tower` in `launched`, it and `parachute` in the dawn radio;
+`cut_engine`, `parachute` and `throttle_up` in Red Dust's descent radio,
+`restart` in its landing lines and `story_retry` in its crash line; in Round
+Before Tea nearly every radio line, and `story_retry` in `crash`. The hint
+cards' words in `text.py` and the objective "Below 40 m: {{key:throttle_up}}
+to 20%", doubled there because `text.OBJECTIVES` are str.format templates,
+use key words too.) The tutorial also names the steering modes as the HUD
+shows them, PROGRADE and RETRO: `sas` steps HOLD, PROGRADE, RETRO, UP, OFF,
+so from HOLD it is one press to PROGRADE and two to RETRO.
 Use
 the game's own words for what is on screen: "the line" (the trajectory), "the
 high point", "the low point", "prograde", "retrograde".

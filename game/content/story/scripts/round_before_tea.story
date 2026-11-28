@@ -51,7 +51,7 @@ TALLOW: I'll be on the radio, one key at a time.
 * What if I crash? -> crash
 
 === crash
-TALLOW (calm): Then it's a puff of smoke. R strikes a match, and up you go again.
+TALLOW (calm): Then it's a puff of smoke. {key:story_retry} strikes a match, and up you go again.
 -> ready
 
 === ready
@@ -63,50 +63,50 @@ TALLOW: Off you go, then.
 # The pilot is flying while these show. Short, and each one says what to do next.
 
 === radio_light_stall
-TALLOW: Space lights the engine. Whenever you're ready.
+TALLOW: {key:stage} lights the engine. Whenever you're ready.
 -> END
 
 === radio_liftoff
-TALLOW: Up she goes. Hold A or D until the box ticks.
+TALLOW: Up she goes. Hold {key:steer_left} or {key:steer_right} until the box ticks.
 -> END
 
 === radio_lean_stall
-TALLOW: Hold A or D. Let go when the box ticks.
+TALLOW: Hold {key:steer_left} or {key:steer_right}. Let go when the box ticks.
 -> END
 
 # Said at the lean's tick, so the X call-out never stands alone: keep burning first.
 === radio_leaning
-GAUGE (bright): Keep it burning. X when HIGH passes 240 metres.
+GAUGE (bright): Keep it burning. {key:cut_engine} when HIGH passes 240 metres.
 -> END
 
 # Plays only once HIGH is past 240 and the engine is still burning.
 === radio_off_stall
-GAUGE: X, now. HIGH is past 240.
+GAUGE: {key:cut_engine}, now. HIGH is past 240.
 -> END
 
 === radio_coasting_up
-TALLOW: Coasting up. Now T, until it says PROGRADE.
+TALLOW: Coasting up. Now {key:sas}, until it says PROGRADE.
 -> END
 
 === radio_prograde_stall
-TALLOW: T steps round the steering help. Stop at PROGRADE.
+TALLOW: {key:sas} steps round the steering help. Stop at PROGRADE.
 -> END
 
 === radio_prograde
-TALLOW: Nose on the path. The full stop key speeds up time.
+TALLOW: Nose on the path. {key:warp_faster} speeds up time.
 -> END
 
 === radio_warp_stall
-GAUGE: The full stop key, for faster time. The comma slows it.
+GAUGE: {key:warp_faster}, for faster time. {key:warp_slower} slows it.
 -> END
 
 === radio_warp
-GAUGE: Time slows itself near the top. Then Z, until the line goes round.
+GAUGE: Time slows itself near the top. Then {key:full_throttle}, until the line goes round.
 -> END
 
 # Plays only at the top, with no Z yet.
 === radio_orbit_stall
-TALLOW: Z now, flat out, until LOW passes 140.
+TALLOW: {key:full_throttle} now, flat out, until LOW passes 140.
 -> END
 
 # One line: the flight moves on 2.5 s after the tick, so a second line would never show.
@@ -115,59 +115,59 @@ TALLOW (glad): Round you go. Low point above 140 metres: that's an orbit.
 -> END
 
 === radio_landed_back
-TALLOW (calm): Back on the ground. That's all right. R strikes a match.
+TALLOW (calm): Back on the ground. That's all right. {key:story_retry} strikes a match.
 -> END
 
 
 # ---------------------------------------------------------------- 3. radio: home for tea
 
 === radio_home
-TALLOW: Round once. Now home. T until it says RETRO, for braking.
+TALLOW: Round once. Now home. {key:sas} until it says RETRO, for braking.
 -> END
 
 === radio_retro_stall
-TALLOW: T steps round the steering help. Stop at RETRO.
+TALLOW: {key:sas} steps round the steering help. Stop at RETRO.
 -> END
 
 # The step ticks once the nose has come round to RETRO (steps.STEER_ALIGN_DEG): burning before
 # then throws the rocket up instead of down.
 === radio_retro
-TALLOW: Nose round. Now Z, until the line dips.
+TALLOW: Nose round. Now {key:full_throttle}, until the line dips.
 -> END
 
 === radio_burn_stall
-TALLOW: Z for full power. Watch the line dip.
+TALLOW: {key:full_throttle} for full power. Watch the line dip.
 -> END
 
 === radio_burn
-TALLOW: That's it. X, engine off.
+TALLOW: That's it. {key:cut_engine}, engine off.
 -> END
 
 === radio_cut_stall
-TALLOW: X, engine off. Then C for the chute.
+TALLOW: {key:cut_engine}, engine off. Then {key:parachute} for the chute.
 -> END
 
 === radio_coasting_down
-GAUGE: C for the chute. It opens itself once you're in the air.
+GAUGE: {key:parachute} for the chute. It opens itself once you're in the air.
 -> END
 
 # Plays only if C has not been pressed: once armed, the chute waits for the air by itself.
 === radio_chute_stall
-GAUGE: C for the chute, please. It opens itself in the air.
+GAUGE: {key:parachute} for the chute, please. It opens itself in the air.
 -> END
 
 # The chute alone comes down a little too hard for the legs: a touch of throttle low down lands it.
 === radio_chute_open
 TALLOW: Chute's out, and she hangs straight.
-GAUGE: Below 40 metres, W until the box ticks. Then let go.
+GAUGE: Below 40 metres, {key:throttle_up} until the box ticks. Then let go.
 -> END
 
 === radio_ease_stall
-TALLOW: W now, gently. Until the box ticks.
+TALLOW: {key:throttle_up} now, gently. Until the box ticks.
 -> END
 
 === radio_eased
-GAUGE (bright): Let go of W. Under six metres a second, please.
+GAUGE (bright): Let go of {key:throttle_up}. Under six metres a second, please.
 -> END
 
 === radio_down
@@ -175,14 +175,14 @@ TALLOW (glad): Down, and gently. Just in time for the pot.
 -> END
 
 === radio_too_fast
-TALLOW (worried): Bit of a thump. W below 40 metres next time. R to fly again.
+TALLOW (worried): Bit of a thump. {key:throttle_up} below 40 metres next time. {key:story_retry} to fly again.
 -> END
 
 
 # ---------------------------------------------------------------- radio: either flight
 
 === radio_crashed
-TALLOW (calm): Puff of smoke. That's all right. R strikes a match.
+TALLOW (calm): Puff of smoke. That's all right. {key:story_retry} strikes a match.
 -> END
 
 === radio_tea_warning

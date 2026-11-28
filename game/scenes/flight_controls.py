@@ -198,16 +198,41 @@ class FlightControls:
 
     # -------------------------------------------------------------- held keys
     def update(self, dt: float) -> None:
-        """Read the keys that act while held: steering, throttle and keyboard zoom."""
+        """Read what acts while held: steering, throttle and zoom. A key is all or nothing; a pad's stick or
+        trigger counts by how far it is pushed (Bindings.amount), so a light touch steers and throttles
+        gently. A pad pilot input past its dead zone takes over from the autopilot, as a key press does."""
         scene = self.scene
-        held = self.bindings.held
-        left = held("steer_left")
-        right = held("steer_right")
-        scene.steer = float(left) - float(right)      # positive = counter-clockwise = nose to the left
-        up = held("throttle_up")
-        down = held("throttle_down")
-        if up != down:
-            # slower near zero: a lander hovers over a moon at 5 to 15 % throttle, a few frames of W otherwise
+        b = self.bindings
+        amount = b.amount
+        # positive = counter-clockwise = nose to the left (the stick leaning left steers left)
+        scene.steer = max(-1.0, min(1.0, amount("steer_left") - amount("steer_right")))
+        net = amount("throttle_up") - amount("throttle_down")
+        if abs(net) > 1e-9:
+            # slower near zero: a lander hovers over a moon at 5 to 15 % throttle, a few frames of W otherwise;
+            # a trigger moves it at a rate set by how hard it is pulled
             rate = tuning.THROTTLE_RATE * max(tuning.THROTTLE_FINE_FLOOR, scene.throttle)
-            scene.throttle = max(0.0, min(1.0, scene.throttle + rate * dt * (1.0 if up else -1.0)))
-        scene.cam.zoom_input = float(held("zoom_in")) - float(held("zoom_out"))
+            scene.throttle = max(0.0, min(1.0, scene.throttle + rate * dt * net))
+        scene.cam.zoom_input = amount("zoom_in") - amount("zoom_out")
+        if getattr(scene, "autopilot", None) is not None and _pad_flying(b) and not _crew_flying(scene):
+            scene.take_over()
+
+
+def _crew_flying(scene) -> bool:
+    """Is a story's crew flying (or counting down)? Their autopilot is not the player's to take over: the
+    director keeps the pilot keys from them then (StoryDirector.handle_event), and so the stick too."""
+    d = getattr(scene, "director", None)
+    return d is not None and (bool(getattr(d, "watched", False)) or getattr(d, "phase", "") == "countdown")
+
+
+def _pad_flying(b: input_bindings.Bindings) -> bool:
+    """Is a pad's held pilot input (a stick steering, a trigger on the throttle) past its dead zone now?"""
+    pad = b.pad
+    if pad is None:
+        return False
+    held = [a for a in actions.PILOT if a in actions.HELD]
+    for family, state in pad.pads():
+        table = actions.table_for(family)
+        for action in held:
+            if any(state.value(inp) > 0.0 for inp in b.tables[table].get(action, ())):
+                return True
+    return False

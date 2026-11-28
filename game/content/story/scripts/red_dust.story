@@ -51,13 +51,13 @@ RHEE: They'll know in twenty. You've got under four. Burn when we're just ahead.
 # The pilot is flying while these show. Short, and each one says what to do next.
 
 === radio_deorbit
-RHEE: Coming down. X, engine off, when the line ends at the base.
-JUNO: C for the chute. The air's thin, but it tries.
+RHEE: Coming down. {key:cut_engine}, engine off, when the line ends at the base.
+JUNO: {key:parachute} for the chute. The air's thin, but it tries.
 -> END
 
 # The air is thin: the chute helps, the engine does the rest.
 === radio_chute_open
-JUNO (bright): Chute's out! It can't do it alone. W for some engine.
+JUNO (bright): Chute's out! It can't do it alone. {key:throttle_up} for some engine.
 -> END
 
 === radio_near_base
@@ -69,15 +69,15 @@ RHEE (glad): Down, and close. Hold the door. We're coming.
 -> END
 
 === radio_landed_far
-RHEE: Too far to walk in a storm. Hop over, or R to try again.
+RHEE: Too far to walk in a storm. Hop over, or {key:restart} to try again.
 -> END
 
 === radio_too_fast
-JUNO (worried): Hard bump! Hop up and land softer, or R to try again.
+JUNO (worried): Hard bump! Hop up and land softer, or {key:restart} to try again.
 -> END
 
 === radio_crashed
-RHEE (calm): Big puff of dust. No harm done. R to try again.
+RHEE (calm): Big puff of dust. No harm done. {key:story_retry} to try again.
 -> END
 
 

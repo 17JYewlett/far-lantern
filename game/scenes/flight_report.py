@@ -52,8 +52,10 @@ from game.content import FlightRecorder, build_report, strings
 from game.content import tuning as content_tuning
 from game.content.goals import ClockFace, GoalResult, GoalTracker, countdown_face, fmt_clock
 from game.input import bindings as input_bindings
+from game.input import device as input_device
+from game.input import pad as input_pad
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
-from game.scenes import hud_feed, tuning
+from game.scenes import hud_feed, key_text, tuning
 from game.scenes.flight_effects import say
 from game.sim.events import SimEvent
 from game.ui import ReportCard
@@ -342,7 +344,7 @@ class FlightReport:
 
     def _prepare(self) -> None:
         if not self._prepared and self.report is not None:
-            self._card().prepare(self.report, self.size)
+            self._card().prepare(self._shown(), self.size)     # as it will be drawn (the device's keys and words)
             self._prepared = True
 
     def _show(self) -> None:
@@ -350,9 +352,12 @@ class FlightReport:
         self._timer = 0.0
         self.scene.hud.clear_toasts()
         self.scene.audio.play("toast", 0.6)
+        input_pad.latch(self.scene.app)       # a button held as the card opens does not press it
 
     def dismiss(self) -> None:
         """Put the card away (or cancel one that was on its way) and carry on."""
+        if self.phase == "card":
+            input_pad.latch(self.scene.app)   # ... nor, held as it closes, the flight's
         self.phase = "idle"
         self.report = None
         self._prepared = False
@@ -407,6 +412,28 @@ class FlightReport:
 
     # --------------------------------------------------------------------- draw
     def draw(self, ui: pygame.Surface) -> None:
-        """Draw the card over the HUD, if it is up."""
+        """Draw the card over the HUD, if it is up, with the keys (or pad buttons) of the device in use."""
         if self.showing and self.report is not None:
-            self._card().draw(ui, self.report, self._timer)
+            shown = self._shown()
+            card = self._card()
+            card.prepare(shown, self.size)    # baked once per device: the card caches by its content
+            card.draw(ui, shown, self._timer)
+
+    def _shown(self) -> dict:
+        """The report in hand with its key caps swapped for the device in use (content/report.py builds it
+        with the keyboard's: strings.REPORT_HINTS_*), and its key words said for it (the recommendation and
+        the goal's hint: "Space lets go of a dry stage", key_text.py)."""
+        report, app = self.report, self.scene.app
+        shown = dict(report)
+        hints = report.get("hints")
+        if hints:
+            now = input_device.swap_caps(app, [tuple(h) for h in hints], "flight_card")
+            if now != [tuple(h) for h in hints]:
+                shown["hints"] = now
+        for key in ("cause", "recommendation"):
+            if isinstance(report.get(key), str):
+                shown[key] = key_text.fill(app, report[key])
+        goal = report.get("goal")
+        if isinstance(goal, dict) and isinstance(goal.get("hint"), str):
+            shown["goal"] = {**goal, "hint": key_text.fill(app, goal["hint"])}
+        return shown if shown != report else report

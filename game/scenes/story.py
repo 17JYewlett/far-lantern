@@ -21,6 +21,13 @@ Keys: Space or Enter (or a click) shows the whole line, then goes on; 1-9 (or
 a click) pick a choice; Esc saves the run and goes to the menu. On the card,
 Enter goes to the menu and R plays the story again. They are the "story" and
 "story_end" actions of game/input, looked up in the run's bindings (`act`).
+On a pad the D-pad moves the highlighted choice (`hover`, which the mouse
+moves too) and the south button picks it; the choices then show no digits,
+only that button on the highlighted one. Every cap drawn is the device's
+(game/input/device.py). A note from the App (a pad plugged in) shows for a
+moment at the top (`notify`). A line's key words, `{key:ACTION}`, are said
+for the device in use as the line starts typing ("Cross lights the engine"),
+and a menu's choices and caption as it opens (game/scenes/key_text.py).
 
 ScenePlayer is the scene's logic without drawing (tested headless).
 """
@@ -40,6 +47,9 @@ from game.content.story.records import StoryProgress
 from game.content.story.runner import DEMO_OFF, End, MenuBeat, Runner
 from game.content.story.script import Line, load
 from game.input import bindings as input_bindings
+from game.input import device as input_device
+from game.input import pad as input_pad
+from game.scenes import key_text
 from game.scenes.base import BaseScene
 from game.scenes.story_stage import DEFAULT_BACKDROP, Backdrop, draw_boarding
 from game.ui import dialogue, evidence, kit
@@ -56,6 +66,8 @@ TYPE_CPS = 45.0                   # characters a second a line types out at, for
 REF_SYLLABLES = 10.0              # ... a slower voice types slower, a quicker one faster, within PACE_RANGE
 PACE_RANGE = (0.8, 1.25)
 BOARD_TOP_GAP = 6                 # the evidence board sits this far under the clock decal
+NOTE_S = 3.0                      # a note from the App shows this long, top centre
+NOTE_PAD = 4                      # ... inside its paper plate
 
 
 class ScenePlayer:
@@ -218,6 +230,11 @@ class StoryScene(BaseScene):
         self._cut_beat: str | None = None              # the beat whose clock-out jump has been made
         self.card: dialogue.Card | None = None
         self.player: ScenePlayer | None = None
+        self._note, self._note_age = "", 0.0
+        # the words on screen, their key words said for the device in use as each line starts (key_text.py)
+        self.line_text, self.caption_text = "", ""
+        self.choice_texts: list[str] = []
+        self._worded: Line | None = None                # the line whose words line_text holds
         self._begin(flow.current(state))
         if self.backdrop.world is None:                 # a beat that sets none (or a flight about to start)
             self.backdrop.set(self.story.id, *DEFAULT_BACKDROP.get(self.story.id, ("pad", "night")))
@@ -225,6 +242,10 @@ class StoryScene(BaseScene):
     def exit(self) -> None:
         self.backdrop.release()
         self.app.renderer.exposure = float(config.POST_EXPOSURE)
+
+    def notify(self, text: str, kind: str = "info") -> None:
+        """A message from the App (a pad plugged in, a screenshot saved), shown for a moment at the top."""
+        self._note, self._note_age = key_text.fill(self.app, str(text)), 0.0
 
     # ------------------------------------------------------------- beats
     def _begin(self, beat) -> None:
@@ -246,6 +267,7 @@ class StoryScene(BaseScene):
             self.card = dialogue.Card(self.story.title, story_text.ENDING_TITLES.get(ending, ""),
                                       story_text.ENDING_LINES.get(ending, ""), format_seconds(self.state.elapsed),
                                       format_seconds(best) if best is not None else "--:--", new_best)
+            input_pad.latch(self.app)                   # a button held as the card opens does not press it
             return
         self.player = ScenePlayer(self.story, self.state, self.script, beat.knot)
         self._next()
@@ -262,10 +284,17 @@ class StoryScene(BaseScene):
             self.backdrop.set(self.story.id, *p.backdrop)
         self._seen = p.serial
         self.type = self.voice = None
+        if p.line is not None:                          # its key words are picked now, so it never changes length
+            self.line_text, self._worded = key_text.fill(self.app, p.line.text), p.line
+        if p.menu is not None:
+            last = p.last_line
+            self.caption_text = self.line_text if last is not None and last is self._worded else \
+                key_text.fill(self.app, last.text) if last is not None else ""
+            self.choice_texts = [key_text.fill(self.app, c.text) for c in p.menu.choices]
         if p.line is not None:
             member = self.story.cast.get(p.line.speaker)
             narrator = member is None or member.portrait is None
-            self.rows = self.lay.wrap(p.line.text, narrator)
+            self.rows = self.lay.wrap(self.line_text, narrator)
             joined = " ".join(self.rows)
             mood = MOOD_FLAME.get(p.line.mood or "calm", MOOD_FLAME["calm"])
             pace = min(max(member.voice.syllables_per_s / REF_SYLLABLES, PACE_RANGE[0]), PACE_RANGE[1]) if member \
@@ -315,6 +344,25 @@ class StoryScene(BaseScene):
             if action is not None:
                 self.act(action)
 
+    def _on_pad(self) -> bool:
+        return input_device.of(self.app) != input_device.KEYBOARD
+
+    def _highlight(self) -> int | None:
+        """The highlighted choice: the hover (the mouse's or the D-pad's); on a pad the first by default."""
+        if self.hover is not None:
+            return self.hover
+        return 0 if self._on_pad() and self.player is not None and self.player.menu is not None else None
+
+    def _step_hover(self, step: int) -> None:
+        """The D-pad: the highlighted choice up or down (round the ends)."""
+        p = self.player
+        if p is None or p.menu is None or not p.menu.choices:
+            return
+        n = len(p.menu.choices)
+        now = self._highlight()
+        self.hover = 0 if now is None else (now + step) % n
+        self.audio.play("click", 0.5)
+
     def _choice_at(self, pos) -> int | None:
         k = kit.k_for(self.app.size)
         lx, ly = kit.to_logical(pos[0], k), kit.to_logical(pos[1], k)
@@ -344,10 +392,14 @@ class StoryScene(BaseScene):
         p = self.player
         if p is None:
             return
-        if action.startswith(CHOICE_ACTION):
+        if action in ("choice_up", "choice_down"):            # the D-pad (before choice_1 .. choice_9)
+            self._step_hover(-1 if action == "choice_up" else 1)
+        elif action.startswith(CHOICE_ACTION):
             self._choose(int(action[len(CHOICE_ACTION):]) - 1)
         elif action == "story_next":
-            if p.wait > 0.0:
+            if p.menu is not None and self._on_pad():
+                self._choose(self._highlight() or 0)    # on a pad the south button picks the highlighted choice
+            elif p.wait > 0.0:
                 p.skip_wait()
                 self._sync()
             elif self.type is not None and not self.type.done:
@@ -387,6 +439,7 @@ class StoryScene(BaseScene):
                 if self.voice is not None:
                     for chirp in self.voice.due(shown):
                         self.audio.play_murmur(self.voice.samples(chirp), 1.0, murmur.SAMPLE_RATE)
+        self._note_age += dt
         self.backdrop.update(dt)
         self.audio.update(dt, AudioState())
 
@@ -414,10 +467,22 @@ class StoryScene(BaseScene):
         self.backdrop.draw(renderer, self.session.clock)
         pen = kit.Pen(ui)
         if self.card is not None:
-            dialogue.draw_card(pen, self.card)
+            keys = input_device.swap_caps(self.app, dialogue.card_keys(), "story_end")
+            dialogue.draw_card(pen, self.card, keys)
         elif self.player is not None:
             self._draw_scene(pen)
+        self._draw_note(pen)
         renderer.end_frame(ui)
+
+    def _draw_note(self, pen: kit.Pen) -> None:
+        """The App's note (notify), on a paper plate at the top centre, for NOTE_S seconds."""
+        if not self._note or self._note_age >= NOTE_S:
+            return
+        w = kit.text_width(self._note) - 1 + 2 * NOTE_PAD + 2
+        h = kit.CAP + 2 * NOTE_PAD + 2
+        x = (pen.w - w) // 2
+        pen.decal(x, dialogue.EDGE, w, h, kit.role("paper"), kit.role("ink"))
+        pen.text(x + 1 + NOTE_PAD, dialogue.EDGE + 1 + NOTE_PAD, self._note, kit.role("ink"))
 
     def _speaker(self, key: str) -> dialogue.Speaker | None:
         m = self.story.cast.get(key)
@@ -455,8 +520,11 @@ class StoryScene(BaseScene):
                 right = board.x - BOARD_TOP_GAP if board is not None else lay.text_right
                 sp = self.story.cast.get(last.speaker)
                 dialogue.draw_caption(pen, lay, sp.name if sp is not None else "",
-                                      dialogue.caption_rows(lay, last.text, right), right)
-            self.choice_rects = dialogue.draw_choices(pen, lay, [c.text for c in p.menu.choices], self.hover)
+                                      dialogue.caption_rows(lay, self.caption_text, right), right)
+            pick = input_device.cap(self.app, "story_next") if self._on_pad() else None
+            texts = self.choice_texts if len(self.choice_texts) == len(p.menu.choices) else \
+                [key_text.fill(self.app, c.text) for c in p.menu.choices]
+            self.choice_rects = dialogue.draw_choices(pen, lay, texts, self._highlight(), pick or None)
         elif p.line is not None and self.type is not None:
             sp = self._speaker(p.line.speaker)
             mood = MOOD_FLAME.get(p.line.mood or "calm", MOOD_FLAME["calm"])
@@ -466,5 +534,6 @@ class StoryScene(BaseScene):
             top = None if sp is not None else lay.strip_top + dialogue.PAD_TOP
             dialogue.draw_text(pen, lay, self.rows, self.type.shown, x, top)
             if self.type.done:
-                dialogue.draw_next_hint(pen, lay, t)
+                dialogue.draw_next_hint(pen, lay, t, input_device.swap_key(self.app, dialogue.label("next_key"),
+                                                                           "story"))
         dialogue.draw_title_stamp(pen, p.title, p.title_age)

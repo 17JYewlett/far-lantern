@@ -4,13 +4,18 @@
     draw_strip(pen, lay)
     draw_speaker(pen, lay, speaker, mood, t, talk)        # the portrait in its sprue frame + numbered name decal
     draw_text(pen, lay, rows, shown, x)                    # the line typing out
-    draw_next_hint(pen, lay, t)                            # [SPACE] once the line is out
-    rects = draw_choices(pen, lay, choices, hover)         # instruction call-outs: (1) [1] label
+    draw_next_hint(pen, lay, t, key)                       # [SPACE] once the line is out (key: the cap to draw)
+    rects = draw_choices(pen, lay, choices, hover, pick)   # instruction call-outs: (1) [1] label; on a pad
+                                                           # (pick: its button's cap) no digits, the
+                                                           # highlighted choice shows that button
     draw_caption(pen, lay, name, rows, right)              # the line a menu answers, above the strip
     draw_chapter(pen, story_title, title)                  # top left: the story, the scene's title
     draw_title_stamp(pen, title, age)                      # @title's moment, big, over everything
     draw_clock(pen, label, value, state)                   # the stencil clock decal, top right
-    draw_card(pen, card)                                   # the story card at the end
+    draw_card(pen, card, keys)                             # the story card at the end (keys: the caps to draw)
+
+The scene passes the caps of the device in use (a pad's button pictures,
+"pad:..."); left out, they are LABELS' keyboard caps.
 
 `Typewriter` is the typing itself (pure: no drawing). Colours are theme roles;
 the numbers are the table below; the words are text.py's and the scripts'.
@@ -199,17 +204,22 @@ def draw_text(pen: kit.Pen, lay: Layout, rows: list[str], shown: int, x: int, to
         y += PITCH
 
 
-def draw_next_hint(pen: kit.Pen, lay: Layout, t: float) -> None:
-    """[SPACE] at the right of the speaker row, with a blinking arrowhead: the line is out, go on."""
-    cap = kit.keycap(label("next_key"), pen.k)
+def draw_next_hint(pen: kit.Pen, lay: Layout, t: float, key: str | None = None) -> None:
+    """[SPACE] at the right of the speaker row, with a blinking arrowhead: the line is out, go on. ``key``
+    is the cap to draw (a pad's button picture); LABELS' "next_key" when left out. A narrator line wraps
+    short of the keyboard's cap, so a picture (no wider) never covers it."""
+    cap = kit.keycap(key or label("next_key"), pen.k)
     x = lay.w - EDGE - cap.get_width() // pen.k
     pen.blit(cap, x, lay.strip_top + PAD_TOP - (kit.KEY_H - kit.CAP) // 2)
     if int(t * BLINK_HZ * 2) % 2 == 0:
         pen.notch(x - 5, lay.strip_top + PAD_TOP + kit.CAP // 2 + 1, "down", kit.role("ink"))
 
 
-def draw_choices(pen: kit.Pen, lay: Layout, choices: list[str], hover: int | None = None) -> list[pygame.Rect]:
-    """Instruction call-outs in the strip, one row each: circled number, its key, the label."""
+def draw_choices(pen: kit.Pen, lay: Layout, choices: list[str], hover: int | None = None,
+                 pick: str | None = None) -> list[pygame.Rect]:
+    """Instruction call-outs in the strip, one row each: circled number, its key, the label. With ``pick``
+    (a pad's button picture that picks the highlighted choice) the digit caps are dropped and only the
+    highlighted row shows that button; the labels stay where they were."""
     ink = kit.role("ink")
     rects = []
     for i, s in enumerate(choices):
@@ -219,8 +229,12 @@ def draw_choices(pen: kit.Pen, lay: Layout, choices: list[str], hover: int | Non
             pen.decal(row.x, row.y, row.w, row.h, kit.role("decal_edge"), False)
         pen.blit(kit.circled(i + 1, pen.k, ink), lay.text_x, y)
         kx = lay.text_x + kit.CIRCLE_D + kit.CALLOUT_GAP
-        cap = pen.keycap(kx, y, str(i + 1), ink)
-        pen.text(cap.right + 5, y + (kit.KEY_H - kit.CAP) // 2, s, ink)
+        right = kx + kit.keycap(str(i + 1)).get_width()
+        if pick is None:
+            right = pen.keycap(kx, y, str(i + 1), ink).right
+        elif i == hover:
+            pen.keycap(kx, y, pick, ink)
+        pen.text(right + 5, y + (kit.KEY_H - kit.CAP) // 2, s, ink)
         rects.append(row)
     return rects
 
@@ -305,10 +319,11 @@ def card_rect(w: int, h: int, content_h: int = CARD_H) -> pygame.Rect:
     return pygame.Rect((w - cw) // 2, (h - ch) // 2, cw, ch)
 
 
-def draw_card(pen: kit.Pen, card: Card) -> pygame.Rect:
+def draw_card(pen: kit.Pen, card: Card, keys: list[tuple[str, str]] | None = None) -> pygame.Rect:
     """The end of a run, as a page of the instruction sheet: the ending as the heading, the story's
     name with its roundel on the number line (as the flight card names its world), a rule; the
-    ending's line; TIME and BEST (a NEW BEST decal beside them); the keys right under them."""
+    ending's line; TIME and BEST (a NEW BEST decal beside them); the keys right under them. ``keys``:
+    (cap, words) to draw, default LABELS' (Enter, back to the menu; R, play it again)."""
     ink, soft = kit.role("ink"), kit.role("ink_soft")
     w = min(CARD_W, pen.w - 2 * EDGE)
     inner = w - 2 * (CARD_IN + 4)
@@ -318,7 +333,7 @@ def draw_card(pen: kit.Pen, card: Card) -> pygame.Rect:
     big = kit.LARGE if stencil.width(heading, kit.LARGE) + CARD_TAG_GAP + tag_w <= inner else kit.MEDIUM
     rows = fonts.pixel_face(1).wrap(card.ending_line, inner)[:3]
     head_h = max(big, kit.ROUNDEL_D)
-    keys = [(label(key), label(what)) for key, what in (("menu_key", "menu"), ("again_key", "again"))]
+    keys = keys or card_keys()
     key_rows = _key_rows(keys, inner)
     body = CARD_RULE_GAP + 1 + CARD_RULE_GAP + len(rows) * PITCH + 4 + kit.readout_height()
     h = (CARD_IN - 4) + head_h + body + CARD_KEYS_GAP + len(key_rows) * (kit.KEY_H + 3) - 3 + (CARD_IN - 2)
@@ -354,6 +369,11 @@ def draw_card(pen: kit.Pen, card: Card) -> pygame.Rect:
             kx = lab.right + CARD_KEYS_SPACE
         y += kit.KEY_H + 3
     return r
+
+
+def card_keys() -> list[tuple[str, str]]:
+    """The story card's keys as the keyboard has them: (cap, words)."""
+    return [(label(key), label(what)) for key, what in (("menu_key", "menu"), ("again_key", "again"))]
 
 
 def _key_rows(keys: list[tuple[str, str]], width: int) -> list[list[tuple[str, str]]]:

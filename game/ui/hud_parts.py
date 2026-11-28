@@ -23,7 +23,7 @@ from functools import lru_cache
 import numpy as np
 import pygame
 
-from game.ui import fonts, kit, stencil, style
+from game.ui import fonts, glyphs, kit, stencil, style
 from game.ui.draw import blank, disc_mask, paint, upscale
 
 RGB = tuple[int, int, int]
@@ -139,7 +139,10 @@ def delta_glyph(k: int, color: RGB | None = None) -> pygame.Surface:
 
 @lru_cache(maxsize=64)
 def small_key(label: str, k: int, color: RGB | None = None) -> pygame.Surface:
-    """A key cap HUD_KEY_H tall: 1 px outline, notched corners, the key in capitals."""
+    """A key cap HUD_KEY_H tall: 1 px outline, notched corners, the key in capitals. A "pad:" label is a
+    controller's button picture at this height instead (game/ui/glyphs.py)."""
+    if glyphs.is_pad(label):
+        return glyphs.glyph(label, k, style.HUD_KEY_H, color or role("ink"))
     t = str(label).upper()
     tw = kit.text_width(t) - 1
     h = style.HUD_KEY_H

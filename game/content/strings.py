@@ -10,6 +10,14 @@ Tone: warm, gentle, a little funny. Short sentences. A failed flight is
 "briefly airborne", never a disaster.
 
 `{name}` fields are filled with str.format by the helpers at the bottom.
+
+A sentence that names a key writes it as a key word, `{key:ACTION}` (an
+action id from game/input/actions.py, or `esc`): the scene that shows it says
+the key of the device in use ("Space", "Cross", "A"), from KEY_WORDS and
+PAD_WORDS at the bottom (game/content/key_words.py). In a str.format template
+(a string with {fields}, and the report card's rule hints) write it doubled,
+`{{key:cut_engine}}`, so the format leaves it for the scene. Key caps, the
+first half of a hint pair ("Space", "Light the engine"), stay plain keys.
 """
 from __future__ import annotations
 
@@ -79,14 +87,14 @@ STAGED = "Stage away."
 NOTHING_TO_STAGE = "Nothing left to let go of."
 BOOSTERS_AWAY = "Boosters spent. Off they tumble."
 FUEL_OUT = "The tanks are dry."
-FUEL_OUT_STAGE = "This stage is dry. Space lets it go."
+FUEL_OUT_STAGE = "This stage is dry. {key:stage} lets it go."
 ATMO_EXIT = "Out of the air. Stars ahead."
 ATMO_ENTER = "Back into the air."
 ORBIT_REACHED = "In orbit around {body}. You can let go now."
-ORBIT_REACHED_BURNING = "In orbit around {body}! X, engine off, before it runs away."   # still burning
-HIGH_ENOUGH = "High enough! X now, then burn flat at the top."   # a climb burning past a good high point
-ESCAPING = "You are leaving {body} for good. X cuts the engine."
-MEET_AHEAD = "On course to meet {body}. X keeps it."      # once per moon per flight, burning from an orbit
+ORBIT_REACHED_BURNING = "In orbit around {body}! {{key:cut_engine}}, engine off, before it runs away."   # still burning
+HIGH_ENOUGH = "High enough! {key:cut_engine} now, then burn flat at the top."   # a climb burning past a good high point
+ESCAPING = "You are leaving {body} for good. {{key:cut_engine}} cuts the engine."
+MEET_AHEAD = "On course to meet {body}. {{key:cut_engine}} keeps it."      # once per moon per flight, burning from an orbit
 SOI_ENTER = "Now in {body}'s keeping."
 SOI_EXIT = "Leaving {old}. Back in {body}'s keeping."
 HARD_TOUCHDOWN = "Oof. That was a firm one."
@@ -105,7 +113,7 @@ CRASH: dict[str, str] = {
     "star": "Too close to {body}. Much too close.",
 }
 CRASH_DEFAULT = "The flame blew out."
-CRASH_HINT = "Press R to strike a match and try again."
+CRASH_HINT = "Press {key:restart} to strike a match and try again."
 RESTART = "A match strikes. Back on the pad."
 ON_PAD = "{name} is ready on the pad."
 
@@ -145,7 +153,7 @@ AUTOPILOT_OFF = "You have the controls."
 AUTOPILOT_DONE = "The autopilot has done its bit. Over to you."
 
 # Odds and ends.
-HUD_HIDDEN = "HUD hidden. H brings it back."
+HUD_HIDDEN = "HUD hidden. {key:hide_hud} brings it back."
 SCREENSHOT_SAVED = "Saved {name}"
 NO_WORKSHOP = "The workshop is not available. Flying instead."
 
@@ -234,7 +242,7 @@ REPORT_CRASH: dict[str, dict] = {
     "staged_away": {
         "cause": ("Let go of the engine while it was still needed.",
                   "The stage with the engine left early. It waved."),
-        "hint": "Space lets go of everything below the ring. Save it for when that tank is dry.",
+        "hint": "{{key:stage}} lets go of everything below the ring. Save it for when that tank is dry.",
         "epithet": "the Generous",
     },
     "tumble": {
@@ -246,25 +254,25 @@ REPORT_CRASH: dict[str, dict] = {
     "powered_dive": {
         "cause": ("Flew beautifully, in the wrong direction.",
                   "Full power, nose down. Very committed."),
-        "hint": "T cycles the steering help. 'Up' points the nose at the sky and keeps it there.",
+        "hint": "{{key:sas}} cycles the steering help. 'Up' points the nose at the sky and keeps it there.",
         "epithet": "the Determined",
     },
     "pad_return": {
         "cause": ("Came back to the pad rather sooner than planned.",
                   "A short flight. The pad was pleased to see it again."),
-        "hint": "Z gives full power. Keep it on until you are well clear of the ground.",
+        "hint": "{{key:full_throttle}} gives full power. Keep it on until you are well clear of the ground.",
         "epithet": "the Homesick",
     },
     "sideways": {
         "cause": ("Arrived gently enough, but lying down.",
                   "Touched down on its side. Very nearly a landing."),
-        "hint": "Set the steering help to 'up' with T for the last few metres.",
+        "hint": "Set the steering help to 'up' with {{key:sas}} for the last few metres.",
         "epithet": "the Reclining",
     },
     "unstaged": {
         "cause": ("The stage below ran dry with a full one waiting above it.",
                   "Carried an empty stage all the way down. The full one never got its turn."),
-        "hint": "Space lets go of a dry stage. The next engine lights by itself.",
+        "hint": "{{key:stage}} lets go of a dry stage. The next engine lights by itself.",
         "epithet": "the Overpacked",
     },
     "dry": {
@@ -276,7 +284,7 @@ REPORT_CRASH: dict[str, dict] = {
     "skid": {
         "cause": ("Met the ground at a run.",
                   "Came in low and sideways, like a skipped stone."),
-        "hint": "Point backwards along your path (T, 'retrograde') and burn until the drift is gone.",
+        "hint": "Point backwards along your path ({{key:sas}}, 'retrograde') and burn until the drift is gone.",
         "epithet": "the Skipping Stone",
     },
     "late_burn": {
@@ -288,13 +296,13 @@ REPORT_CRASH: dict[str, dict] = {
     "fell_back": {
         "cause": ("Went up, saw the stars, and came straight back down.",
                   "A fine arc. Staying up needs one more push at the top."),
-        "hint": "At the high point, press T for 'prograde' and burn until LOW POINT climbs out of the air.",
+        "hint": "At the high point, press {{key:sas}} for 'prograde' and burn until LOW POINT climbs out of the air.",
         "epithet": "the Boomerang",
     },
     "no_brakes": {
         "cause": ("Arrived with fuel to spare, and speed to spare.",
                   "Forgot the brakes. There was still fuel to brake with."),
-        "hint": "Point retrograde with T and burn before the ground arrives. The landing bar shows when.",
+        "hint": "Point retrograde with {{key:sas}} and burn before the ground arrives. The landing bar shows when.",
         "epithet": "the Punctual",
     },
     # not a crash: drifting away from the home world with nothing to do (the rule id is report.ADRIFT).
@@ -302,7 +310,7 @@ REPORT_CRASH: dict[str, dict] = {
     "adrift": {
         "cause": ("Plenty of rocket, and nobody said stop.",
                   "Left {body} behind, without enough in the tanks to come back."),
-        "hint": "Cut the engine (X) once the high point clears the air, then burn flat at the top.",
+        "hint": "Cut the engine ({{key:cut_engine}}) once the high point clears the air, then burn flat at the top.",
         "epithet": "the Far-Flung",
     },
     "unknown": {
@@ -328,13 +336,13 @@ REPORT_LANDED: dict[str, dict] = {
     "woke_world": {
         "cause": ("Set down softly on {body}, and {body} woke up.",
                   "A gentle landing, and {body} opened its eyes."),
-        "hint": "Other worlds are still asleep. The map (M) shows who is waiting.",
+        "hint": "Other worlds are still asleep. The map ({{key:map}}) shows who is waiting.",
         "epithet": "the Lamplighter",
     },
     "landed_far": {
         "cause": ("Set down softly on {body}, a long way from the pad.",
                   "Safe and sound on {body}. Quite a trip."),
-        "hint": "There is more sky to see. Space carries on from here.",
+        "hint": "There is more sky to see. {{key:card_carry_on}} carries on from here.",
         "epithet": "the Far-Travelled",
     },
     "home_from_space": {
@@ -346,7 +354,7 @@ REPORT_LANDED: dict[str, dict] = {
     "hop": {
         "cause": ("A short hop, neatly done.",
                   "Up, and down again, with everything still attached."),
-        "hint": "Lean over a little after liftoff (A or D) and keep burning. That is how orbits begin.",
+        "hint": "Lean over a little after liftoff ({{key:steer_left}} or {{key:steer_right}}) and keep burning. That is how orbits begin.",
         "epithet": "the Careful",
     },
 }
@@ -465,7 +473,7 @@ GOAL_EPITHETS: dict[str, tuple[str, str, str]] = {
 GOAL_EPITHET_SLOW = "the Scenic Route"     # met, but slower than par
 # One real tip per goal for getting there sooner (shown when it was over par, or not met).
 GOAL_HINTS: dict[str, str] = {
-    "orbit": "Two short burns: up until the high point clears the air, X, then flat at the top.",
+    "orbit": "Two short burns: up until the high point clears the air, {key:cut_engine}, then flat at the top.",
     "home": "Go straight up, only just past the air, and keep the fuel for the way down.",
     "land_moon": "Burn a little past the Moon's path: a faster arc gets there in about half the time.",
     "wake": "The nearest sleeping world is the quickest one to wake.",
@@ -546,6 +554,51 @@ PICKER_RESTART = "Start over"                 # ... or this row begins that stor
 PICKER_RESTART_KEY = "R"                      # its key cap (the key itself is RESTART_KEY in game/scenes/menu.py)
 MENU_BACK = "Back"
 MENU_BACK_KEY = "Esc"
-MENU_ESC_AGAIN = "Esc again for the menu. Your rocket will wait."     # the first Esc in flight or the workshop
-MENU_ESC_AGAIN_STORY = "Esc again for the menu. The story waits here."   # ... in a story's flight
+MENU_ESC_AGAIN = "{key:esc} again for the menu. Your rocket will wait."     # the first Esc in flight or the workshop
+MENU_ESC_AGAIN_STORY = "{key:esc} again for the menu. The story waits here."   # ... in a story's flight
 MENU_STORY_NOT_READY = "That story is still drying on the sprue. Try free flight!"
+
+
+# --------------------------------------------------------------------------
+# Controllers (game/input/pad.py; the App shows these through the scene's notify)
+# --------------------------------------------------------------------------
+PAD_READY = "{name} is ready."                                      # a pad was plugged in
+PAD_GONE = "The controller is unplugged. The keyboard has it now."  # the last pad was pulled out
+
+# --------------------------------------------------------------------------
+# Key words: how a sentence says a key (game/content/key_words.py fills {key:ACTION} with these)
+# --------------------------------------------------------------------------
+# A keyboard key by its cap (as the key strip prints it). A key not listed is said as its cap: "Z", "Enter".
+KEY_WORDS: dict[str, str] = {
+    "Space": "Space",
+    ".": "the full stop key", ",": "the comma key",
+    "=": "the equals key", "-": "the minus key", "+": "the plus key", "/": "the slash key",
+    ";": "the semicolon key", "'": "the quote key", "#": "the hash key", "`": "the backquote key",
+    "[": "the left bracket key", "]": "the right bracket key", "\\": "the backslash key",
+    "Up": "the up arrow", "Down": "the down arrow", "Left": "the left arrow", "Right": "the right arrow",
+}
+# A pad's inputs by SDL's position names (game/input/defaults.py), per family; any other pad says Xbox's.
+_PAD_STICK_WORDS: dict[str, str] = {
+    "dpad_up": "D-pad up", "dpad_down": "D-pad down", "dpad_left": "D-pad left", "dpad_right": "D-pad right",
+    "lstick_left": "stick left", "lstick_right": "stick right", "lstick_up": "stick up", "lstick_down": "stick down",
+    "rstick_left": "right stick left", "rstick_right": "right stick right",
+    "rstick_up": "right stick up", "rstick_down": "right stick down",
+    "lstick": "the left stick", "rstick": "the right stick", "guide": "the Home button",
+}
+PAD_WORDS: dict[str, dict[str, str]] = {
+    "playstation": {
+        "south": "Cross", "east": "Circle", "west": "Square", "north": "Triangle",
+        "back": "the Create button", "start": "the Options button",
+        "l1": "L1", "r1": "R1", "l2": "L2", "r2": "R2", "l3": "L3", "r3": "R3",
+        **_PAD_STICK_WORDS,
+    },
+    "xbox": {
+        "south": "A", "east": "B", "west": "X", "north": "Y",
+        "back": "the View button", "start": "the Menu button",
+        "l1": "LB", "r1": "RB", "l2": "LT", "r2": "RT", "l3": "LS", "r3": "RS",
+        **_PAD_STICK_WORDS,
+    },
+}
+KEY_WORD_ON_KEYBOARD = "{key} on the keyboard"   # an action the pad has no button for ("R on the keyboard")
+KEY_WORD_ON_PAD = "{key} on a controller"        # ... and one only a pad has (no sentence names one today)
+KEY_WORD_UNSET = "its key"                       # an action with no key or button at all

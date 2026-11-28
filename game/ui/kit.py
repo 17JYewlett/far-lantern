@@ -42,7 +42,7 @@ from functools import lru_cache
 import pygame
 
 from game import theme
-from game.ui import fonts, stencil
+from game.ui import fonts, glyphs, stencil
 from game.ui.draw import blank, clear, disc_mask, line_k, paint, poly_mask, ring_mask, upscale
 
 RGB = tuple[int, int, int]
@@ -310,7 +310,10 @@ def hazard_tape(w: int, h: int, k: int = 1, phase: int = 0) -> pygame.Surface:
 @lru_cache(maxsize=256)
 def keycap(label: str, k: int = 1, color: RGB | None = None, fill: RGB | None = None,
            min_w: int = 0) -> pygame.Surface:
-    """A key in a box: 1 px outline with notched corners, the key name in capitals."""
+    """A key in a box: 1 px outline with notched corners, the key name in capitals. A label that starts
+    with "pad:" is a controller's button picture instead (game/ui/glyphs.py), filled when ``fill`` is."""
+    if glyphs.is_pad(label):
+        return glyphs.glyph(label, k, KEY_H, _col(color, "ink"), fill, int(min_w))
     t = str(label).upper()
     tw = text_width(t) - 1                       # ink width (the face leaves 1 px after each glyph)
     w, h = max(KEY_H, tw + 2 * KEY_PAD_X + 2, int(min_w)), KEY_H
@@ -690,3 +693,4 @@ def clear_caches() -> None:
                arrowhead, tickbox, notch_mark, sprue, roundel, clock, sheet, lid):
         fn.cache_clear()
     stencil.clear_caches()
+    glyphs.clear_caches()

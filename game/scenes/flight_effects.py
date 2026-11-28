@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from game import config
 from game.content import Discovery, strings
 from game.render import Renderer
-from game.scenes import tuning
+from game.scenes import key_text, tuning
 from game.sim import parts as parts_catalog
 from game.sim.events import WARP_DROPS, SimEvent
 
@@ -31,13 +31,16 @@ def say(scene, topic: str, text: str, kind: str = "info", seconds: float = 3.0) 
     decides (`StoryDirector.allows_toast`): the radio, the objectives and the
     hint card tell that story, so free flight's narration stays quiet and only
     the answers to the player's own key presses get through.
+
+    Its key words ({key:ACTION}) are said for the device in use ("Space", or
+    "Cross" on a PlayStation pad: game/scenes/key_text.py).
     """
     if not text:
         return
     director = getattr(scene, "director", None)
     if director is not None and not director.allows_toast(topic):
         return
-    scene.hud.toast(text, kind, seconds)
+    scene.hud.toast(key_text.fill(getattr(scene, "app", None), text), kind, seconds)
 
 
 class ScreenFeel:

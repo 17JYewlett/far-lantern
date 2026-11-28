@@ -22,6 +22,7 @@ import pygame  # noqa: E402
 import pytest  # noqa: E402
 
 from game import config  # noqa: E402
+from game.content.key_words import keyboard as said_on_keys  # noqa: E402  (a line's key words, as the keyboard says them)
 from game.content.story import steps, stories, text  # noqa: E402
 from game.content.story import tuning as T  # noqa: E402
 from game.content.story.script import Line, load  # noqa: E402
@@ -97,7 +98,7 @@ def test_every_step_label_fits_one_row_of_the_objectives_decal():
     room = so.OBJ_W_MAX - 2 * so.OBJ_PAD - kit.text_width("00 ") - kit.TICK - so.OBJ_PAD
     for quest in STORY.quests.values():
         for o in quest.flight.objectives:
-            assert len(fonts.pixel_face(1).wrap(o.label, room)) == 1, o.label
+            assert len(fonts.pixel_face(1).wrap(said_on_keys(o.label), room)) == 1, o.label
 
 
 def test_the_numbers_said_aloud_are_the_rules():
@@ -105,12 +106,12 @@ def test_the_numbers_said_aloud_are_the_rules():
     assert T.TEA_HIGH_POINT_M == earth.atmosphere_height + T.HIGH_POINT_CLEAR_M == 240.0
     assert T.TEA_HOME_ORBIT_M > T.TEA_HIGH_POINT_M                  # so the home flight's X step can tick
     assert T.TEA_MAX_TOUCHDOWN == config.SAFE_LANDING_SPEED == 6.0
-    said = " ".join(ln.text for ln in load(STORY.script_path).lines())
+    said = said_on_keys(" ".join(ln.text for ln in load(STORY.script_path).lines()))
     assert f"HIGH passes {T.TEA_HIGH_POINT_M:.0f}" in said and f"{T.TEA_HIGH_POINT_M:.0f} m" in UP.objectives[2].label
     assert f"above {earth.atmosphere_height:.0f} metres" in said and f"LOW passes {earth.atmosphere_height:.0f}" in said
     assert "Under six metres a second" in said and HOME.objectives[-1].label == "Land slower than 6 m/s"
     assert f"Below {T.EASE_ALT_M:.0f} metres" in said and f"W below {T.EASE_ALT_M:.0f} metres" in said
-    assert HOME.objectives[4].label == f"Below {T.EASE_ALT_M:.0f} m: W to {T.EASE_THROTTLE * 100:.0f}%"
+    assert said_on_keys(HOME.objectives[4].label) == f"Below {T.EASE_ALT_M:.0f} m: W to {T.EASE_THROTTLE * 100:.0f}%"
     for quest, hints in text.QUEST_FAIL_HINTS.items():
         if quest in STORY.quests:
             for key, hint in hints.items():
@@ -145,10 +146,11 @@ def test_every_key_a_line_names_is_bound_so_and_the_modes_are_the_huds():
     for ln in load(STORY.script_path).lines():
         if ln.speaker == "NARRATOR":
             continue
-        caps = set(re.findall(r"(?<![A-Za-z'])([A-Z])(?![A-Za-z'])", ln.text)) - {"I"}
+        said = said_on_keys(ln.text)                                 # its key words ({key:stage}) as the keyboard says them
+        caps = set(re.findall(r"(?<![A-Za-z'])([A-Z])(?![A-Za-z'])", said)) - {"I"}
         assert caps <= set(KEY_WORDS), (ln.line_id, caps)
-        named |= caps | {w for w in ("Space", "full stop", "comma") if w in ln.text}
-        for mode in re.findall(r"\b(PROGRADE|RETRO)\b", ln.text):
+        named |= caps | {w for w in ("Space", "full stop", "comma") if w in said}
+        for mode in re.findall(r"\b(PROGRADE|RETRO)\b", said):
             assert mode in style.SAS_LABELS.values(), mode
     assert named == set(KEY_WORDS)                                # and every key of the lesson is named
     cycle = scene_tuning.SAS_CYCLE                                # T from HOLD: PROGRADE once, RETRO twice
@@ -340,7 +342,7 @@ def test_the_chute_alone_lands_too_hard_and_the_hint_says_w():
         if d.phase == "failed":
             break
     assert d.phase == "failed" and d.fail_reason == "too_fast"
-    assert d.fail_hint == text.QUEST_FAIL_HINTS["first_home"]["too_fast"] and "W until box 5" in d.fail_hint
+    assert d.fail_hint == text.QUEST_FAIL_HINTS["first_home"]["too_fast"] and "W until box 5" in said_on_keys(d.fail_hint)
 
 
 @pytest.mark.parametrize("throttle", [0.2, 0.3, 0.4])

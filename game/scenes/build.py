@@ -19,6 +19,11 @@ by the same sun that will light it in flight.
     Esc             put the held part away (with nothing held, the App offers the menu: Esc again goes there)
     MENU button     back to the menu (shown when there is a menu scene)
 
+On a pad (build_pad.py): the left stick moves a pointer, Cross / A clicks (hold
+to drag), Circle / B removes a part or puts the held one away, L1 / R1 step
+through the parts; mirror, the next goal, a new name and LAUNCH (R2 / RT pulled
+fully) have their own buttons (the "workshop" actions in game/input).
+
 LAUNCH does not cut: the panels slide off the edges (BuilderUI.reveal) while
 the camera pulls back to the very framing the flight scene starts with, then
 the scenes swap unseen. Arriving, they slide in as the camera settles.
@@ -46,6 +51,7 @@ from game.input import bindings as input_bindings
 from game.render import Camera, Renderer, sun_shade
 from game.scenes import build_edit as edit
 from game.scenes import build_info as info
+from game.scenes.build_pad import BuildPad
 from game.scenes import flight_view as view
 from game.scenes import tuning
 from game.scenes.base import BaseScene
@@ -126,6 +132,7 @@ class BuildScene(BaseScene):
         self._quiet_cell: tuple[int, int] | None = None     # a part was just placed here: no "blocked" shout
         self._ghosts: dict[tuple, pygame.Surface] = {}
         self._save_warned = False
+        self.pad = BuildPad(self)                       # a pad's pointer and buttons
 
         # camera: settle from the flight scene's pad framing onto the grid
         self.cam = Camera(size=self.size)
@@ -197,6 +204,8 @@ class BuildScene(BaseScene):
         """Mouse and keys go to the builder UI; what it answers is applied to the design."""
         if self._launching:
             return
+        if self.pad.handle_event(event):
+            return                                      # a pad's pointer and buttons (build_pad.py)
         if input_bindings.of(self.app).pressed(event, "workshop") == "rename":
             self._apply(BuilderAction("reroll_name"))
             return
@@ -345,6 +354,8 @@ class BuildScene(BaseScene):
     def update(self, dt: float) -> None:
         """Camera ease, small animations, the quiet workshop hum."""
         self.session.clock += dt
+        if not self._launching:
+            self.pad.update(dt)
         self.builder.update(dt)
         self._flash = max(0.0, self._flash - tuning.FLASH_DECAY * dt)
         self._ease_time = min(self._ease_span, self._ease_time + dt)
