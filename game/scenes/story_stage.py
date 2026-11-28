@@ -50,9 +50,12 @@ PLACES: dict[tuple[str, str], Look] = {
     ("frost_morning", "pad"): Look("long_lantern", zoom=1.0, lift=0.14),
     ("red_dust", "base"): Look("red_dust_lander", zoom=1.4, lift=0.18),
     ("red_dust", "orbit"): Look("red_dust_lander", zoom=1.0, lift=0.10, landed=False),
+    # Round Before Tea, the tutorial: the Teaspoon the player flies, on the pad (its mission starts in orbit)
+    ("round_before_tea", "pad"): Look("first_flight", zoom=1.6, lift=0.16),
+    ("round_before_tea", "shop"): Look("first_flight", zoom=2.6, lift=0.20, exposure=0.85),
 }
 EMPTY_AT_NIGHT = {("frost_morning", "pad")}       # the Long Lantern has flown by the night scenes on the pad
-DEFAULT_BACKDROP = {"frost_morning": ("pad", "dawn"), "red_dust": ("base", "day")}
+DEFAULT_BACKDROP = {"frost_morning": ("pad", "dawn"), "red_dust": ("base", "day"), "round_before_tea": ("pad", "day")}
 
 
 # ==========================================================================

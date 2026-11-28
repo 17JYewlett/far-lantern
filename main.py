@@ -13,7 +13,7 @@
 Flags (all optional):
 
     --scene {flight,build,menu,stories,...}         which screen to open (default: the menu)
-    --story NAME                                    start a story: frost_morning or red_dust (skips the menu)
+    --story NAME                                    start a story: round_before_tea, frost_morning or red_dust (skips the menu)
     --preset {pad,ascent,orbit,moon,landed,map,crash}   jump straight to a flight situation
     --design NAME                                   starter design: Starter, Explorer or Hopper
     --seed N                                        solar-system seed

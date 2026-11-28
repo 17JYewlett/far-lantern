@@ -119,7 +119,8 @@ class StoryFlow:
         return engine.current(self.state)
 
     def spend(self, seconds: float) -> tuple[str, ...]:
-        """Spend the clock: scenes pass real seconds each frame (flights: the director, sim seconds)."""
+        """Spend the clock: scenes pass real seconds each frame (flights: the director, sim seconds, or real
+        seconds when the flight sets `Flight.warp_spends_clock = False`)."""
         return self.state.spend(seconds)
 
     # ------------------------------------------------------------------ moving on

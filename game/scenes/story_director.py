@@ -18,7 +18,12 @@ FlightScene (game/scenes/flight.py) calls these hooks; `director` is None in fre
 
 The rules are the story engine's: `flow.tracker(state)` watches each attempt,
 `flow.advance(state, outcome)` moves the story on. The director wires them to
-the scene: it spends the clock with sim seconds (warp spends it), plants the
+the scene: it spends the clock with sim seconds (warp spends it; a flight with
+Flight.warp_spends_clock False spends real seconds, so a lesson in warp does
+not burn the clock; in the tutorial's climb, WARP_TO_HIGH_POINT, faster time
+stops itself just before the high point, where the burn is made), tells the
+tracker each frame whether the map is open and how many real seconds passed
+(a "map" step, the "stalled" moments), plants the
 seal leak at liftoff (Flight.failure), plays radio knots without pausing,
 ticks objectives, shows a kind hint card on a failure and restarts the attempt
 (a missed abort goes back to ten seconds before liftoff by itself; the card is
@@ -45,6 +50,7 @@ from game.content.story.runner import End, MenuBeat, Runner
 from game.content.story.script import Line
 from game.scenes import flight_controls as keys
 from game.sim import missions
+from game.sim import orbit as sim_orbit
 from game.sim.autopilot import GravityTurnAutopilot
 from game.sim.events import SimEvent
 
@@ -71,6 +77,15 @@ CREW_BOARDING: dict[str, int] = {"up": 3}  # people who board before a flight (q
 START_STEERING: dict[str, str] = {"down": "retrograde", "up": "hold"}   # steering help already set (quest id).
 # The climb is "hold" (straight up, A and D lean it), never the descent's retrograde: retrograde of a climb
 # is straight down, so the lander would flip over as it lifted off.
+WARP_TO_HIGH_POINT = frozenset({"first_up"})   # quests (id) whose faster time stops itself before the high point:
+HIGH_POINT_SLOW_S = story_tuning.TOP_KEY_S     # ... this many sim seconds before it, so a first pilot burns there at
+                              # 1x (Round Before Tea's step "Faster time to the top"), and as soon as the engine is lit
+                              # (a burn is never flown faster). The slowing is the cue, and the Z call-out shows its key
+                              # then: a scripted novice closed the orbit every time burning up to 1.5 s early, but half
+                              # the time 1 s late
+CHUTE_STEERING = frozenset({"first_home"})     # quests (id) whose path-following steering help becomes HOLD when the
+                              # canopy opens: HOLD lets the canopy hang the rocket nose up, while RETRO turns it nose down
+                              # the moment a touch of throttle makes it climb (a scripted pilot flipped and hit at 16 m/s)
 GROUND_STEERING = "hold"      # coming to rest, a steering help that follows the path ...
 PATH_STEERING = ("prograde", "retrograde")   # ... becomes this, so a hop does not flip the rocket over
 # The countdown's label until text.py has one (story engine owner: please add text.COUNTDOWN_LABEL).
@@ -111,11 +126,13 @@ class Radio:
         self.age = 0.0                # seconds the current line has been up
         self.heard: list[RadioLine] = []
 
-    def play(self, lines: list[RadioLine]) -> None:
+    def play(self, lines: list[RadioLine], now: bool = False) -> None:
+        """Play these lines next. `now`: replace the line on screen at once (it is out of date), rather than
+        cutting it short to RADIO_CUT_S."""
         if not lines:
             return
         self.queue = list(lines)
-        if self.line is None:
+        if self.line is None or now:
             self._next()
         else:
             self.left = min(self.left, RADIO_CUT_S)
@@ -177,6 +194,7 @@ class StoryDirector:
         self.next_beat = None
         self.storm = None             # story_overlay.Storm on Red Dust
         self._overlay = None
+        self._cut_radio = False       # a step with its own call-out just ticked: its next line replaces the strip
 
     # ------------------------------------------------------------------ set-up
     def build_world(self) -> "World":
@@ -197,7 +215,9 @@ class StoryDirector:
         f = self.flight
         start = f.start
         missions.start_mission(world, f.design)              # pad or orbit, with the mission's fuel
-        if start.kind == "orbit" and start.altitude is not None:
+        if start.kind == "pad" and missions.MISSION_STARTS[f.design].start != "pad":
+            world.place_on_pad()                             # a rocket whose mission starts in orbit, from the pad
+        elif start.kind == "orbit" and start.altitude is not None:
             world.place_in_orbit(start.body, start.altitude, angle=world.vessel.up_angle())
         elif start.kind == "landed":
             site = self.story.sites[start.site]
@@ -260,7 +280,8 @@ class StoryDirector:
         if self.phase == "leaving":
             return self._leaving(dt)
         world = scene.world
-        self.state.spend(sim_dt)                       # sim seconds: warp spends the clock faster
+        # sim seconds: warp spends the clock faster, unless this flight teaches warp (real seconds then)
+        self.state.spend(sim_dt if self.flight.warp_spends_clock else dt)
         if self.phase == "countdown":
             self.countdown -= sim_dt
             if self.countdown <= 0.0:
@@ -275,8 +296,14 @@ class StoryDirector:
                 self.leak_time = e.time
             elif e.kind == "landed" and world.vessel.sas_mode in PATH_STEERING:
                 world.vessel.sas_mode = GROUND_STEERING        # resting: a hop must not flip it nose-down
-        for se in self.tracker.observe(events, world):
+            elif (e.kind == "chute_open" and self.quest.id in CHUTE_STEERING
+                  and world.vessel.sas_mode in PATH_STEERING):
+                world.vessel.sas_mode = GROUND_STEERING        # hanging: the canopy keeps it nose up
+        self._cut_radio = False
+        for se in self.tracker.observe(events, world, map_view=self.map_view, real_dt=dt):
             self._on_story_event(se)
+        if self.quest.id in WARP_TO_HIGH_POINT:
+            self._slow_at_high_point(world, dt)
         self.radio.update(dt)
         if self.crewed and scene.autopilot is not None and scene.autopilot.done:
             scene.autopilot = None                    # the crew's autopilot: no "over to you" toast
@@ -299,6 +326,22 @@ class StoryDirector:
         self.run.go()
         return True
 
+    def _slow_at_high_point(self, world: "World", dt: float) -> None:
+        """Faster time stops itself HIGH_POINT_SLOW_S before the high point while climbing (after the tracker
+        has seen it, so a warp step still ticks), however fast it runs: the next frame's sim seconds count.
+        It stops too whenever the engine is lit, so no burn is flown faster than 1x."""
+        v = world.vessel
+        if world.warp_index == 0 or v.landed or v.destroyed:
+            return
+        if v.input_throttle > 0.0 or v.thrust_now > 0.0:
+            world.set_warp(0)
+            return
+        if v.vertical_speed() <= 0.0:
+            return
+        to_top = sim_orbit.time_to_apoapsis(world.orbit())
+        if to_top is not None and to_top <= HIGH_POINT_SLOW_S + world.warp * max(dt, 0.0):
+            world.set_warp(0)
+
     def _light(self, world: "World") -> None:
         """The countdown reached zero: the crew fly the rocket up."""
         self.phase = "flying"
@@ -307,9 +350,13 @@ class StoryDirector:
     def _on_story_event(self, se) -> None:
         scene = self.scene
         if se.kind == "radio":
-            self.radio.play(self.radio_lines(se.knot))
+            self.radio.play(self.radio_lines(se.knot), now=self._cut_radio)
+            self._cut_radio = False
         elif se.kind == "objective_done":
             scene.audio.play("toast", 0.5)
+            done = next((o for o in self.flight.objectives if o.id == se.objective), None)
+            # a step with its own call-out: its line is stale once its box ticks, so the next one shows at once
+            self._cut_radio = done is not None and done.callout is not None
         elif se.kind == "quest_done":
             self.run.kept_world = scene.world          # the climb home starts where this landed
             self._leave("done", DONE_HOLD_S)
@@ -319,7 +366,9 @@ class StoryDirector:
             scene.hud.clear_toasts()                  # the hint card speaks now, and only it
             scene.world.set_warp(0)                   # the card is read at 1x: warp would spend the clock
             self.fail_reason = se.reason
-            hint = text.QUEST_FAIL_HINTS.get(self.quest.id, {}).get(se.reason) \
+            hints = text.QUEST_FAIL_HINTS.get(self.quest.id, {})
+            step = self.step_in_hand()
+            hint = (hints.get(f"{se.reason}:{step.id}") if step is not None else None) or hints.get(se.reason) \
                 or text.FAIL_HINTS.get(se.reason, text.FAIL_HINTS["crashed"])
             if se.reason == "missed" and self.state.get("abort_misses") >= story_tuning.HINT_AFTER_MISSES:
                 hint = text.FAIL_HINT_AGAIN
@@ -403,8 +452,28 @@ class StoryDirector:
     def wants_opening_hint(self) -> bool:
         """Is lighting the engine the next step (the flight scene's SPACE call-out)? Only in a flight the
         player flies from the ground, before anything has happened: not after 'down' has landed, never
-        while the crew fly."""
-        return self.phase == "flying" and not self.crewed and self.flight.start.kind != "orbit"
+        while the crew fly, and not while the step in hand shows its own call-out (one at a time)."""
+        return (self.phase == "flying" and not self.crewed and self.flight.start.kind != "orbit"
+                and self.own_callout() is None)
+
+    def step_in_hand(self):
+        """The first objective in hand (not done, its prerequisites done), or None."""
+        if self.tracker is None:
+            return None
+        return next((o for o in self.tracker.flight.objectives if self.tracker.is_active(o)), None)
+
+    def own_callout(self) -> str | None:
+        """The step in hand's own call-out (Objective.callout: a text.CALLOUTS or text.CALLOUT_WAITS key), or
+        None."""
+        o = self.step_in_hand()
+        if o is None or o.callout is None:
+            return None
+        return o.callout if o.callout in text.CALLOUTS or o.callout in text.CALLOUT_WAITS else None
+
+    @property
+    def map_view(self) -> bool:
+        """Is the flight scene's map open? (A scene with no camera, as in the headless tests: no.)"""
+        return bool(getattr(getattr(self.scene, "cam", None), "map_mode", False))
 
     def on_escape(self) -> bool:
         """Esc: the App's own rule (the first Esc offers the menu, a second goes there). The run was saved at

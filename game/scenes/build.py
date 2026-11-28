@@ -16,7 +16,7 @@ by the same sun that will light it in flight.
     G               the next free-flight goal to be timed against (saved in progress.json)
     Tab             roll a new name
     Enter           LAUNCH
-    Esc             put the held part away (with nothing held, the App quits)
+    Esc             put the held part away (with nothing held, the App offers the menu: Esc again goes there)
     MENU button     back to the menu (shown when there is a menu scene)
 
 LAUNCH does not cut: the panels slide off the edges (BuilderUI.reveal) while
@@ -203,7 +203,7 @@ class BuildScene(BaseScene):
             self._apply(action)
 
     def on_escape(self) -> bool:
-        """Esc puts the held part away. Returns False (the App may quit) when nothing is held."""
+        """Esc puts the held part away. Returns False when nothing is held: the App then offers the menu."""
         if self._launching or self.selected is None:
             return False
         self.selected = None

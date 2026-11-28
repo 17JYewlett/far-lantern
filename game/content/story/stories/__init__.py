@@ -1,9 +1,14 @@
 """The stories, as data: one module each, listed here for the menu's story picker.
 
     from game.content.story import stories
-    stories.STORY_ORDER                   ("frost_morning", "red_dust")
+    stories.STORY_ORDER                   ("frost_morning", "red_dust", "round_before_tea")
     stories.get("red_dust")               the Story (model.py): cast, beats, quests, sites, endings, rules
     stories.listing()                     [StoryInfo(id, title, blurb, run_time, run_time_label, clock_label)]
+
+Round Before Tea is the tutorial (the menu's kit 0, game/scenes/menu_kits.py
+TUTORIAL_STORY). listing() leaves it out while config.TUTORIAL is False, so
+the story picker is as it was; get() and find() still know it, and so does
+everything that walks STORIES or STORY_ORDER (the lint, the tests, --story).
 
 To add a story: a module here that builds a `Story`, its entry in `_MODULES`,
 its numbers in tuning.py (RUN_TIME_S, CLOCK_S, CLOCK_WARN_S, CLOCK_DANGER_S,
@@ -16,12 +21,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from game import config
 from game.content.story import text
 from game.content.story.model import Story
 from game.content.story.quests import Quest
-from game.content.story.stories import frost_morning, red_dust
+from game.content.story.stories import frost_morning, red_dust, round_before_tea
 
-_MODULES = (frost_morning, red_dust)
+_MODULES = (frost_morning, red_dust, round_before_tea)
+TUTORIAL = round_before_tea.ID          # behind config.TUTORIAL on the picker (listing())
 STORIES: dict[str, Story] = {m.STORY.id: m.STORY for m in _MODULES}
 STORY_ORDER: tuple[str, ...] = tuple(STORIES)
 
@@ -49,9 +56,11 @@ def find(story_id: str | None) -> Story | None:
 
 
 def listing() -> list[StoryInfo]:
-    """The stories in picker order."""
+    """The stories in picker order. The tutorial only with config.TUTORIAL on."""
     out = []
     for sid in STORY_ORDER:
+        if sid == TUTORIAL and not getattr(config, "TUTORIAL", True):
+            continue
         s = STORIES[sid]
         minutes = int(math.ceil(s.run_time / 60.0 - 1e-9))
         out.append(StoryInfo(sid, s.title, s.blurb, s.run_time, text.RUN_TIME_LABEL.format(minutes=minutes),

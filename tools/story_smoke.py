@@ -1,4 +1,4 @@
-"""Story smoke test: both stories end to end, hidden, with scripted players. Prints STORY SMOKE OK.
+"""Story smoke test: every story end to end, hidden, with scripted players. Prints STORY SMOKE OK.
 
     .venv/bin/python tools/story_smoke.py --out DIR            every run below, a PNG per beat
     .venv/bin/python tools/story_smoke.py --only red_rescued   one run
@@ -19,12 +19,20 @@ start_story, the story scene, the flight scene with its StoryDirector):
                      autopilot standing in for the pilot's hands), boarding (the rock comes), the climb
                      flown by the gravity-turn autopilot: Rescued. Timed.
     red_snug         the storm forced during the descent: Snug.
+    tea_home         Round Before Tea (the tutorial) flown by its call-outs alone: the pilot presses the key
+                     on the step's plate TEA_REACT_S after it shows (a plate with no key: it waits), holds A
+                     and W while their plate shows and lets go TEA_LET_GO_S after it changes. So: Space,
+                     A until the lean ticks, X once HIGH passes 240 m, T to PROGRADE, the full stop, Z at
+                     the top; then T T to RETRO, Z until the line dips, X, C, W below 40 m until it ticks:
+                     Home for Tea. Timed, and under TEA_LIMIT_S (4 minutes).
+    tea_out          the tea forced during the home flight: Tea First.
 
 Dialogue goes as fast as the keys allow, and the time a new player would
 spend reading (the lint's estimate: game/content/story/paths.py) is spent on
 the story clock as each line, menu, title or demo goes by, so the clock and
 the run time are those of a real first run. A timed run fails above
-tuning.RUN_TIME_MAX_S (5 minutes, the card's own 10 s included).
+tuning.RUN_TIME_MAX_S (5 minutes, the card's own 10 s included). Held keys (A, W) are
+held through a pygame.key.get_pressed stand-in, as AGENTS.md section 7 shows.
 """
 from __future__ import annotations
 
@@ -58,8 +66,8 @@ REACT_S = 0.8                    # the scripted player's reaction to the plume (
 CARD_S = tuning.BEAT_BUDGET_S["frost_morning"]["card"]     # time a player spends on the card
 COMMAND_S = {"title": tuning.READ_TITLE_S, "demo": tuning.READ_DEMO_S, "show": tuning.READ_SHOW_S}
 CHOICES = {                      # the targets the scripted reader picks in each menu, in order of preference
-    "held": ("show_seal", "show_chart_all", "rock_yes"),
-    "lost": ("show_chart_damaged", "ask_tallow", "show_chart_all", "rock_no"),
+    "held": ("show_seal", "show_chart_all", "rock_yes", "ready"),
+    "lost": ("show_chart_damaged", "ask_tallow", "show_chart_all", "rock_no", "crash"),
 }
 RUNS = {                         # run -> (story, choices, abort misses, force the clock out in, timed, ending)
     "frost_held": ("frost_morning", "held", 0, None, True, "held"),
@@ -67,7 +75,23 @@ RUNS = {                         # run -> (story, choices, abort misses, force t
     "frost_too_late": ("frost_morning", "held", 0, "cold_soak", False, "pulled_away"),
     "red_rescued": ("red_dust", "held", 0, None, True, "rescued"),
     "red_snug": ("red_dust", "held", 0, "down", False, "snug"),
+    "tea_home": ("round_before_tea", "held", 0, None, True, "home"),
+    "tea_out": ("round_before_tea", "lost", 0, "first_home", False, "tea"),
 }
+TEA_LIMIT_S = {"tea_home": 240.0}    # the tutorial: a scripted first run well under the 5 minutes, under 4
+TEA_REACT_S = 0.9                # the tutorial's scripted pilot: seconds to react to a key on a call-out ...
+TEA_LET_GO_S = 0.3               # ... and to let go of a held key (A, W) once its plate changes
+TEA_KEYS = {"Space": pygame.K_SPACE, "X": pygame.K_x, "T": pygame.K_t, ".": pygame.K_PERIOD, "Z": pygame.K_z,
+            "C": pygame.K_c, "M": pygame.K_m}            # a call-out's key cap -> the key pressed once
+TEA_HELD = {"A  D": pygame.K_a, "W": pygame.K_w, "S": pygame.K_s}    # ... -> the key held while it shows
+HELD: set[int] = set()           # keys held now (the get_pressed stand-in reads it)
+
+
+class Held:
+    """Stands in for pygame.key.get_pressed(): the controls read held keys (A, W) from it."""
+
+    def __getitem__(self, k: int) -> bool:
+        return k in HELD
 
 
 class SmokeFailure(AssertionError):
@@ -141,6 +165,7 @@ class Player:
                 state = st
             beat = state.beat
             if beat != self.beat:
+                HELD.clear()
                 self.flush(state)
                 self.beat, self.beat_frames, self.flight = beat, 0, {}
                 self.beats.append(beat)
@@ -170,6 +195,8 @@ class Player:
         if self.timed:
             check(run_time <= tuning.RUN_TIME_MAX_S,
                   f"{self.name}: {run_time:.0f} s is over the {tuning.RUN_TIME_MAX_S:.0f} s run-time rule")
+            limit = TEA_LIMIT_S.get(self.name)
+            check(limit is None or run_time <= limit, f"{self.name}: {run_time:.0f} s is over its {limit} s")
         return {"run": self.name, "ending": state.ending, "time": run_time, "beats": self.beats,
                 "frames": self.frames, "shots": self.shots}
 
@@ -251,6 +278,68 @@ class Player:
             if v.landed and not f.get("pilot") and t > 1.5:
                 f["pilot"] = True
                 scene.autopilot = GravityTurnAutopilot(world, v.body.low_orbit_altitude)
+        elif quest == "first_up":
+            self.fly_first_up(d, f, world, v)
+        elif quest == "first_home":
+            self.fly_first_home(scene, d, f, world, v)
+
+    # ------------------------------------------------------------------ the tutorial
+    def wait(self, f: dict, name: str, seconds: float) -> bool:
+        """True once `seconds` have passed since this was first asked (a pilot's pause)."""
+        start = f.setdefault("_" + name, self.frames)
+        return (self.frames - start) * FIXED_DT >= seconds
+
+    def step_in_hand(self, d, f: dict, shot: bool = True) -> str | None:
+        """The tutorial step in hand (its id), with a picture of its call-out the first time (`shot`)."""
+        tr = d.tracker
+        o = next((o for o in tr.flight.objectives if tr.is_active(o)), None) if tr is not None else None
+        if o is None:
+            return None
+        if shot and self.wait(f, "seen_" + o.id, 0.5) and not f.get("shot_" + o.id):
+            f["shot_" + o.id] = True
+            self.shot(f"{d.quest.id}_{o.id}")
+        return o.id
+
+    def fly_first_up(self, d, f, world, v) -> None:
+        """Up and round, by the call-outs (follow_plates)."""
+        self.follow_plates(d, f, world)
+
+    def fly_first_home(self, scene, d, f, world, v) -> None:
+        """Home for tea, by the call-outs (follow_plates)."""
+        self.follow_plates(d, f, world)
+
+    def follow_plates(self, d, f, world) -> None:
+        """A first pilot who does what the step's call-out says (story_overlay.step_callout): its key
+        TEA_REACT_S after it shows, again after as long if it still shows; a held key (A, W, S) held while
+        its plate shows and let go TEA_LET_GO_S after it changes; nothing while a plate has no key."""
+        from game.scenes import story_overlay
+        if d.attempts != f.get("attempt"):
+            f.clear()
+            f["attempt"] = d.attempts
+            HELD.clear()
+        shown = story_overlay.step_callout(d)
+        cap = shown[1][0] if shown is not None else None
+        plate = (shown[0], shown[1]) if shown is not None else None
+        if plate != f.get("plate"):
+            f["plate"], f["plate_at"] = plate, self.frames
+            if HELD:
+                f["let_go_at"] = self.frames + int(round(TEA_LET_GO_S / FIXED_DT))
+        step = self.step_in_hand(d, f, shot=False)
+        if plate is not None and step is not None and (self.frames - f["plate_at"]) * FIXED_DT >= 0.4:
+            name = f"{d.quest.id}_{step}_{'wait' if cap is None else 'key'}"
+            if not f.get("shot_" + name):                # a picture of each step's plate, waiting and with its key
+                f["shot_" + name] = True
+                self.shot(name)
+        if f.get("let_go_at") is not None and self.frames >= f["let_go_at"]:
+            HELD.clear()
+            f["let_go_at"] = None
+        if cap is None or (self.frames - f["plate_at"]) * FIXED_DT < TEA_REACT_S:
+            return
+        if cap in TEA_HELD:
+            HELD.add(TEA_HELD[cap])
+        elif cap in TEA_KEYS:
+            key(TEA_KEYS[cap])
+            f["plate_at"] = self.frames                  # still showing after another pause: press it again
 
     def fly_down(self, scene, d, f, world, v) -> None:
         """Burn when the base is MissionStart.burn_lead_deg ahead (the steering help is already on
@@ -291,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
     app = App(AppOptions(size=(w, h), hidden=True, frames=1, audio=False, saves_dir=str(out / "saves")))
     kit.set_window(app.size)
     results = []
+    real_get_pressed = pygame.key.get_pressed
+    pygame.key.get_pressed = lambda: Held()
     try:
         for name in args.only or list(RUNS):
             print(f"-- {name}")
@@ -300,6 +391,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"STORY SMOKE FAILED: {err}")
         return 1
     finally:
+        pygame.key.get_pressed = real_get_pressed
         app.shutdown()
     for r in results:
         mm, ss = divmod(int(round(r["time"])), 60)

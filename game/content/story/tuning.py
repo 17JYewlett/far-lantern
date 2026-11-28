@@ -1,6 +1,6 @@
 """Story mode's numbers: clocks, places, objective limits, the abort's timing, run-time budgets, the format.
 
-Everything a designer might nudge while tuning the two stories lives here, not
+Everything a designer might nudge while tuning the three stories lives here, not
 inside the logic or the story modules (stories/). Values marked "first guess"
 have not been flown by a person yet.
 
@@ -29,22 +29,27 @@ RUN_TIME_MAX_S = 300.0             # every story, played start to finish by some
 RUN_TIME_S: dict[str, float] = {   # the run time the story picker shows
     "frost_morning": 270.0,        # typical first run about 4:00 to 4:30
     "red_dust": 240.0,             # typical first run about 3:45
+    "round_before_tea": 180.0,     # the tutorial: a first run about 3:00 (the scripted smoke pilot, quick, takes 1:35)
 }
 
 # ==========================================================================
-# The clocks (clock.py). Spent by scenes and flights alike; time warp spends them.
+# The clocks (clock.py). Spent by scenes and flights alike; time warp spends them, except in a flight
+# with Flight.warp_spends_clock False (Round Before Tea's: real seconds, so its lesson in warp keeps the tea).
 # ==========================================================================
 CLOCK_S: dict[str, float] = {      # DAWN IN 03:45, STORM IN 04:30 (2026-11-27: the whole run, failures included, must stay near 5 minutes;
     "frost_morning": 225.0,        # the dawn clock only bounds the time to the meeting, and about 100 s of launch, ending and card follow it;
     "red_dust": 270.0,             # the storm clock leaves room for one missed landing before the snug ending)
+    "round_before_tea": 240.0,     # TEA IN 04:00: about 3 min for a new pilot, so a crash and a second go still make it
 }
 CLOCK_WARN_S: dict[str, float] = {     # seconds left when the clock decal turns to its warning state
     "frost_morning": 60.0,             # a round minute, so the radio can say it
     "red_dust": 60.0,
+    "round_before_tea": 60.0,
 }
 CLOCK_DANGER_S: dict[str, float] = {   # seconds left when it turns to danger (the hot red)
     "frost_morning": 30.0,
     "red_dust": 30.0,
+    "round_before_tea": 30.0,
 }
 
 # ==========================================================================
@@ -105,6 +110,10 @@ BEAT_BUDGET_S: dict[str, dict[str, float]] = {
         "call": 30.0, "down": 90.0, "boarding": 15.0, "up": 60.0,
         "ending_rescued": 20.0, "ending_snug": 20.0, "card": 10.0,
     },
+    "round_before_tea": {
+        "morning": 25.0, "up": 60.0, "home": 60.0,
+        "ending_home": 20.0, "ending_tea": 20.0, "card": 10.0,
+    },
 }
 
 # Reading-time estimate the lint compares with a scene's budget (its longest path).
@@ -125,3 +134,59 @@ CHOICE_MAX_CHARS = 60              # a choice's text
 WAIT_MAX_S = 10.0                  # the longest @wait
 RUNNER_MAX_JUMPS = 1000            # jumps in a row with no line or menu before the runner calls it a loop
 LINT_MAX_STATES = 20000            # how many meeting paths the lint explores before it gives up
+
+# ==========================================================================
+# Teaching steps (story engine: quests.py and steps.py, the objective kinds a tutorial flight uses).
+# First guesses, not yet flown by a person.
+# ==========================================================================
+LEAN_DEG = 10.0                    # "lean": the nose this many degrees off straight up, after liftoff, is leaning over
+STALL_S = 13.0                     # a sensible delay for a "stalled:<id>" trigger: real seconds with a step in hand
+HIGH_POINT_CLEAR_M = 100.0         # "engine_off": the high point at least this far above the air (Tarn's top is 140 m,
+                                   # so HIGH must pass 240 m; Round Before Tea's Gauge says that number). Cut at 150 m, a
+                                   # Starter could not close the orbit by full power at the high point; at 170 m it could.
+                                   # 2026-11-28, story agent: 30 -> 100. A scripted novice in the tutorial's rocket (180
+                                   # mixes of early and late with the lean, the cut and the burn) closed the orbit 151 times
+                                   # in 180 at 30 m with a 15 degree lean, 163 at 80 m with 25 degrees, 169 at 100 m: a
+                                   # higher top leaves room to fall during the burn there
+STEER_ALIGN_DEG = 15.0             # "steering" on PROGRADE or RETRO ticks once the nose is this close to the path's
+                                   # direction: a burn the moment the mode is set went sideways or forwards (a scripted
+                                   # pilot pressing Z on the tick pushed the high point to 1.2 km instead of down)
+TOP_KEY_S = 2.0                    # a climb's own Z call-out shows its key this many sim seconds before the high point
+                                   # (and "warp" ticks there if time was never sped up); the director's faster time stops
+                                   # itself at the same moment (story_director.HIGH_POINT_SLOW_S). Z pressed 5 to 8 s
+                                   # before the top sent the tutorial's rocket clean out of Tarn's pull
+EASE_ALT_M = 40.0                  # "ease": under an open canopy, below this height (m above the ground) ...
+EASE_THROTTLE = 0.2                # ... the throttle at least this (the HUD's THROTTLE reads 20%): the chute alone lands
+                                   # a legged rocket at 6 to 7 m/s, over its legs' 6. At 20% the tutorial's rocket comes
+                                   # down at about 5.5 m/s, and letting go of W up to about 0.8 s after the tick still
+                                   # lands under 6 (scripted, 2026-11-28); much later it hovers until the tank is dry
+EASE_MAX_THROTTLE = 0.45           # ... and past this, about a hover for the tutorial's rocket under its canopy, the
+                                   # landing's own call-out asks for S (less), before it climbs and burns the tank dry
+CLIMB_MS = 0.5                     # a landing step's own call-out: climbing faster than this (m/s) on the engine: S
+
+# ==========================================================================
+# Round Before Tea (the tutorial: stories/round_before_tea.py). Tarn, the sim's "tarn" system.
+# Flown by a scripted novice in the pure sim (135 mixes of early and late) before they were set.
+# ==========================================================================
+TEA_SITES: dict[str, Site] = {}    # no landing place: the home flight lands anywhere on Tarn
+TEA_LEAN_DEG = 25.0                # "lean": hold A or D until the nose is this far over. A pilot who lets go right at
+                                   # 15 degrees has too little sideways speed for the burn at the top; at 30, one slow to
+                                   # let go leans so far that the climb sinks
+TEA_HIGH_POINT_M = 240.0           # what Gauge says HIGH must pass before X: Tarn's air top plus HIGH_POINT_CLEAR_M
+TEA_HOME_ORBIT_M = 280.0           # the home flight starts in this circular orbit (above TEA_HIGH_POINT_M, so its X
+                                   # step, "engine_off", ticks after the burn back: the high point stays at about 280)
+TEA_HOME_FUEL = 0.3                # the home flight's tank fill (what a first climb leaves, about): light enough that a
+                                   # touch of W under the chute lands it, with enough for a long burn back. More is
+                                   # heavier under the canopy: at 0.4 the 20% touch nears a hover and runs the tank dry
+TEA_MAX_TOUCHDOWN = 6.0            # m/s, the legs' safe landing (config.SAFE_LANDING_SPEED); Gauge says it
+# The helper lines ("stalled:<id>") count real seconds while a step's key is due and nobody has pressed it
+# (steps.key_due): from HIGH 240 for the X, from the top for the Z, from 40 m for the W, never while the nose
+# comes round or the chute waits for the air. The climb does not wait, so its helpers come quickly.
+TEA_LEAN_STALL_S = 4.0             # the lean: straight up for long, at full power, is the way out of Tarn's pull
+TEA_OFF_STALL_S = 1.5              # the climb's X, from HIGH 240: the high point runs away fast there (an X 2.5 s late
+                                   # still closed the orbit, from a 2.3 km top; much later than 3 s, she leaves Tarn)
+TEA_QUICK_STALL_S = 3.0            # the climb's T, faster time and Z (from the top), and the X on the way home (the
+                                   # tank is dry about 4 s after the line dips): none of them waits
+TEA_HOME_STALL_S = 8.0             # the way home's T and Z: in orbit, nothing hurries but the tea
+TEA_CHUTE_STALL_S = 6.0            # the chute's C (not once it is armed: it opens by itself in the air)
+TEA_EASE_STALL_S = 2.0             # the W under the canopy: the ground is about 6 s below 40 m

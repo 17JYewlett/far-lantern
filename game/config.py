@@ -237,4 +237,7 @@ SAVES_DIR = "saves"               # folder for the small JSON save files, relati
 # (game/scenes/menu.py): FREE FLIGHT (the cold open above, or the workshop) or STORY and its picker.
 # The stories' own numbers (clocks, run times) are in game/content/story/tuning.py.
 # --------------------------------------------------------------------------
-STORY_MODE = True                 # the menu offers STORY (two short stories against a clock); False hides it
+STORY_MODE = True                 # the menu offers STORY (short stories against a clock); False hides it
+TUTORIAL = True                   # kit 0, LEARN TO FLY, on the lid and the story picker: the tutorial story
+                                  # (round_before_tea); it needs STORY_MODE. False: no kit 0, the menu as before
+                                  # (the story itself, `--story` and its tests are untouched)

@@ -1,6 +1,6 @@
-"""The menu: the lid of a model-kit box. FREE FLIGHT or STORY, then the story picker.
+"""The menu: the lid of a model-kit box. LEARN TO FLY, FREE FLIGHT or STORY, then the story picker.
 
-    app.switch("menu")                      the lid: FREE FLIGHT (1), STORY (2), Quit (Esc)
+    app.switch("menu")                      the lid: LEARN TO FLY (0), FREE FLIGHT (1), STORY (2), Quit (Esc)
     app.switch("menu", page="stories")      straight onto the story picker (where a story run comes back to)
     app.switch("stories")                   the same, by scene name (`--scene stories`, tools/shots.py)
     start_story(app, "red_dust")            begin or resume a story run (the picker and `--story NAME`)
@@ -18,6 +18,14 @@ first-time player lands on the pad (the cold open, DECISIONS entry 18) and
 anyone else in the workshop, which eases in from there (entry 32). Two key
 presses reach the pad or a story's first scene. Numbers: the tuning table
 below; words: strings.py ("Menu") and game/content/story/text.py.
+
+Kit 0 is the tutorial, a short story (TUTORIAL_STORY) that teaches a first
+flight over the radio: one number means "learn to fly" on the lid and on the
+picker, where the other stories keep keys 1 and 2. The lid highlights it for
+a first-time player (no launch yet, the tutorial not played) and FREE FLIGHT
+for everyone else. It shows only with config.TUTORIAL on, story mode on and
+the story in the listing (`tutorial_on()`); otherwise the menu is as it was.
+Which kits there are, their keys and who counts as new: game/scenes/menu_kits.py.
 """
 from __future__ import annotations
 
@@ -39,6 +47,8 @@ from game.scenes import flight_view as view
 from game.scenes import tuning
 from game.scenes.base import BaseScene
 from game.scenes.flight_camera import FlightCamera
+from game.scenes.menu_kits import (TUTORIAL_KEY, TUTORIAL_STORY, first_launch, picker_stories,  # noqa: F401
+                                   story_mode_on, tutorial_on)
 from game.sim import RocketDesign, World, generate_system, mission_designs, starter_designs
 from game.sim import clock as sim_clock
 from game.sim import parts as parts_catalog
@@ -58,9 +68,9 @@ ART_GROUND_SHARE = 0.22       # the pad's ground point, up from the window's bot
 ART_PALE_SKY_DEG = -6.0       # sun higher than this (degrees; civil twilight): a pale sky, so the call-out is navy ink
 NOTE_S = 3.0                  # a message (from the App, or "not ready") shows this long in the caption
 WARM_S = 0.4                  # on the lid this long: bake the stories' box art, one per frame (no hitch on 2)
-DIGITS = {getattr(pygame, f"K_{n}"): str(n) for n in range(1, 10)}       # number keys pick the kit with that key
+DIGITS = {getattr(pygame, f"K_{n}"): str(n) for n in range(10)}          # number keys pick the kit with that key
 RESTART_KEY = pygame.K_r      # the picker's "Start over" (its key cap is strings.PICKER_RESTART_KEY)
-DIGITS.update({getattr(pygame, f"K_KP{n}"): str(n) for n in range(1, 10)})
+DIGITS.update({getattr(pygame, f"K_KP{n}"): str(n) for n in range(10)})
 
 
 def _smooth(t: float) -> float:
@@ -71,11 +81,6 @@ def _smooth(t: float) -> float:
 def _blend(a: Frame, b: Frame, k: float) -> Frame:
     zoom = math.exp(math.log(a[2]) + (math.log(b[2]) - math.log(a[2])) * k)
     return (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, zoom, a[3] + (b[3] - a[3]) * k)
-
-
-def story_mode_on() -> bool:
-    """Is story mode offered (config.STORY_MODE and at least one story)?"""
-    return bool(getattr(config, "STORY_MODE", True)) and bool(story_list.STORY_ORDER)
 
 
 def start_story(app: Any, story_id: str, seed: int | None = None, resume: bool = True) -> bool:
@@ -160,14 +165,14 @@ class MenuScene(BaseScene):
         return self._items
 
     def _make_items(self) -> list[MenuItem]:
+        progress = StoryProgress.from_dict(self.session.stories)
+        run = progress.current                     # a run put down with Esc: picking its story carries it on
+        self._paused_at = {run.story: run.clock.readout()} if run is not None and not run.finished else {}
         if self.page == "stories":
             out = []
-            progress = StoryProgress.from_dict(self.session.stories)
-            run = progress.current                 # a run put down with Esc: picking its story carries it on
-            self._paused_at = {run.story: run.clock.readout()} if run is not None and not run.finished else {}
-            for i, info in enumerate(story_list.listing()):
+            for key, info in picker_stories():
                 rec = progress.record(info.id)
-                lines: list[str] = []
+                lines: list[str] = [strings.PICKER_TUTORIAL_LINE] if key == TUTORIAL_KEY else []
                 if info.id in self._paused_at:
                     lines.append(strings.PICKER_PAUSED.format(label=info.clock_label, time=self._paused_at[info.id]))
                 ending = best_ending(info.id, rec)       # the best ending reached, and the best time to it
@@ -177,17 +182,23 @@ class MenuScene(BaseScene):
                 best = rec.best_by_ending.get(ending, rec.best) if ending is not None else rec.best
                 lines.append(story_text.BEST_TIME_LABEL.format(time=format_seconds(best))
                              if best is not None else story_text.NO_BEST_LABEL)
-                out.append(MenuItem(f"story:{info.id}", str(i + 1), info.title, tuple(lines), info.run_time_label))
+                out.append(MenuItem(f"story:{info.id}", key, info.title, tuple(lines), info.run_time_label))
                 if info.id in self._paused_at:      # under its card: begin that run again from the top
                     out.append(MenuItem(f"restart:{info.id}", strings.PICKER_RESTART_KEY, strings.PICKER_RESTART,
                                         small=True))
             out.append(MenuItem("back", strings.MENU_BACK_KEY, strings.MENU_BACK, small=True))
             return out
         first = self.app is not None and self.app.free_flight_scene() != "build"
-        out = [MenuItem("free", "1", strings.MENU_FREE,
-                        (strings.MENU_FREE_FIRST if first else strings.MENU_FREE_AGAIN,), strings.MENU_FREE_NOTE)]
+        out = []
+        if tutorial_on():                           # kit 0: learn to fly (the tutorial story, started at once)
+            info = next(i for i in story_list.listing() if i.id == TUTORIAL_STORY)
+            out.append(MenuItem(f"story:{TUTORIAL_STORY}", TUTORIAL_KEY, strings.MENU_TUTORIAL,
+                                (strings.MENU_TUTORIAL_LINE,), info.run_time_label))
+        out.append(MenuItem("free", "1", strings.MENU_FREE,
+                            (strings.MENU_FREE_FIRST if first else strings.MENU_FREE_AGAIN,), strings.MENU_FREE_NOTE))
         if story_mode_on():
-            out.append(MenuItem("story", "2", strings.MENU_STORY, (strings.MENU_STORY_LINE,), strings.MENU_STORY_NOTE))
+            line = strings.MENU_STORY_LINE_TUTORIAL if tutorial_on() else strings.MENU_STORY_LINE
+            out.append(MenuItem("story", "2", strings.MENU_STORY, (line,), strings.MENU_STORY_NOTE))
         out.append(MenuItem("quit", strings.MENU_QUIT_KEY, strings.MENU_QUIT, small=True))
         return out
 
@@ -201,18 +212,31 @@ class MenuScene(BaseScene):
         return tuple(lines)
 
     def set_page(self, page: str, sound: bool = True) -> None:
-        self.page, self.selected = page, 0
+        self.page = page
         self._items = self._make_items()
+        self.selected = self._default_selection()
         if sound:
             self.audio.play("click")
+
+    def _default_selection(self) -> int:
+        """The kit highlighted when a page opens: on the lid, the tutorial for a first-time player and
+        FREE FLIGHT for everyone else; on the picker, kit 1 (the tutorial, kit 0, sits above it)."""
+        ids = [it.id for it in self._items]
+        keys = [it.key for it in self._items]
+        if self.page == "stories":
+            return keys.index("1") if "1" in keys else 0
+        tutorial = f"story:{TUTORIAL_STORY}"
+        if tutorial in ids and first_launch(self.session):
+            return ids.index(tutorial)
+        return ids.index("free") if "free" in ids else 0
 
     def _art_key(self) -> str:
         """Which picture the window shows: the free-flight rocket, or the highlighted story's."""
         items = self.items()
         item = items[min(self.selected, len(items) - 1)]
+        if item.id.startswith("story:"):                # a story's kit (the tutorial, kit 0, on the lid too)
+            return item.id
         if self.page == "stories":
-            if item.id.startswith("story:"):
-                return item.id
             if item.id.startswith("restart:"):
                 return "story:" + item.id.split(":", 1)[1]
             return items[0].id if items[0].id.startswith("story:") else "free"     # on Back: the first story
@@ -393,7 +417,8 @@ class MenuScene(BaseScene):
         self.cam.x, self.cam.y, self.cam.zoom, self.cam.rotation = frame
         self._idle += dt
         if self._idle >= WARM_S and leaving is None and story_mode_on():
-            missing = [f"story:{sid}" for sid in story_list.STORY_ORDER if f"story:{sid}" not in self._arts]
+            shown = [info.id for _key, info in picker_stories()]        # the kits the menu can show
+            missing = [f"story:{sid}" for sid in shown if f"story:{sid}" not in self._arts]
             if missing:
                 self.art(missing[0])
         self.audio.update(dt, AudioState())
@@ -414,28 +439,36 @@ class MenuScene(BaseScene):
                      callout_on_sky=art.on_sky)
         if self.page == "stories":
             v.title, v.tagline = strings.PICKER_TITLE, strings.PICKER_TAGLINE
-            n = len(story_list.STORY_ORDER)
+            n = len(picker_stories())
             v.contents = (strings.MENU_CONTENTS_TITLE, strings.PICKER_CONTENTS.format(n=n), strings.PICKER_CONTENTS_JOKE)
-            sid = self._art_key().split(":", 1)[-1]
-            story = story_list.find(sid)
-            if story is not None:
-                full = format_seconds(story.clock_seconds, round_up=True)
-                again = item.id.startswith("restart:")         # starting over: the clock is full again
-                v.clock = (story.clock_label, full if again else self._paused_at.get(sid, full))
-                v.caption = story.blurb
-                if item.id.startswith("story:") or again:
-                    v.callout = ("", art.label)                 # the model's name; its key is on the card
+            self._story_print(v, item, art)
         else:
             v.title, v.tagline = strings.TITLE, strings.MENU_TAGLINE
-            v.sticker = strings.MENU_STICKER
             v.contents = self.contents()
-            if item.id == "free":
-                v.callout = ("", art.label)                     # the model's name; its key is on the card
+            if item.id.startswith("story:"):                    # kit 0: the tutorial's box, as the picker shows it
+                self._story_print(v, item, art)                 # (its caption in the sticker's place)
+            else:
+                v.sticker = strings.MENU_STICKER
+                if item.id == "free":
+                    v.callout = ("", art.label)                 # the model's name; its key is on the card
         if v.callout is not None:
             v.callout_target = art.target
         if self._note and self._note_age < NOTE_S:
             v.caption = self._note
         return v
+
+    def _story_print(self, v: MenuView, item: MenuItem, art: BoxArt) -> None:
+        """What a story's box prints over its art: the clock decal, the blurb and the model's name."""
+        sid = self._art_key().split(":", 1)[-1]
+        story = story_list.find(sid)
+        if story is None:
+            return
+        full = format_seconds(story.clock_seconds, round_up=True)
+        again = item.id.startswith("restart:")             # starting over: the clock is full again
+        v.clock = (story.clock_label, full if again else self._paused_at.get(sid, full))
+        v.caption = story.blurb
+        if item.id.startswith("story:") or again:
+            v.callout = ("", art.label)                     # the model's name; its key is on the card
 
     def draw(self, renderer: Renderer, ui: pygame.Surface) -> None:
         art = self.art()

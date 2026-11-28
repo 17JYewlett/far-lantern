@@ -4,16 +4,18 @@ A cozy 2D rocket-building and spaceflight game for a 48-72 hour game jam
 whose theme is **Be Fast** ([docs/THEME.md](docs/THEME.md)). Build a little
 rocket on the launch pad, fly real orbits at toy scale round pocket-sized
 storybook worlds against a clock, and wake up the sleeping worlds you land
-on. Or play one of two short stories against a clock. Python 3.12,
+on. Or play one of three short stories against a clock; the first one
+teaches you to fly. Python 3.12,
 pygame-ce, moderngl, numpy. Everything on screen is drawn by code and every
 sound is synthesised; the one bundled file is the pixel font Jersey 10
 (`assets/fonts/`, SIL Open Font License).
 
 **Status: the whole game runs, and no person has played it.** The menu, free
 flight (workshop, launch, orbit, landing, crash, the report card, timed
-goals) and story mode (both stories, every ending) work end to end. They are
-checked by 1025 headless tests, an end-to-end smoke run and a story smoke run
-that plays both stories to every ending, all in hidden windows. **No human
+goals) and story mode (all three stories, the tutorial among them, every
+ending) work end to end. They are checked by 1162 headless tests, an
+end-to-end smoke run and a story smoke run that plays every story to every
+ending, all in hidden windows. **No human
 has played it or heard it yet**; read "What is rough" before trusting how it
 feels.
 
@@ -43,7 +45,7 @@ python3.12 -m venv .venv
 
 .venv/bin/python main.py                       # play: the menu
 .venv/bin/python main.py --fresh               # play as a first-time player (saves are neither read nor written)
-.venv/bin/python main.py --story frost_morning # start a story at once: frost_morning or red_dust
+.venv/bin/python main.py --story frost_morning # start a story at once: frost_morning, red_dust or round_before_tea
 .venv/bin/python main.py --scene build         # open the workshop
 .venv/bin/python main.py --preset orbit        # jump to a flight situation: pad, ascent, orbit, moon, landed, map, crash
 ```
@@ -70,6 +72,12 @@ machine has been tried.
 The game opens on the lid of a model-kit box. Behind it the real renderer
 draws the rocket free flight will fly, standing on its pad.
 
+- **0 LEARN TO FLY.** The tutorial, *Round Before Tea*: a story of about
+  three minutes that teaches a first flight over the radio, one key a step
+  (below). It is highlighted for a first-time player (nobody has launched
+  or finished a story, the tutorial included), so `Enter` starts it; anyone
+  else finds FREE FLIGHT highlighted. `0` starts it from the lid or the story
+  picker.
 - **1 FREE FLIGHT.** A first-time player goes straight onto the pad with a
   rocket ready and one call-out: **SPACE, Light the engine**. Anyone who has
   launched before goes to the workshop with their last rocket. The lid
@@ -77,7 +85,8 @@ draws the rocket free flight will fly, standing on its pad.
   is no cut.
 - **2 STORY.** The story picker: one kit per story, with its run time, the
   best ending you have reached and your best time to it, and a paused run's
-  clock (with **R Start over** under it).
+  clock (with **R Start over** under it). The tutorial is kit 0 there too;
+  Frost Morning and Red Dust are 1 and 2.
 - **Esc** quits.
 
 ### Free flight
@@ -135,8 +144,10 @@ timed and can set a personal best, which is saved. The numbers are
 
 ### Story mode
 
-Two stories, each at most about five minutes for someone new to it, each
-against a clock that runs in scenes and flights alike (warp spends it).
+Three stories, each at most about five minutes for someone new to it, each
+against a clock that runs in scenes and flights alike (warp spends it,
+except in the tutorial, whose flights count real seconds so that its lesson
+in faster time does not spend the clock).
 Running out of time changes the ending; it never ends the game, and nobody
 dies on screen. Scenes are dialogue over a backdrop; flights use a
 ready-made rocket (there is no workshop in a story). A story put down with
@@ -145,8 +156,30 @@ the picker's **R Start over** begins it again from the top. The clock decal
 is put away once an ending plays, and stays away through the credits. The
 story card shows the time of this run and the best time to the ending you
 reached; it stamps **NEW BEST** only for the story's best ending (Held,
-Rescued), never for the second-best one.
+Rescued, Home for Tea), never for the second-best one.
 
+- **Round Before Tea** (clock **TEA IN 04:00**), the tutorial, kit 0. Your
+  first flight, taught over the radio, in Frost Morning's world some while
+  before the big launch: Tallow, the old seal engineer, teaches; Gauge, the
+  weather keeper, reads out the numbers. Fly once round Tarn and home before
+  the tea is poured, in a small gentle rocket on legs with a parachute (the
+  *Teaspoon*). Each flight's steps are its objectives, one key a step, each
+  ticked on the real event and each with its own call-out pointing at the
+  rocket. A key on a call-out means press it now: until then the plate has
+  no key and says what it waits for ("Wait for HIGH 240", "Coast to the
+  top"). *Up and Round*: `Space` to light the engine, `A` or `D` to lean
+  over 25 degrees, `X` once HIGH passes 240 m, `T` until the steering help
+  says PROGRADE (the box ticks once the nose has come round), `.` for faster
+  time (it slows itself again just before the high point), and `Z` at the
+  top until the orbit closes. *Down for Tea* starts in a 280 m orbit with
+  the tank 30 % full: `T` until RETRO, `Z` until the line dips into the air,
+  `X`, `C` for the parachute (the steering help goes to HOLD as it opens),
+  `W` below 40 m until the box ticks at 20 % throttle, and land slower than
+  6 m/s. A key left unpressed brings one radio line that says how, sooner in
+  the climb (1.5 s for the `X`) than in orbit. A crash, a hard landing,
+  coming back down on the climb or leaving Tarn's pull shows the hint card,
+  worded for the step in hand, and `R`. Down in time: **Home for Tea**. If the tea comes first, the flight
+  ends and Tallow calls you in (**Tea First**): "We'll finish after".
 - **Frost Morning** (clock **DAWN IN 03:45**). On the planet Tarn the
   biggest rocket anyone has built is to launch at dawn on the coldest
   morning anyone can remember. You are the newest apprentice in the booster
@@ -200,7 +233,7 @@ support and no remapping yet ([docs/handbook/tocome.md](docs/handbook/tocome.md)
 
 | Input | Does |
 |---|---|
-| `1`, `2` (or a click) | Pick a kit: FREE FLIGHT, STORY; on the picker, a story |
+| `0`, `1`, `2` (number row or keypad, or a click) | Pick a kit: LEARN TO FLY (the tutorial, started at once), FREE FLIGHT, STORY; on the picker, a story (`0` the tutorial, `1` Frost Morning, `2` Red Dust) |
 | Up / `W` / Left, Down / `S` / Right / `Tab` | Move the selection |
 | `Enter`, keypad Enter, `Space` | Do the selected item |
 | `R` | On the picker, when a run is paused: start that story over |
@@ -278,10 +311,10 @@ Run these from the project root. Never point `--out` into the project.
 
 | Command | What it does | Success | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (47 files) | `1025 passed` (the count grows) | 30 to 60 s |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (51 files) | `1162 passed` (the count grows) | 30 to 60 s |
 | `.venv/bin/python tools/smoke.py --out /tmp/fl_smoke` | The free-flight loop in one hidden window: menu and picker, workshop clicks, launch, autopilot to orbit, warp with the map, a landing that wakes a moon, a crash, `R`, `B`, the saved design reloads. 18 PNGs; save files in `<out>/saves` | `SMOKE OK`, then a frame-time table per stage | 25 to 50 s |
-| `.venv/bin/python tools/story_smoke.py --out /tmp/fl_story` | Both stories through the real scenes with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`. A timed run over 5 minutes fails | one line per beat, one line per run, `STORY SMOKE OK` | 2 to 5 min |
-| `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script | `story lint: 2 script(s), no problems` | instant |
+| `.venv/bin/python tools/story_smoke.py --out /tmp/fl_story` | All three stories through the real scenes with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`, `tea_home`, `tea_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | one line per beat, one line per run, `STORY SMOKE OK` | 2 to 5 min |
+| `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script | `story lint: 3 script(s), no problems` | instant |
 | `.venv/bin/python tools/shots.py --out /tmp/fl_shots` | One PNG per preset plus the workshop, the menu and the story picker, each through `main.py` in its own hidden process, and a contact sheet | `ok NAME` lines and an average CPU per frame | 25 to 35 s |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot /tmp/orbit.png` | One situation, one frame | `saved PATH`, then a timing line | 3 s |
 | `.venv/bin/python main.py --preset crash --frames 480 --hidden --screenshot /tmp/card.png` | The crash card, settled | as above | 5 s |
@@ -303,8 +336,10 @@ own script (post keys, hold keys, click the workshop), see
 ## What works today
 
 - **The menu.** A model-kit box lid, keys and mouse, box art drawn by the
-  real renderer, an ease rather than a cut into free flight, and the story
-  picker with run times, endings, bests, pausing and "Start over".
+  real renderer, an ease rather than a cut into free flight, kit 0 (LEARN TO
+  FLY) highlighted for a first-time player, a side panel that packs itself
+  tighter when the kits do not fit (1024x576), and the story picker with run
+  times, endings, bests, pausing and "Start over".
 - **The workshop.** Fourteen parts on two numbered sprues, mirror symmetry,
   a ghost of the held part, live mass, thrust-to-weight, delta-v, height and
   stages, markers for the centre of mass, the centre of pressure and the
@@ -326,7 +361,7 @@ own script (post keys, hold keys, click the workshop), see
   a crash plus a fallback, six endings for a landing, an "adrift" ending for
   a flight that can only drift, each with two phrasings, a real hint and an
   epithet; firsts; one of four stamps.
-- **Story mode.** Two stories in plain-text `.story` scripts, run by a pure
+- **Story mode.** Three stories in plain-text `.story` scripts, run by a pure
   story engine (parser, runner, flow, quests, records, a lint that also
   plays every meeting path) and a story director inside the flight scene:
   objectives, radio lines, a kind hint card and retries, crewed launches on
@@ -337,6 +372,15 @@ own script (post keys, hold keys, click the workshop), see
   character. In a story flight only the answers to your own keys and a few
   flying warnings come up as toasts; the radio and the objectives tell the
   rest.
+- **The tutorial.** *Round Before Tea* teaches a first flight as a story:
+  twelve steps over two flights, each ticked on the real event or state (the
+  lean, the steering help's mode with the nose come round, the engine cut
+  with the high point clear of the air, faster time, the line dipping into
+  the air, a touch of throttle under the canopy), each with its own call-out
+  that shows its key only when pressing it is right, and a radio line from
+  Tallow or Gauge when a key is due and not pressed. Its clock counts real
+  seconds, and its faster time stops itself just before the high point, and
+  whenever the engine is lit, so every burn is made at normal speed.
 - **The interface.** Pixel art in one visual world, *Sprue and Decals*
   (plastic model kits), drawn on one integer pixel grid: 2 screen pixels per
   pixel at 1280x720 and 1024x576, 3 at 1920x1080. The flight HUD keeps to
@@ -366,6 +410,16 @@ Honest list. More detail is in the module READMEs,
   time to the end of the meeting (dawn boils the kettle mid-meeting), but
   not the launch after it, so a player who misses many aborts can run long.
   Nobody has flown Red Dust's landing or climb by hand.
+- **The tutorial was tuned against a scripted novice, not a person.** Its
+  lean (25 degrees), the 240 m high point before `X`, the stop in faster time
+  and the touch of `W` under the chute were set by flying grids of early and
+  late key presses in the sim (169 of 180 mixes reached orbit), and by
+  scripted pilots who press each call-out's key 0.5 to 2 s after it shows.
+  The smoke's scripted run takes about 1:37; a first-time player is expected
+  to take about 3 minutes. Two timings are tight: `X` more than about 2.5 s
+  after HIGH passes 240 sends the Teaspoon out of Tarn's pull (the hint card
+  says so), and letting go of `W` much more than a second after its box ticks
+  makes it hover until the tank is dry.
 - **The dedication is a draft.** It names the real event and must be
   approved by a person before it ships.
 - **The gentle way home is half there.** The parachute exists and story
@@ -378,9 +432,9 @@ Honest list. More detail is in the module READMEs,
   "first" shows on the next card.
 - **`B` and `R` act at once**, with no "are you sure?". Esc asks twice.
 - **No pause, no settings, no window resize, no text entry** (names are
-  rolled, not typed), no controller, no music, no tutorial beyond the key
-  strip and call-outs. These are planned in
-  [docs/handbook/tocome.md](docs/handbook/tocome.md).
+  rolled, not typed), no controller, no music, no About page. The tutorial
+  teaches flying only: nothing yet teaches the workshop or the map. These
+  are planned in [docs/handbook/tocome.md](docs/handbook/tocome.md).
 - **The interface was being polished** when this was written. The key
   hints became a strip on the bottom edge, toasts and the title card keep
   clear of the rocket, and the HUD slides away for the flight card. Still
@@ -401,7 +455,7 @@ Honest list. More detail is in the module READMEs,
 main.py                 entry point and command-line flags
 AGENTS.md               instructions for coding agents (CLAUDE.md imports it)
 game/app.py             window, GL context, main loop, scene registry and switching, Esc
-game/config.py          cross-module numbers and the six feature switches
+game/config.py          cross-module numbers and the seven feature switches
 game/theme.py           colour and font roles (Sprue and Decals)
 game/visuals.py         how a world looks (shared by the sim and the renderer)
 game/saves.py           the two small JSON save files
@@ -411,7 +465,7 @@ game/art/               procedural rocket-part sprites
 game/ui/                the pixel kit, HUD, workshop, cards, menu lid, dialogue, portraits, evidence board
 game/audio/             synthesised sound and the story murmur
 game/content/           the hook, goals and the clock, the flight report, names, nearly every string
-game/content/story/     the story engine, the two stories and their .story scripts (pure: no pygame)
+game/content/story/     the story engine, the three stories and their .story scripts (pure: no pygame)
 game/scenes/            menu, workshop, flight, story scenes and the story director: where the modules meet
 assets/fonts/           Jersey 10 and its licence (the only bundled file)
 tests/                  pytest, headless
@@ -425,14 +479,14 @@ docs/                   the documents below; docs/handbook/ explains everything 
 |---|---|
 | [AGENTS.md](AGENTS.md) | The working instructions for any coding agent: commands, rules, checking pictures, working beside other agents, what done means |
 | [docs/handbook/README.md](docs/handbook/README.md) | The handbook's index and a reading order for each role |
-| [docs/handbook/explanation.md](docs/handbook/explanation.md) | The game screen by screen, and both stories beat by beat |
+| [docs/handbook/explanation.md](docs/handbook/explanation.md) | The game screen by screen, and every story beat by beat |
 | [docs/handbook/architecture_advanced.md](docs/handbook/architecture_advanced.md) | How every major system works, down to the functions |
 | [docs/handbook/design.md](docs/handbook/design.md) | Every design choice and why |
 | [docs/handbook/tocome.md](docs/handbook/tocome.md) | The features to come, written for an agent to pick up |
 | [docs/DESIGN.md](docs/DESIGN.md) | The original brief: pillars, hook, tone |
 | [DESIGN.md](DESIGN.md) (at the root) | The visual system's reference: the Sprue and Decals tokens and components. The handbook's README says which of the three "design" documents is which |
 | [docs/THEME.md](docs/THEME.md) | The jam theme, Be Fast, and what it changed |
-| [docs/STORY.md](docs/STORY.md) | Story mode: the plan, both stories, the line we hold |
+| [docs/STORY.md](docs/STORY.md) | Story mode: the plan, the three stories, the line we hold |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module ownership, conventions, the frozen interfaces between modules |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Why things are the way they are, and how to undo each choice |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | The jam plan, what is done, the cut lines, and what the review left for later |
@@ -456,7 +510,7 @@ section 20) list every file for each.
 
 | To | Change |
 |---|---|
-| Switch a feature off | in `game/config.py`: `HOOK_AWAKEN` (every world starts awake), `HOOK_LANTERN` (no flame, no jar), `FLIGHT_CLOCK` (no timed goals, no clock, no candle), `FLIGHT_REPORT` (no slow motion or card; toasts only), `COLD_OPEN` (FREE FLIGHT always opens the workshop), `STORY_MODE` (no STORY on the menu). `tools/smoke.py` prints `SMOKE OK` with any or all of them off; pytest is green with `HOOK_AWAKEN`, `HOOK_LANTERN`, `FLIGHT_REPORT` or `COLD_OPEN` off, but 16 menu tests assume `STORY_MODE` and one workshop test assumes `FLIGHT_CLOCK` (measured 2026-11-28) ([AGENTS.md](AGENTS.md#the-feature-switches) section 4) |
+| Switch a feature off | in `game/config.py`: `HOOK_AWAKEN` (every world starts awake), `HOOK_LANTERN` (no flame, no jar), `FLIGHT_CLOCK` (no timed goals, no clock, no candle), `FLIGHT_REPORT` (no slow motion or card; toasts only), `COLD_OPEN` (FREE FLIGHT always opens the workshop), `STORY_MODE` (no STORY and no LEARN TO FLY on the menu), `TUTORIAL` (no kit 0 on the lid or the picker; the menu as it was before the tutorial). `tools/smoke.py` prints `SMOKE OK` with any or all of them off, and pytest passes with no failures (tests for a switched-off feature skip; measured 2026-11-28 with `TUTORIAL`, `STORY_MODE`, `FLIGHT_CLOCK` and all seven off) ([AGENTS.md](AGENTS.md#the-feature-switches) section 4) |
 | Swap the hook | `game/content/`, plus the call sites and small pieces in the scenes, sim, art, ui, render and audio listed by file and function in [game/content/README.md](game/content/README.md#swapping-the-hook) |
 | Reword anything | `game/content/strings.py`, except: part names and descriptions (`game/sim/parts.py`), world names (`game/sim/system_gen.py`), the workshop's placement, launch and warning sentences (`can_place`, `validate` and `stats` in `game/sim/design.py`), the UI's default labels (`LABELS` in `game/ui/style.py`, overridable through `strings.HUD_LABELS` and `strings.BUILDER_LABELS`), story dialogue (`game/content/story/scripts/*.story`) and story labels (`game/content/story/text.py`) |
 | Re-skin | the `Theme` in `game/theme.py` (the active one is `SPRUE_AND_DECALS`); world palettes in `make_visual` in `game/visuals.py`; exhaust, smoke and burst colours in the tables at the top of `game/render/particles.py`; `ENGINE_GLOW` in `game/scenes/tuning.py` |
@@ -476,29 +530,37 @@ section 20) list every file for each.
    comment, and the only place the game names the real event. A person must
    approve the wording (and check the facts in
    [docs/STORY.md](docs/STORY.md) against primary sources) before it ships.
-3. **Time both stories by hand.** Someone new to each story plays it start
+3. **Time every story by hand.** Someone new to each story plays it start
    to finish with a stopwatch. The rule is at most 5 minutes
    ([docs/DECISIONS.md](docs/DECISIONS.md) entry 33); the scripted runs took
-   about 3:03 (Frost Morning, Held) and 2:34 (Red Dust, Rescued). Note where
-   they waited, read slowly or failed.
-4. **Fly Red Dust's landing and climb by hand.** Is landing within 100 m of
+   about 3:03 (Frost Morning, Held), 2:34 (Red Dust, Rescued) and 1:37
+   (Round Before Tea, Home for Tea). Note where they waited, read slowly or
+   failed.
+4. **Learn to fly with the tutorial, as someone who never has.** Start the
+   game fresh (`--fresh`) and press Enter on LEARN TO FLY. Does each call-out
+   and radio line say enough? Is letting go of `A` at 25 degrees, and `X` once
+   HIGH passes 240 m, fair on a first try? Do the plates with no key ("Wait
+   for HIGH 240", "Coast to the top") read as "not yet"? Does the stop in
+   faster time read as the cue for `Z`? Is the touch of `W` below 40 m
+   possible without being told twice?
+5. **Fly Red Dust's landing and climb by hand.** Is landing within 100 m of
    the base, under 5 m/s, possible on a first try with the call-outs and the
    radio? Does the climb, which starts on hold, lift off without tipping?
-5. **Fire the escape tower in Frost Morning's dawn launch.** Are three
+6. **Fire the escape tower in Frost Morning's dawn launch.** Are three
    seconds after the plume fair? Does the hint after a miss help?
-6. **Play one free flight with the sound on.** Does steering feel right? Is
+7. **Play one free flight with the sound on.** Does steering feel right? Is
    the camera's pull-back comfortable while you steer? Manual turning is
    capped at 40 degrees a second and W/S take about 3 s from off to full;
    both were set by script.
-7. **Listen**: the engine, the uneasy interval while sub-orbital, the chord
+8. **Listen**: the engine, the uneasy interval while sub-orbital, the chord
    when the orbit closes, the murmur voices (`tools/audio_check.py --listen`).
-8. **Crash on purpose a few ways.** Do the cards read as kind and useful? Is
+9. **Crash on purpose a few ways.** Do the cards read as kind and useful? Is
    1.3 s of slow motion the right length?
-9. **Build something lopsided.** Do the markers and the notes explain why it
-   flies badly?
-10. **Go for a goal.** Do the pars feel fair? Moon pars read long (20:00 for
+10. **Build something lopsided.** Do the markers and the notes explain why it
+    flies badly?
+11. **Go for a goal.** Do the pars feel fair? Moon pars read long (20:00 for
     Nib) because warp counts: does that confuse?
-11. **Look at it at 1024x576 and 1920x1080** on a real screen.
+12. **Look at it at 1024x576 and 1920x1080** on a real screen.
 
 ## Licence
 

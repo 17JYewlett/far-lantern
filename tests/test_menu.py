@@ -97,6 +97,11 @@ def press(scene: menu.MenuScene, key: int) -> None:
     scene.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode=""))
 
 
+def item(scene: menu.MenuScene, item_id: str):
+    """The item with this id on the current page."""
+    return next(it for it in scene.items() if it.id == item_id)
+
+
 def run(scene: menu.MenuScene, seconds: float) -> None:
     for _ in range(int(seconds / FRAME) + 1):
         if scene.app.switched:
@@ -169,10 +174,12 @@ def test_esc_offers_the_menu_and_a_second_esc_goes_there():
 @needs_story
 def test_the_lid_has_two_kits_and_quit(monkeypatch):
     monkeypatch.setattr(config, "COLD_OPEN", True)          # a first-timer's lid (the switch may be off)
+    monkeypatch.setattr(config, "TUTORIAL", False)          # kit 0 (the tutorial): tests/test_menu_tutorial.py
     scene = make_menu()
     assert [it.id for it in scene.items()] == ["free", "story", "quit"]
     assert [it.key for it in scene.items()][:2] == ["1", "2"]
     assert scene.items()[0].lines == (strings.MENU_FREE_FIRST,)
+    assert scene.selected == 0
 
 
 def test_story_is_hidden_when_story_mode_is_off(monkeypatch):
@@ -195,7 +202,7 @@ def test_one_key_opens_the_pad_for_a_first_timer(monkeypatch):
 
 def test_the_box_opens_onto_the_flights_first_framing():
     scene = make_menu()
-    press(scene, pygame.K_RETURN)
+    press(scene, pygame.K_1)
     run(scene, menu.SLIDE_S + menu.EASE_S + 0.2)
     cam = scene.cam
     assert (cam.x, cam.y, cam.zoom, cam.rotation) == pytest.approx(scene.art("free").flight_frame)
@@ -205,7 +212,8 @@ def test_a_returning_player_gets_the_workshop():
     session = Session.start(seed=1)
     session.seen_opening = True
     scene = make_menu(FakeApp(session=session))
-    assert scene.items()[0].lines == (strings.MENU_FREE_AGAIN,)
+    assert item(scene, "free").lines == (strings.MENU_FREE_AGAIN,)
+    assert scene.items()[scene.selected].id == "free"           # a returning player's kit is highlighted
     press(scene, pygame.K_1)
     run(scene, 2.0)
     assert scene.app.switched[-1][0] == "build"
@@ -222,8 +230,8 @@ def test_design_and_seed_are_passed_on():
 @needs_story
 def test_arrows_and_enter_and_quit():
     scene = make_menu()
-    press(scene, pygame.K_DOWN)
-    press(scene, pygame.K_DOWN)
+    for _ in range(len(scene.items()) - 1 - scene.selected):        # down to the last row
+        press(scene, pygame.K_DOWN)
     assert scene.items()[scene.selected].id == "quit"
     press(scene, pygame.K_RETURN)
     assert scene.app.quitted
@@ -239,7 +247,7 @@ def test_two_opens_the_picker_and_esc_comes_back():
     press(scene, pygame.K_2)
     assert scene.page == "stories"
     ids = [it.id for it in scene.items()]
-    assert ids == [f"story:{sid}" for sid in story_list.STORY_ORDER] + ["back"]
+    assert ids == [f"story:{info.id}" for _key, info in menu.picker_stories()] + ["back"]
     assert scene.on_escape() and scene.page == "main"
 
 
@@ -252,8 +260,8 @@ def test_the_picker_shows_run_time_ending_and_best():
     progress.finish(state)
     session.stories = progress.to_dict()
     scene = make_menu(FakeApp(session=session), page="stories")
-    frost, red = scene.items()[0], scene.items()[1]
-    assert frost.note == story_list.listing()[0].run_time_label
+    frost, red = item(scene, "story:frost_morning"), item(scene, "story:red_dust")
+    assert frost.note == next(i for i in story_list.listing() if i.id == "frost_morning").run_time_label
     held = story_text.ENDING_REACHED_LABEL.format(title=story_text.ENDING_TITLES["held"])
     assert frost.lines == (held, story_text.BEST_TIME_LABEL.format(time="04:12"))
     assert red.lines == (story_text.NO_BEST_LABEL,)
@@ -303,7 +311,7 @@ def test_a_put_down_run_shows_its_clock_on_the_picker():
     progress.current = state
     session.stories = progress.to_dict()
     scene = make_menu(FakeApp(session=session), page="stories")
-    red = scene.items()[1]
+    red = item(scene, "story:red_dust")
     label = story_list.get("red_dust").clock_label
     assert red.lines[0] == strings.PICKER_PAUSED.format(label=label, time="02:10")
     press(scene, pygame.K_DOWN)
@@ -324,7 +332,7 @@ def test_a_put_down_run_can_be_started_over(monkeypatch):
     scene = make_menu(FakeApp(session=session), page="stories")
     ids = [it.id for it in scene.items()]
     assert ids[ids.index("story:red_dust") + 1] == "restart:red_dust"         # right under the card it starts over
-    assert ids[-1] == "back" and len(ids) == len(story_list.STORY_ORDER) + 2
+    assert ids[-1] == "back" and len(ids) == len(menu.picker_stories()) + 2
     again = scene.items()[ids.index("restart:red_dust")]
     assert (again.key, again.title, again.small) == (strings.PICKER_RESTART_KEY, strings.PICKER_RESTART, True)
     scene.selected = ids.index("restart:red_dust")
@@ -406,7 +414,7 @@ def test_the_mouse_finds_the_items(size):
         assert scene.selected == i
     win = scene.ui.window_screen
     assert scene.ui.item_at(win.center) is None
-    story = scene.ui.item_rects()[1]
+    story = scene.ui.item_rects()[[it.id for it in scene.items()].index("story")]
     scene.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(story.centerx * k, story.centery * k),
                                           button=1))
     assert scene.page == "stories"
@@ -459,6 +467,6 @@ def test_the_picker_shows_the_best_ending_reached_and_the_best_time_to_it():
         state.ending, state.elapsed = ending, elapsed
         progress.finish(state)
     session.stories = progress.to_dict()
-    frost = make_menu(FakeApp(session=session), page="stories").items()[0]
+    frost = item(make_menu(FakeApp(session=session), page="stories"), "story:frost_morning")
     held = story_text.ENDING_REACHED_LABEL.format(title=story_text.ENDING_TITLES["held"])
     assert frost.lines == (held, story_text.BEST_TIME_LABEL.format(time="04:12"))

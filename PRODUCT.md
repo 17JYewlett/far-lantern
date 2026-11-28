@@ -46,10 +46,13 @@ report) inside their first few minutes, and remembers which game it was.
 
 ## Operating Context
 
-Played in short sessions with keyboard and mouse, usually with no tutorial
-read first. The game opens on a menu (Free flight or Story); free flight's
-first run starts on the pad with one key hint. Five situations carry the
-interface: the menu and story picker, the workshop (build on a grid, read live mass,
+Played in short sessions with keyboard and mouse, usually with no
+instructions read first. The game opens on a menu (Learn to fly, Free flight
+or Story). A first-time player finds Learn to fly highlighted: a story of
+about three minutes that teaches a first flight over the radio, one key a
+step, each step with its own key call-out. Free flight's first run starts on
+the pad with one key hint. Five situations carry the interface: the menu and
+story picker, the workshop (build on a grid, read live mass,
 thrust and balance), flight (altitude, speed, fuel, heading, the predicted
 path, time warp), the map (where the worlds are and where the path goes), and
 the flight card shown after a crash or a landing.
@@ -66,8 +69,8 @@ the flight card shown after a crash or a landing.
   roles in `game/theme.py`. Interface sizes and styles are tables in
   `game/ui/style.py`.
 - The jam theme is **Be Fast** (announced 2026-11-27; docs/THEME.md): timed
-  flights, a candle that burns down, and story mode with two stories of at
-  most 4 to 5 minutes each. Theme-dependent pieces stay isolated in
+  flights, a candle that burns down, and story mode with three stories of
+  at most 4 to 5 minutes each, the first of them the tutorial (2026-11-28). Theme-dependent pieces stay isolated in
   `game/content/` behind switches in `game/config.py`.
 - An original game in the rocket-sandbox genre. No names, characters, art or
   interface borrowed from an existing game.

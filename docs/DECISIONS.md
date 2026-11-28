@@ -38,7 +38,7 @@ rewrite history. Dates are when the decision was made.
 | 30 | 2026-11-27 | A scene change collects garbage | Active |
 | 31 | 2026-11-27 | The jam theme is Be Fast: story plus timed flights; the lantern is a candle | Active |
 | 32 | 2026-11-27 | A menu first: free flight or story; supersedes the boot rule of 18 | Active |
-| 33 | 2026-11-27 | Every run-through fits in 4 to 5 minutes; story mode is two short stories | Active |
+| 33 | 2026-11-27 | Every run-through fits in 4 to 5 minutes; story mode is two short stories | Active; amended by 46 (three stories) |
 | 34 | 2026-11-27 | The interface is redrawn as Sprue and Decals, pixel art on one grid, with a bundled open-licence font; supersedes 9 for fonts | Active |
 | 35 | 2026-11-27 | Story dialogue lives in `.story` scripts under `game/content/story/` | Active |
 | 36 | 2026-11-28 | Story flights speak through the story: toasts by topic, filtered by `STORY_TOASTS` | Active |
@@ -51,6 +51,8 @@ rewrite history. Dates are when the decision was made.
 | 43 | 2026-11-28 | Red Dust's climb starts as R would start it; a lost engine fails the flight | Active, playtest it |
 | 44 | 2026-11-28 | Dawn can come mid-meeting: the kettle boils | Active |
 | 45 | 2026-11-28 | The cold soak flies on a tenth of a tank | Active |
+| 46 | 2026-11-28 | The tutorial is a third short story, Round Before Tea, offered as kit 0; its flights count the clock in real seconds; amends 33 | Active, playtest it |
+| 47 | 2026-11-28 | In the tutorial a key on a call-out means "press it now"; it fails "adrift" rather than drifting until tea; a touch of W is its own step; amends 46 | Active, playtest it |
 
 ---
 
@@ -756,3 +758,140 @@ story. The story smoke's Held run went from 3:18 to 3:03.
 **To reverse.** `fuel=0.15` in `MISSION_STARTS["cold_soak"]`, then re-run
 `tools/story_smoke.py` and update the run times in
 [STORY.md](STORY.md#measured-run-times).
+
+## 46. The tutorial is a third short story, offered as kit 0
+
+**Decision.** The game teaches a first flight with a third short story,
+*Round Before Tea* (`game/content/story/stories/round_before_tea.py`, its
+script `game/content/story/scripts/round_before_tea.story`), built on the
+story engine, instead of the sheet-based tutorial planned in
+[handbook/tocome.md](handbook/tocome.md) section 4.1. It is kit 0 on the
+menu's lid and on the story picker (`game/scenes/menu_kits.py`), highlighted
+for a first-time player, behind `config.TUTORIAL`. Two flights teach one key
+a step: Space, A or D, X, T to PROGRADE, the full stop, Z to orbit; then T to
+RETRO, Z until the line dips, X, C and a soft landing. What came with it:
+
+- Objective kinds that tick on the world's state (`game/content/story/steps.py`:
+  `lean`, `steering`, `engine_off`, `warp`, `map`, `deorbit`, plus the
+  `liftoff` event), a step's own key call-out (`Objective.callout`, a key of
+  `text.CALLOUTS`), a `stalled:<id>` trigger moment for a helper line, and the
+  map flag passed in by the director (`QuestTracker.observe(...,
+  map_view=..., real_dt=...)`). `QuestTracker` stays pygame-free.
+- `Flight.warp_spends_clock`: False on both tutorial flights, so they spend
+  the story clock in real seconds. The other stories keep sim seconds.
+- In the tutorial's climb, faster time stops itself 2 sim seconds before the
+  high point (`WARP_TO_HIGH_POINT`, `HIGH_POINT_SLOW_S` in
+  `game/scenes/story_director.py`).
+- `HIGH_POINT_CLEAR_M` (`game/content/story/tuning.py`), the margin above
+  the air the high point needs before the engine-off step ticks, is 100 m
+  (first set at 30), so HIGH must pass 240 m on Tarn.
+- A gentle rocket, the Teaspoon (`first_flight` in `game/sim/missions.py`,
+  thrust to weight 1.29), exempt from the TWR above 1.5 rule in
+  `tests/test_sim_missions.py`.
+- No map step and no scene between the two flights (the plan had both).
+- The menu's side panel packs itself tighter when its kits do not fit
+  (`FITS` in `game/ui/menu_layout.py`: no tagline, a smaller title, compact
+  cards), so three kits fit on the lid at 1024x576. A window with room keeps
+  the full design.
+
+**Why.** Judges play with no instructions read, and nothing taught orbit,
+faster time, the steering help, landing or the parachute step by step. The
+story engine already had what a tutorial needs (objectives with tick boxes,
+key call-outs on paper plates, radio lines, a kind hint card and `R`, a
+clock, endings, a card, saved progress and a smoke run), so a story cost a
+fraction of the sheet plan's 14 to 18 hours and fits Be Fast with a gentle
+clock (TEA IN 04:00). Real seconds: counted in sim seconds, the step that
+teaches faster time would spend the tea faster. The stop before the high
+point: a scripted novice burning up to 1.5 s early always closed the orbit,
+1 s late only 25 times in 36. The 100 m margin: 151 of 180 scripted mixes of
+early and late presses reached orbit at 30 m with a 15 degree lean, 169 at
+100 m with 25 degrees. The Starter lands at 6.6 m/s under one parachute and
+breaks its legs. Tarn's map is framed for its moons, so Tarn is a dot there.
+No "round" scene: the story has no backdrop of its own, and a radio line
+does the handover in less time.
+
+**To reverse.** `config.TUTORIAL = False` takes kit 0 off the lid and the
+tutorial off the picker; the menu is then as before (the story,
+`--story round_before_tea`, its smoke runs and its tests stay). To remove the
+story itself: take `round_before_tea` out of `_MODULES` in
+`game/content/story/stories/__init__.py`, with its rows in
+`game/content/story/text.py` and `tuning.py`, its runs in
+`tools/story_smoke.py`, `tests/test_story_round_before_tea.py` and the
+tutorial rows in `tests/test_story_stories.py`; the menu turns kit 0 off by
+itself when the story is gone. The pieces one by one: `warp_spends_clock=True`
+on its flights; an empty `WARP_TO_HIGH_POINT`; `HIGH_POINT_CLEAR_M = 30.0`.
+The engine's new kinds and fields are optional and cost the other stories
+nothing.
+
+## 47. A key on a call-out means "press it now"
+
+**Decision.** Review of entry 46 by flying it with scripted novices who do
+exactly what each call-out says. Changes, all in the story engine and
+Round Before Tea:
+
+- A step's own call-out shows its key only once pressing it is right
+  (`steps.key_due`, `steps.callout_now`): the climb's X once HIGH passes
+  240, its Z 2 s before the top (`TOP_KEY_S`), the T until the mode is set,
+  the C until the chute is armed, the W below 40 m. Until then the plate has
+  no key and says what it waits for (`text.CALLOUT_WAITS`: "Wait for HIGH
+  240", "Coast to the top", "Nose coming round", "Opens in the air", "Wait
+  for 40 m", "Gently down"). A key at work (Z at full power for a burn, A or
+  D held, W opening the throttle) is drawn pressed.
+- A `steering` step on PROGRADE or RETRO ticks once the nose is within
+  `STEER_ALIGN_DEG` (15) of the path, not when the mode is set. A ticked
+  steering step whose mode is changed again before its burn shows its T
+  plate again (`steps.steering_lost`).
+- A new failure reason, `adrift` (leaving the world, or in orbit with a dry
+  tank), used only where a flight's `fail_on` names it: both tutorial
+  flights.
+- The flight home's last steps: `X` is a `cut` step (the engine off,
+  wherever the high point is), then a new step, `ease` ("Below 40 m: W to
+  20%": `EASE_ALT_M`, `EASE_THROTTLE`), then the landing, whose own
+  call-out asks for `S` only if it climbs and `W` only if it falls too fast
+  without the touch on. As the canopy opens, the steering help goes to HOLD
+  by itself (`CHUTE_STEERING` in `game/scenes/story_director.py`).
+- In the tutorial's climb faster time also stops whenever the engine is lit,
+  and the `warp` step ticks when the top is 2 s away even if time was never
+  sped up.
+- Helper lines (`stalled:<id>`) count only the seconds a step's key was due
+  and not pressed, with shorter delays in the climb (`TEA_*_STALL_S`).
+- The hint card is worded for the step in hand
+  (`text.QUEST_FAIL_HINTS["<quest>"]["<reason>:<step>"]`); a step with its own
+  call-out that ticks has its next radio line replace the strip at once; a
+  hard landing before its turn is `too_fast` rather than `landed_early` when
+  the flight fails on both; a parachute step ticks by state if the canopy
+  opened while the step before was in hand; the climb's last line is one
+  line, so it is heard before the flight moves on.
+- Call-out plates keep clear of the HUD's pieces on the window's edges and
+  prefer a spot whose leader crosses no decal.
+- The tutorial's scenes show the Teaspoon (`story_stage.PLACES`), not the
+  Long Lantern. The lid highlights LEARN TO FLY only for a player who has
+  not flown: a finished story counts (`menu_kits.first_launch`). With kit 0
+  on the lid the STORY kit reads "Short stories, against the clock".
+
+**Why.** The first two steps teach that a plate means press its key now,
+and the old plates broke that twice: the X showed at the lean's tick, 5 s
+before it was right (following it landed the rocket back on the pad), and
+the Z showed 5 to 8 s before the top, at 2x (following it sent the Teaspoon
+out of Tarn's pull, where nothing failed and the player drifted until the
+tea was poured, about 3.5 minutes). The Z plate for the burn home showed
+while the nose still pointed forwards (the high point went to 1.2 km). Under
+the canopy the landing plate said `Z X`, and RETRO flipped the rocket the
+moment a touch of throttle made it climb (a scripted pilot hit at 16 m/s).
+The parachute alone lands a legged rocket at 6 to 7 m/s, over the legs' 6,
+so the soft landing needs throttle; as its own step it is taught the way the
+lean is, "until the box ticks", and at 20 % the Teaspoon comes down at about
+5.5 m/s, letting go of W up to about 0.8 s late still under 6. Flown by a
+scripted pilot who presses each plate's key 0.5 to 2 s after it shows, the
+tutorial now reaches Home for Tea first time; one who taps A, presses no W,
+or presses T three times fails once at most, with the right hint, and gets
+home on the next go.
+
+**To reverse.** Each piece on its own: `callout_now` returning
+`obj.callout` always (plates show their keys at once); `STEER_ALIGN_DEG =
+180.0`; `"adrift"` out of the flights' `fail_on`; the home flight's `off`
+back to `engine_off` and its `ease` step removed (with `TEA_HOME_ORBIT_M`
+above 240 m, as it is); `CHUTE_STEERING = frozenset()`; `TOP_KEY_S` on the
+`warp` rule removed in `steps.done`; the `TEA_*_STALL_S` delays back to 13
+s; the `"<reason>:<step>"` hints deleted. The menu: `first_launch` without
+the story-records test.

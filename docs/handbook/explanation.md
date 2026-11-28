@@ -1,6 +1,6 @@
 # Far Lantern, explained
 
-The whole game, its structure and its two stories, written for an engineer or
+The whole game, its structure and its three stories, written for an engineer or
 a coding agent who has never played it and must work on it unsupervised. It
 says what the player sees and does, which rule decides each outcome, and
 where that rule lives in the code.
@@ -22,6 +22,9 @@ where that rule lives in the code.
   Section 14.1 (the real events) is the one part the code cannot check; its
   core facts were checked against published sources the same day, and a
   person must still review it before any of it reaches a player.
+- **Updated 2026-11-28 for the tutorial**, Round Before Tea (kit 0, sections
+  1, 2.3, 3.1, 11 and 11.6), against its code, a hidden story smoke of its
+  two runs and hidden menu shots at three window sizes.
 
 ## Contents
 
@@ -55,12 +58,13 @@ where that rule lives in the code.
 and spaceflight game made for a 48 to 72 hour game jam whose theme is **Be
 Fast** ([docs/THEME.md](../THEME.md)). Python 3.12, pygame-ce, moderngl,
 numpy. It opens on a menu drawn as the lid of a plastic model-kit box, with
-two kits:
+three kits:
 
 | Kit | What it is |
 |---|---|
+| **Learn to fly** (key 0) | The tutorial: **Round Before Tea**, a story of about three minutes that teaches a first flight over the radio, one key a step: lift off, lean over, coast up, steering help on prograde, faster time, full power into orbit; then retrograde, the burn back, the parachute and a soft landing. Highlighted for a first-time player; behind `config.TUTORIAL` (section 11.6). |
 | **Free flight** (key 1) | A sandbox. Build a rocket on a grid in a workshop that is the launch pad itself, then fly it with real orbital mechanics around pocket-sized worlds (the home world, Tarn, is 1 km in radius). Every flight is timed against a goal with a par time. Landing on a sleeping world wakes it. |
-| **Story** (key 2) | Two short stories, each played against a countdown and each meant to take at most 4 to 5 minutes: **Frost Morning**, a fictional story that carries the real lessons of the 1986 Challenger loss, and **Red Dust**, a rescue on Mars in an invented 2042. |
+| **Story** (key 2) | Three short stories, each played against a countdown and each meant to take at most 4 to 5 minutes: **Round Before Tea**, the tutorial (key 0 on the picker too); **Frost Morning**, a fictional story that carries the real lessons of the 1986 Challenger loss; and **Red Dust**, a rescue on Mars in an invented 2042. |
 
 Four ideas carry everything:
 
@@ -99,9 +103,10 @@ flowchart TD
     which -- none --> menu
 
     menu[Menu: the kit-box lid] -- "1 Free flight" --> ff{launched before?}
+    menu -- "0 Learn to fly" --> storyrun
     menu -- "2 Story" --> picker[Story picker]
     menu -- "Esc Quit" --> quit([quit])
-    picker -- "1 / 2" --> storyrun[Story run: beats in order]
+    picker -- "0 / 1 / 2" --> storyrun[Story run: beats in order]
     picker -- "Esc or Backspace" --> menu
 
     ff -- "no: the cold open" --> flight[Flight on the pad]
@@ -153,6 +158,7 @@ free flight will fly, standing on its pad (`MenuScene._make_art`).
 
 | Input on the lid | Does |
 |---|---|
+| `0` (or keypad 0), or click LEARN TO FLY | start the tutorial story, Round Before Tea, at once (`start_story`; it resumes a run of it that was put down). Only with `config.TUTORIAL` and `config.STORY_MODE` on |
 | `1`, or click FREE FLIGHT | open free flight |
 | `2`, or click STORY | open the story picker (hidden when `config.STORY_MODE` is off) |
 | Up / `W` / Left, Down / `S` / Right / Tab | move the selection |
@@ -167,11 +173,25 @@ so the switch is not a cut. Which scene that is comes from
 save), the **workshop** for anyone who has launched before. The kit's subtitle
 says which ("Straight onto the pad" or "Back to your workshop").
 
+Which kit is highlighted when the lid opens, so that Enter does it
+(`MenuScene._default_selection`): LEARN TO FLY for a first-time player, one
+who has not played it and has not flown (no `seen_opening` flag, no story
+finished, the tutorial or another, and no tutorial run put down:
+`menu_kits.first_launch`), FREE FLIGHT for everyone else. Story flights fly
+in a sandbox, so finishing a story does not set `seen_opening`; the story
+records are what stop it being highlighted. A first-timer who picks FREE
+FLIGHT instead still gets the cold open. With kit 0 on the lid, the STORY
+kit's small print reads "Short stories, against the clock"
+(`strings.MENU_STORY_LINE_TUTORIAL`), as the picker holds the tutorial too.
+
 The story picker (`--scene stories` opens it directly) lists one kit per story
-in `stories.STORY_ORDER`:
+(`menu_kits.picker_stories()`): the tutorial first as kit `0`, then the
+others from `1` in `stories.listing()` order. Kit 1 is highlighted when it
+opens.
 
 | Row | Shows |
 |---|---|
+| `0` Round Before Tea | "Learn to fly", then as below; "About 3 min" (180 s). Only with `config.TUTORIAL` on |
 | `1` Frost Morning, `2` Red Dust | the run time ("About 5 min", "About 4 min" from `tuning.RUN_TIME_S`: 270 s and 240 s, rounded up to whole minutes), the best ending reached (a story lists its endings best first) and the best time to it, or "Not flown yet", and "Paused: DAWN IN 02:10" for a run that was put down |
 | `R` Start over | only under a paused run (`strings.PICKER_RESTART`, key `menu.RESTART_KEY`): begin that story again from its first beat, with a full clock (`start_story(app, id, resume=False)`) |
 | `Esc` Back | back to the lid (Backspace also works) |
@@ -253,11 +273,19 @@ whatever is burning or acting now (`.impeccable/surfaces/game-ui.md`).
 | Element | Meaning |
 |---|---|
 | FAR LANTERN, "a model rocket kit" | the title (`strings.TITLE`, `MENU_TAGLINE`) |
-| Kit cards, numbered 1 and 2 | FREE FLIGHT ("Kit No. 1") and STORY ("Kit No. 2"); the selected one is filled |
+| Kit cards, numbered 0, 1 and 2 | LEARN TO FLY ("First flight, by radio", "About 3 min"), FREE FLIGHT ("Kit No. 1") and STORY ("Kit No. 2"); the selected one is filled. Without the tutorial (`config.TUTORIAL` off) only 1 and 2 |
 | `ESC` Quit | quit |
-| "In the box:" | `14 parts, 6 worlds` (counted from `parts.PALETTE_ORDER` and the non-star bodies of the home system) and "1 small flame (keep lit)" when `HOOK_LANTERN` is on |
-| Box-art window | the free-flight rocket on its pad at sim time 0, with a call-out naming it ("Tidy Button Mk I") |
-| 1:72 badge, "Ages 8 to 108 / Batteries not included" | box-lid jokes (`MENU_SCALE`, `MENU_STICKER`) |
+| "In the box:" | `14 parts, 6 worlds` (counted from `parts.PALETTE_ORDER` and the non-star bodies of the home system) and "1 small flame (keep lit)" when `HOOK_LANTERN` is on. Left out when the kits leave no room for it: with three kits it was absent at all three window sizes (a first-launch lid, 2026-11-28) |
+| Box-art window | the free-flight rocket on its pad at sim time 0, with a call-out naming it ("Tidy Button Mk I"); while LEARN TO FLY is highlighted, the tutorial's box instead: the Teaspoon on Tarn's pad by day, a call-out circled 0, the TEA IN 04:00 decal and the story's blurb as the caption |
+| 1:72 badge, "Ages 8 to 108 / Batteries not included" | box-lid jokes (`MENU_SCALE`, `MENU_STICKER`; the sticker gives way to the blurb on the tutorial's box) |
+
+When the kits do not fit the side panel (three kits at 1024x576), it packs
+itself tighter one step at a time until they do (`FITS` in
+`game/ui/menu_layout.py`): the tagline goes, the title drops a size, then the
+cards go compact (the key cap beside the kit's name, the note only if it fits
+on that row), and last each card keeps its first line of small print. At
+1280x720 and 1920x1080 the lid keeps its full design; at 1024x576 it drops
+the tagline and uses compact cards.
 
 ### 3.2 The story picker (capture `free/stories.png`)
 
@@ -265,8 +293,12 @@ STORY, "Pick a kit. Mind the clock.", one card per story (section 2.3), and a
 box-art window showing the highlighted story's last flight (the Long Lantern on
 Tarn's pad at dawn for Frost Morning; the lander at the Mars base for Red Dust)
 with its clock decal at full time (DAWN IN 03:45, STORM IN 04:30) or the paused
-time, and the story's blurb from `story/text.py` `STORY_BLURBS`. The contents
-list reads "2 stories, 2 clocks" and "Spare time not included".
+time, and the story's blurb from `story/text.py` `STORY_BLURBS`; for Round
+Before Tea, the Teaspoon on Tarn's pad by day with TEA IN 04:00. The contents
+list reads "3 stories, 3 clocks" (two without the tutorial) and "Spare time
+not included". With the tutorial listed, the story names on the picker's
+cards are set in the smaller stencil, since "Round Before Tea" does not fit
+the larger one.
 
 ### 3.3 The workshop (captures `free/build.png`, `extra/workshop_part_held.png`, `extra/workshop_invalid_no_engine.png`)
 
@@ -376,7 +408,7 @@ has the rules that fill it):
 
 | Where | Element |
 |---|---|
-| behind everything | the backdrop: the real world through the real renderer (the pad at night, dawn or afternoon; the shop and meeting are the pad at night framed closer and dimmer; Mars's base; the lander in orbit). `game/scenes/story_stage.py` `PLACES` |
+| behind everything | the backdrop: the real world through the real renderer (the pad at night, dawn or afternoon; the shop and meeting are the pad at night framed closer and dimmer; Mars's base; the lander in orbit; Round Before Tea's Teaspoon on the pad, and closer and dimmer for its shop). `game/scenes/story_stage.py` `PLACES` |
 | top left | chapter decal with the story's name; an `@title` stamps a title card ("Frost Morning", "The afternoon", "Dawn") |
 | top right | the story clock, spent in real seconds while you read |
 | right | the evidence board (Frost Morning): "EVIDENCE" as a numbered parts list, the chart of seal damage against temperature, and the seal demonstration as three numbered panels |
@@ -394,7 +426,7 @@ The free-flight HUD, plus (`game/scenes/story_overlay.py`):
 |---|---|
 | objectives decal (under the world tag) | the quest's title and its objectives as numbered steps with tick boxes |
 | radio strip | the current radio line, with the speaker's name plate; lines play without pausing the flight |
-| call-outs | the one key the current step needs, pointing at the rocket: SPACE to light, `E` Escape tower (hot red, with one pip per second left of the abort window), `C` Parachute, `W S` Throttle when landing, `A D` Steer when climbing; and "The pad" or "The base" pointing at the landing site |
+| call-outs | the one key the current step needs, pointing at the rocket: SPACE to light, `E` Escape tower (hot red, with one pip per second left of the abort window), `C` Parachute, `W S` Throttle when landing, `A D` Steer when climbing; a step that names its own call-out shows that one instead (the tutorial's: `Space` Light the engine, `A D` Lean over, `X` Engine off, `T` Until PROGRADE or Until RETRO, `.` Faster time, `Z` Full power or Burn, `C` Parachute, `W` Until it ticks, and on the landing `S` Less throttle or `W` A touch more; `text.CALLOUTS`), with its key only once the key is due: before that the plate has no key and says what it waits for ("Wait for HIGH 240", "Coast to the top", "Nose coming round", "Opens in the air", "Wait for 40 m", "Gently down": `text.CALLOUT_WAITS`), and a key at work is drawn pressed; and "The pad" or "The base" pointing at the landing site. Never more than one key call-out at a time; they keep clear of the HUD's decals on the edges and of the radio strip |
 | hint card | after a failure: a kind line, `R` Fly it again, and for a skippable flight `G` Go on without it; for a missed abort a bar counts down to the automatic retry |
 | clock decal | the story countdown; once it has stopped, the launch clock (`T-` counting down, `T+` after liftoff) |
 | the storm (Red Dust) | dust in the world, lines on the map, and a STORM tag at the edge of the view while it is off screen |
@@ -410,7 +442,7 @@ The ending's title in stencil as the heading ("HELD", "RESCUED"), with the
 story's name and roundel on the number line beside it, then its line
 (`story/text.py` `ENDING_LINES`), TIME (this run's elapsed time) and BEST (the
 best time to this ending), and the keys right under them. The yellow NEW
-BEST decal shows only on the story's best ending (Held, Rescued) when the
+BEST decal shows only on the story's best ending (Held, Rescued, Home for Tea) when the
 run beats the best before it; the second-best ending never gets one
 (`StoryScene._begin`). The clock decal is put away once an ending plays,
 and stays away through the credits and the card. `ENTER` goes back to the
@@ -558,6 +590,7 @@ From `starter_designs()` (`game/sim/design.py`) and `mission_designs()`
 | Sample Kettle (`cold_soak`) | legs, Wick Engine, Short Tank at 10 %, Sample Canister, Parachute; no pod | 1025 full | 15000 | 1.63 | 364 full | Frost Morning's cold soak |
 | Long Lantern (`long_lantern`) | Bell Engine, Tall and Short Tank, pod, Parachute, Escape Tower, two boosters with fins | 4305 | 65000 | 1.68 | 339 | Frost Morning's launches |
 | Second Wind (`red_dust_lander`) | legs, Wick Engine, Tall Tank, pod, Parachute | 2065 | 15000 | 2.42 on Mars | 363 | Red Dust's lander |
+| Teaspoon (`first_flight`) | legs, Wick Engine, Short Tank, two fins, pod, Parachute | 1295 | 15000 | 1.29 | 244 | Round Before Tea, the tutorial: gentle on purpose, so the high point grows slowly enough to cut the engine on time |
 
 The story rockets never go through the workshop (the cold-soak rocket has no
 pod, so `validate` would refuse it). Their names on screen come from
@@ -1041,7 +1074,7 @@ Two solar systems, each a data table in `game/sim/system_gen.py`; everything
 else is derived from it. Printed by `.venv/bin/python tools/sim_report.py`
 (seed 7).
 
-### 10.1 Tarn's system (free flight and Frost Morning)
+### 10.1 Tarn's system (free flight, Frost Morning and Round Before Tea)
 
 | World | Kind | Around | Radius m | Gravity m/s^2 | Orbit radius m | Year / month | Air top m | Low orbit | Escape m/s | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -1089,7 +1122,7 @@ The engine lives in `game/content/story/` (pure: no pygame); the scenes that
 play it are `game/scenes/story.py` (dialogue and the card),
 `game/scenes/story_flow.py` (the run across scenes) and
 `game/scenes/story_director.py` with `story_overlay.py` (flights). Switch:
-`config.STORY_MODE`.
+`config.STORY_MODE`; the tutorial's kit 0 also needs `config.TUTORIAL`.
 
 ### 11.1 Beats, the clock and the run-time rule
 
@@ -1097,17 +1130,19 @@ A story is a list of **beats** (`Beat` in `story/model.py`), each a `scene`
 (a knot of the `.story` script), a `flight` (a `Quest` with objectives) or the
 `card`. Every story has a **clock** (`story/clock.py`):
 
-| | Frost Morning | Red Dust |
-|---|---|---|
-| Label | DAWN IN (DAWN once out) | STORM IN (STORM once out) |
-| Length (`tuning.CLOCK_S`) | 225 s (03:45) | 270 s (04:30) |
-| Warning (yellow) at | 60 s left | 60 s left |
-| Danger (hot red) at | 30 s left | 30 s left |
-| Stops when | the meeting (or `too_late`) ends | the climb to orbit ends, or an ending plays |
-| Running out means | `too_late` instead of the meeting (from the shop or the cold soak); during the meeting, the kettle boils at the next choice (`Beat.out_knot`) and Sconce decides with what has been shown | `ending_snug` (from any beat) |
+| | Frost Morning | Red Dust | Round Before Tea |
+|---|---|---|---|
+| Label | DAWN IN (DAWN once out) | STORM IN (STORM once out) | TEA IN (TEA once out) |
+| Length (`tuning.CLOCK_S`) | 225 s (03:45) | 270 s (04:30) | 240 s (04:00) |
+| Warning (yellow) at | 60 s left | 60 s left | 60 s left |
+| Danger (hot red) at | 30 s left | 30 s left | 30 s left |
+| Stops when | the meeting (or `too_late`) ends | the climb to orbit ends, or an ending plays | the flight home ends, or an ending plays |
+| Running out means | `too_late` instead of the meeting (from the shop or the cold soak); during the meeting, the kettle boils at the next choice (`Beat.out_knot`) and Sconce decides with what has been shown | `ending_snug` (from any beat) | `ending_tea` (from any beat; a flight is ended) |
 
 Scenes spend the clock in **real seconds** while lines are read; flights spend
-it in **sim seconds**, so time warp spends it faster. It never runs backwards
+it in **sim seconds**, so time warp spends it faster, except a flight with
+`Flight.warp_spends_clock` False, which spends real seconds: both of Round
+Before Tea's flights, so its lesson in faster time does not burn the tea. It never runs backwards
 and stops at 00:00. The decal is put away once an ending plays and stays away
 through the credits and the card (`StoryScene._shows_clock`). The run's **elapsed time** (shown on the card) counts every
 second spent, scenes and flights, until the card, even after the clock stops.
@@ -1115,7 +1150,7 @@ second spent, scenes and flights, until the card, even after the clock stops.
 The rule from [DECISIONS.md](../DECISIONS.md) entry 33: every story, played
 start to finish by someone new to it, takes at most 4 to 5 minutes
 (`tuning.RUN_TIME_MAX_S` = 300 s). The planned run times are 4:30 for Frost
-Morning and 4:00 for Red Dust (`RUN_TIME_S`), and each beat has a reading
+Morning, 4:00 for Red Dust and 3:00 for Round Before Tea (`RUN_TIME_S`), and each beat has a reading
 budget (`BEAT_BUDGET_S`) the script lint enforces. "Running out of time
 changes the ending, never ends the game": there is always a second-best ending
 and nobody dies.
@@ -1142,15 +1177,30 @@ and a resumed run starts its beat again from the top.
 - **The rocket is ready-made** and starts where the quest says (on the pad, in
   a low orbit, or standing where the last flight landed), at the story's time
   of day. No workshop, and `B` does nothing.
-- **Objectives** tick in order. A failure reason from the flight's `fail_on`
-  list ends the attempt: `crashed`, `part_lost` (a kept part is gone),
-  `off_target` (came to rest away from every landing place), `too_fast`
-  (touched down faster than the objective allows), `landed_early` (came to rest
-  at the landing place before the steps before it were done), `missed` (an
-  objective's deadline passed).
+- **Objectives** tick in order. Most tick on a sim event or a situation
+  (above the air, in orbit, landed at a place, the parachute open, the tower
+  fired, the liftoff). The tutorial's teaching steps tick on the world's
+  state instead (`story/steps.py`): `lean` (after liftoff, the nose
+  `Objective.angle` degrees off straight up), `steering` (the steering help
+  on `Objective.sas`, and for PROGRADE or RETRO the nose come round to it),
+  `engine_off` (flying with the engine cut and the high point
+  `HIGH_POINT_CLEAR_M`, 100 m, above the air), `cut` (the engine cut,
+  wherever the high point is), `warp` (time sped up, or the top reached
+  without it), `map` (the map open, a flag the director passes in),
+  `deorbit` (the low point dipped into the air) and `ease` (under the open
+  canopy below 40 m, the throttle at 20 %). A parachute step also ticks
+  when a canopy is already open. A failure reason from the flight's
+  `fail_on` list ends the attempt: `crashed`, `part_lost` (a kept part is
+  gone), `off_target` (came to rest away from every landing place),
+  `too_fast` (touched down faster than the objective allows, even before its
+  turn), `landed_early` (came to rest at the landing place, gently, before
+  the steps before it were done), `missed` (an objective's deadline passed),
+  `adrift` (leaving the world, or in orbit with a dry tank; only the
+  tutorial's flights use it).
 - **The hint card** comes 1 s after a failure with a kind line from
   `story/text.py` `FAIL_HINTS` (or the quest's own line in
-  `QUEST_FAIL_HINTS`: Red Dust's lost engine). When it comes up the toasts are
+  `QUEST_FAIL_HINTS`: Red Dust's lost engine; a `"<reason>:<step>"` line
+  when that step was in hand, as the tutorial's are). When it comes up the toasts are
   cleared. `R`, Space or Enter fly it again (a new
   attempt: the rocket back at its start, with the flight's own fuel
   (`Flight.fuel`), the clock still running). A skippable flight also offers
@@ -1158,7 +1208,9 @@ and a resumed run starts its beat again from the top.
 - **The steering help** can start already set (`START_STEERING`: Red Dust's
   descent on retrograde, its climb on hold). Coming to rest, a steering help
   that follows the path (prograde, retrograde) becomes hold
-  (`GROUND_STEERING`), so a hop never flips the rocket nose-down.
+  (`GROUND_STEERING`), so a hop never flips the rocket nose-down; in the
+  tutorial's flight home it becomes hold as the canopy opens
+  (`CHUTE_STEERING`), so a touch of throttle cannot flip it either.
 - **A kept landing.** The climb home starts where the descent came to rest,
   refitted as `R` would start it: the engine off, the tanks at the flight's
   fill (`Flight.fuel`) and the steering help from `START_STEERING`
@@ -1166,13 +1218,25 @@ and a resumed run starts its beat again from the top.
 - **The SPACE call-out** of free flight's opening shows in a story only
   where lighting the engine is the next step
   (`StoryDirector.wants_opening_hint`): not from orbit, not in the climb after
-  a landing, never while the crew fly.
+  a landing, never while the crew fly, and not while the step in hand shows
+  its own call-out (`Objective.callout`, `StoryDirector.own_callout`), so
+  there is one call-out at a time.
+- **A stalled step** brings a helper line: a trigger on `stalled:<id>` plays
+  its radio knot once that step has had its key due, and not pressed, for
+  `delay` real seconds (time warp does not set it off, and neither does
+  waiting for a nose to come round or a chute to open: `steps.key_due`).
+- **Faster time stops itself** just before the high point in the tutorial's
+  climb (`WARP_TO_HIGH_POINT`, 2 sim seconds before it,
+  `HIGH_POINT_SLOW_S`), and whenever the engine is lit, so every burn is
+  made at normal speed.
 - **Radio** knots play into the radio strip without pausing, triggered by
   moments (`Trigger` in `story/quests.py`): a sim event, an objective ticked or
   missed, landing off target or too fast, the predicted low point first dipping
   into the ground or air (`deorbit`), coming near a site, the clock's warning,
-  danger or out (each once per run), or a delay after the start or liftoff. A
-  newer line cuts the one on screen short.
+  danger or out (each once per run), a delay after the start or liftoff, or a
+  step stalled (above). A
+  newer line cuts the one on screen short; when a step with its own
+  call-out ticks, its next line replaces the strip at once.
 - **Crewed launches**: a flight the crew fly counts down from `T-5`
   (`COUNTDOWN_S`) and then the sim's gravity-turn autopilot flies it. When the
   flight is marked `autopilot` (Frost Morning's afternoon launch) the player
@@ -1215,6 +1279,69 @@ The picker shows the best ending reached and the best time to it; the card
 shows this time, the best time to the ending reached, and NEW BEST only on
 the story's best ending (its first in `Story.endings`). The run in progress, if any, is kept as `current` so the
 picker can resume it.
+
+### 11.6 Round Before Tea, the tutorial, beat by beat
+
+`game/content/story/stories/round_before_tea.py`, its script
+`scripts/round_before_tea.story`; the plan and the numbers are in
+[docs/STORY.md](../STORY.md#story-3-round-before-tea-the-tutorial-about-3-minutes).
+It is kit 0 on the lid and on the picker (section 2.3), and the story
+`listing()` leaves it out while `config.TUTORIAL` is off; `--story
+round_before_tea` and `start_story` still start it.
+
+**Synopsis.** One ordinary morning on Tarn, some while before the Long
+Lantern flies, the kettle goes on in the booster shop. Tallow, the old seal
+engineer, sends the apprentice (you) on a first flight: once round Tarn and
+home before the tea is poured. He is on the radio, one key at a time; Gauge,
+the weather keeper, reads out the numbers. The rocket is the Teaspoon
+(`first_flight` in `game/sim/missions.py`): legs, a Wick engine, a short
+tank, two fins, a pod and a parachute, thrust to weight 1.29.
+
+| Beat | Kind | What happens |
+|---|---|---|
+| `morning` | scene | Tallow sets the job; Gauge: "Tea in under four minutes." One choice ("I'm ready." or "What if I crash?"). TEA IN 04:00 starts |
+| `up` | flight | Quest `first_up`, *Up and Round*, from Tarn's pad by day |
+| `home` | flight | Quest `first_home`, *Down for Tea*, from a 280 m orbit with the tank 30 % full; its first radio line hands over ("Round once. Now home.") |
+| `ending_home` | scene | Back in the shop, Tallow pours the tea: **Home for Tea** |
+| `ending_tea` | scene | The tea came first; one cup waits on the side: **Tea First** |
+| `card` | card | The ending, the time, the best |
+
+**Up and Round** has six steps, each ticked on the real event or state and
+each with its own call-out, which shows its key only when pressing it now is
+right: `Space` (the liftoff); `A` or `D` until the nose is 25 degrees over;
+`X` once HIGH passes 240 m (until then the plate says "Wait for HIGH 240");
+`T` until PROGRADE (the box ticks once the nose has come round); `.` for
+faster time, which drops back to normal 2 sim seconds before the high point
+and whenever the engine is lit (reaching the top without it ticks the box
+too); `Z` at the top (its key shows 2 s before it; until then "Coast to the
+top") until the orbit closes. A crash fails it, and so do coming back down
+(`off_target`: an early `X` lands the Teaspoon on the pad with the lean
+already ticked) and leaving Tarn's pull (`adrift`: no lean, or `Z` long
+before the top). The hint card is worded for the step in hand.
+
+**Down for Tea** has six: `T` until RETRO (two presses from HOLD; the box
+ticks once the nose has come round); `Z` until the line dips into the air;
+`X`; `C` (the canopy opens, and the steering help goes to HOLD by itself);
+below 40 m, `W` until the box ticks at 20 % throttle (the chute alone comes
+down at 6 to 7 m/s, over the legs' 6); land anywhere on Tarn slower than 6
+m/s (the plate asks for `S` if it climbs, `W` if it falls too fast without
+the touch on). A crash, a landing over 6 m/s (`too_fast`, whose hint says W
+below 40 metres), a gentle landing before the steps before it
+(`landed_early`) or a dry tank still in orbit (`adrift`) fails it.
+
+A step whose key has been due, and not pressed, brings one radio line that
+says how: after 13 s for `Space`, 4 s for the lean, 1.5 s for the climb's `X`
+(the high point runs away fast), 3 s for its other keys and the `X` home, 8 s for the `T` and `Z` home, 6 s for `C`, 2 s for
+the `W` (the `TEA_*_STALL_S` numbers). Every failure shows the hint card,
+and `R`, Space or Enter fly that flight again from its start, with the clock
+still running. Both flights spend the clock in real seconds. If the
+tea is poured mid-flight, `radio_tea_poured` plays, the flight ends
+(`Beat.interrupt`) and the run goes to `ending_tea`.
+
+**How long it takes.** The story smoke's scripted pilot, one key a step with
+a first pilot's pauses, takes 1:37 to Home for Tea (the climb 21 s, the
+flight home 28 s, 02:49 left on the clock); the picker plans 3:00
+(`RUN_TIME_S`). Nobody has flown it by hand.
 
 ---
 
@@ -1383,7 +1510,7 @@ The story smoke (`tools/story_smoke.py`) plays every path at a fixed 1/60 s
 per frame, spending each line's estimated reading time on the clock, and fails
 a timed run over five minutes. Played the intended way it took 3:03 (Held);
 with the meeting lost and one abort missed, 3:44 (Pulled Away). The full
-table, for both stories, is in section 13.6.
+table, for every story, is in section 13.6.
 
 ---
 
@@ -1501,11 +1628,14 @@ for reading the card (`CARD_S`); the TIME on the story card itself leaves those
 | `frost_too_late` | dawn forced (the clock set to 0) during the cold soak | Pulled Away | 2:21 | short because the clock was forced, not run down |
 | `red_rescued` | the intended way: full power when the base is 10 degrees ahead, the sim's landing autopilot for the last part, rock taken, climb on the autopilot | Rescued | 2:34 | call 30 s, down 54 s, boarding 17 s, up 24 s; the clock stopped at 02:26 |
 | `red_snug` | the storm forced during the descent | Snug | 1:06 | forced, as above |
+| `tea_home` | Round Before Tea by its call-outs alone: each plate's key 0.9 s after it shows, A and W held while their plates show (no autopilot) | Home for Tea | 1:37 | morning 22 s, the climb 21 s, the flight home 28 s, then the ending and card; the clock stopped at 02:49 |
+| `tea_out` | the tea forced during the flight home | Tea First | 1:19 | forced, as above |
 
-All five passed (`STORY SMOKE OK`), inside the five-minute rule. A real first
-run is slower than a script: a person reads at their own pace, misses, and
-flies by hand, which is why the planned run times are 4:30 and 4:00. Nobody
-has timed a human run yet.
+All seven passed (`STORY SMOKE OK`), inside the five-minute rule; `tea_home`
+must also stay under 4 minutes. A real first run is slower than a script: a
+person reads at their own pace, misses, and flies by hand, which is why the
+planned run times are 4:30, 4:00 and 3:00. Nobody has timed a human run
+yet.
 
 ---
 
@@ -1745,7 +1875,7 @@ game/art/                procedural rocket-part sprites and the pad
 game/ui/                 every interface surface: the kit, HUD, workshop, cards, menu, dialogue, portraits
 game/audio/              synthesised sound and murmur voices
 game/content/            the hook, goals, the report's rules, names, every player-facing string
-game/content/story/      the story engine, the two stories as data, the .story scripts, their labels
+game/content/story/      the story engine, the three stories as data, the .story scripts, their labels
 game/scenes/             where the modules meet: menu, workshop, flight, story scenes and director
 tests/                   pytest, headless
 tools/                   smoke runs, screenshot tools, reports, the script lint
@@ -1798,14 +1928,15 @@ from `game.content.story`.
 | `FLIGHT_CLOCK` | free-flight goals, the clock decal and the candle | no clock, the plain flame |
 | `FLIGHT_REPORT` | slow motion and the card | toasts only (the logbook is still kept) |
 | `COLD_OPEN` | a first-timer's free flight goes straight to the pad | free flight always opens the workshop |
-| `STORY_MODE` | the menu offers STORY | story mode hidden; `--story` accepts nothing |
+| `STORY_MODE` | the menu offers STORY | story mode hidden (and so the tutorial's kit 0); `--story` accepts nothing |
+| `TUTORIAL` | kit 0, LEARN TO FLY, on the lid and first on the picker; highlighted for a first-time player | no kit 0, and the picker lists only Frost Morning and Red Dust: the menu as it was. `--story round_before_tea`, the story smoke and the tests still have the story |
 
 ### 18.2 The command line (`main.py`)
 
 | Flag | Does |
 |---|---|
 | `--scene NAME` | open `flight`, `build`, `menu`, `stories` or `story` (`story_flight` needs a run in progress; use `--story`) |
-| `--story NAME` | start `frost_morning` or `red_dust` at once (resumes a paused run) |
+| `--story NAME` | start `frost_morning`, `red_dust` or `round_before_tea` at once (resumes a paused run) |
 | `--preset NAME` | jump to a flight situation: `pad`, `ascent` (the autopilot flies a gravity turn; touch a key to take over), `orbit` (200 m round Tarn), `moon` (60 m round Nib, Explorer, lower stage dropped), `landed` (standing on Nib, which wakes), `map` (in orbit, map view), `crash` (falling toward the pad with dry tanks; run 480 frames to see the card) |
 | `--design NAME` | Starter, Explorer or Hopper (shown, not saved until edited) |
 | `--seed N` | solar-system seed (default 7) |
@@ -1823,7 +1954,7 @@ Always the project venv, never a global Python:
 ```bash
 .venv/bin/python -m pytest tests -q                       # every headless test
 .venv/bin/python tools/smoke.py --out DIR                 # free flight end to end, hidden; prints SMOKE OK
-.venv/bin/python tools/story_smoke.py --out DIR           # both stories to every ending, hidden; prints STORY SMOKE OK
+.venv/bin/python tools/story_smoke.py --out DIR           # every story to every ending, hidden; prints STORY SMOKE OK
 .venv/bin/python tools/story_lint.py                      # the script lint
 .venv/bin/python tools/shots.py --out DIR                 # a PNG per preset, the workshop, the menu, the picker
 .venv/bin/python tools/sim_report.py                      # the tables in sections 4 and 10
@@ -1836,29 +1967,28 @@ Never open a visible window from a script or a test; look at the PNGs.
 
 ## 19. Documents that lag the code
 
-Read with care; the code is right where these disagree (checked 2026-11-28):
+Read with care; the code is right where these disagree. Checked again on
+2026-11-28 after the tutorial was added: the rows this table used to hold
+(README.md, the scenes, UI and PHYSICS documents, STORY.md and PRODUCT.md
+saying there was no menu, eleven parts, no parachute, no playable story, or
+the old clock lengths) have been fixed in those documents. What still lags:
 
-| Document | Says | The code |
+| Where | Says | The code |
 |---|---|---|
-| `README.md` | no menu, the game boots onto the pad; "Eleven parts"; "there are no image, font or audio files"; no parachutes, so no gentle way home; Esc quits | a menu first; 14 parts; one bundled font; a parachute part; Esc offers the menu (section 2.5) |
-| `game/scenes/README.md` | "There are two scenes"; the eleventh part (leg) is click-only; Esc quits | six registered scenes; Shift + `1`-`4` pick the second sprue |
-| `game/ui/README.md` | glass panels, system-font chains, "no image or font files" | Sprue and Decals on a pixel grid with Jersey 10 |
-| `docs/PHYSICS.md` sections 6 and 14 | an 11-row part table; "no parachutes" | 14 parts including the parachute, canister and escape tower |
-| `docs/STORY.md` | "nothing is playable yet"; DAWN IN 05:00 (and 04:30 in one place), STORM IN 04:00 | both stories play end to end; 225 s (03:45) and 270 s (04:30) (`story/tuning.CLOCK_S`) |
-| `PRODUCT.md` | the game boots straight onto the pad | the menu comes first; the pad is free flight's cold open |
-| docstrings of `story/stories/frost_morning.py`, `red_dust.py`, `story/clock.py` | DAWN IN 05:00, STORM IN 04:00 | as above |
-| docstrings of `game/scenes/build.py` and `flight_controls.py` | Esc with nothing held quits; "The App itself keeps Esc (quit)" | Esc offers the menu first (section 2.5) |
+| docstrings of `story/clock.py`, `StoryState.spend` (`story/state.py`), `StoryFlow.spend` (`game/scenes/story_flow.py`) | flights spend the story clock in sim seconds; `clock.py` names only DAWN IN and STORM IN | a flight with `Flight.warp_spends_clock` False spends real seconds (Round Before Tea's); TEA IN 04:00 is the third clock |
+| `main.py` docstring, `story/__init__.py`, `game/content/README.md` | two stories | three (`stories.STORY_ORDER`) |
+| docstring of `game/scenes/build.py` | Esc with nothing held quits | Esc offers the menu first (section 2.5) |
 | docstring of `game/app.py` `AppOptions.scene` | "flight" or "build" | six scene names (`game.app.SCENES`) |
 
-The old `CLAUDE.md` listed four switches; it now imports
-[AGENTS.md](../../AGENTS.md), which lists all six.
+The live list is in [AGENTS.md](../../AGENTS.md) section 11.
 
 ---
 
 ## 20. What the game does not have yet
 
-So that nobody looks for them: no tutorial beyond the call-outs and key hints;
-no about page; no controls screen (the key hints strip is the only list in the
+So that nobody looks for them: the tutorial (Round Before Tea) teaches
+flying only, so nothing teaches the workshop, staging, the map or a trip to a
+moon; no about page; no controls screen (the key hints strip is the only list in the
 game); no game-controller support; no music; no settings, pause, volume or
 window resize; no in-game way to reset saves or pick a save slot; no
 confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for

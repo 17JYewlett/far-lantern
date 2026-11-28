@@ -1,9 +1,11 @@
 # game/content/story
 
-Story mode: two short stories, each against a clock, each played start to
+Story mode: three short stories, each against a clock, each played start to
 finish in at most 4 to 5 minutes by someone new to it. **Frost Morning**
 (DAWN IN 03:45): one flight before dawn, the meeting, the launch. **Red Dust**
-(STORM IN 04:30): a rescue on Mars in an invented 2042. The plan, the beats
+(STORM IN 04:30): a rescue on Mars in an invented 2042. **Round Before Tea**
+(TEA IN 04:00): the tutorial, your first flight taught over the radio, about
+three minutes; the menu offers it as kit 0 (`config.TUTORIAL`). The plan, the beats
 and the line we hold are in [docs/STORY.md](../../../docs/STORY.md). Read that
 first. The clock lengths are `tuning.CLOCK_S`; if they change, search the
 scripts for what is said aloud (below, "Numbers said aloud").
@@ -24,9 +26,9 @@ the dedication's place, and each scene's reading time against its budget
 (`tuning.BEAT_BUDGET_S`; the full list is at the top of `lint.py`).
 
 Then play it: `pytest tests -q` covers the scripts too, and the story smoke
-(`.venv/bin/python tools/story_smoke.py`) plays both stories to every ending,
+(`.venv/bin/python tools/story_smoke.py`) plays every story to every ending,
 hidden, prints each run's length and ends with `STORY SMOKE OK`. A timed run
-over five minutes fails it.
+over five minutes fails it, and the tutorial's `tea_home` run over four.
 
 ## Files
 
@@ -34,10 +36,12 @@ over five minutes fails it.
 |---|---|
 | `scripts/frost_morning.story` | Story 1: the shop, the cold-soak radio, the meeting, the two launches, both endings, the credits |
 | `scripts/red_dust.story` | Story 2: the call, the landing's radio, boarding, the climb's radio, both endings |
+| `scripts/round_before_tea.story` | The tutorial: the morning, the two flights' radio (a line a step, a helper a stalled step), both endings |
 | `stories/` | One module per story: its cast, beats, flights, objectives, radio triggers, endings |
 | `script.py`, `runner.py` | Read a `.story` file; step through it (lines, menus, variables, commands) |
 | `lint.py` | Everything that parses but is still wrong (what `tools/story_lint.py` runs) |
 | `quests.py`, `clock.py` | The flights' objectives and triggers; the story clock |
+| `steps.py` | The teaching steps' rules (lean, steering, engine off, cut, warp, map, deorbit, ease), when a step's key is due and what its call-out says until then, the `adrift` rule, and `check_quest` |
 | `evidence.py`, `state.py` | Frost Morning's evidence and chart; story progress and saves |
 | `cast.py`, `text.py`, `tuning.py` | Portraits and voices; every short label; every number |
 
@@ -56,7 +60,35 @@ Three pieces of story data a writer may meet outside the scripts:
   mission rocket's own (`game/sim/missions.py`).
 - **`text.QUEST_FAIL_HINTS`**: a quest's own hint-card line for a failure
   reason, where the general one in `text.FAIL_HINTS` would be wrong (Red
-  Dust has no canister, so its `part_lost` lines talk about the engine).
+  Dust has no canister, so its `part_lost` lines talk about the engine). A
+  key `"<reason>:<objective>"` is the line when that objective was the step
+  in hand (the director looks it up first): Round Before Tea's climb words a
+  crash differently on the lean and on the X.
+- **`Flight.warp_spends_clock`** (`quests.py`): `False` counts the story
+  clock in real seconds during that flight, so faster time does not spend
+  it. Round Before Tea's flights use it: its lesson in faster time must not
+  burn the tea.
+
+The teaching steps (Round Before Tea's objectives) take three more
+`Objective` fields: `angle` (a `lean` step's degrees off straight up),
+`sas` (the steering help mode a `steering` step wants; with PROGRADE or
+RETRO it ticks once the nose has come round, within `STEER_ALIGN_DEG`) and
+`callout` (a `text.CALLOUTS` key, or `steps.LANDING_CALLOUT` for a landing
+step: the step's own key plate, shown while it is in hand, instead of the
+one picked by kind). One rule for those plates: **a key on a plate means
+press it now.** Until the key is due (`steps.key_due`: the X waits for HIGH
+240, the Z for the top, the W for 40 m; the T is done once the mode is set
+and the nose is turning; the C once the chute is armed) the plate has no
+key and says what it waits for (`text.CALLOUT_WAITS`, for example "Wait for
+HIGH 240", "Coast to the top", "Nose coming round"). A key at work (Z at
+full power for a burn, A or D held, W opening the throttle) is drawn
+pressed. A trigger on `"stalled:<id>"` plays its radio knot once that step
+has had its key due, and not pressed, for `delay` real seconds (the helper
+line): so it never nags while the nose comes round or the chute waits for
+the air. A flight whose `fail_on` names `"adrift"` fails when the rocket
+leaves the world or is in orbit with a dry tank, so nobody drifts until the
+clock runs out. The kinds and moments are listed at the top of `quests.py`;
+`steps.check_quest` says what is wrong with a quest.
 
 ## Editing a script
 
@@ -100,13 +132,13 @@ is terms joined by `and`: `var`, `not var`, or `var >= 2` (also `<=`, `>`,
 
 | Command | Does |
 |---|---|
-| `@backdrop PLACE TIME` | Frost Morning: `pad`, `shop`, `records`, `meeting`. Red Dust: `base`, `orbit`. TIME is `night`, `dawn`, `day` or `afternoon` |
+| `@backdrop PLACE TIME` | Frost Morning: `pad`, `shop`, `records`, `meeting`. Red Dust: `base`, `orbit`. Round Before Tea: `pad`, `shop`. TIME is `night`, `dawn`, `day` or `afternoon` |
 | `@title Some words` | A big title card (about 2 s) |
 | `@wait 2` | A pause, more than 0 and at most 10 seconds. It spends the clock |
 | `@evidence add ID` | Frost Morning only: records the item and sets `ev_ID` to 1 |
 | `@show ID` | Puts an evidence item on screen |
 | `@demo NAME` | A small animation. Frost Morning: `seal_squeeze`, `seal_cup` (shows the stiff seal), `seal_stiff`. Red Dust: `boarding` |
-| `@ending NAME` | Records the ending: `held`, `pulled_away`; `rescued`, `snug` |
+| `@ending NAME` | Records the ending: `held`, `pulled_away`; `rescued`, `snug`; `home`, `tea` |
 | `@quest start ID`, `@quest done ID` | Not needed: the story's beats (`stories/`) start and finish the flights |
 
 **Moods:** `calm`, `warm`, `worried`, `firm`, `bright`, `small`, `shaken`,
@@ -125,8 +157,8 @@ The clock runs while a scene is read, so every word costs the player flying
 time. The lint estimates a scene's reading time (1 s a line, plus the text at
 20 characters a second, plus 3 s a menu, 2 s a title, 3 s a demo, 2 s a shown
 item) and compares the longest path with the beat's budget in
-`tuning.BEAT_BUDGET_S`: shop 40 s, meeting 60, call 30, boarding 15, the
-short scenes 15, endings and credits 20.
+`tuning.BEAT_BUDGET_S`: shop 40 s, meeting 60, call 30, morning 25, boarding
+15, the short scenes 15, endings and credits 20.
 
 - A scene is at most about 8 spoken lines. A radio line is under about 60
   characters and helps you fly: when to cut the engine, when to open the
@@ -236,6 +268,84 @@ steering help on hold, however the landing went.
 Four Minutes, is named after Rhee's line. Earth's twenty-minute delay and the
 six-month journey are story facts.
 
+## Knot conventions: Round Before Tea
+
+The tutorial, and a gentle prequel to Frost Morning: Tarn, the booster shop,
+Tallow and Gauge (the same jars and voices), some while before the Long
+Lantern flies. Both endings are kind; nobody is told off.
+
+**Entry knots:** `morning` (TEA IN 04:00 starts; one small choice that only
+changes a line), `ending_home` (down before the tea is poured),
+`ending_tea` (the tea came first, at any point: Tallow calls you in). Each
+ending records its own `@ending` (`home`, `tea`). There is no scene between
+the flights: the home flight's `radio_home` is the handover.
+
+**The flights are the lesson**, one key a step, each step with its own
+call-out (`stories/round_before_tea.py`): up (`first_up`): Space, A or D
+until the lean ticks, X once HIGH passes 240 m, T to PROGRADE, the full stop
+(faster time, which stops itself near the top), Z into orbit. Home
+(`first_home`): T to RETRO (the box ticks once the nose has come round), Z
+until the line dips, X, C (the steering help goes to HOLD by itself when the
+canopy opens, so a touch of throttle cannot flip her), W below 40 m until
+the box ticks at 20 % throttle (the chute alone comes down a little too hard
+for the legs), and land. Every radio line plays at the moment its step needs
+it and names that key; a `radio_*_stall` knot is the one helper line for a
+step whose key was due and not pressed. A radio line never only reads out
+the call-out: it says when, or why ("Keep it burning. X when HIGH passes 240
+metres", "Below 40 metres, W until the box ticks. Then let go").
+`radio_crashed`, `radio_landed_back` and `radio_too_fast` offer R; the hint
+card is worded for the step in hand.
+
+**Radio knots**, in the order a pilot meets them (`radio_knots` and the
+triggers in `stories/round_before_tea.py`):
+
+| Flight | Knot | Plays |
+|---|---|---|
+| up | `radio_light_stall` | Space not pressed after `STALL_S` (13 s) |
+| up | `radio_liftoff` | the liftoff: hold A or D until the box ticks |
+| up | `radio_lean_stall` | the lean not begun after `TEA_LEAN_STALL_S` (4 s: straight up for long leaves Tarn) |
+| up | `radio_leaning` | the lean ticks: keep burning, X when HIGH passes 240 |
+| up | `radio_off_stall` | HIGH past 240 and still burning after `TEA_OFF_STALL_S` (1.5 s: the high point runs away fast) |
+| up | `radio_coasting_up` | the engine is off: T until PROGRADE |
+| up | `radio_prograde_stall` | T not pressed to PROGRADE after `TEA_QUICK_STALL_S` (3 s) |
+| up | `radio_prograde` | the nose is round to PROGRADE: the full stop speeds up time |
+| up | `radio_warp_stall` | time not sped up after 3 s |
+| up | `radio_warp` | time sped up: it slows itself near the top, then Z |
+| up | `radio_orbit_stall` | at the top and no Z after 3 s |
+| up | `radio_orbit` | in orbit (one line: the flight moves on 2.5 s later) |
+| up | `radio_landed_back` | came back down (`off_target`, a failure): R |
+| home | `radio_home` | the flight's first frame: the handover, T until RETRO |
+| home | `radio_retro_stall` | T not pressed to RETRO after `TEA_HOME_STALL_S` (8 s) |
+| home | `radio_retro` | the nose is round to RETRO: Z, until the line dips |
+| home | `radio_burn_stall` | no Z after 8 s |
+| home | `radio_burn` | the line dips: X |
+| home | `radio_cut_stall` | still burning 3 s after the dip |
+| home | `radio_coasting_down` | the engine is off: C |
+| home | `radio_chute_stall` | C not pressed after `TEA_CHUTE_STALL_S` (6 s; never once it is armed) |
+| home | `radio_chute_open` | the canopy opens (Tallow), then below 40 m, W until the box ticks (Gauge) |
+| home | `radio_ease_stall` | below 40 m and no W after `TEA_EASE_STALL_S` (2 s) |
+| home | `radio_eased` | the throttle at 20 %: let go of W, under six metres a second |
+| home | `radio_down` | landed gently |
+| home | `radio_too_fast` | landed too hard (a failure): W below 40 metres next time, R |
+| either | `radio_crashed` | a crash: R strikes a match |
+| either | `radio_tea_warning` | `CLOCK_WARN_S` (60 s) left |
+| either | `radio_tea_poured` | the clock is out; the flight ends and `ending_tea` follows |
+
+A stall knot plays once per attempt, once its step has had its key due and
+not pressed for `delay` real seconds (`Trigger("stalled:<id>", ..., delay=...)`,
+`steps.key_due`). The other knots in
+the script, `crash` and `ready`, are the morning's own: the choice "What if I
+crash?" goes through `crash` to `ready`.
+
+**Numbers said aloud** must agree with `tuning.py` and the sim: TEA IN 04:00
+(`CLOCK_S`), so Gauge's "Tea in under four minutes" in `morning`; "Under a
+minute till the tea is poured" (`CLOCK_WARN_S`, 60 s); X when HIGH passes 240
+(`TEA_HIGH_POINT_M`: Tarn's air top, 140 m, plus `HIGH_POINT_CLEAR_M`); the
+low point above 140 metres is an orbit; W below 40 metres (`EASE_ALT_M`)
+until the box ticks at 20 % (`EASE_THROTTLE`); land under six metres a
+second (`TEA_MAX_TOUCHDOWN`). `tests/test_story_round_before_tea.py` checks them and
+every key a line names.
+
 ## Keys in dialogue
 
 The bindings are in `game/scenes/flight_controls.py`; a line names a key only
@@ -251,7 +361,12 @@ Red Dust's descent starts with the steering help already on retrograde, so
 starts on hold. If a binding changes, search the scripts and `text.py` for
 the key's letter (the lines that name keys today: Space and C in `shop`; C
 and R in the cold-soak radio; E and C in `launched` and the dawn radio; X,
-C and W in Red Dust's descent radio, and R in its landing and crash lines).
+C and W in Red Dust's descent radio, and R in its landing and crash lines;
+in Round Before Tea nearly every radio line, and R in `crash`). The tutorial
+also names the full stop key (faster time) and the comma (slower), and the
+steering modes as the HUD shows them, PROGRADE and RETRO: T steps HOLD,
+PROGRADE, RETRO, UP, OFF, so from HOLD it is one press to PROGRADE and two
+to RETRO.
 Use
 the game's own words for what is on screen: "the line" (the trajectory), "the
 high point", "the low point", "prograde", "retrograde".
@@ -282,7 +397,17 @@ high point", "the low point", "prograde", "retrograde".
 - Nobody gets hurt. A crash is a puff of dust; the storm means a week
   indoors, not a disaster.
 
-**Both:** no AI-sounding filler ("tapestry", "testament", "delve", "journey",
+**Round Before Tea:**
+
+- Everything is invented: Frost Morning's world on an ordinary day, some
+  while before the Long Lantern flies. It names nothing real and carries no
+  dedication; the lint's list of real names applies to it as to the others.
+- Frost Morning's faces rule holds in every line, spoken or narrated (its
+  `FaceRule` has `narration_only=False`): show feeling in the flame.
+- Nobody is hurt and nobody is told off. A crash is a puff of smoke and R;
+  running out of time means a cup of tea and "we'll finish after".
+
+**All three:** no AI-sounding filler ("tapestry", "testament", "delve", "journey",
 "not just X but Y"), no rhetorical lists of three, no dashes as pauses.
 
 ## Voice guide: Frost Morning
@@ -391,3 +516,38 @@ Helmets, dust and light; never a face.
 > Mars, 2042. Your lander took six months to get here. The storm on the ridge will take four and a half minutes.
 >
 > The storm gets there first. For a week the world outside is orange and dark.
+
+## Voice guide: Round Before Tea
+
+Frost Morning's people on an easy day, so the same voices with the worry
+taken out, and Frost Morning's line held (no faces, no hands, no real
+names). Patient and warm. The radio is a teacher at your shoulder: one short
+line at the moment it matters, naming the key and when.
+
+**TALLOW** teaches the way he talks: small sentences, practical words, never
+an exclamation mark. A crash is "Puff of smoke. That's all right."
+
+> Up she goes. Hold A or D until the box ticks.
+>
+> Let the nose come round. Then Z, until the line dips.
+
+**GAUGE** gives the numbers the pilot needs, exactly, and is fussy about the
+kettle.
+
+> Keep it burning. X when HIGH passes 240 metres.
+>
+> Low point above 140 metres. Officially round.
+
+**YOU** speak only in the morning's choice: short, the question a first
+pilot would ask.
+
+> I'm ready.
+>
+> What if I crash?
+
+**NARRATOR** as in Frost Morning: present tense, short, what we can see. It
+opens the morning and each ending, and never names a time.
+
+> One ordinary morning on Tarn. In the booster shop, the kettle goes on.
+>
+> The kettle clicks off. Tallow pours, and leaves one cup on the side.

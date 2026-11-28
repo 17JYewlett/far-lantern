@@ -18,8 +18,14 @@ one-line caption.
 ``MenuView.slide`` (0..1) slides the whole lid off to the left, in whole
 logical pixels: the box is opened and the world underneath is the game.
 
+Where the side panel's pieces go is measured in ``game/ui/menu_layout.py``,
+which also packs the panel tighter, a step at a time, when the kits do not fit
+as designed (three kits on the lid at 1024x576, or a picker full of records):
+the kits always stay above the hazard tape.
+
 The UI never imports the sim or the content layer: words arrive in the view.
-The numbers below are this module's tuning table (logical pixels).
+The numbers below are this module's tuning table (logical pixels): the
+window's; the side panel's are in menu_layout.py.
 """
 from __future__ import annotations
 
@@ -27,20 +33,15 @@ from dataclasses import dataclass, field
 
 import pygame
 
-from game.ui import fonts, kit, stencil
+from game.ui import kit
+from game.ui import menu_layout as layout
+from game.ui.menu_layout import (CARD_PAD, LINE_GAP, PANEL_PAD, Fit, PanelPlan,  # noqa: F401 (Fit: callers' type)
+                                 balanced_wrap)
 
 # --------------------------------------------------------------------------
-# Tuning (logical pixels)
+# Tuning (logical pixels). The side panel's own numbers, and how it is packed
+# when the kits do not fit, are in game/ui/menu_layout.py.
 # --------------------------------------------------------------------------
-PANEL_PAD = 6                 # side panel: text inset from its edges
-TITLE_TOP = kit.LID_SCALE_TOP     # hazard tape to the title (level with the scale printed on the lid)
-TITLE_GAP = 4                 # between title lines
-TAGLINE_GAP = 6               # title to the tagline
-ITEMS_GAP = 10                # tagline to the first kit card
-CARD_PAD = 4                  # kit card: inset of its contents
-CARD_GAP = 5                  # between kit cards
-LINE_GAP = 3                  # between rows inside a card
-ROW_GAP = 7                   # before a plain row (Quit, Back)
 CONTENTS_GAP = 6              # the contents list: clear of the items above and the tape below
 WINDOW_PAD = 6                # window decorations: inset from the window's edge
 STICKER_PAD = 4               # small-print sticker: inset of its text
@@ -82,23 +83,6 @@ class MenuView:
 
 def _role(name: str) -> tuple[int, int, int]:
     return kit.role(name)
-
-
-def balanced_wrap(text: str, max_width: int) -> list[str]:
-    """Word wrap to at most ``max_width`` logical pixels with the lines as even as they can be
-    (no lone word on the last line): the narrowest width that needs no more lines than the greedy wrap."""
-    face = fonts.pixel_face(1)
-    lines = face.wrap(text, max_width)
-    if len(lines) < 2:
-        return lines
-    lo, hi = 1, max_width
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if len(face.wrap(text, mid)) <= len(lines):
-            hi = mid
-        else:
-            lo = mid + 1
-    return face.wrap(text, lo)
 
 
 class MenuUI:
@@ -178,39 +162,31 @@ class MenuUI:
         for area in self._areas:                        # the window's empty middle is never blitted
             surface.blit(self._baked, (area.x - off * self.k, area.y), area)
 
+    def _floor(self) -> int:
+        """The lowest logical row an item may reach: above the hazard tape at the panel's foot."""
+        return layout.floor(self.side)
+
+    def plan(self, view: MenuView) -> PanelPlan:
+        """The side panel's layout for this view: the first packing in ``layout.FITS`` whose items all fit."""
+        return layout.plan(view, self.side)
+
     def _panel(self, pen: kit.Pen, view: MenuView) -> None:
-        side = self.side
-        x = side.x + PANEL_PAD
-        inner = side.w - 2 * PANEL_PAD
+        plan = self.plan(view)
         ink, soft = _role("ink"), _role("ink_soft")
-        y = side.y + kit.LID_TAPE + TITLE_TOP
-        for word in view.title.split():
-            height = kit.LARGE if stencil.width(word, kit.LARGE) <= inner else kit.MEDIUM
+        x = self.side.x + PANEL_PAD
+        for word, height, y in plan.title:
             pen.stencil(x, y, word, height, ink)
-            y += height + TITLE_GAP
-        y += TAGLINE_GAP - TITLE_GAP
-        if view.tagline:
-            for line in balanced_wrap(view.tagline, inner):
-                pen.text(x, y, line, soft)
-                y += kit.CAP + LINE_GAP
-        y += ITEMS_GAP - LINE_GAP
-        # one stencil height for every kit name on the page: MEDIUM if they all fit, else SMALL
-        room = inner - 2 * CARD_PAD - 2
-        fits = all(stencil.width(it.title, kit.MEDIUM) <= room for it in view.items if not it.small)
-        height = kit.MEDIUM if fits else kit.SMALL
-        rects: list[pygame.Rect] = []
-        for i, item in enumerate(view.items):
+        for line, y in plan.tagline:
+            pen.text(x, y, line, soft)
+        for i, (item, r) in enumerate(zip(view.items, plan.rects)):
             chosen = i == view.selected
             if item.small:
-                y += ROW_GAP - CARD_GAP
-                r = self._row(pen, x, y, inner, item, chosen)
+                self._row(pen, r.x, r.y, r.w, item, chosen)
             else:
-                r = self._card(pen, x, y, inner, item, chosen, height)
-            rects.append(r)
-            y = r.bottom + CARD_GAP
-        self._rects = rects
+                self._card(pen, r.x, r.y, r.w, item, chosen, plan.name_height, plan.fit, plan.notes)
+        self._rects = [pygame.Rect(r) for r in plan.rects]
         if view.contents:
-            self._contents(pen, x, y, inner, view.contents)
+            self._contents(pen, x, plan.bottom, self.side.w - 2 * PANEL_PAD, view.contents)
 
     @staticmethod
     def _contents(pen: kit.Pen, x: int, top: int, w: int, lines: tuple[str, ...]) -> None:
@@ -234,22 +210,31 @@ class MenuUI:
         return pen.keycap(x, y, key, _role("ink"))
 
     def _card(self, pen: kit.Pen, x: int, y: int, w: int, item: MenuItem, chosen: bool,
-              height: int = kit.MEDIUM) -> pygame.Rect:
-        """A kit card: keycap and note, the name in stencil (``height``), small print."""
-        inner = w - 2 * CARD_PAD - 2
-        lines = [ln for line in item.lines for ln in balanced_wrap(line, inner)]
-        h = 2 + 2 * CARD_PAD + kit.KEY_H + LINE_GAP + height + len(lines) * (LINE_GAP + kit.CAP)
+              height: int = kit.MEDIUM, fit: Fit = Fit(), notes: bool = True) -> pygame.Rect:
+        """A kit card: keycap and note, the name in stencil (``height``), small print. Compact: the
+        keycap and the name share a row, with the note at its right end if ``notes``."""
+        lines = layout.small_print(item, w, fit)
+        h = layout.card_height(item, w, height, fit)
         fill = _role("decal") if chosen else _role("paper")
         edge = _role("ink") if chosen else _role("paper_rule")
         pen.decal(x, y, w, h, fill, edge)
         cx, cy = x + 1 + CARD_PAD, y + 1 + CARD_PAD
-        self._keycap(pen, cx, cy, item.key, chosen)
-        if item.note:
-            pen.text(x + w - 1 - CARD_PAD, cy + (kit.KEY_H - kit.CAP) // 2, item.note, _role("decal_mark"),
-                     align="right")
-        ty = cy + kit.KEY_H + LINE_GAP
-        pen.stencil(cx, ty, item.title, height, _role("ink"))
-        ly = ty + height + LINE_GAP
+        if fit.compact:
+            head = max(kit.KEY_H, height)
+            cap = self._keycap(pen, cx, cy + (head - kit.KEY_H) // 2, item.key, chosen)
+            pen.stencil(cap.right + kit.CALLOUT_GAP, cy + (head - height) // 2, item.title, height, _role("ink"))
+            if item.note and notes:
+                pen.text(x + w - 1 - CARD_PAD, cy + (head - kit.CAP) // 2, item.note, _role("decal_mark"),
+                         align="right")
+            ly = cy + head + LINE_GAP
+        else:
+            self._keycap(pen, cx, cy, item.key, chosen)
+            if item.note:
+                pen.text(x + w - 1 - CARD_PAD, cy + (kit.KEY_H - kit.CAP) // 2, item.note, _role("decal_mark"),
+                         align="right")
+            ty = cy + kit.KEY_H + LINE_GAP
+            pen.stencil(cx, ty, item.title, height, _role("ink"))
+            ly = ty + height + LINE_GAP
         for line in lines:
             pen.text(cx, ly, line, _role("ink_soft"))
             ly += kit.CAP + LINE_GAP

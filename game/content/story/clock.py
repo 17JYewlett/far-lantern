@@ -1,7 +1,8 @@
-"""The story clock: one countdown per story run (lengths in tuning.CLOCK_S: DAWN IN 03:45, STORM IN 04:30). Pure, deterministic.
+"""The story clock: one countdown per story run (lengths in tuning.CLOCK_S: TEA IN 04:00, DAWN IN 03:45, STORM IN 04:30). Pure, deterministic.
 
 Scenes spend it with real seconds, flights with sim seconds (so time warp
-spends it faster). It never runs backwards and stops at 00:00; the story
+spends it faster), unless the flight sets `Flight.warp_spends_clock = False`
+(Round Before Tea's two flights), when the director spends real seconds. It never runs backwards and stops at 00:00; the story
 decides what that means (stories/, `Beat.on_out`, and flow.py).
 
     clock = Clock.for_story("red_dust")

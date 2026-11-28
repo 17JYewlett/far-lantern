@@ -83,7 +83,7 @@ Audited by reading the code and running the game hidden on 2026-11-28.
 
 | User's item | Status | What exists, and where | What is missing |
 |---|---|---|---|
-| (a) Tutorial | Partly | The cold open: a first-time player's FREE FLIGHT starts on the pad with one call-out, "Space: Light the engine" (`FlightScene._opening`, `flight_view.draw_opening_callout`, `strings.OPENING_HINT`). The key strip on the bottom edge for the first `HINT_FLIGHTS` = 3 flights of a run, F1 to hide it or pin it back (`game/scenes/tuning.py`, `strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`); it folds away `HINT_FOLD_SECONDS` = 20 s after liftoff and stays off the map unless pinned (DECISIONS entry 39). The flight card's cause and real hint (`game/content/report.py`). The workshop's numbered notes with leaders to the parts they mean (`game/scenes/build_info.py`). Story flights' call-outs for throttle, steering, the tower (E), the parachute (C) and the landing site, and the hint card after a miss (`game/scenes/story_overlay.py`, `Overlay._callouts`, `Overlay._card`) | A tutorial mode. Nothing teaches orbit, the workshop, staging, the map, time warp, landing, the parachute or the tower step by step. Nothing on the menu offers help. In free flight the C and E keys are never shown, even on a rocket that carries those parts (`strings.HINT_CHUTE` and `HINT_ESCAPE` are used only by `story_overlay.py`) |
+| (a) Tutorial | Partly: the flying lessons exist, as a story | **Round Before Tea** (DECISIONS entry 46), the menu's kit 0 (`config.TUTORIAL`, `game/scenes/menu_kits.py`), highlighted for a first-time player: a third short story on the story engine whose two flights are the lessons, one key a step with its own call-out, ticked on the real state (`game/content/story/steps.py`), a radio helper line when a step stalls (`stalled:<id>`), the hint card and `R` after a crash, faster time that stops itself before the high point, and a clock that counts real seconds. Section 4.1 has the detail. Also: the cold open: a first-time player's FREE FLIGHT starts on the pad with one call-out, "Space: Light the engine" (`FlightScene._opening`, `flight_view.draw_opening_callout`, `strings.OPENING_HINT`). The key strip on the bottom edge for the first `HINT_FLIGHTS` = 3 flights of a run, F1 to hide it or pin it back (`game/scenes/tuning.py`, `strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`); it folds away `HINT_FOLD_SECONDS` = 20 s after liftoff and stays off the map unless pinned (DECISIONS entry 39). The flight card's cause and real hint (`game/content/report.py`). The workshop's numbered notes with leaders to the parts they mean (`game/scenes/build_info.py`). Story flights' call-outs for throttle, steering, the tower (E), the parachute (C) and the landing site, and the hint card after a miss (`game/scenes/story_overlay.py`, `Overlay._callouts`, `Overlay._card`) | Nothing teaches the workshop, staging, the map, a trip to a moon or the escape tower. No blinking key on a stall, no "Watch it once", no skipping a step, no index page or sheet stamps (section 4.1). In free flight the C and E keys are never shown, even on a rocket that carries those parts (`strings.HINT_CHUTE` and `HINT_ESCAPE` are used only by `story_overlay.py`) |
 | (a) About page | Missing | The only mention of the real event is the dedication at the end of Frost Morning, the `credits` knot of `game/content/story/scripts/frost_morning.story`, under a `# DRAFT: a person must review this wording before it ships` comment | An About page; credits for the font and the tools |
 | (b) Controller | Missing | Nothing in `game/`, `main.py`, `tools/` or `tests/` reads a joystick or a game controller. The installed pygame-ce 2.5.8 (SDL 2.32.10) has everything needed: section 5 lists what was checked | All of it |
 | (c) Controls pane | Partly | The in-flight key strip (above), the key rows on the flight card (`strings.REPORT_HINTS_*`) and the story card, the workshop's key labels (`game/ui/style.py` `LABELS`), and two hand-kept tables in [README.md](../../README.md) and [game/scenes/README.md](../../game/scenes/README.md) | A page with every binding, reachable from the menu and from a pause menu. There is no pause menu |
@@ -439,7 +439,58 @@ version of (c), remapping, and controller glyphs in (a).
 
 #### Status today
 
-Partly, as pieces: see the audit (section 2). There is no tutorial mode.
+**Partly built, as a story.** On 2026-11-28 the flying half of this plan was
+built a different way: as a third short story, **Round Before Tea**, on the
+story engine rather than a new `TutorialDirector` and sheets
+([DECISIONS.md](../DECISIONS.md) entry 46). The engine already had the step
+decal (the objectives decal with tick boxes), one call-out at a time on a
+paper plate, radio lines, a kind hint card with `R`, a clock, endings, a
+card, saved progress and a smoke run. The story, its numbers and every step
+are in [STORY.md](../STORY.md#story-3-round-before-tea-the-tutorial-about-3-minutes);
+the player's view is [explanation.md](explanation.md) section 11.6.
+
+What of the plan below now exists, and where:
+
+| Planned | As built |
+|---|---|
+| Kit 0 on the lid, selected on a first launch, not afterwards; key 0 | Yes: "LEARN TO FLY", small print "First flight, by radio", its run time as the note; highlighted while the player has never launched and never played or put down the tutorial (`menu_kits.first_launch`); `0` and keypad 0 in `DIGITS`. It is also kit 0 on the story picker. Enter or `0` starts the story at once |
+| `config.TUTORIAL` (off: the game exactly as today) | Yes. Off: no kit 0, the picker without the tutorial, menu pixels identical to before (a test checks). The story, `--story round_before_tea` and the story smoke keep it |
+| Sheet 1, Lift off, and sheet 2, Round Tarn | As one flight, *Up and Round*: `Space`, `A` or `D` (25 degrees), `X` once HIGH passes 240 m, `T` to PROGRADE, `.` (it stops itself 2 s before the high point), `Z` to orbit. W and S, `,` and zooming out are not taught; the map is not either (below) |
+| Sheet 4, Down on Nib | Partly, as the second flight, *Down for Tea*: home to Tarn rather than to Nib, and with the parachute (`T` to RETRO, `Z` until the line dips, `X`, `C`, land under 6 m/s with a touch of `W`). Nib does not wake |
+| Steps ticked on the real event or state | Yes: new objective kinds in `game/content/story/steps.py` (`lean`, `steering`, `engine_off`, `warp`, `map`, `deorbit`) and `liftoff`. The tracker stays pygame-free; the map state is passed in by the director |
+| One call-out at a time, the real key cap | Yes: `Objective.callout` names a `text.CALLOUTS` plate; the flight scene's SPACE plate stands aside while a step has its own. Tests check every key cap against `flight_controls.py` |
+| A stall: one extra line that says how | Yes, at 13 s (8 s for `X`, 6 s for `C`): a `stalled:<id>` trigger plays a radio knot, counted in real seconds |
+| A crash is part of the lesson | Yes: the hint card (with the tutorial's own lines) and `R` |
+| Hot red never on tutorial furniture | Yes: the plates and the decal use the story overlay's inks |
+| Tutorial flights in a sandbox, goal bests untouched | Yes: story flights already fly in `StoryFlow`'s sandbox session; firsts and woken worlds are not copied back (the open question below still stands) |
+| `tools/tutorial_smoke.py` | Instead, two runs in `tools/story_smoke.py`: `tea_home` (the intended way, under 4 minutes) and `tea_out` |
+
+**Still to do** from the plan below, if wanted:
+
+- **Sheet 3, the workshop.** Nothing teaches building. It needs the
+  `guide` hook in `BuildScene` from the technical plan; the story engine has
+  no workshop beat, so this is new work either way.
+- **The map step.** The engine has a `map` kind, but Tarn's map is framed for
+  its moons' orbits, so Tarn and the line shrink to a dot. A map lesson wants
+  a moon trip, or a map framing for the home world first.
+- **Sheet 5, the safety kit** (the escape tower `E`). Frost Morning teaches
+  it in its dawn launch.
+- **The stall blink** (the call-out's key blinking after 8 s) and **"Watch
+  it once"** (the autopilot flies the step after two failures).
+- **"Skip this step" and "Leave the instructions"** rows: they need the
+  pause sheet (F1, section 10.2). Today Esc saves the run and goes to the
+  picker, as in any story.
+- **The index page and the "SHEET DONE" stamps.**
+- **Retiring the cold open** once the tutorial is done, and **counting the
+  tutorial's firsts** in the real logbook: both questions below are still
+  open. Finishing the tutorial does not set `seen_opening` today.
+- **A person's playtest.** Every number (the 25 degree lean, the 240 m cut,
+  the stop in faster time, the touch of `W`) was tuned on a scripted novice.
+
+The rest of this section is the original sheet plan, kept for the parts
+still to do. Where it says `game/content/tutorial.py`, `TutorialDirector`
+and `tools/tutorial_smoke.py`, consider instead more teaching quests on the
+story engine, which now has the kinds and the call-outs for them.
 
 #### Why
 
@@ -579,12 +630,13 @@ a **question for the user** below; build the copy behind one flag in
 
 #### Risks and open questions
 
-- **Should tutorial flights count?** A first orbit flown in the tutorial is
-  still a first orbit. Counting it is warmer; keeping it apart keeps the
+- **Should tutorial flights count?** (Still open: today they do not.) A
+  first orbit flown in the tutorial is still a first orbit. Counting it is warmer; keeping it apart keeps the
   logbook "real". Recommendation: count firsts and woken worlds, not goal
   bests.
-- **Should finishing sheet 1 retire the cold open?** Recommendation: yes;
-  FREE FLIGHT then opens the workshop, as for any returning player.
+- **Should finishing sheet 1 retire the cold open?** (Still open: finishing
+  Round Before Tea does not.) Recommendation: yes; FREE FLIGHT then opens the
+  workshop, as for any returning player.
 - **Are sheets 4 and 5 worth their time in the jam?** They can ship later.
 - The workshop is mouse-first; sheet 3 must also work with keys alone (the
   number keys exist) and later with a controller cursor (section 5).
@@ -597,7 +649,9 @@ a **question for the user** below; build the copy behind one flag in
 #### Estimate and dependencies
 
 Agent: 14 to 18 hours for sheets 1 to 3 and the index; 5 to 7 more for
-sheets 4 and 5. Person: one playtest by someone new to the game (30
+sheets 4 and 5 (the original estimate; sheets 1 and 2 and part of 4 now exist
+as Round Before Tea, so what is left is mostly sheet 3, the stall blink,
+"Watch it once" and the Skip and Leave rows). Person: one playtest by someone new to the game (30
 minutes). Depends on F1 (the Skip and Leave rows), and on F3 only for
 controller glyphs (keyboard caps can come from `strings.HINTS_*` first).
 
@@ -1788,9 +1842,11 @@ this: they belong to the writer.
 
 ### 11.6 A third story
 
-**Status today:** the menu, the picker and the engine handle any number of
-stories (`stories.STORY_ORDER`; the picker lists `stories.listing()`).
-[docs/STORY.md](../STORY.md) leaves "room for a third".
+**Status today:** done, as the tutorial: *Round Before Tea* is the third
+story (section 4.1, DECISIONS entry 46). The menu, the picker and the engine
+handle any number of stories (`stories.STORY_ORDER`; the picker lists
+`menu_kits.picker_stories()`, the tutorial as `0` and the others from `1`).
+What follows is now the recipe and the seeds for a fourth.
 
 **How to add one** (the steps are in the docstring of
 `game/content/story/stories/__init__.py`):
@@ -1815,8 +1871,11 @@ Seed ideas for the user to choose from or reject (fictional, cozy, against a
 clock, nobody dies on screen): a night delivery of medicine to a moon
 outpost before the lantern's candle burns out; a race to relight a
 lighthouse beacon on Gloam's moon before a ship arrives in the dark. Whether
-the third story also draws on a real event is the user's decision, and would
-need the same care as Frost Morning.
+another story also draws on a real event is the user's decision, and would
+need the same care as Frost Morning. Round Before Tea added to the recipe: a
+story that teaches with flights may use the teaching objective kinds and
+`Objective.callout` (`game/content/story/steps.py`, `text.CALLOUTS`), and a
+flight that teaches time warp sets `warp_spends_clock=False`.
 
 **Estimate:** 2 to 4 days of writing, building and playtesting.
 
@@ -1860,9 +1919,10 @@ next touch them (the owners of the other handbook documents may already
 have). Checked again on 2026-11-28 after the late changes: every row but the
 last is fixed in its document (README.md, CLAUDE.md, the scene and UI
 READMEs, ARCHITECTURE.md, STORY.md, the ROADMAP's packaging notes);
-`PRODUCT.md` still says the game boots onto the pad, and the `build.py`
-docstring still says Esc with nothing held quits. The table is kept as the
-record:
+`PRODUCT.md` has since been patched too; the `build.py` docstring still
+says Esc with nothing held quits. The lags found when the tutorial was added
+are listed in [AGENTS.md](../../AGENTS.md) section 11. The table is kept as
+the record:
 
 | Document | Says | The code |
 |---|---|---|
@@ -1900,9 +1960,9 @@ record:
 |---|---|---|
 | 1 | F1 overlay; F2 settings with 10.1 saves; F3 input actions; (f) sound builders (audio files only); the About page's fact check (a person, no code) | Foundations and independent work |
 | 2 | 10.2 pause sheet; (c) controls pane v1; (d) music engine and mixer; (f) wiring into scenes; slow time (11.1) | Each needs one foundation |
-| 3 | (a) instructions; (b) controllers; (e) now-playing decals; the About page screen; (d) composition | Need two foundations, or (d) |
+| 3 | (a) the instructions still to do (section 4.1); (b) controllers; (e) now-playing decals; the About page screen; (d) composition | Need two foundations, or (d) |
 | 4 | 10.3 flow items; (c) v2 remapping; accessibility (11.8); the design review's ceiling (11.3) | Polish on top |
-| 5 | Packaging (11.7); recorded voices (11.5); a third story (11.6) | Need the user and other machines |
+| 5 | Packaging (11.7); recorded voices (11.5); a fourth story (11.6) | Need the user and other machines |
 
 The jam cut, if time is short: the pause sheet, the controls pane v1, the
 priority 1 sounds, the instructions' core sheets, the About page and slow

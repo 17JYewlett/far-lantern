@@ -52,7 +52,7 @@ the whole package (and `story/`) runs headless.
 | `logbook.py` | `Logbook`: firsts and the height record across flights; `Records`: the best time per goal | none |
 | `names.py` | `NameTag`: generated rocket names with a mark number | none |
 | `tuning.py` | The hook's, the candle's, the goals' (`GOAL_TIMES`) and the report's numbers | none |
-| `story/` | Story mode: the script parser and runner, flow, quests, clock, records, lint, the two stories, their `.story` scripts, `text.py` (story words) and `tuning.py` (story numbers) | `config.STORY_MODE` |
+| `story/` | Story mode: the script parser and runner, flow, quests, clock, records, lint, the three stories (Round Before Tea is the tutorial, also behind `config.TUTORIAL`), their `.story` scripts, `text.py` (story words) and `tuning.py` (story numbers) | `config.STORY_MODE` |
 
 ## The hook, in two halves
 

@@ -10,7 +10,7 @@ game/audio.
     stories/      one module per story (its cast, beats, quests, sites, endings, rules) and the registry
     model.py      what a story is: Story, Beat, MeetingRule, FaceRule
     flow.py       what comes next: the beats, the branches, the clock running out, retries
-    clock.py      the countdown (DAWN IN 05:00, STORM IN 04:00): spent by scenes and flights, warp included
+    clock.py      the countdown (TEA IN 04:00, DAWN IN 03:45, STORM IN 04:30): spent by scenes and flights
     state.py      one run: the beat, the clock, variables, evidence, quests, the ending; saved as JSON
     records.py    across runs: endings reached, best times, the run in progress
     quests.py     a flight as data, and QuestTracker, which watches a flight's SimEvents

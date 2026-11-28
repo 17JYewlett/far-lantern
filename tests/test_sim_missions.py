@@ -30,7 +30,7 @@ def from_pad(world):
 
 def test_the_mission_designs_and_their_parts():
     d = mission_designs()
-    assert set(d) == set(MISSION_STARTS) == {"cold_soak", "long_lantern", "red_dust_lander"}
+    assert set(d) == set(MISSION_STARTS) == {"cold_soak", "long_lantern", "red_dust_lander", "first_flight"}
     assert parts_of(d["cold_soak"]) == sorted([("leg", 3, 0), ("leg", 6, 0), ("engine_s", 4, 1), ("tank_s", 4, 2),
                                                 ("canister", 4, 4), ("parachute", 4, 5)])
     assert parts_of(d["long_lantern"]) == sorted([
@@ -43,7 +43,9 @@ def test_the_mission_designs_and_their_parts():
     for mission_id, design in d.items():
         home = generate_system(system=MISSION_STARTS[mission_id].system).home
         assert design.is_connected() and design.stats(home).warnings in ([], ["No pod: nobody can fly it."])
-        assert design.stats(home).twr > 1.5
+        # the tutorial's Teaspoon is gentle on purpose (game/sim/missions.py): its high point grows slowly
+        # enough for a first pilot to cut on time
+        assert design.stats(home).twr > (1.25 if mission_id == "first_flight" else 1.5)
 
 
 def test_cold_soak_climbs_out_of_the_air_and_lands_its_canister_on_the_pad():

@@ -1,6 +1,6 @@
 """Ready-made rockets for flights that are not built in the workshop, and how each one starts.
 
-    mission_designs()                  {"cold_soak", "long_lantern", "red_dust_lander"}: fresh copies
+    mission_designs()                  {"cold_soak", "long_lantern", "red_dust_lander", "first_flight"}: fresh copies
     MISSION_STARTS[id]                 which system, pad or orbit, tank fill, where in the orbit
     mission_world(id, seed, time_of_day=None, start_time=None) -> World     a World set up for it
     start_mission(world, id)           put an existing World's vessel back at that start
@@ -24,6 +24,17 @@ may replace. Every design is flown end to end in tests/test_sim_missions.py:
                       of Red Dust's Mars: kill the sideways speed when the base is
                       `burn_lead_deg` ahead and it lands by the base; then three crew
                       board and it climbs back to orbit in about 21 s
+    first_flight      the tutorial's rocket (Round Before Tea): legs, Wick engine,
+                      short tank, two fins, pod and parachute. Gentle on purpose
+                      (thrust to weight 1.3 on the pad), so the high point grows slowly
+                      enough for a first pilot to cut the engine on time. Lean 25
+                      degrees, X once the high point is 240 m, then flat out at the
+                      top: orbit with about a fifth of the tank left.
+                      Its start is a low orbit `orbit_lead_deg` short of the pad (the
+                      story puts the climb on the pad itself): burn back, open the
+                      chute and land on its legs, in daylight near home;
+                      the chute alone touches down at 6 to 8 m/s, so the last few
+                      metres want a touch of throttle (about a quarter) to land under 6
 """
 from __future__ import annotations
 
@@ -58,6 +69,9 @@ MISSION_STARTS: dict[str, MissionStart] = {
     "cold_soak": MissionStart("tarn", "pad", fuel=0.10),   # 2026-11-28 playtest: was 0.15 (507 m, a 33 s coast)
     "long_lantern": MissionStart("tarn", "pad"),
     "red_dust_lander": MissionStart("red_dust", "orbit", orbit_lead_deg=90.0, burn_lead_deg=10.0),
+    # Round Before Tea: its climb is put on the pad (Start "pad"); the home flight raises this orbit and burns
+    # back from it, so it comes down in daylight near the pad
+    "first_flight": MissionStart("tarn", "orbit", orbit_lead_deg=100.0),
 }
 
 
@@ -93,7 +107,18 @@ def mission_designs() -> dict[str, RocketDesign]:
         ("pod", cx, 6),
         ("parachute", cx, 8),
     ])
-    return {"cold_soak": cold_soak, "long_lantern": long_lantern, "red_dust_lander": red_dust_lander}
+    first_flight = _build("First Flight", [
+        ("leg", left, 0, True),
+        ("leg", right, 0, False),
+        ("engine_s", cx, 1),
+        ("tank_s", cx, 2),
+        ("fin", left, 2, True),
+        ("fin", right, 2, False),
+        ("pod", cx, 4),
+        ("parachute", cx, 6),
+    ])
+    return {"cold_soak": cold_soak, "long_lantern": long_lantern, "red_dust_lander": red_dust_lander,
+            "first_flight": first_flight}
 
 
 def start_mission(world: World, mission_id: str) -> None:

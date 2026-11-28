@@ -660,21 +660,29 @@ Written after integration; not frozen, but other modules code against these:
 
 ```python
 # game/content/story (pure: no pygame)
-stories.STORY_ORDER                   # ("frost_morning", "red_dust")
+stories.STORY_ORDER                   # ("frost_morning", "red_dust", "round_before_tea")
 stories.get(story_id) -> Story        # cast, beats, quests, sites, endings, radio knots (model.py)
-stories.listing() -> list[StoryInfo]  # what the picker shows
+stories.listing() -> list[StoryInfo]  # what the picker shows (the tutorial only with config.TUTORIAL on)
 flow.start(story_id) -> StoryState    # a new run
 flow.current(state) -> Beat
 flow.advance(state, outcome="done") -> Beat | None     # "done" | "failed" | "skipped" | "interrupted"
 flow.tracker(state) -> QuestTracker   # watches one flight attempt
+QuestTracker.observe(events, world, *, map_view=None, real_dt=None) -> list[StoryEvent]
+                                      # map_view: the map is open; real_dt: real seconds (the stalled moments)
+steps.done(objective, world, *, lifted, map_view) -> bool   # the teaching steps' rules (steps.py)
+steps.check_quest(quest, sites=None) -> list[str]           # what is wrong with a quest, one sentence each
 StoryProgress.from_dict(d), .to_dict(), .finish(state)  # records.py: kept in session.stories
 script.load(path) -> Script           # the .story parser; runner.Runner steps a knot
 
 # game/scenes
-menu.start_story(app, story_id, seed=None, resume=True) -> bool    # what the picker and --story call
+menu.start_story(app, story_id, seed=None, resume=True) -> bool    # what the picker, kit 0 and --story call
+menu_kits.tutorial_on() -> bool       # kit 0 (the tutorial) is offered: config.TUTORIAL, story mode, the story
+menu_kits.picker_stories() -> list[tuple[str, StoryInfo]]          # the picker's kits: ("0", tutorial), ("1", ...)
+menu_kits.first_launch(session) -> bool                            # a first-time player (the lid's highlight)
 story_flow.StoryFlow                  # one run across scenes: save(), go(), to_menu(), put_down()
 story_director.StoryDirector          # FlightScene's hooks for a story flight (listed in its docstring),
-                                      # among them allows_toast(topic) and wants_opening_hint()
+                                      # among them allows_toast(topic), wants_opening_hint() and
+                                      # own_callout() (the step in hand's Objective.callout, or None)
 flight_effects.say(scene, topic, text, kind="info", seconds=3.0)  # every flight toast, by topic
 flight_labels.draw_markers(ui, cam, markers, avoid=()) -> list[Rect]   # re-exported by flight_view; the
                                       # rects (drawn and wanted spots) go to Hud.keep_clear

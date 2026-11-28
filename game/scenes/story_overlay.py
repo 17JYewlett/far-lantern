@@ -1,8 +1,13 @@
 """What a story flight draws over the flight scene, with the kit (game/ui/kit.py), and Red Dust's storm.
 
     Overlay(director).draw(ui)       the radio strip, the objectives decal, the key call-outs
-                                     (E for the tower, C for the chute, the landing site), the hint card,
-                                     and the storm on the map
+                                     (E for the tower, C for the chute, the landing site, or the step's
+                                     own: Objective.callout), the hint card, and the storm on the map
+    callout_for(objective, vessel, crewed=..., lifted=..., world=...)   the call-out for a step:
+                                     (key cap or None, what it says)
+    step_callout(director)           the step in hand's call-out as drawn: (its number, (key cap or None,
+                                     what it says), its key drawn pressed), or None (tools/story_smoke.py
+                                     flies by it)
     Storm.for_story(story, system)   Red Dust's dust storm: its front comes round Mars to the base as the
                                      clock runs down (STORM IN), drawn as dust in the world
 
@@ -13,7 +18,13 @@ the bottom strip. The centre belongs to the world: only call-outs, with their
 leaders, point into it; they are printed on small paper plates
 (game/ui/callouts.py) so their one ink reads on the dawn sky, the night and
 Mars alike. Everything the overlay draws is reserved on the HUD each frame
-(``Hud.reserve``): toasts and the labels on the world keep clear of it.
+(``Hud.reserve``): toasts and the labels on the world keep clear of it. The
+call-outs in turn keep clear of the HUD's pieces on the window's edges (the
+clock, HIGH/LOW and warp decals, the strip, the jar, the key strip) and of the
+radio strip, leaders included where a spot allows.
+A step's own call-out shows its key only once the key is due (steps.callout_now);
+until then the plate has no key and says what it waits for, so a key on a plate
+always means "press it now".
 Colours are theme roles; hot red only for what is acting now (the open abort
 window).
 """
@@ -26,7 +37,7 @@ import numpy as np
 import pygame
 
 from game.content import strings
-from game.content.story import text
+from game.content.story import steps, text
 from game.render.particles import SHAPE_PUFF, STORM_DUST, ParticleSystem
 from game.sim.orbit import wrap_angle
 from game.scenes.story_director import AUTO_RETRY_AFTER_S, AUTO_RETRY_REASONS, RETRY_KEY_CAP, SKIP_KEY_CAP
@@ -57,6 +68,9 @@ KEY_THROTTLE, KEY_STEER, KEY_FULL = "W", "A", "Z"   # the HINTS_FLIGHT entries (
 BRAKE_HINT_ALT_M = 120.0      # landing: below this height (metres above the ground) ...
 BRAKE_HINT_FALL = 8.0         # ... and falling faster than this (m/s), the call-out is Z X (full power), not W S
 SITE_CLOSE_PX = 24            # the vessel's call-out and the landing place's closer than this: only the vessel's
+HUD_EDGE_NEAR = 8             # a HUD piece this close to a window edge is one the call-outs keep clear of (toasts,
+                              # in the middle, step out of the call-outs' way instead)
+CALLOUT_STEPS = (0, 1, 2, 3)  # more spots for a call-out's plate: the first ones moved away by this many plate heights
 SITE_PLATE_PAD = (4, 3, 4)    # the landing place's label plate: sides, above its capitals, below them
 CARD_W = 236                  # the hint card
 CARD_PAD = 8                  # above and below the card's lines
@@ -91,6 +105,55 @@ def _role(name: str) -> tuple[int, int, int]:
 def _hint(key_start: str) -> tuple[str, str] | None:
     """The free-flight key hint whose key starts with this letter (strings.HINTS_FLIGHT)."""
     return next((h for h in strings.HINTS_FLIGHT if h[0].startswith(key_start)), None)
+
+
+def callout_for(o, v, *, crewed: bool, lifted: bool, world=None) -> tuple[str | None, str] | None:
+    """The call-out (key cap, what it does) for the step in hand, or None. A step that names its own
+    (Objective.callout) shows it: its key once due (steps.callout_now, given the `world`), before that a
+    plate with no key (None) and what it waits for (text.CALLOUT_WAITS). Otherwise it is picked by kind:
+    E for the tower, C for the chute once flying, the throttle for a landing (Z X when low and falling
+    fast) and steering for a climb to orbit, while the player flies with fuel left. `lifted`: the flight
+    has lifted off. Without a world, a step's own call-out shows its key."""
+    own_id = getattr(o, "callout", None)
+    if own_id is not None and (own_id in text.CALLOUTS or own_id in text.CALLOUT_WAITS):
+        if world is None:
+            return text.CALLOUTS.get(own_id) or (None, text.CALLOUT_WAITS[own_id])
+        key = steps.callout_now(o, world)
+        if key is not None and key in text.CALLOUTS:
+            return text.CALLOUTS[key]
+        label = steps.wait_label(o, world)
+        return (None, label) if label else None
+    if o.kind == "escape_fired":
+        return strings.HINT_ESCAPE
+    if o.kind == "chute_open" and not v.landed and lifted:
+        return strings.HINT_CHUTE
+    if not crewed and not v.landed and v.fuel_fraction > FUEL_EMPTY:
+        if o.kind in ("land_near", "land_anywhere"):
+            late = v.altitude() < BRAKE_HINT_ALT_M and v.vertical_speed() < -BRAKE_HINT_FALL
+            return _hint(KEY_FULL if late else KEY_THROTTLE)     # too fast, too low: all of it, now
+        if o.kind == "reach_orbit":
+            return _hint(KEY_STEER)
+    return None
+
+
+def step_callout(d: "StoryDirector") -> tuple[int, tuple[str | None, str], bool] | None:
+    """The call-out the overlay draws for the step in hand: (its step number, (key cap or None, what it
+    says), the key drawn pressed: steps.key_pressed), or None. A ticked steering step whose mode was
+    changed again before its burn shows its own call-out again, with its own number (steps.steering_lost)."""
+    if d.tracker is None or d.scene is None or d.phase in ("failed", "leaving"):
+        return None
+    world = d.scene.world
+    v = world.vessel
+    objectives = list(d.flight.objectives)
+    o = next((o for o in objectives if d.tracker.is_active(o)), None)
+    if o is None:
+        return None
+    shown = steps.steering_lost(objectives, o, v) or o
+    hint = callout_for(shown, v, crewed=d.crewed, lifted=d.liftoff_time is not None, world=world)
+    if hint is None:
+        return None
+    pressed = hint[0] is not None and shown.callout is not None and steps.key_pressed(shown, world)
+    return OBJ_FIRST_NUMBER + objectives.index(shown), hint, pressed
 
 
 class Storm:
@@ -163,7 +226,10 @@ class Overlay:
 
     def __init__(self, director: "StoryDirector") -> None:
         self.d = director
-        self._taken: list[pygame.Rect] = []
+        self._taken: list[pygame.Rect] = []       # what this overlay drew this frame (call-outs keep clear)
+        self._avoid: list[pygame.Rect] = []       # the HUD's edge pieces this frame (call-outs keep clear)
+        self._lines: list[pygame.Rect] = []       # what a call-out's leader should not cross (the decals)
+        self._reserved: list[pygame.Rect] = []    # what was passed to Hud.reserve last frame
 
     # ------------------------------------------------------------------ helpers
     def _screen(self, pen: kit.Pen, wx: float, wy: float) -> tuple[int, int]:
@@ -209,13 +275,34 @@ class Overlay:
         hud = getattr(d.scene, "hud", None)
         obj = self._objectives(pen)
         radio = self._radio(pen, obj) if not d.card_up else pygame.Rect(0, 0, 0, 0)   # the card speaks instead
+        self._avoid = self._hud_pieces(pen, hud)      # the HUD's own pieces on the edges (not what we reserved)
         self._taken = [obj, radio]                    # call-outs keep clear of these
+        self._lines = [r for r in (obj, radio) if r.w]     # ... and their leaders of these, where they can
         self._storm_map(pen)
         self._callouts(pen)
         if d.card_up:
             self._taken.append(self._card(pen))
         if hud is not None and hasattr(hud, "reserve"):
             hud.reserve(self._taken)                  # toasts and the labels on the world keep clear of them too
+            self._reserved = [pygame.Rect(r) for r in self._taken if r.w > 0 and r.h > 0]
+
+    def _hud_pieces(self, pen: kit.Pen, hud) -> list[pygame.Rect]:
+        """The HUD's pieces this frame (logical rects) that sit on a window edge: the clock column, the
+        HIGH/LOW and warp decals, the strip, the jar, the key strip, a title card. Hud.occupied() also
+        lists what this overlay reserved last frame (left out here) and the toasts (in the middle: they
+        keep clear of the call-outs, not the other way round)."""
+        if hud is None or not hasattr(hud, "occupied"):
+            return []
+        k = pen.k
+        mine = {tuple(kit.rect_to_screen(r, k)) for r in self._reserved}
+        out = []
+        for r in hud.occupied():
+            if tuple(r) in mine:
+                continue
+            lr = pygame.Rect(r.x // k, r.y // k, -(-r.right // k) - r.x // k, -(-r.bottom // k) - r.y // k)
+            if lr.left <= HUD_EDGE_NEAR or lr.right >= pen.w - HUD_EDGE_NEAR or lr.bottom >= pen.h - HUD_EDGE_NEAR:
+                out.append(lr)
+        return out
 
     def _objectives(self, pen: kit.Pen) -> pygame.Rect:
         """The flight's objectives, numbered like decals, each with its tick box."""
@@ -270,28 +357,17 @@ class Overlay:
         return pygame.Rect(x, y, w, h)
 
     def _callouts(self, pen: kit.Pen) -> None:
-        """Call-outs for the step in hand: the key it needs (E, C, the throttle, steering) pointing at
-        the rocket, and where to land pointing at the place. The open abort window is hot red."""
+        """Call-outs for the step in hand: the key it needs (its own, or E, C, the throttle, steering:
+        callout_for) pointing at the rocket, and where to land pointing at the place. One at a time.
+        The open abort window is hot red."""
         d = self.d
         if d.tracker is None or d.phase in ("failed", "leaving"):
             return
-        world = d.scene.world
-        v = world.vessel
-        for i, o in enumerate(d.flight.objectives):
+        for o in d.flight.objectives:
             if not d.tracker.is_active(o):
                 continue
-            n = OBJ_FIRST_NUMBER + i
-            hint = None
-            if o.kind == "escape_fired":
-                hint = strings.HINT_ESCAPE
-            elif o.kind == "chute_open" and not v.landed and d.liftoff_time is not None:
-                hint = strings.HINT_CHUTE
-            elif not d.crewed and not v.landed and v.fuel_fraction > FUEL_EMPTY:
-                if o.kind in ("land_near", "land_anywhere"):
-                    late = v.altitude() < BRAKE_HINT_ALT_M and v.vertical_speed() < -BRAKE_HINT_FALL
-                    hint = _hint(KEY_FULL if late else KEY_THROTTLE)     # too fast, too low: all of it, now
-                elif o.kind == "reach_orbit":
-                    hint = _hint(KEY_STEER)
+            shown = step_callout(d)
+            n, hint, pressed = shown if shown is not None else (0, None, False)
             target = self._vessel(pen)
             drawn = False
             if hint is not None and target is not None:
@@ -299,9 +375,9 @@ class Overlay:
                 left = d.abort_left() if o.kind == "escape_fired" else None
                 color = _role("hot") if left is not None else None
                 size = callouts.plate_size(hint[0], hint[1])
-                x, y = self._near(pen, target, size, pips=left is not None)
+                x, y = self._near(pen, target, size, pips=left is not None, leader=True)
                 rect = callouts.draw_plate_callout(pen.dest, x, y, n, hint[0], hint[1], pen.k, target=target,
-                                                   color=color)
+                                                   color=color, pressed=pressed)
                 self._taken.append(rect)
                 if left is not None:
                     self._pips(pen, rect.x + callouts.PLATE_PAD, rect.bottom + 2, left)
@@ -337,24 +413,39 @@ class Overlay:
         self._taken.append(plate)
 
     def _near(self, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool = False,
-              pips: bool = False) -> tuple[int, int]:
+              pips: bool = False, leader: bool = False) -> tuple[int, int]:
         """Where a call-out's plate (``size``) goes for a target: up and to the right of it (left of it with
-        `left`), else below it, kept clear of the decals already drawn, the top row, the strip and the edges."""
+        `left`), else below it, then those spots moved further away (CALLOUT_STEPS), kept clear of the decals
+        already drawn, the HUD's edge pieces, the top row, the strip and the edges. With `leader`, a spot
+        whose leader crosses no decal comes first. If nothing is clear, the spot that covers least."""
         dx, dy = CALLOUT_OFFSET
         w, h = size[0], size[1] + (PIP_ROOM if pips else 0)
         sides = (-1, 1) if left else (1, -1)
-        spots = [(side, up) for up in (True, False) for side in sides]
-        best = None
-        for side, up in spots:
-            x = target[0] - dx - w if side < 0 else target[0] + dx
-            x = max(MARGIN, min(pen.w - w - MARGIN, x))
-            y = target[1] + dy if up else target[1] - dy - h
-            y = max(CALLOUT_TOP, min(pen.h - CALLOUT_BOTTOM, y))
-            box = pygame.Rect(x, y, w, h)
-            if not any(box.colliderect(r) for r in self._taken if r.w):
-                return x, y
-            best = best or (x, y)
-        return best
+        blocks = [r for r in self._taken + self._avoid if r.w and r.h]
+        spots = []
+        for step in CALLOUT_STEPS:
+            for up in (True, False):
+                for side in sides:
+                    x = target[0] - dx - w if side < 0 else target[0] + dx
+                    x = max(MARGIN, min(pen.w - w - MARGIN, x))
+                    y = target[1] + dy - step * (h + 2) if up else target[1] - dy - h + step * (h + 2)
+                    y = max(CALLOUT_TOP, min(pen.h - CALLOUT_BOTTOM, y))
+                    if (x, y) not in spots:
+                        spots.append((x, y))
+        clear = [(x, y) for x, y in spots if pygame.Rect(x, y, w, h).collidelist(blocks) < 0]
+        if clear:
+            if leader:
+                for x, y in clear:
+                    cx, cy = callouts.circle_centre(x, y)
+                    seg = (int(cx), int(cy), int(target[0]), int(target[1]))
+                    if not any(r.clipline(*seg) for r in self._lines):
+                        return x, y
+            return clear[0]
+
+        def covered(spot: tuple[int, int]) -> int:
+            box = pygame.Rect(spot[0], spot[1], w, h)
+            return sum(box.clip(r).w * box.clip(r).h for r in blocks)
+        return min(spots, key=covered)
 
     def _pips(self, pen: kit.Pen, x: int, y: int, left: float) -> None:
         window = self.d.abort_objective.deadline if self.d.abort_objective is not None else 0.0

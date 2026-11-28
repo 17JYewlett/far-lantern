@@ -12,7 +12,7 @@ sections 3 and 6 to 8 (the app and the free-flight scenes) and 15 (the story
 scenes). This file is the module's working notes.
 
 ```bash
-.venv/bin/python main.py                          # the menu: 1 FREE FLIGHT, 2 STORY
+.venv/bin/python main.py                          # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY
 .venv/bin/python main.py --scene build            # the workshop
 .venv/bin/python main.py --scene stories          # the menu on its story picker
 .venv/bin/python main.py --story red_dust         # a story at once
@@ -20,7 +20,7 @@ scenes). This file is the module's working notes.
 .venv/bin/python main.py --preset landed --design Hopper
 .venv/bin/python tools/shots.py --out /tmp/shots  # every preset, the workshop, the menu and the picker, hidden, plus a contact sheet
 .venv/bin/python tools/smoke.py --out /tmp/smoke  # the free-flight loop, hidden: menu, workshop, flight, the card, saves
-.venv/bin/python tools/story_smoke.py --out /tmp/story   # both stories to every ending, hidden
+.venv/bin/python tools/story_smoke.py --out /tmp/story   # every story to every ending, hidden
 ```
 
 Add `--hidden --frames N` to any `main.py` line when a script runs it.
@@ -72,6 +72,7 @@ its own (it needs a run): use `--story`.
 | `base.py` | The `Scene` contract and a do-nothing `BaseScene` |
 | `session.py` | `Session`: the rocket on the workbench, its name, the logbook, awake worlds, goal bests, story progress; reads and writes `saves/` |
 | `menu.py` | `MenuScene` and `StoryPickerScene`: the lid, the picker, the box art; `start_story` |
+| `menu_kits.py` | Which kits the menu offers, with no pygame: kit 0 (the tutorial, `TUTORIAL_STORY`, `tutorial_on()`), the picker's order and keys (`picker_stories()`), and who counts as new (`first_launch(session)`) |
 | `build.py` | `BuildScene`: the workshop, which is the launch pad |
 | `build_edit.py` | Placing and removing parts with mirror symmetry (pure functions, tested headless) |
 | `build_info.py` | What the workshop tells the builder UI besides the numbers: the parts list, where each note points, the goal rows |
@@ -122,7 +123,7 @@ scene:
 
 | Input | Does |
 |---|---|
-| `1`, `2` (and the keypad), or a click | Pick a kit: FREE FLIGHT, STORY; on the picker, a story (`DIGITS`) |
+| `0`, `1`, `2` (and the keypad), or a click | Pick a kit: LEARN TO FLY (the tutorial story, started at once), FREE FLIGHT, STORY; on the picker, a story: `0` the tutorial, then `1`, `2` (`DIGITS`) |
 | Up / `W` / Left, Down / `S` / Right / `Tab` | Move the selection |
 | `Enter`, keypad Enter, `Space` | Do the selected item |
 | `R` | On the picker, with a run paused: start that story over (`RESTART_KEY`) |
@@ -311,9 +312,21 @@ The `--seed` given at start is carried across `B`, LAUNCH and the menu
 `MenuScene` draws the lid of a model-kit box (`game/ui/menu.py`) over live
 box art from the real renderer: the rocket FREE FLIGHT will fly, on its pad
 at `t = 0`; on the picker, the highlighted story's last flight with its
-clock decal. Items: FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
-and there is a story), Quit. The picker lists `stories.listing()` with run
-times, the best ending reached and the best time to it (`best_ending`), a
+clock decal. Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
+Tea*, only when `menu_kits.tutorial_on()`: `config.TUTORIAL`, story mode and
+the story itself), FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
+and there is a story), Quit. Which kit is highlighted when the lid opens
+(`MenuScene._default_selection`): LEARN TO FLY for a first-time player, one
+who has not played it and has not flown (no `seen_opening`, no story
+finished, the tutorial or another, and no tutorial run put down:
+`menu_kits.first_launch`), FREE FLIGHT for everyone else; on the picker,
+kit 1. While LEARN TO FLY is highlighted the lid shows the tutorial's own box
+print (its rocket, clock decal and blurb, `_story_print`). Story flights fly
+in a sandbox session, so finishing a story does not set `seen_opening`; the
+story records are what stop it being highlighted. With kit 0 offered, the
+STORY kit's small print is `strings.MENU_STORY_LINE_TUTORIAL`. The
+picker lists `menu_kits.picker_stories()` (the tutorial first as `0`, then
+`stories.listing()` from `1`) with run times, the best ending reached and the best time to it (`best_ending`), a
 paused run's clock, a "Start over" row under a paused run (item id
 `restart:<id>`, `strings.PICKER_RESTART` with the key cap
 `PICKER_RESTART_KEY`; the key itself is `RESTART_KEY`, `R`), and Back.
@@ -324,8 +337,11 @@ switches to `app.free_flight_scene()` (the pad with `intro=True`, or the
 workshop, which eases in from there): no cut. A story calls
 `start_story(app, id, seed, resume=True)`, which resumes a saved run of
 that story or starts a new one; Start over passes `resume=False`, which
-begins the story again from the top with a full clock. The menu's numbers
-are the table at the top of `menu.py`.
+begins the story again from the top with a full clock. Kit 0 on the lid
+starts its story the same way, with no stop at the picker. The menu's numbers
+are the table at the top of `menu.py`; the side panel's, and the steps it
+takes to pack itself tighter when the kits do not fit, are in
+`game/ui/menu_layout.py`.
 
 ## The workshop
 
@@ -486,9 +502,19 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   `FlightScene` through hooks the scene calls (`build_world`, `attach`,
   `handle_event`, `update`, `fill_hud`, `draw_world`, `draw`,
   `allows_toast`, `wants_opening_hint`, `on_escape`, `exit`; listed in its
-  docstring). It spends the story clock in sim seconds, plants the seal leak
-  at liftoff, ticks objectives, plays radio lines without pausing, shows a
-  kind hint card on a failure and restarts the attempt, counts down and
+  docstring, with `own_callout()`). It spends the story clock in sim seconds
+  (real seconds in a flight with `Flight.warp_spends_clock` False, as the
+  tutorial's are), tells the tracker each frame whether the map is open
+  (`map_view`, read off the camera) and how many real seconds passed (for
+  the `stalled:<id>` helper lines), stops faster time just before the high
+  point in the tutorial's climb and whenever the engine is lit there
+  (`WARP_TO_HIGH_POINT`), puts the steering help on HOLD as the canopy
+  opens on the tutorial's way home (`CHUTE_STEERING`), plants the seal leak
+  at liftoff, ticks objectives, plays radio lines without pausing (a step
+  with its own call-out that ticks has its next line replace the strip at
+  once), shows a kind hint card on a failure (worded for the step in hand
+  when `QUEST_FAIL_HINTS` has a `"<reason>:<step>"` line) and restarts the
+  attempt, counts down and
   flies crewed launches with the autopilot, and keeps the landed lander for
   the climb home, refitted as `R` would start it: the engine off, the tanks
   at the flight's fill (`Flight.fuel`; Red Dust's climb uses
@@ -506,7 +532,16 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   and the storm's front are shown by an edge tag (`_edge_tag`: paper for
   the place, hazard for the storm) that steps aside from tags already
   drawn. Low and falling faster than `BRAKE_HINT_FALL` (8 m/s), the descent
-  call-out says `Z X` (full power) instead of `W S`.
+  call-out says `Z X` (full power) instead of `W S`. A step that names its
+  own call-out (`Objective.callout`, a key of `CALLOUTS` in `game/content/story/text.py`) shows
+  that instead (`callout_for`, `step_callout`), with its key only once the
+  key is due (before that, a plate with no key that says what it waits for:
+  `CALLOUT_WAITS`; a key at work is drawn pressed), and while it does the
+  flight scene's SPACE call-out stands aside (`wants_opening_hint()` is
+  False), so there is never more than one. Call-out plates keep clear of
+  the HUD's pieces on the window's edges (the clock, HIGH/LOW and warp
+  decals, the strip, the jar, the key strip) as well as the overlay's own
+  decals, and prefer a spot whose leader crosses neither decal.
 
 ## Presets
 
@@ -589,8 +624,9 @@ app.shutdown()
 - Use `app.save_frame(path)`, not F12: F12 writes into the project's
   `captures/` even in a scripted run.
 - Esc takes two presses (within 2.5 s) to reach the menu from a flight or
-  the workshop; one press shows a note. On the menu, `1` opens free flight
-  and `2` the story picker.
+  the workshop; one press shows a note. On the menu, `0` starts the
+  tutorial (when `config.TUTORIAL` is on), `1` opens free flight and `2` the
+  story picker.
 - To start a story: `from game.scenes.menu import start_story;
   start_story(app, "frost_morning")`.
 - In the workshop, `app.scene.builder.part_rect(part_id)` and
@@ -627,7 +663,8 @@ a longer example that also goes to the menu and starts a story.
 | Always open the workshop (no cold open) | `COLD_OPEN = False` in `game/config.py` | scenes |
 | Drop the report card and the slow motion | `FLIGHT_REPORT = False` in `game/config.py` (the logbook is still kept) | scenes |
 | Drop the timed goals | `FLIGHT_CLOCK = False` in `game/config.py` (no clock, no candle, no goal picker) | scenes |
-| Drop story mode | `STORY_MODE = False` in `game/config.py` (the menu offers no STORY) | scenes |
+| Drop story mode | `STORY_MODE = False` in `game/config.py` (the menu offers no STORY, and so no LEARN TO FLY) | scenes |
+| Drop the tutorial's kit | `TUTORIAL = False` in `game/config.py` (no kit 0 on the lid or the picker; the story and `--story round_before_tea` remain) | scenes |
 | Change the report's pacing | `REPORT_*` in `tuning.py` | `flight_report.py` logic |
 | Make LAUNCH a plain cut | `BUILD_EASE_OUT = 0` in `tuning.py` | `build.py` |
 | Stop saving anything | run with `--fresh`, or pass a `SaveStore(None)` in `App._start_session` | scenes |

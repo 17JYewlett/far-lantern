@@ -18,10 +18,12 @@ from __future__ import annotations
 STORY_TITLES: dict[str, str] = {
     "frost_morning": "Frost Morning",
     "red_dust": "Red Dust",
+    "round_before_tea": "Round Before Tea",
 }
 STORY_BLURBS: dict[str, str] = {
     "frost_morning": "Race a frozen dawn to stop a launch that is in too much of a hurry.",
     "red_dust": "Mars, 2042. Bring three people home before the dust storm.",
+    "round_before_tea": "Your first flight, by radio. Once round Tarn and home before tea.",
 }
 RUN_TIME_LABEL = "About {minutes} min"
 BEST_TIME_LABEL = "Best {time}"
@@ -34,10 +36,12 @@ ENDING_REACHED_LABEL = "Ending: {title}"
 CLOCK_LABELS: dict[str, str] = {
     "frost_morning": "DAWN IN",
     "red_dust": "STORM IN",
+    "round_before_tea": "TEA IN",
 }
 CLOCK_OUT_LABELS: dict[str, str] = {          # once it has run out
     "frost_morning": "DAWN",
     "red_dust": "STORM",
+    "round_before_tea": "TEA",
 }
 CLOCK_READOUT = "{m:02d}:{s:02d}"             # minutes and seconds left, rounded up
 
@@ -61,6 +65,12 @@ CAST_NAMES: dict[str, dict[str, str]] = {
         "MISSION": "Mission",
         "NARRATOR": "",
     },
+    "round_before_tea": {
+        "YOU": "You",
+        "TALLOW": "Tallow",
+        "GAUGE": "Gauge",
+        "NARRATOR": "",
+    },
 }
 CAST_ROLES: dict[str, dict[str, str]] = {
     "frost_morning": {
@@ -79,6 +89,12 @@ CAST_ROLES: dict[str, dict[str, str]] = {
         "MISSION": "Earth, twenty minutes behind",
         "NARRATOR": "",
     },
+    "round_before_tea": {
+        "YOU": "Apprentice, first flight",
+        "TALLOW": "Seal engineer, your teacher",
+        "GAUGE": "Keeper of the weather",
+        "NARRATOR": "",
+    },
 }
 
 # --------------------------------------------------------------------------
@@ -90,6 +106,8 @@ QUEST_TITLES: dict[str, str] = {
     "dawn_launch": "The Dawn Launch",
     "down": "Down",
     "up": "Up",
+    "first_up": "Up and Round",
+    "first_home": "Down for Tea",
 }
 QUEST_TEACHES: dict[str, str] = {
     "cold_soak": "Take a seal up into the freezing night and bring it home.",
@@ -97,6 +115,8 @@ QUEST_TEACHES: dict[str, str] = {
     "dawn_launch": "Watch the booster. If the seal goes, pull the crew clear.",
     "down": "Leave orbit and land beside the base.",
     "up": "Everyone aboard. Back to orbit before the storm.",
+    "first_up": "Lift off, lean over, and go once round Tarn.",
+    "first_home": "Leave orbit, open the parachute, and land.",
 }
 
 # Objective labels, keyed "<quest>.<objective>" (stories/). Numbers come from tuning.py.
@@ -110,6 +130,20 @@ OBJECTIVES: dict[str, str] = {
     "dawn_launch.pod_down": "Land the crew pod slower than {speed:.0f} m/s",
     "down.land": "Land within {radius:.0f} m of the base, slower than {speed:.0f} m/s",
     "up.orbit": "Climb back to orbit",
+    # Round Before Tea: one step a key, in order (each shows its own call-out, CALLOUTS below). Each label
+    # fits one row of the objectives decal (a test checks), so six steps stay small at 1024x576.
+    "first_up.light": "Light the engine",
+    "first_up.lean": "Lean over a little",
+    "first_up.off": "Engine off at HIGH 240 m",          # tuning.TEA_HIGH_POINT_M (a test checks)
+    "first_up.prograde": "Steer help: PROGRADE",        # as the HUD names the mode
+    "first_up.warp": "Faster time to the top",
+    "first_up.orbit": "Full power into orbit",
+    "first_home.retro": "Steer help: RETRO",
+    "first_home.burn": "Burn until the line dips",
+    "first_home.off": "Engine off",
+    "first_home.chute": "Open the parachute",
+    "first_home.ease": "Below 40 m: W to 20%",     # tuning.EASE_ALT_M, EASE_THROTTLE (a test checks)
+    "first_home.land": "Land slower than {speed:.0f} m/s",
 }
 
 # Kind hints when a flight does not work out, by failure reason (quests.FAIL_REASONS).
@@ -120,11 +154,31 @@ FAIL_HINTS: dict[str, str] = {
     "too_fast": "Down, but a little hard. Press C sooner, so the parachute opens higher up.",
     "landed_early": "Back down before every step was ticked. The numbered list shows what is left.",
     "missed": "Ten seconds back, and a second go. Watch the side of the booster.",
+    "adrift": "Off and away, with no way home. Strike a match and try again.",
 }
 # A quest's own hint for a reason, where the general one above would be wrong (Red Dust has no canister).
+# "<reason>:<objective>" is the hint when that objective was the step in hand (the director looks that up
+# first, then "<reason>"): the same crash means a different slip at a different step.
 QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
     "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: Z is full power."},
     "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap A or D, a little at a time."},
+    "first_up": {         # numbers: tuning.TEA_HIGH_POINT_M (a test checks)
+        "crashed": "A puff of smoke, and nobody hurt. After X: T, the full stop, then Z at the very top.",
+        "crashed:lean": "A puff of smoke, and nobody hurt. Lean a little: let go of A or D as the box ticks.",
+        "crashed:off": "A puff of smoke, and nobody hurt. Let go of A or D as box 2 ticks, and burn on to HIGH 240.",
+        "off_target": "Back on the ground, safe. After X: T to PROGRADE, the full stop, then Z at the top.",
+        "off_target:lean": "Back on the ground, safe. Keep the engine on, and hold A or D until box 2 ticks.",
+        "off_target:off": "Back on the ground, safe. Keep the engine on until HIGH passes 240.",
+        "adrift": "Off she goes, out past Tarn's pull. Z only at the very top: time slows itself there.",
+        "adrift:lean": "Straight up, she leaves Tarn behind. Hold A or D until box 2 ticks, then let go.",
+        "adrift:off": "Off she goes, out past Tarn's pull. X as soon as HIGH passes 240.",
+    },
+    "first_home": {       # numbers: tuning.EASE_ALT_M (a test checks)
+        "crashed": "A puff of smoke, and nobody hurt. C for the parachute, and W near the ground.",
+        "too_fast": "Down, but a little hard. Below 40 metres, W until box 5 ticks, then let go.",
+        "too_fast:land": "Down, but a little hard. Let go of W as box 5 ticks, then keep that touch on to the ground.",
+        "adrift": "Round and round, and the tank is dry. T until RETRO, let the nose come round, then Z.",
+    },
 }
 FAIL_HINT_AGAIN = "When the plume shows, press E straight away. You have about three seconds."
 COUNTDOWN_LABEL = "T-"             # the launch countdown on the clock decal before a story liftoff
@@ -139,12 +193,16 @@ ENDING_TITLES: dict[str, str] = {
     "pulled_away": "Pulled Away",
     "rescued": "Rescued",
     "snug": "Snug",
+    "home": "Home for Tea",
+    "tea": "Tea First",
 }
 ENDING_LINES: dict[str, str] = {
     "held": "They waited for the afternoon. The Long Lantern flew in the sun.",
     "pulled_away": "They flew at dawn. You pulled them clear, and everyone came home.",
     "rescued": "Up and away before the storm. Three people going home.",
     "snug": "The storm came first. You rode it out together, snug, and flew when it cleared.",
+    "home": "Once round Tarn and down again before the tea was poured. A proper first flight.",
+    "tea": "The tea was poured first, so Tallow called you in. You will finish after.",
 }
 ENDING_CARD = "Your ending: {title}"
 CARD_TIME_LABEL = "Time {time}"
@@ -156,6 +214,7 @@ DESIGN_NAMES: dict[str, str] = {
     "cold_soak": "Sample Kettle",
     "long_lantern": "Long Lantern",
     "red_dust_lander": "Second Wind",
+    "first_flight": "Teaspoon",
 }
 
 # --------------------------------------------------------------------------
@@ -191,3 +250,37 @@ CHART_Y_LABEL = "Seal damage"
 CHART_FORECAST_LABEL = "Tomorrow at dawn"
 CHART_FLIGHT_LABEL = "Flight {n}"
 DAMAGE_LABELS: tuple[str, ...] = ("Clean", "Sooty", "Scorched", "Badly scorched")
+
+# --------------------------------------------------------------------------
+# Teaching call-outs (story engine): a flight step's own key call-out, named by Objective.callout and
+# shown by story_overlay.py while that step is in hand. (key cap, what it does), the shape of
+# strings.HINTS_FLIGHT. Each key cap is the binding in game/scenes/flight_controls.py, and the steering
+# help's words name the mode as the HUD shows it (game/ui/style.py SAS_LABELS); a test checks both.
+# --------------------------------------------------------------------------
+CALLOUTS: dict[str, tuple[str, str]] = {
+    "light": ("Space", "Light the engine"),
+    "ease": ("W", "Until it ticks"),                # a touch of throttle under the canopy
+    "slower": ("S", "Less throttle"),               # a landing step: climbing on the engine
+    "softer": ("W", "A touch more"),                # ... falling too fast near the ground
+    "lean": ("A  D", "Lean over"),
+    "prograde": ("T", "Until PROGRADE"),             # T steps the steering help: HOLD, PROGRADE, RETRO, UP, OFF
+    "retrograde": ("T", "Until RETRO"),
+    "engine_off": ("X", "Engine off"),
+    "warp": (".", "Faster time"),
+    "full": ("Z", "Full power"),
+    "burn": ("Z", "Burn"),
+    "map": ("M", "Map"),
+    "chute": ("C", "Parachute"),
+}
+# What a step's own call-out says while its key is not due yet (steps.callout_now is None): the plate has
+# no key then, because a key on a plate means press it now. {high}: the high point the X waits for (the
+# air's top plus tuning.HIGH_POINT_CLEAR_M); {alt}: tuning.EASE_ALT_M.
+CALLOUT_WAITS: dict[str, str] = {
+    "engine_off": "Wait for HIGH {high:.0f}",
+    "full": "Coast to the top",
+    "prograde": "Nose coming round",
+    "retrograde": "Nose coming round",
+    "chute": "Opens in the air",
+    "ease": "Wait for {alt:.0f} m",
+    "land": "Gently down",                          # steps.LANDING_CALLOUT: S or W only when one is due
+}

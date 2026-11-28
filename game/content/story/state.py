@@ -67,7 +67,8 @@ class StoryState:
 
     # ---------------------------------------------------------------- time
     def spend(self, seconds: float) -> tuple[str, ...]:
-        """Spend real seconds (a scene) or sim seconds (a flight, so warp spends faster).
+        """Spend real seconds (a scene) or sim seconds (a flight, so warp spends faster; real seconds when
+        the flight sets `Flight.warp_spends_clock = False`).
 
         Counts the run's elapsed time and runs the clock down; returns the clock moments crossed."""
         if self.finished or not isinstance(seconds, (int, float)) or not seconds > 0.0 or not math.isfinite(seconds):

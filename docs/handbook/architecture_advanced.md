@@ -21,7 +21,8 @@ them:
 
 Everything below was checked against the code on 2026-11-28: `pytest` gave
 937 passed when the file was written, 985 passed at the fact-check later
-that night and 1025 after the late HUD and story changes (the count grows),
+that night, 1025 after the late HUD and story changes, 1133 after the
+tutorial (Round Before Tea) was added and 1162 after its review fixes (the count grows),
 `tools/smoke.py` printed `SMOKE OK`, and the
 hidden runs quoted were run as written. Where this file and the code
 disagree, the code is right: open the file named and trust it.
@@ -86,11 +87,11 @@ Always the project venv, never a global Python.
 | `.venv/bin/python main.py --fresh` | Play as a first-time player; save files are neither read nor written |
 | `.venv/bin/python main.py --scene build` | Open the workshop (`--scene` takes any name in `game.app.SCENES`) |
 | `.venv/bin/python main.py --preset orbit` | Jump to a flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
-| `.venv/bin/python main.py --story red_dust` | Start a story at once (`frost_morning`, `red_dust`) |
+| `.venv/bin/python main.py --story red_dust` | Start a story at once (`frost_morning`, `red_dust`, `round_before_tea`) |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot /tmp/shot.png` | Run 120 fixed frames unseen, save a PNG, print frame times |
-| `.venv/bin/python -m pytest tests -q` | The headless tests (1025 at the last check, and growing; 35 s to a minute on the build machine, depending on what else is running) |
+| `.venv/bin/python -m pytest tests -q` | The headless tests (1162 at the last check, and growing; 35 s to a minute on the build machine, depending on what else is running) |
 | `.venv/bin/python tools/smoke.py --out DIR` | The whole free-flight loop, hidden, end to end; must print `SMOKE OK` |
-| `.venv/bin/python tools/story_smoke.py --out DIR` | Both stories to every ending, hidden; must print `STORY SMOKE OK` |
+| `.venv/bin/python tools/story_smoke.py --out DIR` | Every story to every ending, hidden; must print `STORY SMOKE OK` |
 | `.venv/bin/python tools/story_lint.py` | Lint every `.story` script; exits 1 on a problem |
 | `.venv/bin/python tools/shots.py --out DIR` | One PNG per preset plus the workshop, menu and story picker, and a contact sheet |
 | `.venv/bin/python tools/sim_report.py [--fly] [--markdown]` | Print the system and part tables the sim is tuned to (both systems) |
@@ -448,6 +449,7 @@ messages such as "screenshot saved") and `on_escape() -> bool`.
 flowchart LR
     menu((menu)) -- "1 FREE FLIGHT, first time" --> flight
     menu -- "1 FREE FLIGHT, after" --> build
+    menu -- "0 LEARN TO FLY (the tutorial story)" --> story
     menu -- "2 STORY, pick a kit" --> story
     build -- "LAUNCH (Enter)" --> flight
     flight -- "B" --> build
@@ -1570,9 +1572,21 @@ opened on its picker). The lid of a model-kit box, drawn by
 
 - `enter(app, page=None, design=None, seed=None)`: `page` is `"main"` or
   `"stories"`; `design` and `seed` are passed on to free flight.
-- Items: FREE FLIGHT (key 1), STORY (key 2, only when `story_mode_on()`:
-  `config.STORY_MODE` and at least one story), Quit (Esc). The picker lists
-  one kit per story from `stories.listing()` with its run time, a paused
+- Items: LEARN TO FLY (key 0, the tutorial story `round_before_tea`, only
+  when `tutorial_on()`: `config.TUTORIAL`, story mode and the story itself),
+  FREE FLIGHT (key 1), STORY (key 2, only when `story_mode_on()`:
+  `config.STORY_MODE` and at least one story), Quit (Esc). Kit 0 starts its
+  story at once, as a picker kit does. Which kits there are, their keys and
+  who counts as new live in `game/scenes/menu_kits.py` (no pygame;
+  `TUTORIAL_STORY`, `TUTORIAL_KEY`, `story_mode_on`, `tutorial_on`,
+  `picker_stories`, `first_launch`), re-exported by `menu.py`.
+- The highlight when a page opens (`_default_selection`): on the lid, LEARN
+  TO FLY for a first-time player (`first_launch(session)`: no
+  `seen_opening`, no story finished, the tutorial or another, and no
+  tutorial run put down), else FREE FLIGHT; on the picker, kit 1. With kit 0
+  offered, the STORY kit's small print is `MENU_STORY_LINE_TUTORIAL`.
+- The picker lists one kit per story from `picker_stories()` (the tutorial
+  first as `0`, then `stories.listing()` from `1`) with its run time, a paused
   run's clock, the best ending reached (`best_ending`: a story lists its
   endings best first) and the best time to it; under a paused run's kit a
   small "Start over" row (`restart:<id>`, `strings.PICKER_RESTART`, key
@@ -1584,8 +1598,16 @@ opened on its picker). The lid of a model-kit box, drawn by
   framed in the lid's window. FREE FLIGHT shows the rocket it will fly
   (`session.current_design()`, or the Starter when that cannot fly) at
   `t = 0`; a story shows its last flight's rocket (the Long Lantern on Tarn
-  at dawn, the lander at the Mars base). The stories' art is baked one per
-  frame after `WARM_S` (0.4 s) on the lid, so pressing 2 does not hitch.
+  at dawn, the lander at the Mars base, the Teaspoon on Tarn's pad by day),
+  with its clock decal and blurb (`_story_print`), on the lid too while kit
+  0 is highlighted. The art of the stories the menu can show
+  (`picker_stories()`) is baked one per frame after `WARM_S` (0.4 s) on the
+  lid, so pressing 2 does not hitch.
+- **The side panel** is laid out from a measured plan
+  (`game/ui/menu_layout.py`, `plan(view, side)`): when the kits do not fit
+  above the hazard tape, it tries the packings in `FITS` in order (no
+  tagline, a smaller title, compact cards with the key cap beside the name,
+  then one line of small print a card) and uses the first that fits.
 - **Opening a kit**: the lid slides off over `SLIDE_S` (0.45 s). For free
   flight the camera meanwhile eases over `EASE_S` (0.6 s) onto the flight
   scene's first framing of the same world, then `_finish` switches to
@@ -1593,8 +1615,8 @@ opened on its picker). The lid of a model-kit box, drawn by
   story calls `start_story(app, id, seed, resume=True)`, which hands over to
   `game.scenes.story_flow.start_story`; that resumes a saved run of that
   story if there is one, unless `resume=False` (Start over).
-- The menu's own numbers are a table at the top of `menu.py` (and of
-  `game/ui/menu.py`), not in `scenes/tuning.py`.
+- The menu's own numbers are a table at the top of `menu.py` (and the side
+  panel's at the top of `game/ui/menu_layout.py`), not in `scenes/tuning.py`.
 
 ## 9. The render pipeline
 
@@ -2113,14 +2135,13 @@ renderer, no UI, no audio. Full notes:
 
 All in `game/config.py`. The aim is that pytest and `tools/smoke.py` stay
 green with any of them off, alone or together. Measured again on
-2026-11-28 after the late changes (each switch off in a scratch copy, full
-pytest of 1025 tests): green with `HOOK_AWAKEN` (7 tests skip),
-`HOOK_LANTERN`, `FLIGHT_REPORT` or `COLD_OPEN` off; with `STORY_MODE` off
-16 tests in `tests/test_menu.py` fail, and with `FLIGHT_CLOCK` off
-`test_goal_rows_follow_the_goals_and_the_records`
-(`tests/test_scenes_build_info.py`) fails, because those tests assume the
-switch is on. With all six off those 17 fail; `tools/smoke.py` prints
-`SMOKE OK` with each switch off and with all six off (AGENTS.md section 4).
+2026-11-28 after the tutorial was added (switches off in a scratch copy,
+full pytest of 1133 tests): `TUTORIAL` off, 1133 passed (1162 of 1162 after
+the tutorial's review fixes); `STORY_MODE` off,
+1117 passed and 16 skipped; `FLIGHT_CLOCK` off, 1132 passed and 1 skipped;
+all seven off, 1109 passed and 24 skipped. No test failed, and
+`tools/smoke.py` printed `SMOKE OK` with `TUTORIAL`, `STORY_MODE` and all
+seven off (AGENTS.md section 4).
 
 | Switch | On | Off |
 |---|---|---|
@@ -2129,7 +2150,8 @@ switch is on. With all six off those 17 fail; `tools/smoke.py` prints
 | `FLIGHT_CLOCK` | free-flight goals are timed; the clock decal and the candle | no clock, no candle, the plain flame |
 | `FLIGHT_REPORT` | slow motion and the report card after a crash or landing | toasts only; the logbook is still kept |
 | `COLD_OPEN` | a first-time FREE FLIGHT opens on the pad | always the workshop |
-| `STORY_MODE` | the menu offers STORY and `--story` works | no story picker; `--story` has no choices |
+| `STORY_MODE` | the menu offers STORY and `--story` works | no story picker, no LEARN TO FLY; `--story` has no choices |
+| `TUTORIAL` | kit 0, LEARN TO FLY, on the lid and first on the picker (needs `STORY_MODE`) | no kit 0; `stories.listing()` leaves the tutorial out, so the picker and the menu are as before. `--story round_before_tea`, the story smoke and the tests keep it |
 
 ### 13.2 The hook: waking worlds and the lantern
 
@@ -2273,15 +2295,16 @@ knot conventions, voice guides) is
 
 | File | Holds |
 |---|---|
-| `scripts/frost_morning.story`, `scripts/red_dust.story` | the dialogue, one file per story, named after its id |
+| `scripts/frost_morning.story`, `scripts/red_dust.story`, `scripts/round_before_tea.story` | the dialogue, one file per story, named after its id |
 | `script.py` | the parser: `load(path)`, `parse_text`, `Script`, `Knot`, `Line`, `Menu`, `Choice`, `Jump`, `ConditionalJump`, `Command`, `Condition`, `parse_condition`, `ScriptError` |
 | `runner.py` | `Runner`, `MenuBeat`, `ShownChoice`, `End`, `RunError`, `check_command`, the game command vocabulary |
 | `state.py` | `StoryState`: one run (beat, clock, variables, evidence, quests, ending, elapsed) |
 | `clock.py` | `Clock` (the countdown), `format_seconds` |
 | `model.py` | `Story`, `Beat`, `MeetingRule`, `FaceRule`, `frozen` |
-| `stories/__init__.py`, `frost_morning.py`, `red_dust.py` | the registry and one data module per story |
+| `stories/__init__.py`, `frost_morning.py`, `red_dust.py`, `round_before_tea.py` | the registry and one data module per story; `stories.TUTORIAL` names the tutorial |
 | `flow.py` | `start`, `current`, `advance`, `next_beat`, `interrupted`, `tracker`, `FlowError` |
-| `quests.py` | `Quest`, `Flight`, `Start`, `Objective`, `Trigger`, `FailurePlan`, `QuestTracker`, `StoryEvent` |
+| `quests.py` | `Quest`, `Flight`, `Start`, `Objective`, `Trigger`, `FailurePlan`, `QuestTracker`, `StoryEvent`; `OBJECTIVE_KINDS`, `MOMENT_NAMES`, `DELAY_MOMENTS` |
+| `steps.py` | the teaching steps' rules, read from the world (`STATE_KINDS`, `done`, `low_point_dips`, `high_point_clear`, `lean_deg`, `steered`), when a step's key is due and what its call-out says until then (`key_due`, `key_pressed`, `callout_now`, `wait_label`, `landing_key`, `steering_lost`), the `adrift` rule, and `check_quest(quest, sites)`, which lists what is wrong with a quest |
 | `records.py` | `StoryProgress`, `StoryRecord` |
 | `lint.py`, `lint_meeting.py`, `paths.py` | the writer's checker, the meeting explorer, path exploration and reading-time estimates |
 | `evidence.py` | Frost Morning's evidence items and the chart of past flights |
@@ -2345,10 +2368,15 @@ evidence list is the truth and `ev_` variables are rebuilt from it.
 
 **Scenes spend real seconds; flights spend sim seconds**, so time warp
 spends the story clock faster. That is deliberate: the clock is the theme.
+The exception is a flight with `Flight.warp_spends_clock` False, whose
+director spends real seconds (Round Before Tea's two flights: the lesson in
+faster time must not burn the tea). The run's `elapsed` follows the same
+seconds.
 
 `Clock` (`clock.py`): `Clock.for_story(id)` uses `tuning.CLOCK_S`
 (Frost Morning 225 s, shown "DAWN IN 03:45"; Red Dust 270 s, "STORM IN
-04:30"), `CLOCK_WARN_S` (60 s both) and `CLOCK_DANGER_S` (30 s both).
+04:30"; Round Before Tea 240 s, "TEA IN 04:00"), `CLOCK_WARN_S` (60 s for
+all three) and `CLOCK_DANGER_S` (30 s for all three).
 `spend(dt)` returns the thresholds crossed (`warning`, `danger`, `out`);
 `state` is `calm`, `warning`, `danger` or `out`; `fraction` is the candle;
 `readout()` rounds up (`00:01` until it is truly out); `stop()` freezes it;
@@ -2358,9 +2386,11 @@ flight. It never runs backwards.
 
 ### 14.5 Stories as data: `Story` and `Beat`
 
-`stories.STORY_ORDER == ("frost_morning", "red_dust")`; `stories.get(id)`
-(KeyError if unknown), `find(id)` (None), `listing()` (`StoryInfo` for the
-picker).
+`stories.STORY_ORDER == ("frost_morning", "red_dust", "round_before_tea")`;
+`stories.get(id)` (KeyError if unknown), `find(id)` (None), `listing()`
+(`StoryInfo` for the picker; it leaves the tutorial out while
+`config.TUTORIAL` is off). The menu puts the tutorial first on the picker as
+kit 0 whatever its place in `STORY_ORDER` (`menu_kits.picker_stories`).
 
 A `Story` has: `id`, `cast` (speaker key to `CastMember`), `beats` (in
 order; the first starts a run), `quests`, `sites`, `endings`, `radio_knots`,
@@ -2385,7 +2415,7 @@ the story's quests) or `card` (the end card). Its fields drive the flow:
 | `skippable` | the player may leave this flight unfinished and go on without its rewards |
 | `ending` | this scene is an ending; leaving it records that ending |
 
-The two stories' beats (from `stories/*.py`):
+The three stories' beats (from `stories/*.py`):
 
 ```
 Frost Morning (DAWN IN 03:45)
@@ -2398,6 +2428,11 @@ Red Dust (STORM IN 04:30)
   call (scene) -> down (flight from low orbit to the base, interrupt) -> boarding (scene)
      -> up (flight from the base to orbit, crew aboard, interrupt, stops the clock) -> ending_rescued -> card
   clock out at any beat before ending_rescued: ending_snug -> card
+
+Round Before Tea (TEA IN 04:00), the tutorial
+  morning (scene) -> up (flight first_up from Tarn's pad, interrupt)
+     -> home (flight first_home from a 280 m orbit, interrupt, stops the clock) -> ending_home -> card
+  clock out at any beat before ending_home: ending_tea -> card
 ```
 
 ### 14.6 The flow
@@ -2435,21 +2470,61 @@ rules:
 | `objectives` | `Objective(quest, id, kind, body, site, radius, max_speed, parts, after, deadline, deadline_from)` |
 | `triggers` | `Trigger(on, radio, delay, unless, after, once)`: a moment and the radio knot it plays |
 | `ordered` | objectives wait for the one before |
-| `fail_on` | which `FAIL_REASONS` fail the flight: `crashed`, `part_lost`, `off_target`, `too_fast`, `landed_early`, `missed` |
+| `fail_on` | which `FAIL_REASONS` fail the flight: `crashed`, `part_lost`, `off_target`, `too_fast`, `landed_early`, `missed`, `adrift` (leaving the world, or in orbit with a dry tank: `steps.adrift`) |
 | `keep_parts` | losing one fails the flight |
 | `failure` | `FailurePlan(part, kind, after_liftoff)`: the director injects it at liftoff |
 | `retry_rewind` | a retry restarts this long before liftoff (the dawn launch: 10 s) |
 | `autopilot` | the crew fly it; the player watches |
+| `fuel` | every tank's fill at the start and on each retry (None: the mission's own) |
+| `warp_spends_clock` | True (the default): the story clock counts sim seconds in this flight; False: real seconds (a flight that teaches time warp) |
 
-Objective kinds: `above_air`, `reach_orbit`, `land_near` (within `radius`
-of a site, slower than `max_speed`), `land_anywhere`, `chute_open`,
-`escape_fired` (ticked by the sim event of the same name). A `deadline`
+An `Objective` also has `angle` (a `lean` step's degrees off straight up;
+None: `tuning.LEAN_DEG`), `sas` (the steering help mode a `steering` step
+wants, one of `game.sim.vessel.SAS_MODES`) and `callout` (a key of
+`text.CALLOUTS`, or `steps.LANDING_CALLOUT` on a landing step: the step's
+own key call-out, shown while it is in hand instead of the one the overlay
+picks by kind). Labels may use `{angle}`. A step's own call-out shows its key
+only while the key is due or at work (`steps.callout_now`: `key_due` is
+False while the X waits for HIGH 240, the Z for the top, the W for 40 m,
+the nose comes round or the chute is armed; `key_pressed` is True for Z at
+full power on a burn, A or D held, W opening the throttle); otherwise its
+plate has no key and reads `text.CALLOUT_WAITS[callout]`. The landing
+call-out is `S` (less throttle) while climbing on the engine and `W` (a
+touch more) while falling faster than `max_speed` below `EASE_ALT_M` with
+less than `EASE_THROTTLE` on (`steps.landing_key`).
+
+Objective kinds (`OBJECTIVE_KINDS`): `above_air`, `reach_orbit`, `land_near`
+(within `radius` of a site, slower than `max_speed`), `land_anywhere`, and
+`chute_open`, `escape_fired`, `liftoff` (ticked by the sim event of the same
+name). The **teaching steps** tick on the world's state, by the rules in
+`steps.py` (`STATE_KINDS`), checked once a frame while the step is in hand:
+
+| Kind | Done when |
+|---|---|
+| `lean` | after liftoff and flying, `Vessel.tilt()` is at least `angle` degrees |
+| `steering` | `vessel.sas_mode == sas`, and for PROGRADE and RETRO the nose within `STEER_ALIGN_DEG` (15) of the path's direction (`steps.steered`) |
+| `engine_off` | flying, no throttle asked for and no thrust, and the high point more than `HIGH_POINT_CLEAR_M` (100 m) above the air, or the ground on an airless world |
+| `cut` | flying, no throttle asked for and no thrust, wherever the high point is |
+| `warp` | `world.warp_index > 0`, or after liftoff the top `TOP_KEY_S` (2 sim seconds) away without it |
+| `map` | the `map_view` the director passes is True (None, when not told, waits) |
+| `deorbit` | flying, and the predicted low point below the air or the ground (the `deorbit` moment's rule, `steps.low_point_dips`) |
+| `ease` | flying under an open canopy below `EASE_ALT_M` (40 m), the throttle at least `EASE_THROTTLE` (0.2) |
+
+A destroyed vessel ticks none of them. A `chute_open` step in hand also
+ticks by state while a canopy is open (it may have opened while the step
+before was in hand). A landing at its place before its turn is
+`landed_early`, unless it was also harder than the step allows and the
+flight fails on `too_fast`: then `too_fast`. A `deadline`
 counts from the first sim event named by `deadline_from`; the dawn launch's
 abort objective has a 3 s deadline (`ABORT_WINDOW_S`) from the sim's
 `failure` event.
 
-`QuestTracker.observe(events, world) -> list[StoryEvent]` reads a frame's
-sim events and the world (never changing it) and returns:
+`QuestTracker.observe(events, world, *, map_view=None, real_dt=None) ->
+list[StoryEvent]` reads a frame's sim events and the world (never changing
+it). `map_view` says whether the map is open (the one piece of interface
+state a step needs, passed in as a plain value so the tracker stays
+pygame-free); `real_dt` is the real seconds since the last call, for the
+`stalled` moments (without it they count sim seconds). It returns:
 
 - `objective_done` (`objective`), `quest_done`, `quest_failed` (`reason`,
   and `objective` for `missed`), and
@@ -2459,7 +2534,20 @@ sim events and the world (never changing it) and returns:
   (with `delay`), `deorbit` (the predicted low point first dips into the
   ground or the air), `near:<site>` (within `NEAR_BASE_M`, 600 m, along the
   ground and below `NEAR_BASE_ALT_M`, 400 m), `clock:warning|danger|out`
-  (once per run, through `Clock.announced`).
+  (once per run, through `Clock.announced`), `adrift`, and
+  `stalled:<id>` (that objective has been the step in hand with its key due
+  and not pressed, `steps.key_due`, for `delay` seconds and is not done;
+  seconds waiting on the world do not count; once per attempt, or every
+  `delay` seconds with `once=False`).
+
+`steps.check_quest(quest, sites)` returns one sentence per problem: an
+unknown kind or moment, a steering step with no `sas`, an `angle` on
+anything but a lean, a call-out `text.CALLOUTS` lacks, a waiting step's
+call-out with no `text.CALLOUT_WAITS` label, the landing call-out on a step
+that is not a landing, a moment that names a step the flight does not have,
+a `delay` on a moment that ignores it.
+`tests/test_story_tutorial_engine.py` runs it on every story's quests; the
+lint does not call it yet.
 
 `STORY_PARTS`/`STORY_EVENTS` are what the stories need from the sim;
 `PENDING_PARTS`/`PENDING_EVENTS` are computed as what the sim lacks (both
@@ -2508,8 +2596,13 @@ nothing is shown before it is found, no path gets stuck.
 - `text.py`: every short label, keyed by story or id: `STORY_TITLES`,
   `STORY_BLURBS`, `CLOCK_LABELS`, `CLOCK_OUT_LABELS`, `CAST_NAMES`,
   `CAST_ROLES`, `QUEST_TITLES`, `QUEST_TEACHES`, `OBJECTIVES`, `FAIL_HINTS`,
-  `FAIL_HINT_AGAIN`, `COUNTDOWN_LABEL`, `ENDING_TITLES`, `ENDING_LINES`,
-  `DESIGN_NAMES`, `SITE_NAMES`, the evidence and chart labels.
+  `QUEST_FAIL_HINTS`, `FAIL_HINT_AGAIN`, `COUNTDOWN_LABEL`, `ENDING_TITLES`,
+  `ENDING_LINES`, `DESIGN_NAMES`, `SITE_NAMES`, the evidence and chart
+  labels, `CALLOUTS` (a teaching step's key call-out as (key cap, what it
+  does); each key cap is the binding in `game/scenes/flight_controls.py` and
+  each steering word the HUD's, which a test checks) and `CALLOUT_WAITS`
+  (what a call-out says while its key is not due yet). `QUEST_FAIL_HINTS`
+  may key a line `"<reason>:<objective>"`, for that step in hand.
 - `evidence.py`: `EVIDENCE` (the items) and `FLIGHTS` (twelve invented
   earlier flights: launch-morning temperature and seal damage), shaped so
   the damaged-only chart looks like noise and the chart of every flight makes
@@ -2517,7 +2610,14 @@ nothing is shown before it is found, no path gets stuck.
 - `tuning.py`: the run-time rule (`RUN_TIME_MAX_S` 300), the clocks, the
   sites, the abort timing (`SEAL_LEAK_AFTER_LIFTOFF_S` 2, `ABORT_WINDOW_S` 3,
   `RETRY_REWIND_S` 10, `HINT_AFTER_MISSES` 2), Red Dust's distances, the
-  beat budgets, the reading estimate, the script format limits.
+  beat budgets, the reading estimate, the script format limits, the teaching
+  steps (`LEAN_DEG` 10, `STALL_S` 13, `HIGH_POINT_CLEAR_M` 100,
+  `STEER_ALIGN_DEG` 15, `TOP_KEY_S` 2, `EASE_ALT_M` 40, `EASE_THROTTLE`
+  0.2, `CLIMB_MS` 0.5) and Round Before Tea's own numbers (`TEA_LEAN_DEG`
+  25, `TEA_HIGH_POINT_M` 240, `TEA_HOME_ORBIT_M` 280, `TEA_HOME_FUEL` 0.3,
+  `TEA_MAX_TOUCHDOWN` 6, the helpers' delays `TEA_LEAN_STALL_S` 4,
+  `TEA_OFF_STALL_S` 1.5, `TEA_QUICK_STALL_S` 3, `TEA_HOME_STALL_S` 8, `TEA_CHUTE_STALL_S` 6,
+  `TEA_EASE_STALL_S` 2).
 
 ## 15. The story scenes
 
@@ -2620,10 +2720,11 @@ flight `director` is None:
 | `build_world()` | `FlightScene.enter` | `kept_world` for a `landed` start, else `mission_world(design, seed, time_of_day)` placed at the flight's start |
 | `attach(scene)` | `enter`, before `report.begin()` | report card off; `report.use_clock(state.clock, story.clock_label)`; hints off on crewed flights; the overlay and the storm; the first attempt |
 | `handle_event(event) -> bool` | `handle_event` first | B does nothing; on the hint card R/Space/Enter retry and G skips (after `FAIL_CARD_AFTER_S`); R retries a flight the player flies; pilot keys are swallowed while the crew fly or count down |
-| `update(dt, sim_dt, events) -> bool` | `update`, after `report.handle` | spends the clock with **sim** seconds; counts down and lights the crew's autopilot; plants the failure at liftoff (`inject_failure(part, kind, liftoff + after_liftoff)`); runs the tracker; plays radio; handles failure and interruption; True once the scene has been left |
+| `update(dt, sim_dt, events) -> bool` | `update`, after `report.handle` | spends the clock with **sim** seconds (real `dt` when `Flight.warp_spends_clock` is False); counts down and lights the crew's autopilot; plants the failure at liftoff (`inject_failure(part, kind, liftoff + after_liftoff)`); runs the tracker with `map_view=self.map_view` and `real_dt=dt`; in a quest listed in `WARP_TO_HIGH_POINT` (`{"first_up"}`), drops faster time back to 1x `HIGH_POINT_SLOW_S` (2 sim seconds) before the high point, and at once whenever the engine is lit, after the tracker has seen the frame so a warp step still ticks (`_slow_at_high_point`); in a quest listed in `CHUTE_STEERING` (`{"first_home"}`), turns a path-following steering help to `GROUND_STEERING` (hold) on the `chute_open` event; plays radio (a step with its own call-out that ticks has its next line replace the strip at once: `Radio.play(lines, now=True)`); handles failure (the hint card's line is `QUEST_FAIL_HINTS[quest]["<reason>:<step in hand>"]`, else `[reason]`, else `FAIL_HINTS`) and interruption; True once the scene has been left |
 | `fill_hud(state)` | `_hud_state`, last | hides the key hints; once the story clock has stopped, a launch clock (`T-` then `T+`, hot red while the abort window is open) |
 | `draw_world(renderer)`, `draw(ui)` | `draw` | the storm; the overlay |
-| `allows_toast(topic)`, `wants_opening_hint()` | `flight_effects.say`, `FlightScene._opening` | a toast topic is let through only if it is in `STORY_TOASTS` and the phase is `countdown` or `flying`; the SPACE call-out shows only in a flight the player flies from the ground (not crewed, not starting in orbit), while flying |
+| `allows_toast(topic)`, `wants_opening_hint()` | `flight_effects.say`, `FlightScene._opening` | a toast topic is let through only if it is in `STORY_TOASTS` and the phase is `countdown` or `flying`; the SPACE call-out shows only in a flight the player flies from the ground (not crewed, not starting in orbit), while flying, and not while the step in hand has its own call-out |
+| `step_in_hand()`, `own_callout()`, `map_view` | the overlay, `wants_opening_hint`, the hint card; `update` | the first objective in hand; its `Objective.callout` when `text.CALLOUTS` or `text.CALLOUT_WAITS` has it, else None; whether the scene's camera is in map mode (`getattr(scene.cam, "map_mode", False)`, so a scene with no camera says no) |
 | `on_escape()`, `exit()` | | Esc follows the App's two-press rule (the run was saved at the start of the beat) |
 
 An attempt (`_begin_attempt`): a new tracker, a countdown of `COUNTDOWN_S`
@@ -2639,8 +2740,12 @@ kept world of the flight before (`run.kept_world`) and `refit`s it, as `R`
 would start it: the throttle closed, warp back to 1x and every tank at
 `start_fuel` (the flight's `Flight.fuel`, else the mission's fill: Red
 Dust's climb uses `CLIMB_FUEL`, 0.7). Otherwise `place` puts a fresh
-mission world's rocket at the start and applies `Flight.fuel`. `retry()`
-calls `place` too, so a retry starts the same way.
+mission world's rocket at the start and applies `Flight.fuel`: the mission's
+own start (`missions.start_mission`), then the flight's. A `pad` start for a
+rocket whose mission starts in orbit puts it on the pad (`place_on_pad`:
+the tutorial's climb); an `orbit` start with an altitude raises it to that
+height where it is (`place_in_orbit`: the tutorial's 280 m orbit home).
+`retry()` calls `place` too, so a retry starts the same way.
 
 Outcomes: `quest_done` keeps the world (`run.kept_world`) and leaves with
 `done` after `DONE_HOLD_S` (2.5 s); the clock out on an interrupting beat
@@ -2663,7 +2768,19 @@ world tag, the radio strip (speaker plate and line, one at a time, newest
 cuts the old to `RADIO_CUT_S`, 0.8 s, in `story_director.py`'s `Radio`),
 numbered call-outs on paper plates that teach the one key
 needed now (E in hot red with one pip per second of the abort window, then
-C, the throttle, steering, the landing site), and the hint card. Layout
+C, the throttle, steering, the landing site), and the hint card. The key
+for the step in hand comes from `step_callout(director)` and
+`callout_for(objective, vessel, crewed=..., lifted=..., world=...)`: a step
+that names its own call-out (`Objective.callout`) shows its key only once
+the key is due, drawn pressed while it is at work, and before that a plate
+with no key that says what it waits for (`steps.callout_now`,
+`text.CALLOUT_WAITS`); a ticked steering step whose mode was changed before
+its burn shows again (`steps.steering_lost`); otherwise it is picked by
+kind as before. One key call-out at a time. A plate keeps clear of the
+objectives decal, the radio strip and the HUD's pieces on the window's
+edges (`Hud.occupied()` less what the overlay reserved; toasts, in the
+middle, keep clear of the plates instead), tries further spots before it
+overlaps, and prefers a spot whose leader crosses no decal. Layout
 numbers are the table at the top of the file. The overlay reserves its
 decals on the HUD every frame (`Hud.reserve`), so toasts and world labels
 keep clear. Call-out plates are placed by their real size
@@ -2695,8 +2812,9 @@ resumes `progress.current` at the start of its beat. The story card clears
 
 ### 16.1 pytest
 
-`tests/`, 47 test files; 937 tests when this was written, 985 at the
-fact-check the same night and 1025 after the late changes. Run `.venv/bin/python -m pytest tests -q`.
+`tests/`, 51 test files; 937 tests when this was written, 985 at the
+fact-check the same night, 1025 after the late changes, 1133 after the
+tutorial and 1162 after its review fixes. Run `.venv/bin/python -m pytest tests -q`.
 Nothing opens a window or a sound device: UI tests set
 `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`, scene and App tests use
 stand-in objects (`FakeApp`, `FakeScene`, `_Renderer`), and no test creates
@@ -2761,7 +2879,7 @@ A tunable number never goes inside logic. Where each kind lives:
 
 | File | Owns |
 |---|---|
-| `game/config.py` | the loop (`TITLE`, `WINDOW_SIZE`, `TARGET_FPS`, `PHYSICS_DT`, `MAX_FRAME_DT`, `DEFAULT_SEED`), the grid and terrain (frozen), warp levels, the six switches, landing rules, render and renderer knobs, every sim constant (`SIM_*`, `CRASH_SPEED`), parachute, escape and failure numbers, `SIM_TIME_OF_DAY`, audio headline knobs, saves folder |
+| `game/config.py` | the loop (`TITLE`, `WINDOW_SIZE`, `TARGET_FPS`, `PHYSICS_DT`, `MAX_FRAME_DT`, `DEFAULT_SEED`), the grid and terrain (frozen), warp levels, the seven switches, landing rules, render and renderer knobs, every sim constant (`SIM_*`, `CRASH_SPEED`), parachute, escape and failure numbers, `SIM_TIME_OF_DAY`, audio headline knobs, saves folder |
 | `game/sim/parts.py`, `game/sim/system_gen.py` | parts and worlds as data rows |
 | `game/sim/*.py` module constants | model constants owned by the sim, e.g. `partgraph.AERO_*`, `ENGINE_CLEARANCE_CELLS`, `flight.FELT_SMOOTHING`, `world.ORBIT_CHECK_STEPS`, `PAD_HALF_WIDTH_M`, `design.THRUST_OFFSET_WARN_M`, `failure.PENDING_BUSY_S` |
 | `game/scenes/tuning.py` | camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop |
@@ -3035,7 +3153,19 @@ changed. Record a changed decision in `docs/DECISIONS.md`.
 4. `game/content/story/scripts/<id>.story`: the dialogue (format in the
    story README); `tools/story_lint.py` until it is clean.
 5. `game/sim/missions.py`: a mission design and `MISSION_STARTS` entry if
-   it flies a rocket that does not exist yet.
+   it flies a rocket that does not exist yet (and its name in
+   `text.DESIGN_NAMES`).
+   A story that teaches with flights (as Round Before Tea does) can use the
+   teaching objective kinds (`lean`, `steering`, `engine_off`, `cut`,
+   `warp`, `map`, `deorbit`, `ease`), give each step a call-out
+   (`Objective.callout`, a new `text.CALLOUTS` entry needs a row in
+   `CALLOUT_BINDINGS` in `tests/test_story_tutorial_engine.py`, and a step
+   that can wait needs a `text.CALLOUT_WAITS` label), add `stalled:<id>`
+   helper lines, put `adrift` in `fail_on`, and set
+   `warp_spends_clock=False` on a flight that teaches time warp. Quest ids
+   must be unique across stories: the director keys some behaviour by quest
+   id (`CREW_BOARDING`, `START_STEERING`, `WARP_TO_HIGH_POINT`,
+   `CHUTE_STEERING`).
 6. `game/scenes/story_stage.py`: a `Look` in `PLACES` for every
    `(story, place)` its `@backdrop` uses, and a `DEFAULT_BACKDROP`. New
    `@demo` names need drawing in `story.py` / `story_stage.py`; a new
@@ -3150,7 +3280,10 @@ been fixed (README.md, ARCHITECTURE.md sections 2 and 4, the scene and UI
 READMEs, STORY.md, the docstrings of `stories/frost_morning.py` and
 `stories/red_dust.py`). The code docstrings still say what the table says:
 `game/content/story/clock.py`, `tools/smoke.py` and
-`game/scenes/flight_controls.py`. The table is kept as the record.
+`game/scenes/flight_controls.py`. The table is kept as the record. (A later
+check, when the tutorial was added, found the `clock.py`, `tools/smoke.py`
+and `flight_controls.py` rows fixed too; what lags now is listed in
+[AGENTS.md](../../AGENTS.md) section 11.)
 
 | Document | Says | The code |
 |---|---|---|

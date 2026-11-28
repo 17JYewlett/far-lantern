@@ -30,7 +30,9 @@ instead. HOOK_AWAKEN off: every world starts awake and the landing card reads
 "landed_far". FLIGHT_REPORT off: no slow motion and no card (the logbook still
 counts the landing). COLD_OPEN off: even the first FREE FLIGHT opens the workshop.
 STORY_MODE off: the menu has no story picker to visit.
-HOOK_LANTERN off changes nothing here.
+HOOK_LANTERN, FLIGHT_CLOCK and TUTORIAL off change nothing here: the run picks
+the lid's kits by key (2, then 1), so kit 0 (LEARN TO FLY) being there or not
+does not matter.
 
 Save files are written to <out>/saves (never the player's own). Output folder:
 --out, else $FAR_LANTERN_SMOKE_OUT, else <system temp>/far_lantern/build/smoke.

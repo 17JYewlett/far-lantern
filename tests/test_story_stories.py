@@ -1,4 +1,6 @@
-"""The two stories as data: registry, cast, knots, clocks, beats, quests, sites, evidence, run-time budgets."""
+"""The stories as data: registry, cast, knots, clocks, beats, quests, sites, evidence, run-time budgets.
+
+Round Before Tea, the tutorial, has its own file too (test_story_round_before_tea.py)."""
 from __future__ import annotations
 
 import pytest
@@ -16,11 +18,13 @@ from game.sim.parts import CATALOG
 SPEC_CAST = {
     "frost_morning": ("YOU", "TALLOW", "SCONCE", "VOTIVE", "GAUGE", "NARRATOR"),
     "red_dust": ("YOU", "RHEE", "JUNO", "PIP", "MISSION", "NARRATOR"),
+    "round_before_tea": ("YOU", "TALLOW", "GAUGE", "NARRATOR"),
 }
 SPEC_ENTRIES = {
     "frost_morning": ("shop", "meeting", "too_late", "held", "launched", "ending_held", "ending_pulled_away",
                       "credits"),
     "red_dust": ("call", "boarding", "ending_rescued", "ending_snug"),
+    "round_before_tea": ("morning", "ending_home", "ending_tea"),
 }
 SPEC_RADIO = {
     "frost_morning": {"radio_liftoff", "radio_above_air", "radio_chute_open", "radio_landed_ok", "radio_landed_far",
@@ -30,18 +34,26 @@ SPEC_RADIO = {
     "red_dust": {"radio_deorbit", "radio_chute_open", "radio_near_base", "radio_landed_ok", "radio_landed_far",
                  "radio_too_fast", "radio_crashed", "radio_liftoff", "radio_orbit", "radio_storm_warning",
                  "radio_storm_hits", "radio_earth_late"},
+    "round_before_tea": {"radio_light_stall", "radio_liftoff", "radio_lean_stall", "radio_leaning", "radio_off_stall",
+                         "radio_coasting_up", "radio_prograde_stall", "radio_prograde", "radio_warp_stall",
+                         "radio_warp", "radio_orbit_stall", "radio_orbit", "radio_landed_back", "radio_home",
+                         "radio_retro_stall", "radio_retro", "radio_burn_stall", "radio_burn", "radio_cut_stall",
+                         "radio_coasting_down", "radio_chute_stall", "radio_chute_open", "radio_ease_stall",
+                         "radio_eased", "radio_down", "radio_too_fast", "radio_tea_warning", "radio_tea_poured", "radio_crashed"},
 }
 ALL = [stories.get(s) for s in stories.STORY_ORDER]
 
 
 # ================================================================== registry
-def test_two_stories_for_the_picker():
-    assert stories.STORY_ORDER == ("frost_morning", "red_dust")
+def test_three_stories_for_the_picker(monkeypatch):
+    from game import config
+    monkeypatch.setattr(config, "TUTORIAL", True)
+    assert stories.STORY_ORDER == ("frost_morning", "red_dust", "round_before_tea")
     listing = stories.listing()
     assert [i.id for i in listing] == list(stories.STORY_ORDER)
-    assert [i.title for i in listing] == ["Frost Morning", "Red Dust"]
-    assert [i.run_time_label for i in listing] == ["About 5 min", "About 4 min"]
-    assert [i.clock_label for i in listing] == ["DAWN IN", "STORM IN"]
+    assert [i.title for i in listing] == ["Frost Morning", "Red Dust", "Round Before Tea"]
+    assert [i.run_time_label for i in listing] == ["About 5 min", "About 4 min", "About 3 min"]
+    assert [i.clock_label for i in listing] == ["DAWN IN", "STORM IN", "TEA IN"]
     assert all(i.blurb and i.run_time <= tuning.RUN_TIME_MAX_S for i in listing)
     assert stories.find("nope") is None and stories.find(None) is None
     with pytest.raises(KeyError):
@@ -59,7 +71,7 @@ def test_the_spec_cast_entries_and_radio_knots(story):
 
 def test_the_clocks_fit_the_run_time_rule():
     # docs/DECISIONS.md entry 33: a whole run stays near 5 minutes, so each clock is shorter than that
-    for story in ("frost_morning", "red_dust"):
+    for story in stories.STORY_ORDER:
         assert 0.0 < tuning.CLOCK_S[story] <= tuning.RUN_TIME_MAX_S
 
 
@@ -79,8 +91,9 @@ def test_the_cast_has_names_voices_and_existing_theme_roles(story):
 
 
 def test_lantern_folk_have_flames_and_the_crew_have_helmets():
-    frost, red = ALL
-    assert all(m.flame is not None and m.helmet is None for k, m in frost.cast.items() if k != cast.NARRATOR)
+    frost, red, tea = ALL
+    for lantern_folk in (frost, tea):
+        assert all(m.flame is not None and m.helmet is None for k, m in lantern_folk.cast.items() if k != cast.NARRATOR)
     assert all(m.helmet is not None for k, m in red.cast.items() if k not in (cast.NARRATOR, "MISSION"))
     assert red.cast["MISSION"].voice.radio and red.cast["MISSION"].helmet is None
     assert frost.cast["TALLOW"].voice.base_hz < frost.cast["GAUGE"].voice.base_hz       # low and slow

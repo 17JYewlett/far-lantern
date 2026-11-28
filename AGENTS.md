@@ -31,6 +31,7 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
 ([docs/THEME.md](docs/THEME.md)).
 
 - The game opens on a **menu** drawn as the lid of a model-kit box:
+  `0` LEARN TO FLY (the tutorial, highlighted for a first-time player),
   `1` FREE FLIGHT, `2` STORY, `Esc` quits.
 - **Free flight.** Build a rocket in the workshop, which is the launch pad
   itself, then fly real orbits at toy scale round pocket-sized worlds (the
@@ -38,10 +39,12 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   The pilot is a lantern flame in a jar that doubles as an instrument and is
   now a candle burning down. Landing on a sleeping world wakes it. A crash
   or a landing brings a kind report card.
-- **Story mode.** Two stories of at most about 5 minutes each, against a
-  clock. *Frost Morning* is a fictional story that carries the real lessons
-  of the 1986 Challenger loss. *Red Dust* is a rescue on Mars in an invented
-  2042. Dialogue lives in `.story` scripts.
+- **Story mode.** Three stories of at most about 5 minutes each, against a
+  clock. *Round Before Tea* is the tutorial: a first flight taught over the
+  radio, once round Tarn and home before the tea is poured (kit 0). *Frost
+  Morning* is a fictional story that carries the real lessons of the 1986
+  Challenger loss. *Red Dust* is a rescue on Mars in an invented 2042.
+  Dialogue lives in `.story` scripts.
 - **Look.** The interface is pixel art in one visual world, *Sprue and
   Decals* (plastic model kits), drawn on one integer pixel grid. The worlds
   and rockets are drawn by a moderngl HDR renderer. Everything is drawn by
@@ -51,9 +54,9 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   pytest. Desktop only, OpenGL 3.3 core. Developed on macOS (Apple silicon);
   no other machine has been tried.
 - **Status.** The whole game runs and is checked by scripts and hidden
-  screenshots: about 1025 tests (the count grows), an end-to-end smoke and a
-  story smoke that plays both stories to every ending. No person has played
-  it or listened to it.
+  screenshots: about 1162 tests (the count grows), an end-to-end smoke and a
+  story smoke that plays all three stories to every ending. No person has
+  played it or listened to it.
 - **Version control.** The project is a git repository (branch `main`, first
   commit 2026-11-28). Commit only when the person you work for asks
   (section 8).
@@ -69,7 +72,7 @@ In this order, before changing anything:
 2. [docs/handbook/README.md](docs/handbook/README.md): the map of every
    document, and which to read for which job.
 3. [docs/handbook/explanation.md](docs/handbook/explanation.md): what the
-   player sees and does, screen by screen, and both stories.
+   player sees and does, screen by screen, and every story.
 4. [docs/handbook/architecture_advanced.md](docs/handbook/architecture_advanced.md)
    and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code fits
    together; ARCHITECTURE section 4 holds the frozen interfaces.
@@ -114,9 +117,9 @@ also running, so treat them as rough.
 ### Play (for a person)
 
 ```bash
-.venv/bin/python main.py                      # the menu: 1 FREE FLIGHT, 2 STORY, Esc quits
+.venv/bin/python main.py                      # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY, Esc quits
 .venv/bin/python main.py --fresh              # play as a first-time player; saves are neither read nor written
-.venv/bin/python main.py --story red_dust     # start a story at once: frost_morning or red_dust
+.venv/bin/python main.py --story red_dust     # start a story at once: frost_morning, red_dust or round_before_tea
 .venv/bin/python main.py --scene build        # open the workshop
 .venv/bin/python main.py --preset orbit       # jump to a flight situation
 ```
@@ -127,7 +130,7 @@ runs them like this; add `--hidden --frames N` (below).
 | Flag | Does |
 |---|---|
 | `--scene NAME` | Open a scene: `flight`, `build` (the workshop), `menu`, `stories` (the menu on its story picker), `story`. Default: the menu |
-| `--story NAME` | Start a story: `frost_morning` or `red_dust`. Cannot be combined with `--scene` or `--preset` |
+| `--story NAME` | Start a story: `frost_morning`, `red_dust` or `round_before_tea` (the tutorial; it starts with `TUTORIAL` off too). Cannot be combined with `--scene` or `--preset` |
 | `--preset NAME` | A flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
 | `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper` |
 | `--seed N` | Solar-system seed (default `config.DEFAULT_SEED`, 7) |
@@ -142,10 +145,10 @@ runs them like this; add `--hidden --frames N` (below).
 
 | Command | What it does | Success prints | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (47 test files) | `1025 passed in 33.65s` (the count grows) | 30 to 60 s |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (51 test files) | `1162 passed in 39.19s` (the count grows) | 30 to 60 s |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
-| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | Both stories to every ending with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`. A timed run over 5 minutes fails | A line per beat as it plays, then one line per run (ending, run time, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | 2 to 5 min |
-| `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script (or the files given) | `story lint: 2 script(s), no problems`. Problems print as `file:line: message`, exit 1 | instant |
+| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All three stories to every ending with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`, `tea_home`, `tea_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | 2 to 5 min |
+| `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script (or the files given) | `story lint: 3 script(s), no problems`. Problems print as `file:line: message`, exit 1 | instant |
 | `.venv/bin/python tools/shots.py --out $OUT/shots` | One PNG per preset plus the workshop, the menu and the story picker, each through the real `main.py` in its own hidden process, and `sheet.png` | One `ok NAME ...` line per shot, `contact sheet: ...`, `average CPU per frame across presets: N ms (target: under 8 ms)` | 35 s |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot $OUT/shot.png` | One situation, one frame saved | `saved PATH`, then `frames 110 (after 10 warm-up)  update ... ms  draw ... ms ...` | 3 s |
 | `.venv/bin/python tools/ui_sheet.py --out $OUT/ui` | The kit pages, HUD, workshop and card sheets at 1280x720, 1024x576 and 1920x1080 | `saved PATH` lines; `--bench` adds `HUD update+draw at WxH: N ms per frame (budget 1.5 ms)` | 5 s |
@@ -168,7 +171,7 @@ variable: `FAR_LANTERN_SMOKE_OUT` (both smokes, the same folder),
 
 ### The feature switches
 
-Six switches in [game/config.py](game/config.py) turn the theme- and
+Seven switches in [game/config.py](game/config.py) turn the theme- and
 hook-dependent features off:
 
 | Switch | Off means |
@@ -178,19 +181,21 @@ hook-dependent features off:
 | `FLIGHT_CLOCK` | No timed goals, no clock decal, the plain flame instead of the candle |
 | `FLIGHT_REPORT` | No slow motion and no report card after a crash or landing (toasts only) |
 | `COLD_OPEN` | FREE FLIGHT always opens the workshop, never the pad |
-| `STORY_MODE` | The menu offers no STORY |
+| `STORY_MODE` | The menu offers no STORY (and so no LEARN TO FLY) |
+| `TUTORIAL` | No kit 0 (LEARN TO FLY) on the lid and no tutorial on the story picker: the menu as it was. The story itself, `--story round_before_tea`, the story smoke and the tests still have it. It needs `STORY_MODE` |
 
 The aim is that pytest and the smoke stay green with any switch off, alone or
-together. Measured again on 2026-11-28, after the late HUD and story
-changes (1025 tests), by turning each switch off in a scratch copy of the
-project and running the full suite: `tools/smoke.py` prints `SMOKE OK` with
-each switch off and with all six off; pytest is green with `HOOK_AWAKEN`
-(7 tests skip), `HOOK_LANTERN`, `FLIGHT_REPORT` or `COLD_OPEN` off, but 16
-tests in `tests/test_menu.py` fail with `STORY_MODE` off, and
-`test_goal_rows_follow_the_goals_and_the_records`
-(`tests/test_scenes_build_info.py`) fails with `FLIGHT_CLOCK` off (17 with
-all six off). Those tests assume the switch is on. A test you add should
-skip or adapt when its switch is off, as `tests/test_content_hook.py` does.
+together. Measured again on 2026-11-28, after the tutorial was added (1133
+tests), by turning switches off in a scratch copy of the project and running
+the full suite: with `TUTORIAL` off, 1133 passed and `SMOKE OK` (and again
+after the tutorial's review fixes, at 1162 tests: 1162 passed, `SMOKE OK`); with
+`STORY_MODE` off, 1117 passed and 16 skipped, `SMOKE OK`; with
+`FLIGHT_CLOCK` off, 1132 passed and 1 skipped; with all seven off, 1109
+passed and 24 skipped, `SMOKE OK`. No test failed. (The earlier
+measurement, at 1025 tests, found `HOOK_AWAKEN`, `HOOK_LANTERN`,
+`FLIGHT_REPORT` and `COLD_OPEN` green alone; they were not re-run alone.) A
+test you add should skip or adapt when its switch is off, as
+`tests/test_content_hook.py` does.
 
 ## 5. Rules that are easy to break
 
@@ -279,8 +284,9 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     `game/content/story/`, run `tools/story_lint.py` and
     `tools/story_smoke.py`. Numbers said aloud must agree with
     `game/content/story/tuning.py` (the clocks are `CLOCK_S`: DAWN IN 03:45,
-    STORM IN 04:30). Every story, played start to finish by someone new to
-    it, takes at most 5 minutes (`RUN_TIME_MAX_S`, DECISIONS entry 33).
+    STORM IN 04:30, TEA IN 04:00). Every story, played start to finish by
+    someone new to it, takes at most 5 minutes (`RUN_TIME_MAX_S`, DECISIONS
+    entry 33).
 13. **The line we hold** ([game/content/story/README.md](game/content/story/README.md#the-line-we-hold)).
     Frost Morning names no real people, places, missions, dates, agencies or
     vehicles; the only mention of the real event is the dedication in the
@@ -397,7 +403,9 @@ app.shutdown()
   `app.scene.builder.button_rect(button_id, name)`. Post `MOUSEMOTION`,
   `MOUSEBUTTONDOWN` and `MOUSEBUTTONUP` at their centre (`click` in
   `tools/smoke.py`).
-- The menu: `1` FREE FLIGHT, `2` STORY, Up/Down and Enter, the mouse.
+- The menu: `0` LEARN TO FLY (the tutorial story, started at once), `1`
+  FREE FLIGHT, `2` STORY, Up/Down and Enter, the mouse. On the story picker
+  the tutorial is `0` too, and the other stories keep `1` and `2`.
 - More detail, including presets and adding a scene:
   [game/scenes/README.md](game/scenes/README.md#driving-the-game-from-a-script).
 
@@ -521,7 +529,7 @@ most:
 | Document | For |
 |---|---|
 | [README.md](README.md) | How to run and check the game; what is rough |
-| [docs/handbook/explanation.md](docs/handbook/explanation.md) | The game's structure and both stories, in detail |
+| [docs/handbook/explanation.md](docs/handbook/explanation.md) | The game's structure and every story, in detail |
 | [docs/handbook/architecture_advanced.md](docs/handbook/architecture_advanced.md) | How every major system works |
 | [docs/handbook/design.md](docs/handbook/design.md) | Every design choice and why |
 | [docs/handbook/tocome.md](docs/handbook/tocome.md) | Features to come |
@@ -538,14 +546,9 @@ most:
 - **Documents that lag the code** (as of 2026-11-28, after the documents
   were brought up to date with the late HUD and story changes; fix them
   when you touch the area):
-  - `PRODUCT.md` is the record the interface redesign worked from, and
-    predates the menu, the stories, the jam theme and the bundled font (it
-    says the game boots onto the pad and type comes from system fonts).
-  - Code docstrings: `game/content/story/clock.py` still gives the clocks
-    as DAWN IN 05:00 and STORM IN 04:00 (they are 03:45 and 04:30,
-    `CLOCK_S` in `game/content/story/tuning.py`); `tools/smoke.py` speaks
-    of four switches (there are six); `game/scenes/flight_controls.py` and
-    `game/scenes/build.py` say Esc quits (it offers the menu).
+  - `PRODUCT.md` is the record the interface redesign worked from. It has
+    been patched for the menu, the stories and the tutorial, but its
+    principles were written before the jam theme.
   - The handbook (`docs/handbook/`) was written before the late changes
     and has been patched where they show; its prose about how a screen
     looks may still be a step behind the code.
