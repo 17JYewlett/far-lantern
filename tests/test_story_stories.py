@@ -281,6 +281,67 @@ def _knot_lines(story, knot):
     return [n for n in load(story.script_path).knots[knot].nodes if isinstance(n, Line)]
 
 
+def _knot_commands(story, knot):
+    from game.content.story.script import Command, Line, load
+    return [(n.verb, n.args) if isinstance(n, Command) else ("line", n.speaker)
+            for n in load(story.script_path).knots[knot].nodes if isinstance(n, (Command, Line))]
+
+
+def test_frost_mornings_shop_says_who_is_aboard_what_a_seal_does_and_cuts_to_the_test_rig():
+    """A new player (2026-11-28 playtest): the Long Lantern first, her crew and her job, the seal and what the
+    cold does to it, then the Sample Kettle on its own pad for the test."""
+    frost = stories.get("frost_morning")
+    shop = " ".join(line.text for line in _knot_lines(frost, "shop"))
+    for words in ("Long Lantern", "Votive", "Ember", "Moss", "Europa", "rubber seal", "joint", "sideways",
+                  "Sconce", "Sample Kettle"):
+        assert words in shop, words
+    steps = _knot_commands(frost, "shop")
+    assert steps[0] == ("backdrop", ("shop", "night"))                   # the Long Lantern (story_stage.PLACES)
+    demo, off, test_pad = (steps.index(s) for s in (("demo", ("seal_squeeze",)), ("demo", ("off",)),
+                                                     ("backdrop", ("test_pad", "night"))))
+    assert demo < off < test_pad                                         # the diagram goes before the test rig
+    assert "Sample Kettle" not in " ".join(line.text for line in _knot_lines(frost, "shop")[:4])
+    assert "new hands" not in shop.lower()                               # Tallow has flown with you before
+    meeting = " ".join(line.text for line in _knot_lines(frost, "meeting"))
+    assert "Director Sconce" in meeting and "decide" in meeting           # who he is, and that it is his call
+    launched = " ".join(line.text for line in _knot_lines(frost, "launched"))
+    assert "abort switch" in launched and "E fires the escape tower" in launched and "three seconds" in launched
+    assert "Europa" in " ".join(line.text for line in _knot_lines(frost, "ending_held"))
+    credits = _knot_lines(frost, "credits")
+    assert all(line.speaker == "NARRATOR" for line in credits)            # no thanks for playing before it
+    assert not any("playing" in line.text.lower() for line in credits)
+
+
+def test_the_seal_diagrams_captions_fit_their_panels_at_every_size():
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    import pygame
+    from game.ui import evidence as board
+    from game.ui import kit
+    pygame.font.init()
+    frost = stories.get("frost_morning")
+    assert set(frost.demos) <= set(text.DEMO_CAPTIONS) <= set(board.DEMO_PANELS)
+    assert text.DEMO_HEADING
+    for size in ((1600, 900), (1280, 720), (1024, 576), (1920, 1080)):
+        kit.set_window(size)
+        w, h = kit.logical_size(size)
+        r = board.board_rect(w, h, 40, h - 80, 0, "demo")
+        panel = (r.w - 2 * board.INSET - 2 * board.PANEL_GAP) // 3
+        for demo, captions in text.DEMO_CAPTIONS.items():
+            assert len(captions) == 3 and all(captions), demo
+            assert all(kit.text_width(c) <= panel for c in captions), (size, demo, panel)
+
+
+def test_the_story_labels_name_earth_and_the_rescue_counts_four():
+    labels = " ".join(str(v) for table in (text.STORY_BLURBS, text.QUEST_TEACHES, text.OBJECTIVES, text.ENDING_LINES)
+                      for v in table.values())
+    labels += " ".join(h for hints in text.QUEST_FAIL_HINTS.values() for h in hints.values())
+    assert "Tarn" not in labels and "Earth" in text.STORY_BLURBS["round_before_tea"]
+    assert "four" in text.ENDING_LINES["rescued"] and "Three" not in text.ENDING_LINES["rescued"]
+    red = " ".join(line.text for line in _knot_lines(stories.get("red_dust"), "ending_rescued"))
+    assert "Still four" in red                                            # Rhee counts the pilot in
+
+
 def test_the_chart_teaches_cold_means_damage_only_with_every_flight():
     damaged = evidence.chart_points("chart_damaged")
     every = evidence.chart_points("chart_all")

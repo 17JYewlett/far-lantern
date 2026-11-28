@@ -195,13 +195,13 @@ item) and compares the longest path with the beat's budget in
 
 | Knot | Beat |
 |---|---|
-| `shop` | 1. The seal and the job; DAWN IN 02:30 is set (it runs in the cold soak). `@demo off` puts the seal diagram away before Gauge's weather; `@backdrop test_pad night` cuts to the Sample Kettle when Tallow brings out the joint test (ten per cent fuel, the air ends at 140 metres, three seconds of cold soak) |
+| `shop` | 1. The Long Lantern (on screen first), her crew (Votive, Ember and Moss) and her job (to wake Europa); how a booster's joints and rubber seals work, and what a slow seal does; DAWN IN 02:30 is set (it runs in the cold soak). `@demo off` puts the seal diagram away before Gauge's weather; `@backdrop test_pad night` cuts to the Sample Kettle when Tallow brings out the joint test (ten per cent fuel, the air ends at 140 metres, three seconds of cold soak) |
 | `meeting` | 3. The case. Leaves `held` at 1 (the launch waits) or 0 (it goes at dawn) |
 | `too_late` | Instead of the meeting, when dawn comes first. `launched` follows it |
 | `held` | 4a. The afternoon pad, before the afternoon launch |
 | `launched` | 4b. The dawn pad, before the dawn launch (after the meeting or `too_late`) |
 | `ending_held`, `ending_pulled_away` | 5. The endings; each records its own `@ending` |
-| `credits` | Thanks, and the dedication |
+| `credits` | The dedication alone (no thanks for playing before it) |
 
 **The cold soak** is the Cold Booster Joint Test, taught like Round Before
 Tea's flights (`stories/frost_morning.py`): five boxes, each with its own
@@ -230,8 +230,9 @@ press), `radio_pod_down`, `radio_abort_missed` (which jumps to
 `@if`, and jump to radio knots or `END`. The abort window is about three
 seconds, so `radio_seal_leak` is one short line.
 
-**Evidence.** `stiff_seal` is earned in flight: the game adds it when the
-test joint comes home safely; the script never does. The meeting adds
+**Evidence.** `stiff_seal` ("the scorched test seal", out of the joint that
+flew) is earned in flight: the game adds it when the test joint comes home
+safely; the script never does. The meeting adds
 `chart_damaged` (Sconce's) and `chart_all` (Gauge's).
 
 **The meeting** keeps its score in `heard`; its table is the comment at the top
@@ -397,7 +398,7 @@ Red Dust's descent starts with the steering help already on retrograde, so
 `call` only says when to burn ("Burn when we're just ahead"); the climb
 starts on hold. If a binding changes, search the scripts and `text.py` for
 the key's letter (the lines that name keys today: Space and C in the
-cold-soak radio's helpers, R in its landing and crash lines; E and C in `launched` and the dawn radio; X,
+cold-soak radio's helpers, R in its landing and crash lines; E in `launched`, E and C in the dawn radio; X,
 C and W in Red Dust's descent radio, and R in its landing and crash lines;
 in Round Before Tea nearly every radio line, and R in `crash`). The tutorial
 also names the full stop key (faster time) and the comma (slower), and the
@@ -412,8 +413,13 @@ high point", "the low point", "prograde", "retrograde".
 
 **Frost Morning** (from [docs/STORY.md](../../../docs/STORY.md)):
 
-- No real names, places, mission names, dates, agencies or vehicles anywhere
-  but the DRAFT dedication. The lint knows a list of them.
+- No real people, places, mission names, dates, agencies or vehicles anywhere
+  but the DRAFT dedication. The lint knows a list of them (`BANNED_TERMS`).
+- The worlds may be named: the lantern-folk live on Earth, and the Long
+  Lantern flies to wake Europa (the person's decision, 2026-11-28; the lint's
+  `ALLOWED_WORLDS`, which no banned term may match).
+- The dedication in `credits` is never reworded without a person, and stays
+  the only mention of the real event.
 - Nobody dies. The worst thing is a lost rocket and a puff of smoke. A missed
   abort is a retry, never a loss.
 - No villain. The antagonist is pressure: the schedule, a whole planet
@@ -421,7 +427,7 @@ high point", "the low point", "prograde", "retrograde".
   load, and the script never mocks anyone.
 - Flames have no faces and no hands: no eyes, smiles, nods, frowns, fingers or
   shrugs, in any line. Feeling shows in the flame: it sinks, leans, gutters,
-  brightens. Tallow's "None of us has hands" is the one place hands come up.
+  brightens.
 
 **Red Dust:**
 
@@ -456,9 +462,9 @@ sarcastic at anyone's expense.
 Earnest and a bit brave. Speaks rarely and briefly: the choices do most of the
 talking. Asks what the player would ask.
 
-> And if it's too slow?
+> And in the cold?
 >
-> And launch morning is minus four. Right off the cold end.
+> So Flight 4 is the odd one out. And dawn is colder than all twelve.
 
 **TALLOW, the seal engineer.** Old, slow and steady; your mentor. He has
 warned before and been told he worries too much, and half agrees. The bigger
@@ -482,7 +488,7 @@ exactly what is missing; when wrong, says so.
 Moss). Calm blue-white flame. Radio-plain: what is happening, then what is
 needed. Warmth shows in one dry line.
 
-> Apprentice, the escape tower is yours.
+> All three aboard. You'll have three seconds, apprentice.
 >
 > The Long Lantern is gone. None of us is. That's the right way round.
 

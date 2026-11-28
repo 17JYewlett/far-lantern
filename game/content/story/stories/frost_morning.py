@@ -4,7 +4,7 @@
                                           `-> launched -> dawn_launch (flight) -> ending_pulled_away -^
     dawn (the clock) before the meeting: too_late -> launched -> ...
 
-DAWN IN 02:30 (tuning.CLOCK_S, PROVISIONAL) is set in the shop and runs only
+DAWN IN 02:30 (tuning.CLOCK_S) is set in the shop and runs only
 while the cold soak is flown (a scene holds the clock); the meeting stops it.
 
 The cold soak is the Cold Booster Joint Test, taught a step at a time like

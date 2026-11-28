@@ -1,16 +1,18 @@
 """The evidence board: an instruction sheet's parts list, with a diagram of the item being shown.
 
 Frost Morning's meeting is won with things put on the table (docs/STORY.md):
-the stiff seal in meltwater and the chart of every flight; the chart of the
-damaged flights only is the trap. The board is a paper sheet (kit.sheet): a
+Director Sconce opens it with his chart of the damaged flights only, and the
+player answers with the scorched test seal in meltwater and Gauge's chart of
+every flight. The board is a paper sheet (kit.sheet): a
 numbered parts list of what the player holds (the item being shown now gets a
 filled arrowhead), and under it a one-ink diagram of that item:
 
     a chart      temperature across, seal damage up, one square per flight, a
                  dashed line at tomorrow's dawn (dashed is predicted)
-    a seal demo  three numbered panels that appear one by one: squeeze the seal
-                 in a clamp, let go (seal_squeeze: it springs back), or drop it in
-                 meltwater (seal_cup: it stays squashed)
+    a seal demo  three numbered panels that appear one by one, each with a short
+                 caption (text.DEMO_CAPTIONS) under a heading (text.DEMO_HEADING):
+                 squeeze the seal in a clamp, let go (seal_squeeze: it springs
+                 back), or drop it in meltwater (seal_cup: it stays squashed)
 
     draw_board(pen, rect, story_evidence, held, shown, demo, demo_t)
     board_rect(w, h, top, bottom)     where it goes on a logical canvas

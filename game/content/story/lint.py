@@ -20,7 +20,8 @@ What it checks (the parser has already rejected anything not well formed):
 - each ending scene records its own ending, and nothing else records it
 - no real-world names, terms or dates (BANNED_TERMS, BANNED_DATES; whole words, any case, plurals
   too), anywhere in the file, comments included; the only exemption is the block of lines just under
-  the "# DRAFT" comment in the story's dedication knot, which must have that comment
+  the "# DRAFT" comment in the story's dedication knot, which must have that comment. The sim's
+  worlds are not on the list (ALLOWED_WORLDS: Frost Morning may name Earth and Europa)
 - the story's FaceRule: no face words (and for the lantern-folk, no hands) in what the player reads
 - each scene reads within its run-time budget (tuning.BEAT_BUDGET_S, BUDGET_SLACK) on its longest path
 - the meeting (Story.meeting; lint_meeting.py): every path is played; the decision ends 0 or 1, only
@@ -51,6 +52,10 @@ BANNED_TERMS: tuple[str, ...] = (
     # Red Dust is invented: no real space companies, vehicles, missions, or borrowed fictional crews
     "SpaceX", "Starship", "Musk", "Apollo", "Artemis", "Ares", "Watney",
 )
+# Worlds are not real-world names here: every story flies the sim's Solar System (game/sim/system_gen.py)
+# and may name its worlds. Frost Morning names Earth and Europa (the person's decision, 2026-11-28); Red Dust
+# names Mars and Earth; the tutorial names Earth. No banned term may match one of these (a test checks).
+ALLOWED_WORLDS: tuple[str, ...] = ("Earth", "Europa", "Mars", "Moon", "Jupiter")
 _MONTH = r"jan(?:uary)?\.?"
 BANNED_DATES: tuple[tuple[str, str], ...] = (
     ("28 January", rf"(?<![0-9])28(?:th)?[\s,]+(?:of\s+)?{_MONTH}(?![A-Za-z])|(?<![A-Za-z]){_MONTH}[\s,]+28(?:th)?(?![0-9])"),

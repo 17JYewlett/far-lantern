@@ -23,7 +23,7 @@ STORY_TITLES: dict[str, str] = {
 STORY_BLURBS: dict[str, str] = {
     "frost_morning": "Race a frozen dawn to stop a launch that is in too much of a hurry.",
     "red_dust": "Mars, 2042. Bring three people home before the dust storm.",
-    "round_before_tea": "Your first flight, by radio. Once round Tarn and home before tea.",
+    "round_before_tea": "Your first flight, by radio. Once round Earth and home before tea.",
 }
 RUN_TIME_LABEL = "About {minutes} min"
 BEST_TIME_LABEL = "Best {time}"
@@ -110,22 +110,22 @@ QUEST_TITLES: dict[str, str] = {
     "first_home": "Down for Tea",
 }
 QUEST_TEACHES: dict[str, str] = {
-    "cold_soak": "Take a pressed test joint above the air, let the cold soak it, and bring it home.",
+    "cold_soak": "Fly a test joint above the air, where it's colder than dawn, and bring it home.",
     "afternoon_launch": "They waited. Watch the Long Lantern climb in the sun.",
-    "dawn_launch": "Watch the booster. If the seal goes, pull the crew clear.",
+    "dawn_launch": "Watch the boosters. If one leaks, fire the escape tower and pull the crew clear.",
     "down": "Leave orbit and land beside the base.",
     "up": "Everyone aboard. Back to orbit before the storm.",
-    "first_up": "Lift off, lean over, and go once round Tarn.",
+    "first_up": "Lift off, lean over, and go once round Earth.",
     "first_home": "Leave orbit, open the parachute, and land.",
 }
 
 # Objective labels, keyed "<quest>.<objective>" (stories/). Numbers come from tuning.py.
 OBJECTIVES: dict[str, str] = {
     # Frost Morning's Cold Booster Joint Test, one step a box, each but the last on one row at 1024x576 (a test
-    # checks). 140 m is the top of the home world's air in the sim (a test checks).
+    # checks). 140 m is the top of Earth's air in the sim (a test checks).
     "cold_soak.light": "Lift off from the pad",
     "cold_soak.above_air": "Up past the air, 140 m",
-    "cold_soak.soak": "Cold soak, {soak:.0f} s up there",           # tuning.SOAK_S
+    "cold_soak.soak": "Soak the joint for {soak:.0f} s",            # tuning.SOAK_S
     "cold_soak.chute": "Open the parachute",
     "cold_soak.home": "Land within {radius:.0f} m of the pad, under {speed:.0f} m/s",
     "afternoon_launch.orbit": "Watch the Long Lantern reach orbit",   # the crew's autopilot flies it
@@ -177,9 +177,9 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         "off_target": "Back on the ground, safe. After X: T to PROGRADE, the full stop, then Z at the top.",
         "off_target:lean": "Back on the ground, safe. Keep the engine on, and hold A or D until box 2 ticks.",
         "off_target:off": "Back on the ground, safe. Keep the engine on until HIGH passes 240.",
-        "adrift": "Off she goes, out past Tarn's pull. Z only at the very top: time slows itself there.",
-        "adrift:lean": "Straight up, she leaves Tarn behind. Hold A or D until box 2 ticks, then let go.",
-        "adrift:off": "Off she goes, out past Tarn's pull. X as soon as HIGH passes 240.",
+        "adrift": "Off she goes, out past Earth's pull. Z only at the very top: time slows itself there.",
+        "adrift:lean": "Straight up, she leaves Earth behind. Hold A or D until box 2 ticks, then let go.",
+        "adrift:off": "Off she goes, out past Earth's pull. X as soon as HIGH passes 240.",
     },
     "first_home": {       # numbers: tuning.EASE_ALT_M (a test checks)
         "crashed": "A puff of smoke, and nobody hurt. C for the parachute, and W near the ground.",
@@ -207,9 +207,9 @@ ENDING_TITLES: dict[str, str] = {
 ENDING_LINES: dict[str, str] = {
     "held": "They waited for the afternoon. The Long Lantern flew in the sun.",
     "pulled_away": "They flew at dawn. You pulled them clear, and everyone came home.",
-    "rescued": "Up and away before the storm. Three people going home.",
+    "rescued": "Up and away before the storm. All four of you going home.",    # Rhee: "Still four"
     "snug": "The storm came first. You rode it out together, snug, and flew when it cleared.",
-    "home": "Once round Tarn and down again before the tea was poured. A proper first flight.",
+    "home": "Once round Earth and down again before the tea was poured. A proper first flight.",
     "tea": "The tea was poured first, so Tallow called you in. You will finish after.",
 }
 ENDING_CARD = "Your ending: {title}"
@@ -238,14 +238,22 @@ SITE_NAMES: dict[str, str] = {
 # --------------------------------------------------------------------------
 EVIDENCE_BOARD_TITLE = "Evidence"
 EVIDENCE_TITLES: dict[str, str] = {
-    "stiff_seal": "The stiff seal",
-    "chart_damaged": "Chart of the damaged flights",
-    "chart_all": "Chart of every flight",
+    "stiff_seal": "The scorched test seal",         # the seal out of the joint that flew the cold soak
+    "chart_damaged": "Chart of the damaged flights",    # Sconce's (the meeting's opener)
+    "chart_all": "Chart of every flight",           # Gauge's, all twelve
 }
 EVIDENCE_LINES: dict[str, str] = {
-    "stiff_seal": "One trip above the air, and it no longer springs back.",
-    "chart_damaged": "Only the flights that came back sooty. The dots wander about.",
-    "chart_all": "Every flight, warm and cold. The cold ones are all at the top.",
+    "stiff_seal": "From the joint that flew. Cold kept it slow, and hot gas got past it.",
+    "chart_damaged": "Sconce's chart: only the flights that came back sooty. The dots wander about.",
+    "chart_all": "Gauge's chart: all twelve flights. Every cold one came back damaged.",
+}
+# The seal diagram (game/ui/evidence.py draw_demo): its heading, and a caption under each numbered panel. Each
+# caption fits its panel at 1024x576 (about 68 logical pixels; a test checks).
+DEMO_HEADING = "Booster joint seal"
+DEMO_CAPTIONS: dict[str, tuple[str, str, str]] = {
+    "seal_squeeze": ("Joint ring", "Squeezed", "Pops back"),     # the shop: warm, it springs back
+    "seal_cup": ("Squeezed", "Ice water", "Stays flat"),         # the meeting: the scorched seal in meltwater
+    "seal_stiff": ("Squeezed", "Let go", "Stays flat"),
 }
 
 # --------------------------------------------------------------------------
