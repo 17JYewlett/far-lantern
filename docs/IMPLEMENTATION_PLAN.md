@@ -1,6 +1,6 @@
 # Parallel Implementation Plan: Playtest & Dialogue Overhaul
 
-Created on 2026-11-28 to address every issue in [PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md), structured into **10 stages across 4 sync waves** for **two concurrent AI coding sessions** with strict file isolation (`0` shared-file edits within the same wave).
+Created on 2026-11-28 to address every issue in [PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md), structured into **10 stages across 4 sync waves** (plus Stage 7.5, controllers and a Controls page, added later the same day) for **two concurrent AI coding sessions** with strict file isolation (`0` shared-file edits within the same wave).
 
 ---
 
@@ -21,7 +21,7 @@ Because one AI session has **2–3× the usage quota** of the other, tasks are s
 
 | Lane | Share | Assigned Stages | Why These Belong Here |
 |---|---|---|---|
-| **Agent A (Heavy Lane — High-Quota AI)** | **~72% (15.5 pts)** | **Stages 2, 3, 4, 7, 10** | Owns cross-cutting simulation/world migrations (20+ test files), story clock & quest-engine logic, the deep *Frost Morning* mechanics + full script rewrite, and CPU/token-heavy full `pytest` + `smoke.py` + `story_smoke.py` runs. |
+| **Agent A (Heavy Lane — High-Quota AI)** | **~72% (15.5 pts, +9.5 for Stage 7.5)** | **Stages 2, 3, 4, 7, 7.5, 10** | Owns cross-cutting simulation/world migrations (20+ test files), story clock & quest-engine logic, the deep *Frost Morning* mechanics + full script rewrite, and CPU/token-heavy full `pytest` + `smoke.py` + `story_smoke.py` runs. |
 | **Agent B (Light Lane — Standard-Quota AI)** | **~28% (7.0 pts)** | **Stages 1, 5, 6, 8, 9** | Owns self-contained UI/rendering features (3–5 files per stage), targeted `.story` script polish (*Red Dust* & *Round Before Tea*), diagram captions, and docs — verified with fast (`<5 s`) targeted tests so quota is never burned on wide repo scans. |
 
 ---
@@ -59,10 +59,21 @@ flowchart TD
     S8["Stage 8 (Agent B, 1.5pt)<br/>Red Dust & Round Before Tea Script Polish"]
   end
 
+  subgraph W35["Wave 3.5 — Controllers & Controls Page (Agent A, one pull request per part)"]
+    S75A["Stage 7.5a (Agent A, 3pt)<br/>One Table of Controls"]
+    S75B["Stage 7.5b (Agent A, 4pt)<br/>PS & Xbox Pads, Button Pictures, Key Words"]
+    S75C["Stage 7.5c (Agent A, 2.5pt)<br/>Controls Page: View & Remap"]
+    S75A --> S75B
+  end
+
   SYNC2 --> S7
-  SYNC2 --> S8
+  S7 --> S75A
+  SYNC35(["Sync Point 3.5: merge 7.5b, pull main"])
+  S75B --> SYNC35
+  SYNC35 --> S75C
+  SYNC35 --> S8
   SYNC3(["Sync Point 3: merge the pull requests, pull main"])
-  S7 --> SYNC3
+  S75C --> SYNC3
   S8 --> SYNC3
 
   subgraph W4["Wave 4 — Docs & Full Multi-Size Sign-Off (Run in Parallel)"]
@@ -222,8 +233,117 @@ flowchart TD
 
 ---
 
+#### Stage 7.5 — Controllers (PlayStation & Xbox), Button Pictures & a Controls Page
+- **Owner:** **Agent A (Heavy Lane)** — *Weight: 9.5 pts, in three parts (7.5a 3, 7.5b 4, 7.5c 2.5)*
+- **Added 2026-11-28 at the person's request**, between Stage 7 and Stage 8. It builds the roadmap's F3, (b) and (c) ([docs/handbook/tocome.md](handbook/tocome.md) sections 3, 5 and 6), cut down for the jam. The draft was checked against the code by three readers before it was written down here.
+- **Why before Stage 8:** the `.story` scripts name keys in plain words today ("Space lights the engine", "Z now, flat out", "R to fly again"). 7.5b turns every key a line names into a key word that follows the device in use. Stage 8 rewrites two of those scripts, so it starts once 7.5b is merged (Sync Point 3.5) and writes its keys the new way.
+- **What the player gets:**
+  - Plug in a PlayStation (DualShock 4, DualSense) or Xbox controller, by USB or Bluetooth, at any time. A note says it is ready, with its name.
+  - **The last device used wins.** Press a button, or push a stick or trigger well past its dead zone, and every key hint shows that controller's buttons: the flight key strip, the story call-outs, the cards, the workshop labels, and the key words in dialogue, hints and notes ("Cross lights the engine"). **Any keyboard key, or a mouse click or wheel, switches straight back** to keyboard keys. Mouse movement and a resting stick never switch, so a bumped mouse or a drifting stick cannot make the pictures flicker.
+  - A **Controls** page on the menu lid (key `C`, a small row) shows every control in three tabs, **Keyboard**, **PlayStation** and **Xbox**, and lets the player change them.
+- **Decided for this stage** (the person may overrule any of these):
+  1. PlayStation and Xbox each have their **own** set of controls, saved separately. A controller whose name is neither uses the Xbox set and pictures. A *Button pictures: Auto / PlayStation / Xbox* row on the Controls page covers a pad that is recognised wrongly.
+  2. The button pictures are drawn in code in the kit's pixel style, one ink on the keycap colour: a cross, circle, square and triangle for PlayStation, and the letters A, B, X and Y for Xbox. No console maker's logo, colours or fonts (rule 9: no downloaded assets).
+  3. Sentences name buttons in words ("Triangle", "RT", "the full stop key"). Plates, strips and cards show pictures. A line picks its words when it starts typing, so a line already on screen does not change length.
+  4. The workshop's number keys and the sprue's digit caps stay keyboard-only. On a pad the player points at a part instead.
+  5. **Not in this stage** (they stay in `tocome.md`): rumble, the DualSense light bar, the touchpad, a pause sheet (unplugging a controller mid-flight hands control back to the keyboard with a note; it does not pause), an Options page, and moving the workshop cursor one grid cell per press.
+  6. 7.5's pull requests do not edit `README.md`, `AGENTS.md` or `docs/DECISIONS.md`, as an agreed exception to AGENTS.md section 9. Stage 9 writes those from the three pull requests' text, so Agent B can work on DECISIONS meanwhile without a clash. 7.5 does update the module READMEs, `docs/ARCHITECTURE.md` and `tocome.md`.
+
+**Default controller layout.** SDL names the face buttons by position: "south" is Cross on PlayStation and A on Xbox. Create and View are SDL's BACK; Options and Menu are its START. The triggers are axes, so "pulled fully" means past `LAUNCH_TRIGGER` (0.9). Each context is checked separately, and while a card is showing, its own context takes the press first, so the flight never sees it.
+
+| Where | Action | PlayStation | Xbox |
+|---|---|---|---|
+| Flight | Steer | Left stick (analogue), D-pad left/right | Left stick, D-pad left/right |
+| Flight | Throttle up / down (held; harder pull, faster) | R2 / L2 | RT / LT |
+| Flight | Light the engine / let go of a stage | Cross | A |
+| Flight | Full power / engine off | Triangle / Circle | Y / B |
+| Flight | Steering help (T) | Square | X |
+| Flight | Slower / faster time | L1 / R1 | LB / RB |
+| Flight | Zoom | Right stick up/down | Right stick up/down |
+| Flight | Map | Create | View |
+| Flight | Escape tower / parachute | D-pad up / D-pad down | D-pad up / D-pad down |
+| Flight | Hide HUD / key hints | R3 / L3 | RS / LS |
+| Flight | Back to the pad / to the workshop | Not set (the cards have them; the Controls page can bind them) | Not set |
+| Anywhere | Esc (twice for the menu, as on the keyboard) | Options | Menu |
+| Flight card | Carry on / fly again / workshop | Cross / Triangle / Circle | A / Y / B |
+| Story flight's hint card | Try again / skip | Cross / Square | A / X |
+| Story end card | To the menu / play again | Cross / Triangle | A / Y |
+| Workshop | Move the pointer; click, or hold to drag | Left stick; Cross | Left stick; A |
+| Workshop | Remove a part / put it away | Circle | B |
+| Workshop | Previous / next part on the sprue | L1 / R1 | LB / RB |
+| Workshop | Mirror / new name / next goal / LAUNCH | Square / Triangle / Create / R2 pulled fully | X / Y / View / RT pulled fully |
+| Menus, Controls page | Move / choose / back / switch tab | D-pad or left stick / Cross / Circle / L1, R1 | D-pad or left stick / A / B / LB, RB |
+| Story picker | Start over | Triangle | Y |
+| Story | Next line / pick a choice | Cross / D-pad up/down, then Cross | A / D-pad up/down, then A |
+
+The PS and Xbox Home buttons are left alone, because the system may own them.
+
+**Rules every part follows** (the readers found these traps in the code):
+- **A pad press never becomes a posted keyboard or mouse event.** It is turned into an action, or a direct call, inside the App and the scene. The last-device tracker only ever sees real events, so a pad click in the workshop cannot flip the pictures back to the keyboard. The Esc key and the pad's Options button both call one App entry point for the two-press rule (today that rule lives only in the App's `KEYDOWN` branch, `game/app.py`).
+- **Held input is read from both devices all the time.** `Bindings.held` calls `pygame.key.get_pressed()` on every call and indexes it by key, so the smokes' stand-in keeps working. The last device used only decides which pictures are shown.
+- **A button or trigger held across a scene change, or as a card opens or closes, counts as not pressed until it is let go once.** Otherwise pulling RT to launch from the workshop would land in flight with the throttle already held.
+- **The hint lists keep their shape.** `strings.HINTS_*`, `strings.REPORT_HINTS_*`, `strings.HINT_CHUTE`/`HINT_ESCAPE`, `text.CALLOUTS` and the director's `RETRY_KEY_CAP`/`SKIP_KEY_CAP` stay `(keyboard cap, words)` with today's caps, so the tests that read them stay valid. A map in `game/input/` says which action each default cap stands for (including two-key caps such as `"A  D"`). The scene swaps in the cap to draw at draw time: a rebound key, or a `pad:` picture. `game/content/report.py` is left alone; `flight_report.py` swaps the caps after it builds the card.
+- **`game/content` may import only the pure list of action ids** (`game/input/actions.py`, no pygame), never the bindings. Content code that turns key words into text takes a `word(action) -> str` function from the scene.
+- No frozen signature in `docs/ARCHITECTURE.md` section 4 changes. Keys and labels reach `BuilderUI` as an optional keyword or a setter, and pad events pass through `Scene.handle_event` as they are.
+
+Each part below is its own branch and pull request, merged before the next starts (AGENTS.md section 8). Every check is hidden and writes only to scratch. No real controller is connected here: tests and the pad smoke post synthetic controller events, which pygame-ce 2.5.8 reads back intact (checked again for this plan).
+
+##### 7.5a — One table of controls (no visible change)
+- **Owned files:**
+  - New: `game/input/__init__.py`, `game/input/actions.py` (action ids and contexts only, no pygame), `game/input/defaults.py` (default keys, and the default-cap-to-action map), `game/input/bindings.py`, `game/input/tuning.py`, `tools/controls_table.py`, `tests/test_input_bindings.py`
+  - Changed: `game/scenes/flight_controls.py`, `game/scenes/flight.py`, `game/scenes/flight_report.py`, `game/scenes/story_director.py`, `game/scenes/menu.py`, `game/scenes/story.py`, `game/scenes/build.py`, `game/scenes/story_overlay.py`, `game/scenes/session.py` (`app.session.bindings`, the default table), `game/ui/builder.py` (keys as data from the scene), `docs/ARCHITECTURE.md` (the new package and what may import it), `game/scenes/README.md`
+- **Tasks:**
+  1. **`game/input/`** imports pygame, `game.config` and the standard library only. `game/ui` never imports it, and `game/content` imports only `actions.py`. An **action** is a named thing the player does (`stage`, `steer_left`, `map`, `card_again`, `story_retry`, `story_skip`). Actions are grouped by context: flight, flight card, story hint card, story end card, workshop, menu, picker, story, controls. `defaults.py` gives every action its keys today. Check it against the code, not only `tocome.md` F3; for example the lid's kits are `kit_0` to `kit_9`, and `0` is LEARN TO FLY. `Bindings` has `pressed(event, context)`, `held(action)`, `cap(action, device)`, `rebind`, `to_dict` and `from_dict`. Esc, F3 and F12 stay App keys, not actions.
+  2. Scenes ask "was `stage` pressed?" instead of naming keys. This covers the flight, the flight card, the story director's retry and skip, the menu and picker, the story scene and the workshop. The old key tuples in `flight_controls.py` (`PILOT_KEYS`, `DEPLOY_CHUTE`, ...) and the director's tuples stay as aliases built from the bindings, because tests and both smokes read them.
+  3. A test checks that every default cap in the hint lists, call-outs and cards (the shape rule above) maps to an action bound to that key.
+  4. `tools/controls_table.py --markdown` prints the controls tables, for Stage 9 to paste into the README.
+- **Done checks:** every key does exactly what it did, so the full suite, `tools/smoke.py` (`SMOKE OK`) and `tools/story_smoke.py` (`STORY SMOKE OK`) pass unchanged; plus `tests/test_input_bindings.py`.
+
+##### 7.5b — Controllers, button pictures and key words
+- **Owned files:**
+  - New: `game/input/pad.py`, `game/input/device.py`, `game/ui/glyphs.py`, `game/scenes/build_pad.py`, `game/content/key_words.py` (pure: fills `{key:ACTION}` in a sentence from a `word` function), `tools/pad_smoke.py`, `tests/test_input_pad.py`, `tests/test_ui_glyphs.py`
+  - Changed: `game/config.py` (switch `CONTROLLER = True`), `game/app.py`, `game/ui/kit.py` (`keycap`), `game/ui/hud_parts.py` (`small_key`), `game/ui/dialogue.py`, `game/ui/story_card.py`, `game/ui/builder.py`, `game/ui/builder_draw.py`, `game/ui/builder_sheet.py`, `game/scenes/flight_controls.py`, `game/scenes/flight.py`, `game/scenes/flight_effects.py` (`say` fills key words), `game/scenes/flight_report.py`, `game/scenes/story_director.py`, `game/scenes/story_overlay.py`, `game/scenes/story.py`, `game/scenes/menu.py`, `game/scenes/build.py`, `game/content/strings.py`, `game/content/story/text.py`, `game/content/story/lint.py`, `game/content/story/paths.py`, all three `.story` scripts (key words only), `tests/test_story_round_before_tea.py`, `game/content/story/README.md` (the key word in the script format), `game/ui/README.md`
+- **Tasks:**
+  1. **`pad.py`.** `Pads` calls `pygame._sdl2.controller.init()` (only when `CONTROLLER` is on, and never in scripted runs). It opens pads on `CONTROLLERDEVICEADDED` and drops them on `CONTROLLERDEVICEREMOVED`. It builds a `PadState` **from events only**, so tests can post them: sticks with a dead zone, triggers 0..1 from their axes, buttons and fresh presses. `family(name)` returns `"playstation"` (PS4, PS5, DualSense, DualShock), `"xbox"` or `"generic"`. With several pads, any pad's input counts.
+  2. **`device.py`, the last device used.** It switches to the pad on a button, or on a stick or trigger past `SWITCH_AXIS` (about 0.5, well above the 0.18 dead zone). It switches to the keyboard on any real `KEYDOWN`, `MOUSEBUTTONDOWN` or `MOUSEWHEEL`, never on mouse movement. The App owns both objects and updates them before its Esc, F3 and F12 handling. Scenes read `app.device` ("keyboard", or a pad family). Unplugging the last pad switches to the keyboard and shows `strings.PAD_GONE`; plugging one in shows `strings.PAD_READY` ("{name} is ready."). Both go through `scene.notify` (as `App._notify` already does); `StoryScene` gains a `notify`.
+  3. **Flight.** The stick is turned into steer (stick left means steer left, which is positive in the sim), added to the keys' and clamped to -1..1. The sim already takes `input_steer` in -1..1, so the sim does not change. The triggers move the throttle at a rate set by how hard they are pulled. Any pad pilot action takes over from the autopilot, as `PILOT_KEYS` do today. The cards and the story director take their pad actions from the table above.
+  4. **Pictures.** `glyphs.py` has `glyph(glyph_id, k, height, color, fill)`, cached, for ids such as `pad:south`, `pad:r2`, `pad:dpad_up` and `pad:lstick`, in the PlayStation and Xbox styles. It draws at both cap heights, `kit.KEY_H` and the HUD's `HUD_KEY_H`, plain and filled: filled is used by the pressed call-out plate and the chosen menu card. A glyph is one ink on the cap colour, on the K grid. `kit.keycap` and `hud_parts.small_key` draw a glyph when the label starts with `pad:`. The scenes pass `Bindings.cap(action, app.device)` wherever a cap is drawn: the flight strip and opening call-out (`flight.py`), the call-outs (`story_overlay.py`), both cards, `dialogue.py`'s next-line cap and `story_card.py`. On a pad, dialogue choices drop their digit caps and the highlighted one shows the south button. The D-pad moves the `StoryScene.hover` that already exists.
+  5. **Workshop.** `build_pad.py` moves a pointer with the left stick. It hands `BuilderUI.handle_event` pygame event objects it builds itself, without posting them (press, drag and release; B as the right button). `BuilderUI` learns to draw the pointer, to step to the previous or next part, and `set_labels(labels)`, which re-runs its layout, because a glyph is not as wide as "Enter". `BuildScene` calls it when `app.device` changes.
+  6. **Key words in sentences.** A sentence writes a key as `{key:ACTION}`, for example `TALLOW: {key:stage} lights the engine.` (no script uses braces today) or `"R to try again"` becoming `{key:story_retry} to try again`. This covers:
+     - every key mention in the three `.story` scripts, and nothing else in them;
+     - the failure hints and objective labels in `text.py`;
+     - the notes, toasts and rule hints in `strings.py` that name keys (`FUEL_OUT_STAGE`, the X toasts, `MENU_ESC_AGAIN(_STORY)`, and others).
+
+     `key_words.fill(text, word)` resolves them where text is shown: `story.py` before it wraps a line, starts the typewriter or lays out the choices, and `flight_effects.say`, `FlightScene.notify`, the director's hint card, the call-outs and the flight card. The words are `strings.KEY_WORDS` for keys ("Space", "Z", "the full stop key") and `strings.PAD_WORDS` for each family ("Cross", "Triangle", "R2"; "A", "Y", "RT"). The story lint fails on an unknown action, and on a bare key name where a key word belongs (Space, the full stop or comma key, or a lone capital letter followed by "to" or "is"). `paths.line_cost` measures a line after filling it with the keyboard words, so the five-minute check does not drift. `tests/test_story_round_before_tea.py` fills the tokens before it checks the keys a line names.
+- **Done checks:**
+  - `tests/test_input_pad.py`: events to `PadState`, dead zones, and the last-device rule: a key press switches back; mouse movement, a drifting stick and the workshop's own pointer events do not. Also a hold across a scene change, and hot-plug with a fake pad.
+  - `tests/test_ui_glyphs.py`: every glyph bakes at K 2 and 3, at both heights, plain and filled, on the grid, in the allowed colours.
+  - `tools/story_lint.py`.
+  - `tools/pad_smoke.py --out <scratch>`: it posts pad events to open free flight from the menu, light the engine, steer, open the card, place a part in the workshop, and advance a story line and pick a choice. It saves PNGs with pad pictures showing, and prints `PAD SMOKE OK`.
+  - `tools/smoke.py` and `tools/story_smoke.py` still green. With `CONTROLLER = False` the suite and `SMOKE OK` stay green, and no controller code initialises.
+  - Screenshots of the flight key strip, a story call-out and the card, in both styles, at 1600x900 and 1024x576.
+
+##### 7.5c — The Controls page: view and change every control
+- **Owned files:**
+  - New: `game/scenes/controls.py`, `game/ui/controls.py`, `tests/test_controls_page.py`
+  - Changed: `game/app.py` (`SCENES`; `main.py --scene controls` follows from it), `game/scenes/menu.py` (a `controls` item, key `C`, and its branch in `activate`), `game/scenes/session.py` (load and save the bindings), `game/content/strings.py` (a "Controls" section and `ACTION_LABELS`), `game/ui/style.py` (layout numbers), `docs/handbook/tocome.md` (mark F3, (b) and (c) as built, with what was left out). Also `game/ui/menu.py` and `game/ui/menu_layout.py`, only if the new row does not fit at 1024x576.
+- **Tasks:**
+  1. **The page** is a waterslide decal sheet in the kit's style. Three sprue-number tabs run along the top: **Keyboard**, **PlayStation** and **Xbox**. It opens on the tab for the device last used. Rows are grouped Flight, Cards, Workshop, Story, and Menus. Each row is a keycap or button picture and a line from `strings.ACTION_LABELS`. Menu rows are shown but marked fixed, and cannot be changed.
+  2. **Changing a control.** Pick a row (Up/Down, the D-pad, or the mouse) and press Enter or A. The row asks for a key, or for a button on the controller. Only that tab's kind of input is taken: on a pad tab any connected pad's button counts. Esc cancels on the keyboard tab, and Options on a pad tab; after 5 seconds it cancels itself. With no pad connected, the pad tabs can be viewed and say "Plug in a controller to change these." The App's own inputs (Esc, F3, F12, Options/Menu) are reserved and refused with a note. If the new input already belongs to another action in the same context, the two **swap**, and a short note says so. A clash is never saved. *Reset to defaults* is the last row of each tab, and *Button pictures: Auto / PlayStation / Xbox* sits on the pad tabs.
+  3. **Saved** at once to `saves/controls.json` through `SaveStore` (`{"version": 1, "keyboard": {...}, "playstation": {...}, "xbox": {...}, "pictures": "auto"}`). It is read leniently: an unknown action or a bad input is dropped and its default kept. Scripted runs and `--fresh` keep it in memory. A change shows at once in every hint, call-out and key word.
+  4. Esc, B or Backspace goes back to the lid. The page's `on_escape` handles that, because the App treats only the lid and the picker as places Esc quits from. The lid is already full at 1024x576, so CONTROLS is a small row, like Quit.
+- **Done checks:**
+  - `tests/test_controls_page.py`: every action appears once, in the right group; a rebind takes effect and round-trips through the save; a swap happens instead of a clash; reserved inputs are refused; reset works; a pad tab with no pad cannot capture.
+  - `main.py --scene controls --frames 60 --hidden --screenshot <scratch>/controls.png` for each tab at 1600x900, 1280x720, 1024x576 and 1920x1080, looked at and fixed.
+  - `tools/smoke.py` still `SMOKE OK`.
+
+**Needs a person, about 30 minutes, after 7.5c:** plug in a real PlayStation pad and a real Xbox pad, by USB and by Bluetooth if possible. Check that the buttons match the table, the pictures switch both ways, unplugging hands back to the keyboard, and a rebind sticks after a restart. Agents cannot test real hardware, and macOS may ask for input-monitoring permission for some pads.
+
+---
+
 #### Stage 8 — *Red Dust* & *Round Before Tea* Script Polish
 - **Owner:** **Agent B (Light Lane)** — *Weight: 1.5 pts*
+- **Starts after Stage 7.5b is merged (Sync Point 3.5).** Write every key a line names as a key word, `{key:ACTION}` (Stage 7.5b), never a bare letter; the lint fails otherwise. How a key is said ("the full stop key") is then a word in `strings.KEY_WORDS`, not in the script. `tests/test_story_round_before_tea.py` already fills the key words before it checks the keys a line names (7.5b).
 - **Owned files:**
   - `game/content/story/scripts/red_dust.story`, `game/content/story/stories/red_dust.py`
   - `game/content/story/scripts/round_before_tea.story`, `tests/test_story_round_before_tea.py`
@@ -234,7 +354,7 @@ flowchart TD
   2. **`round_before_tea.story` & `tests/test_story_round_before_tea.py`:**
      - Update `"Tarn"` → `"Earth"` throughout.
      - Add clear physical context for `140 m` and `240 m` (*"Earth's air ends at 140 metres—stay above that and nothing slows you down"*).
-     - Clarify `"the full stop key"` → `"the period key, full stop"` (or clear wording matching `.` for both UK and US keyboards).
+     - Write the full stop and comma keys as `{key:warp_faster}` and `{key:warp_slower}`. If the spoken word needs to be clearer for UK and US keyboards (for example "the full stop key (.)"), change only that entry of `strings.KEY_WORDS` (Agent B may make that one edit in `strings.py`).
      - Update `tests/test_story_round_before_tea.py` assertions to match.
 - **Done checks:**
   - `.venv/Scripts/python.exe tools/story_lint.py`
@@ -251,7 +371,8 @@ flowchart TD
   - `game/content/story/README.md`, `README.md`, `AGENTS.md`
 - **Tasks:**
   1. Append new entries at the bottom of `docs/DECISIONS.md` (never renumbering old ones) covering: `1600×900` / `800×450` grid, Real Solar System world names, Flight-control-only story clock, *Frost Morning* cold-booster test & rebuttal meeting, and *Red Dust* Mars Base beacon + purple descent guide.
-  2. Update `AGENTS.md` (default window size `1600×900`, world names, story clock notes), `README.md`, `docs/STORY.md`, `game/content/story/README.md`, and mark completed items in `docs/PLAYTEST_FEEDBACK.md`.
+  2. Write the Stage 7.5 entries too (from its three pull requests): the input actions table, controllers and the last-device rule, key words in scripts, the Controls page and `saves/controls.json`. Update AGENTS.md for it: the `CONTROLLER` switch in section 4's switch table, `--scene controls` in the flag table, `game/input/tuning.py` in rule 7's tuning files, `tools/pad_smoke.py` in the check table, and posting controller events in section 7. Section 4 then has eight switches, not seven; say that the all-switches-off measurement there was taken before `CONTROLLER` existed, or run it again. Replace the README controls tables with the output of `tools/controls_table.py --markdown`.
+  3. Update `AGENTS.md` (default window size `1600×900`, world names, story clock notes), `README.md`, `docs/STORY.md`, `game/content/story/README.md`, and mark completed items in `docs/PLAYTEST_FEEDBACK.md`.
 - **Done checks:**
   - Check all markdown links and command flags match the code.
 
@@ -266,13 +387,14 @@ flowchart TD
   3. Run free-flight end-to-end smoke: `.venv/Scripts/python.exe tools/smoke.py --out <scratch>/smoke` (`SMOKE OK`)
   4. Run full 3-story smoke across every ending: `.venv/Scripts/python.exe tools/story_smoke.py --out <scratch>/story` (`STORY SMOKE OK`, every timed run under 5 min)
   5. Render and visually inspect `tools/shots.py` and key story frames at **`1600×900`**, **`1280×720`**, **`1024×576`**, and **`1920×1080`**, verifying zero overlapping decals, crisp pixel grid alignment, clear Mars Base beacon + purple guide line, and accurate *Frost Morning* rockets/diagrams.
-  6. Confirm `git status` shows zero stray files in `saves/` or `captures/`.
+  6. Run `tools/pad_smoke.py --out <scratch>/pad` (`PAD SMOKE OK`), and look at the Controls page (each tab) and the pad pictures on the flight strip, a story call-out and the card at the same four sizes.
+  7. Confirm `git status` shows zero stray files in `saves/` or `captures/`.
 
 ---
 
 ## 5. Copy-Paste Kickoff Prompts for the Two AI Sessions
 
-> From Wave 2 on (2026-11-28), every stage is done on its own branch from the latest `main` and handed in as a pull request; a person merges at each sync point (AGENTS.md section 8, "Branches"). Agent A's Stage 2 and Agent B's Stages 1, 5 and 6 are already on `main`.
+> From Wave 2 on (2026-11-28), every stage is done on its own branch from the latest `main` and handed in as a pull request; a person merges at each sync point (AGENTS.md section 8, "Branches"). Agent A's Stages 2, 3, 4 and 7 and Agent B's Stages 1, 5 and 6 are already on `main`. Next: Agent A does Stage 7.5 (a, b, c). Agent B's Stage 8 starts once 7.5b is merged. Until then Agent B can begin Stage 9's DECISIONS entries for Stages 1 to 7 and the PLAYTEST_FEEDBACK ticks, which 7.5 does not touch.
 
 ### Prompt for Agent A (High-Quota / Heavy Lane — 2–3× Usage)
 > Read `AGENTS.md`, `docs/PLAYTEST_FEEDBACK.md`, and `docs/IMPLEMENTATION_PLAN.md`. You are **Agent A (Heavy Lane)**. Execute **Stage 2** first (staying strictly inside Stage 2's owned files; use a scratch folder outside the repo for all `--out` paths, work on your own branch and open a pull request as AGENTS.md section 8 says). Report every file changed and the output of Stage 2's verification commands, then wait for Sync Point 1 before starting Stages 3 & 4.
