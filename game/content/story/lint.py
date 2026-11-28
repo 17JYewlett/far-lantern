@@ -24,8 +24,9 @@ What it checks (the parser has already rejected anything not well formed):
 - the story's FaceRule: no face words (and for the lantern-folk, no hands) in what the player reads
 - each scene reads within its run-time budget (tuning.BEAT_BUDGET_S, BUDGET_SLACK) on its longest path
 - the meeting (Story.meeting; lint_meeting.py): every path is played; the decision ends 0 or 1, only
-  ends 1 when every must-show item was shown, can end 1 when the flight-earned evidence is in hand;
-  the trap never raises the score; nothing is shown before it is found; no path gets stuck
+  ends 1 when every must-show item was shown and every must-hear knot was heard, can end 1 when the
+  flight-earned evidence is in hand; the opener is shown before the first choice and never raises the
+  score; nothing is shown before it is found; no path gets stuck
 """
 from __future__ import annotations
 

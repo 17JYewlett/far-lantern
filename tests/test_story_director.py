@@ -224,6 +224,49 @@ def test_the_cold_soak_flown_home_earns_the_stiff_seal_and_goes_to_the_meeting()
     assert any("Straight up" in t for t in heard)
 
 
+def test_the_cold_soak_is_taught_a_step_at_a_time_and_its_radio_fits_between_the_steps():
+    """The Cold Booster Joint Test flown straight up: each step ticks in turn, each radio line has said its
+    piece before the next step's line cuts it (a ticked step with its own call-out cuts the radio at once),
+    and the pressure pulse is heard before the canopy opens."""
+    from game.scenes import story_overlay as so
+    run = run_at("frost_morning", "cold_soak")
+    d = sd.StoryDirector(run)
+    scene = FakeScene(d)
+    assert [o.id for o in d.flight.objectives] == ["light", "above_air", "soak", "chute", "home"]
+    assert so.step_callout(d)[:2] == (1, text.CALLOUTS["light"])               # Space, on the pad
+    ticked: dict[str, float] = {}
+    plates: dict[str, tuple] = {}
+    real_on_event = d._on_story_event
+
+    def watch(se):
+        if se.kind == "objective_done":
+            ticked[se.objective] = scene.world.time
+        real_on_event(se)
+    d._on_story_event = watch
+
+    def pilot(scene, d):
+        step = d.step_in_hand()
+        if step is not None and step.id not in plates:
+            plates[step.id] = so.step_callout(d)
+        if scene.world.vessel.landed and d.liftoff_time is None:
+            scene.throttle = 1.0                                               # Space
+        elif step is not None and step.id == "chute" and scene.world.chute_state() == "packed":
+            scene.world.deploy_parachutes()                                    # C, once its plate shows it
+    assert fly(d, scene, 70.0, pilot) and d.outcome == "done" and run.state.has_evidence("stiff_seal")
+    assert list(ticked) == ["light", "above_air", "soak", "chute", "home"]
+    assert plates["above_air"][1][0] is None and plates["soak"][1] == (None, text.CALLOUT_WAITS["soak"])
+    assert plates["above_air"][1][1] == "Up past 140 m" and plates["chute"][1] == text.CALLOUTS["chute"]
+    soak = ticked["soak"] - ticked["above_air"]
+    assert soak == pytest.approx(story_tuning.SOAK_S, abs=0.05)
+    seconds = {k: sum(line.seconds for line in d.radio_lines(k))
+               for k in ("radio_liftoff", "radio_above_air", "radio_pressure_pulse")}
+    assert seconds["radio_liftoff"] <= ticked["above_air"] - ticked["light"] + 0.1
+    assert seconds["radio_above_air"] <= soak + 0.1
+    assert seconds["radio_pressure_pulse"] <= ticked["chute"] - ticked["soak"]
+    heard = [line.text for line in d.radio.heard]
+    assert any("past the seal" in t for t in heard)
+
+
 def test_dawn_coming_during_the_cold_soak_cuts_it_short_to_too_late():
     run = run_at("frost_morning", "cold_soak")
     d = sd.StoryDirector(run)
@@ -244,7 +287,7 @@ def test_a_failed_cold_soak_offers_a_retry_and_a_way_on_without_it():
             scene.throttle = 1.0
     fly_until(d, scene, lambda d: d.phase == "failed", 90.0, crash)
     assert d.fail_reason == "crashed" and d.timer < sd.FAIL_CARD_AFTER_S
-    assert d.fail_hint == text.FAIL_HINTS["crashed"]
+    assert d.fail_hint == text.QUEST_FAIL_HINTS["cold_soak"]["crashed:chute"]     # worded for the step in hand
     assert press(d, pygame.K_r)                         # too soon: the card is not up yet, the key is kept
     d.timer = sd.FAIL_CARD_AFTER_S
     assert d.card_up
@@ -449,7 +492,7 @@ def test_the_hint_card_clears_the_toasts():
 
 
 @pytest.mark.parametrize("story_id, beat, wanted", [
-    ("frost_morning", "cold_soak", True),               # on the pad: Space lights the engine
+    ("frost_morning", "cold_soak", False),              # on the pad: its own step plate shows Space instead
     ("red_dust", "up", True),                           # standing at the base: the same
     ("red_dust", "down", False),                        # from orbit: never, nor once it has landed
     ("frost_morning", "afternoon_launch", False),       # the crew fly

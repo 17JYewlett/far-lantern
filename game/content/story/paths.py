@@ -1,12 +1,14 @@
 """Every way through a scene, for the lint: which evidence each path shows, how it ends, how long it reads.
 
-`explore(script, knot, state, shows=...)` plays a scene from `knot` with a
-copy of `state`, forking at every menu, and merges paths that reach the same
-menu with the same variables and the same evidence shown. The result is a
+`explore(script, knot, state, shows=..., hear=...)` plays a scene from `knot`
+with a copy of `state`, forking at every menu, and merges paths that reach the
+same menu with the same variables, the same evidence shown and the same `hear`
+knots heard (a knot in `hear` is heard once it speaks a line). The result is a
 graph of `Segment`s (what happens between two stops: the start, a menu, the
 end) that answers:
 
     paths.endings()     (evidence shown on the whole path, the final Segment) for every way the scene ends
+    paths.outcomes()    (evidence shown, `hear` knots heard, the final Segment) for every way it ends
     paths.segments()    (the variables before it, Segment) for every segment
     paths.stuck()       menu lines from which the scene can never end (every choice leads back round)
     paths.longest()     the longest read, in estimated seconds (tuning.READ_*)
@@ -50,6 +52,7 @@ class Segment:
     end: bool = False                             # the scene ended here
     node: tuple | None = None                     # the menu it stopped at
     error: RunError | None = None                 # it broke here
+    heard: frozenset[str] = frozenset()           # the `hear` knots that spoke a line in it
 
 
 @dataclass
@@ -73,12 +76,16 @@ class Paths:
                 yield node.vars, seg
 
     def endings(self) -> Iterator[tuple[frozenset[str], Segment]]:
+        for shown, _, seg in self.outcomes():
+            yield shown, seg
+
+    def outcomes(self) -> Iterator[tuple[frozenset[str], frozenset[str], Segment]]:
         if self.start.end:
-            yield frozenset(self.start.shown), self.start
+            yield frozenset(self.start.shown), self.start.heard, self.start
         for key, node in self.nodes.items():
             for seg in node.edges:
                 if seg.end:
-                    yield key[2] | frozenset(seg.shown), seg
+                    yield key[2] | frozenset(seg.shown), key[3] | seg.heard, seg
 
     def stuck(self) -> list[int]:
         """Lines of the menus from which no choice ever leads to the end (a broken path counts as an end)."""
@@ -110,15 +117,21 @@ class Paths:
         return self.start.cost + best(self.start.node)
 
 
-def _run(r: Runner, shown_before: frozenset[str], shows: Mapping[str, str]) -> Segment:
+def _run(r: Runner, before: tuple[frozenset[str], frozenset[str]], shows: Mapping[str, str],
+         hear: frozenset[str]) -> Segment:
+    """Run to the next stop. `before`: (evidence shown, `hear` knots heard) on the path so far."""
+    shown_before, heard_before = before
     cost = 0.0
     shown: dict[str, int] = {}
+    heard: set[str] = set()
     unfound: list[tuple[str, int]] = []
     try:
         while True:
             beat = r.step()
             if isinstance(beat, Line):
                 cost += line_cost(beat.text)
+                if r.knot in hear:
+                    heard.add(r.knot)
             elif isinstance(beat, Command):
                 cost += command_cost(beat)
                 item = None
@@ -132,22 +145,25 @@ def _run(r: Runner, shown_before: frozenset[str], shows: Mapping[str, str]) -> S
                     shown.setdefault(item, beat.source_line)
             elif isinstance(beat, MenuBeat):
                 cost += tuning.READ_MENU_S
-                key = (r.position(), tuple(sorted(r.state.vars.items())), shown_before | frozenset(shown))
-                return Segment(cost, shown, tuple(unfound), dict(r.state.vars), node=key)
+                key = (r.position(), tuple(sorted(r.state.vars.items())), shown_before | frozenset(shown),
+                       heard_before | frozenset(heard))
+                return Segment(cost, shown, tuple(unfound), dict(r.state.vars), node=key, heard=frozenset(heard))
             elif isinstance(beat, End):
-                return Segment(cost, shown, tuple(unfound), dict(r.state.vars), end=True)
+                return Segment(cost, shown, tuple(unfound), dict(r.state.vars), end=True, heard=frozenset(heard))
     except RunError as exc:
-        return Segment(cost, shown, tuple(unfound), dict(r.state.vars), error=exc)
+        return Segment(cost, shown, tuple(unfound), dict(r.state.vars), error=exc, heard=frozenset(heard))
 
 
 def explore(script: Script, knot: str, state: StoryState, *, shows: Mapping[str, str] | None = None,
-            max_states: int | None = None) -> Paths:
-    """Every path through the scene that starts at `knot`, from a copy of `state`."""
+            max_states: int | None = None, hear=()) -> Paths:
+    """Every path through the scene that starts at `knot`, from a copy of `state`. `hear`: knots whose
+    being heard (a line spoken there) each path keeps track of (Paths.outcomes)."""
     shows = {} if shows is None else shows
+    hear = frozenset(hear)
     limit = tuning.LINT_MAX_STATES if max_states is None else max_states
     root = Runner(script, state.copy(), knot)
     before = dict(root.state.vars)
-    start = _run(root, frozenset(), shows)
+    start = _run(root, (frozenset(), frozenset()), shows, hear)
     nodes: dict[tuple, _Node] = {}
     todo = [(start.node, root)] if start.node is not None else []
     finished = True
@@ -164,7 +180,7 @@ def explore(script: Script, knot: str, state: StoryState, *, shows: Mapping[str,
         for choice in menu.choices:
             fork = r.copy()
             fork.choose(choice.index)
-            seg = _run(fork, key[2], shows)
+            seg = _run(fork, (key[2], key[3]), shows, hear)
             node.edges.append(seg)
             if seg.node is not None and seg.node not in nodes:
                 todo.append((seg.node, fork))

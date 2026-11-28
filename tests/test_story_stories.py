@@ -27,10 +27,11 @@ SPEC_ENTRIES = {
     "round_before_tea": ("morning", "ending_home", "ending_tea"),
 }
 SPEC_RADIO = {
-    "frost_morning": {"radio_liftoff", "radio_above_air", "radio_chute_open", "radio_landed_ok", "radio_landed_far",
+    "frost_morning": {"radio_light_stall", "radio_liftoff", "radio_above_air", "radio_pressure_pulse",
+                      "radio_chute_stall", "radio_chute_open", "radio_landed_ok", "radio_landed_far",
                       "radio_too_fast", "radio_crashed", "radio_dawn_warning", "radio_liftoff_held",
                       "radio_orbit_held", "radio_liftoff_dawn", "radio_seal_leak", "radio_abort_fired",
-                      "radio_pod_down", "radio_abort_missed"},
+                      "radio_abort_chute", "radio_pod_down", "radio_abort_missed"},
     "red_dust": {"radio_deorbit", "radio_chute_open", "radio_near_base", "radio_landed_ok", "radio_landed_far",
                  "radio_too_fast", "radio_crashed", "radio_liftoff", "radio_orbit", "radio_storm_warning",
                  "radio_storm_hits", "radio_earth_late"},
@@ -234,10 +235,50 @@ def test_frost_mornings_evidence_sources():
     assert frost.evidence_source("stiff_seal") == ("flight", "cold_soak")
     assert frost.evidence_source("chart_all") == frost.evidence_source("chart_damaged") == ("scene", "meeting")
     assert frost.beat("cold_soak").rewards == ("stiff_seal",)
-    assert frost.meeting.must_show == ("stiff_seal", "chart_all") and frost.meeting.trap == "chart_damaged"
+    assert frost.meeting.must_show == ("stiff_seal", "chart_all") and frost.meeting.opener == "chart_damaged"
+    assert frost.meeting.must_hear == ("ask_tallow",)                      # "It worked last time" 
     assert frost.demo_shows == {"seal_cup": "stiff_seal"}
     assert all(e.story == "frost_morning" and e.title and e.line for e in evidence.EVIDENCE.values())
     assert stories.get("red_dust").evidence == {} and stories.get("red_dust").meeting is None
+
+
+def test_the_cold_joint_test_is_four_taught_steps_with_their_numbers_from_one_place():
+    frost = stories.get("frost_morning")
+    f = frost.quests["cold_soak"].flight
+    assert [(o.id, o.kind, o.callout) for o in f.objectives] == [
+        ("light", "liftoff", "light"), ("above_air", "above_air", "climb"), ("soak", "soak", "soak"),
+        ("chute", "chute_open", "chute"), ("home", "land_near", "land")]
+    assert all(o.parts == ("canister",) for o in f.objectives if o.id in ("above_air", "soak", "home"))
+    assert f.fuel is None and MISSION_STARTS["cold_soak"].fuel == pytest.approx(0.10)     # the rocket's own
+    home = generate_system(system=f.system).get("earth")
+    assert home.atmosphere_height == 140.0
+    labels = {o.id: o.label for o in f.objectives}
+    assert "140 m" in labels["above_air"] and f"{tuning.SOAK_S:.0f} s" in labels["soak"]
+    assert "200 m" in labels["home"] and "6 m/s" in labels["home"]
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    import pygame
+    from game.scenes import story_overlay as so
+    from game.ui import fonts, kit
+    pygame.font.init()
+    kit.set_window((1024, 576))
+    room = so.OBJ_W_MAX - 2 * so.OBJ_PAD - kit.text_width("00 ") - kit.TICK - so.OBJ_PAD
+    rows = {o.id: len(fonts.pixel_face(1).wrap(o.label, room)) for o in f.objectives}
+    assert rows == {"light": 1, "above_air": 1, "soak": 1, "chute": 1, "home": 2}, rows
+    triggers = {t.on: t for t in f.triggers}
+    assert triggers["objective:soak"].radio == "radio_pressure_pulse"
+    assert triggers["stalled:chute"].delay == tuning.SOAK_CHUTE_STALL_S
+    assert frost.beat("cold_soak").rewards == ("stiff_seal",) and frost.beat("cold_soak").skippable
+    shop = " ".join(line.text for line in _knot_lines(frost, "shop"))           # numbers said aloud
+    assert "140 metres" in shop and "Ten per cent" in shop
+    assert {3.0: "Three seconds"}[tuning.SOAK_S] in shop
+    dawn = frost.quests["dawn_launch"].flight
+    assert {t.on: t.radio for t in dawn.triggers}["objective:chute"] == "radio_abort_chute"   # not the canister's
+
+
+def _knot_lines(story, knot):
+    from game.content.story.script import Line, load
+    return [n for n in load(story.script_path).knots[knot].nodes if isinstance(n, Line)]
 
 
 def test_the_chart_teaches_cold_means_damage_only_with_every_flight():
@@ -246,7 +287,7 @@ def test_the_chart_teaches_cold_means_damage_only_with_every_flight():
     assert len(every) == 12 and [f.number for f in every] == list(range(1, 13))
     assert sorted(f.temp_c for f in damaged) == [13.0, 16.0, 18.0, 24.0]
     assert abs(evidence.trend(damaged)) < 0.4                     # the damaged flights alone look like noise
-    assert any(f.temp_c >= 20.0 for f in damaged)                 # with a warm damaged flight (the trap)
+    assert any(f.temp_c >= 20.0 for f in damaged)                 # with a warm damaged flight (Sconce's case)
     assert evidence.trend(every) < -0.7                           # every flight: cold means damage
     lo, hi = tuning.CHART_TEMP_RANGE_C
     assert all(lo <= f.temp_c <= hi and 0 <= f.damage <= tuning.DAMAGE_MAX for f in every)

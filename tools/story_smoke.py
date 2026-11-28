@@ -7,12 +7,17 @@
 The runs, at a fixed 1/60 s a frame, through the real scenes (the menu's
 start_story, the story scene, the flight scene with its StoryDirector):
 
-    frost_held       Frost Morning the intended way: the cold soak flown (Space, then C to ready the chute),
-                     the meeting won (the seal in meltwater, then the chart of every flight), the afternoon
-                     launch watched, the ending, the credits, the card. Timed.
-    frost_pulled     the meeting lost (the damaged-only chart, Tallow, the full chart): the dawn launch.
-                     The first abort is missed on purpose (back to ten seconds before liftoff), the second
-                     fires E at the plume, then C: Pulled Away.
+    frost_held       Frost Morning the intended way: the Cold Booster Joint Test flown by its call-outs, as
+                     the tutorial is (follow_plates: Space, then nothing through the climb and the cold soak,
+                     C when its plate shows it), the meeting won (Sconce opens with his damaged-only chart;
+                     the seal in meltwater, then the chart of every flight, and Tallow speaks up on his own
+                     before Sconce decides), the afternoon launch watched, the ending, the credits, the
+                     card. Timed.
+    frost_pulled     the joint test left unfinished (Space, no C: a puff of smoke, then G on the hint card,
+                     "Go on without it"), so the meeting has no seal: Tallow, the full chart, the kettle
+                     boils, and Sconce says what was missing. The dawn launch: the first abort is missed on
+                     purpose (back to ten seconds before liftoff), the second fires E at the plume, then C:
+                     Pulled Away.
     frost_too_late   dawn forced during the cold soak: too_late, then the dawn launch: Pulled Away.
     red_rescued      Red Dust the intended way: the descent flown like the call says (steering help on
                      retrograde, full power when the base is 10 degrees ahead, then the sim's landing
@@ -69,8 +74,9 @@ CARD_S = tuning.BEAT_BUDGET_S["frost_morning"]["card"]     # time a player spend
 COMMAND_S = {"title": tuning.READ_TITLE_S, "demo": tuning.READ_DEMO_S, "show": tuning.READ_SHOW_S}
 CHOICES = {                      # the targets the scripted reader picks in each menu, in order of preference
     "held": ("show_seal", "show_chart_all", "rock_yes", "ready"),
-    "lost": ("show_chart_damaged", "ask_tallow", "show_chart_all", "rock_no", "crash"),
+    "lost": ("ask_tallow", "show_chart_all", "rock_no", "crash"),
 }
+LEAVE_FLIGHT = {"frost_pulled": "cold_soak"}   # run -> the flight it fails on purpose and leaves (G on the card)
 RUNS = {                         # run -> (story, choices, abort misses, force the clock out in, timed, ending)
     "frost_held": ("frost_morning", "held", 0, None, True, "held"),
     "frost_pulled": ("frost_morning", "lost", 1, None, False, "pulled_away"),
@@ -252,15 +258,18 @@ class Player:
         if d.card_up and not f.get("card_shot"):
             f["card_shot"] = True
             self.shot(f"{quest}_hint")
+        leave = LEAVE_FLIGHT.get(self.name) == quest
+        if leave and d.card_up and not f.get("left"):
+            f["left"] = True
+            key(pygame.K_g)                        # "Go on without it": on, with no rewards
         if d.phase in ("leaving", "countdown") or d.phase == "failed":
             return
         if quest == "cold_soak":
-            if v.landed and d.liftoff_time is None and t > 1.0 and not f.get("lit"):
+            if not leave:
+                self.follow_plates(d, f, world)    # the joint test is taught by its call-outs, like the tutorial
+            elif v.landed and d.liftoff_time is None and t > 1.0 and not f.get("lit"):
                 f["lit"] = True
-                key(pygame.K_SPACE)
-            elif d.liftoff_time is not None and not f.get("chute") and world.time - d.liftoff_time > 1.0:
-                f["chute"] = True
-                key(pygame.K_c)
+                key(pygame.K_SPACE)                # ... and never C: it comes down in a puff of smoke
         elif quest == "dawn_launch":
             if d.attempts != f.get("attempt"):
                 f.clear()

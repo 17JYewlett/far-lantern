@@ -42,20 +42,16 @@ MEETING = """\
 @set held 0
 @evidence add chart_damaged
 @evidence add chart_all
+@show chart_damaged
+SCONCE (firm): A warm flight was damaged too. This is noise.
 SCONCE (tired): What have you brought me?
 -> pick
 
 === pick
-* The damaged flights. -> show_damaged @if not shown_damaged
 * Every flight. -> show_all @if not shown_all
 * The seal in the cup. -> show_cup @if ev_stiff_seal and not shown_cup
+* Ask Tallow. -> ask_tallow @if not asked
 * That's everything. -> decide
-
-=== show_damaged
-@set shown_damaged
-@show chart_damaged
-SCONCE (firm): A warm flight was damaged too. This is noise.
--> pick
 
 === show_all
 @set shown_all
@@ -71,8 +67,13 @@ SCONCE (worried): Every cold morning, at the top.
 TALLOW (small): Look. It doesn't come back.
 -> pick
 
+=== ask_tallow
+@set asked
+TALLOW: It worked last time. That's what worries me.
+-> pick
+
 === decide
-@if heard >= 4 -> wait_it
+@if asked and heard >= 4 -> wait_it
 @set held 0
 SCONCE (tired): We go at dawn.
 -> END
@@ -292,7 +293,8 @@ def test_an_unreached_knot_is_reported_at_its_header():
     line, _ = only(bad, "knot 'spare' is never reached")
     assert line == line_of(bad, "=== spare")
     bad = FROST + "=== radio_lift_off\nTALLOW: Typo.\n-> END\n"
-    assert "the flights play: radio_liftoff" in only(bad, "never reached")[1]
+    msg = only(bad, "never reached")[1]
+    assert "(the flights play: " in msg and " radio_liftoff, " in msg
 
 
 @pytest.mark.parametrize("body, fragment", [

@@ -36,6 +36,7 @@ from game.ui import style
 DT = config.PHYSICS_DT
 FRAME = 1.0 / 60.0
 OLD_STORIES = ("frost_morning", "red_dust")
+TAUGHT_QUESTS = frozenset({"cold_soak"})   # Frost Morning's joint test is taught step by step too (Stage 4)
 
 
 def quest_of(*objectives: Objective, triggers=(), **flight) -> Quest:
@@ -305,7 +306,8 @@ def test_stalled_counts_real_seconds_not_warped_ones():
 def test_existing_flights_never_wait_on_a_stall():
     for sid in OLD_STORIES:
         for q in stories.get(sid).quests.values():
-            assert not any(t.on.startswith("stalled:") for t in q.flight.triggers)
+            if q.id not in TAUGHT_QUESTS:
+                assert not any(t.on.startswith("stalled:") for t in q.flight.triggers), q.id
 
 
 # ============================================================================ call-outs
@@ -337,6 +339,8 @@ VESSELS = [_vessel(), _vessel(landed=True), _vessel(fuel=0.0), _vessel(altitude=
 @pytest.mark.parametrize("story_id", OLD_STORIES)
 def test_the_old_stories_call_outs_are_unchanged(story_id):
     for q in stories.get(story_id).quests.values():
+        if q.id in TAUGHT_QUESTS:
+            continue
         for o in q.flight.objectives:
             assert (o.callout, o.sas, o.angle) == (None, None, None)
             for v in VESSELS:
@@ -500,11 +504,11 @@ def test_warp_spends_the_clock_unless_the_flight_teaches_warp():
 
 def test_the_space_call_out_steps_aside_for_a_steps_own_call_out():
     d, _ = director_at("frost_morning", "cold_soak")
-    assert d.wants_opening_hint() and d.own_callout() is None
-    first, *rest = d.flight.objectives
-    d.flight = dataclasses.replace(d.flight, objectives=(dataclasses.replace(first, callout="light"), *rest))
-    d.tracker = QuestTracker(Quest(d.quest.id, d.flight))
     assert d.own_callout() == "light" and not d.wants_opening_hint()     # one call-out at a time
+    first, *rest = d.flight.objectives
+    d.flight = dataclasses.replace(d.flight, objectives=(dataclasses.replace(first, callout=None), *rest))
+    d.tracker = QuestTracker(Quest(d.quest.id, d.flight))
+    assert d.wants_opening_hint() and d.own_callout() is None            # no own plate: the scene's SPACE
 
 
 # ============================================================================ checking a quest
