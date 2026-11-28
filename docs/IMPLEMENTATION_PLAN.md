@@ -35,7 +35,7 @@ flowchart TD
     S2["Stage 2 (Agent A, 3.5pt)<br/>Real Solar System World Rename"]
   end
 
-  SYNC1(["Sync Point 1: git commit / pull"])
+  SYNC1(["Sync Point 1: merge the pull requests, pull main"])
   S1 --> SYNC1
   S2 --> SYNC1
 
@@ -50,7 +50,7 @@ flowchart TD
 
   SYNC1 --> S3
   SYNC1 --> S5
-  SYNC2(["Sync Point 2: git commit / pull"])
+  SYNC2(["Sync Point 2: merge the pull requests, pull main"])
   S4 --> SYNC2
   S6 --> SYNC2
 
@@ -61,7 +61,7 @@ flowchart TD
 
   SYNC2 --> S7
   SYNC2 --> S8
-  SYNC3(["Sync Point 3: git commit / pull"])
+  SYNC3(["Sync Point 3: merge the pull requests, pull main"])
   S7 --> SYNC3
   S8 --> SYNC3
 
@@ -272,8 +272,10 @@ flowchart TD
 
 ## 5. Copy-Paste Kickoff Prompts for the Two AI Sessions
 
+> From Wave 2 on (2026-11-28), every stage is done on its own branch from the latest `main` and handed in as a pull request; a person merges at each sync point (AGENTS.md section 8, "Branches"). Agent A's Stage 2 and Agent B's Stages 1, 5 and 6 are already on `main`.
+
 ### Prompt for Agent A (High-Quota / Heavy Lane — 2–3× Usage)
-> Read `AGENTS.md`, `docs/PLAYTEST_FEEDBACK.md`, and `docs/IMPLEMENTATION_PLAN.md`. You are **Agent A (Heavy Lane)**. Execute **Stage 2** first (staying strictly inside Stage 2's owned files; use a scratch folder outside the repo for all `--out` paths, never commit until asked). Report every file changed and the output of Stage 2's verification commands, then wait for Sync Point 1 before starting Stages 3 & 4.
+> Read `AGENTS.md`, `docs/PLAYTEST_FEEDBACK.md`, and `docs/IMPLEMENTATION_PLAN.md`. You are **Agent A (Heavy Lane)**. Execute **Stage 2** first (staying strictly inside Stage 2's owned files; use a scratch folder outside the repo for all `--out` paths, work on your own branch and open a pull request as AGENTS.md section 8 says). Report every file changed and the output of Stage 2's verification commands, then wait for Sync Point 1 before starting Stages 3 & 4.
 
 ### Prompt for Agent B (Standard-Quota / Light Lane — 1× Usage)
-> Read `AGENTS.md`, `docs/PLAYTEST_FEEDBACK.md`, and `docs/IMPLEMENTATION_PLAN.md`. You are **Agent B (Light Lane)**. Execute **Stage 1** first (staying strictly inside Stage 1's owned files; run only Stage 1's targeted checks to conserve quota, use a scratch folder outside the repo for all `--out` paths, and never commit until asked). Report every file changed and your check results, then wait for Sync Point 1 before starting Stages 5 & 6.
+> Read `AGENTS.md`, `docs/PLAYTEST_FEEDBACK.md`, and `docs/IMPLEMENTATION_PLAN.md`. You are **Agent B (Light Lane)**. Execute **Stage 1** first (staying strictly inside Stage 1's owned files; run only Stage 1's targeted checks to conserve quota, use a scratch folder outside the repo for all `--out` paths, and work on your own branch and open a pull request as AGENTS.md section 8 says). Report every file changed and your check results, then wait for Sync Point 1 before starting Stages 5 & 6.

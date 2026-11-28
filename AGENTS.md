@@ -58,8 +58,8 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   story smoke that plays all three stories to every ending. No person has
   played it or listened to it.
 - **Version control.** The project is a git repository (branch `main`, first
-  commit 2026-11-28). Commit only when the person you work for asks
-  (section 8).
+  commit 2026-11-28, on GitHub). Work on a branch of your own and open a pull
+  request; a person merges into `main` (section 8).
 
 It is an original game. Take inspiration from the rocket-sandbox genre only,
 never the names, characters, art or interface of an existing game.
@@ -440,16 +440,37 @@ your own code work until it lands: read the new name with a fallback, as the
 code already does with `getattr(config, "FLIGHT_CLOCK", True)` and
 `getattr(text, "COUNTDOWN_LABEL", ...)`.
 
-**Version control.** The project is a git repository on branch `main`.
-Check `git status` before you start and leave unrelated changes alone. Commit,
-branch or push only when the person you work for asks; when several agents
-work at once, each on its own files, nobody commits until the lead says so.
-Never commit `saves/`, `.venv/` or anything secret (`.gitignore` covers the
-first two; `captures/` is ignored except the four images the documents
-show). `git diff` is the way to review your own work, and `git restore` the
-way to undo it: never discard someone else's changes. Commit messages carry
-no AI co-author or "generated with" lines: the owner asked for none. Keep a list of every
-file you created or changed, and give it in your report.
+**Version control.** The project is a git repository; its remote is
+`origin` on GitHub (public). Check `git status` before you start and leave
+unrelated changes alone. Never commit `saves/`, `.venv/` or anything secret
+(`.gitignore` covers the first two; `captures/` is ignored except the four
+images the documents show). `git diff` is the way to review your own work,
+and `git restore` the way to undo it: never discard someone else's changes.
+Commit messages and pull request text carry no AI co-author or "generated
+with" lines: the owner asked for none. Keep a list of every file you created
+or changed, and give it in your report.
+
+**Branches, from 2026-11-28.** `main` is the last version that works: two
+agents on two machines share it, so nobody commits to it directly.
+
+1. Start each task (a stage of the plan, a fix) on its own branch from the
+   latest `main`, named for the task:
+   `git fetch origin && git switch -c stage-3-story-clock origin/main`.
+2. Commit to your own branch and push it (`git push -u origin <branch>`)
+   whenever you like: that is your backup, and how the others see your
+   progress. You need no one's go-ahead for this.
+3. When the task is done, bring in the latest `main`
+   (`git fetch origin && git merge origin/main`), fix any conflict, run the
+   task's checks, then push and open a pull request into `main`
+   (`gh pr create --base main`, or on GitHub) whose text lists every file you
+   changed and the checks you ran.
+4. A person merges pull requests into `main` (squash and merge). An agent
+   merges only when the person it works for tells it to; the plan's sync
+   points are the moments to merge.
+5. After the merge, delete the branch (`git push origin --delete <branch>`)
+   and start the next task from the new `main` (step 1).
+
+Never force-push `main`, and never push to another agent's branch.
 
 **Never write `saves/`.** A normal run of `main.py` writes
 `saves/last_design.json` and `saves/progress.json`: those are the player's.
