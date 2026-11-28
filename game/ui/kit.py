@@ -1,8 +1,9 @@
 """The Sprue and Decals kit: one pixel grid and the pieces every screen is drawn with.
 
-The interface is pixel art drawn at a LOGICAL resolution (about 640 x 360)
-and scaled up by K, a whole number: ``K = max(1, round(window_height / 360))``,
-so 2 at 1280x720 and 1024x576, 3 at 1920x1080. Everything here is drawn at
+The interface is pixel art drawn at a LOGICAL resolution (800 x 450 at the
+default 1600 x 900 window) and scaled up by K, a whole number:
+``K = max(1, round(window_height / 380))``, so 2 at 1600x900, 1280x720 and
+1024x576, 3 at 1920x1080, 4 at 2560x1440. Everything here is drawn at
 logical size with every pixel on or off, then scaled by K with
 nearest-neighbour, and placed at a logical position times K. One screen, one
 pixel size.
@@ -49,7 +50,7 @@ RGB = tuple[int, int, int]
 # --------------------------------------------------------------------------
 # The grid and the kit's measures (logical pixels)
 # --------------------------------------------------------------------------
-LOGICAL_HEIGHT = 360          # K = round(window height / this)
+LOGICAL_HEIGHT = 380          # K = round(window height / this): 2 at 1600x900 (800x450 logical), 720p and 576p; 3 at 1080p
 SMALL, MEDIUM, LARGE = stencil.SMALL, stencil.MEDIUM, stencil.LARGE   # stencil heights: 10, 16, 24
 CAP = fonts.CAP               # capital height of the pixel face: 10
 TEXT_H = fonts.ASCENT + fonts.DESCENT   # height of a text Surface: 15
@@ -102,7 +103,7 @@ def _col(color, default: str) -> RGB:
 # K and coordinates
 # --------------------------------------------------------------------------
 def k_for(size: tuple[int, int]) -> int:
-    """Screen pixels per logical pixel for a window size (2 at 720p and 576p, 3 at 1080p)."""
+    """Screen pixels per logical pixel for a window size (2 at 900p, 720p and 576p; 3 at 1080p)."""
     return max(1, int(size[1] / LOGICAL_HEIGHT + 0.5))
 
 

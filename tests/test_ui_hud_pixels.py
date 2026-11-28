@@ -19,7 +19,7 @@ import pytest  # noqa: E402
 from game import theme  # noqa: E402
 from game.ui import Hud, HudState, kit, style  # noqa: E402
 
-SIZES = [(1280, 720), (1024, 576), (1920, 1080)]
+SIZES = [(1600, 900), (1280, 720), (1024, 576), (1920, 1080)]
 HINTS = [("A  D", "Steer"), ("W  S", "Throttle"), ("Z  X", "Full power, off"), ("Space", "Next stage"),
          ("T", "Steer help"), (",  .", "Time"), ("M", "Map"), ("R", "Retry"), ("B", "Workshop"), ("F1", "Hide keys")]
 

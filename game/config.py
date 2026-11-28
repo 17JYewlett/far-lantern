@@ -13,7 +13,7 @@ from __future__ import annotations
 # App / loop
 # --------------------------------------------------------------------------
 TITLE = "Far Lantern (working title)"
-WINDOW_SIZE = (1280, 720)
+WINDOW_SIZE = (1600, 900)
 TARGET_FPS = 60
 PHYSICS_DT = 1.0 / 120.0      # fixed simulation step (seconds of sim time)
 MAX_FRAME_DT = 0.1            # clamp for hitches so the sim never spirals

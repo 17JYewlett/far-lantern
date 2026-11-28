@@ -107,13 +107,15 @@ def contact_sheet(results: list[dict], path: Path, columns: int = 3, cell_width:
 
 def main() -> int:
     """Run the presets, print the timing table, build the contact sheet. Exit code 1 if any preset failed."""
+    from game import config
     from game.scenes.presets import PRESET_NAMES
 
+    default_size = f"{config.WINDOW_SIZE[0]}x{config.WINDOW_SIZE[1]}"
     p = argparse.ArgumentParser(description="Screenshot every preset and the workshop in a hidden window.")
     p.add_argument("--out", default=None, help="output folder")
     p.add_argument("--only", default=None, help="comma-separated preset names")
     p.add_argument("--frames", type=int, default=None, help="frames to run for every preset")
-    p.add_argument("--size", default="1280x720")
+    p.add_argument("--size", default=default_size)
     p.add_argument("--design", default=None, help="starter design for every preset")
     p.add_argument("--prefix", default="", help="file-name prefix, for keeping several rounds side by side")
     p.add_argument("--no-sheet", action="store_true", help="skip the contact sheet")

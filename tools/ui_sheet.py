@@ -12,8 +12,8 @@ The kit pages (Sprue and Decals, game/ui/kit.py), for each --size:
 The first mockup's sheets, drawn with the restyled shared widgets:
     hud_pad.png, hud_orbit.png, hud_landing.png, builder*.png, report*.png
 
-Files for sizes other than 1280x720 get the size as a suffix. Default sizes:
-1280x720, 1024x576 and 1920x1080 (K = 2, 2, 3). --bench measures Hud.draw.
+Files for sizes other than 1600x900 get the size as a suffix. Default sizes:
+1600x900, 1280x720, 1024x576 and 1920x1080 (K = 2, 2, 2, 3). --bench measures Hud.draw.
 
 No window is shown: the script only needs a 1x1 hidden display. Output goes to
 --out, else $FAR_LANTERN_UI_OUT, else <system temp dir>/far_lantern/build/ui.
@@ -47,7 +47,7 @@ def fake_sky(size: tuple[int, int], planet: str = "low", seed: int = 3) -> pygam
     th = theme.ACTIVE
     k = kit.k_for(size)
     lw, lh = kit.logical_size(size, k)
-    sky = pygame.Surface((lw, lh))
+    sky = pygame.Surface((lw, lh), pygame.SRCALPHA)
     sky.fill(th.space)
     band = th.nebula_a
     for y in range(lh // 2, lh):          # a dithered glow toward the horizon, no gradient
@@ -461,7 +461,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", default=None)
     ap.add_argument("--size", action="append", default=None,
-                    help="WxH, may be repeated (default 1280x720, 1024x576, 1920x1080)")
+                    help="WxH, may be repeated (default 1600x900, 1280x720, 1024x576, 1920x1080)")
     ap.add_argument("--bench", action="store_true", help="measure the HUD cost per frame")
     ap.add_argument("--only", choices=("kit", "hud", "builder", "report"), default=None)
     args = ap.parse_args()
@@ -469,14 +469,15 @@ def main() -> int:
     out = Path(args.out or os.environ.get("FAR_LANTERN_UI_OUT")
                or Path(tempfile.gettempdir()) / "far_lantern" / "build" / "ui")
     out.mkdir(parents=True, exist_ok=True)
-    sizes = [tuple(int(v) for v in s.lower().split("x")) for s in (args.size or ["1280x720", "1024x576", "1920x1080"])]
+    sizes = [tuple(int(v) for v in s.lower().split("x"))
+             for s in (args.size or ["1600x900", "1280x720", "1024x576", "1920x1080"])]
 
     pygame.init()
     pygame.display.set_mode((1, 1), pygame.HIDDEN)
 
     for size in sizes:
         kit.set_window(size)
-        suffix = "" if size == (1280, 720) else f"_{size[0]}x{size[1]}"
+        suffix = "" if size == (1600, 900) else f"_{size[0]}x{size[1]}"
         shots: dict[str, pygame.Surface] = {}
         if args.only in (None, "kit"):
             shots["kit_hud"] = kit_hud(size)

@@ -65,7 +65,7 @@ def _pieces(k: int) -> dict[str, pygame.Surface]:
 
 
 # ------------------------------------------------------------------------ K
-@pytest.mark.parametrize("size,k", [((1280, 720), 2), ((1024, 576), 2), ((1920, 1080), 3),
+@pytest.mark.parametrize("size,k", [((1600, 900), 2), ((1280, 720), 2), ((1024, 576), 2), ((1920, 1080), 3),
                                     ((640, 360), 1), ((800, 300), 1), ((2560, 1440), 4)])
 def test_k_from_the_window_height(size, k):
     assert kit.k_for(size) == k
@@ -75,8 +75,10 @@ def test_set_window_tells_the_fonts():
     assert kit.set_window((1920, 1080)) == 3
     assert fonts.ui_scale() == 3 and kit.current_k() == 3
     assert fonts.face("ui", 14).scale == 3
-    assert kit.set_window((1280, 720)) == 2
+    assert kit.set_window((1600, 900)) == 2
+    assert fonts.ui_scale() == 2 and kit.current_k() == 2
     assert fonts.face("ui", 14).scale == 2
+    assert kit.logical_size((1600, 900)) == (800, 450)
     assert kit.logical_size((1280, 720)) == (640, 360)
     assert kit.logical_size((1024, 576)) == (512, 288)
     assert kit.to_logical(37, 2) == 18 and kit.snap(37, 2) == 36

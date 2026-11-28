@@ -17,7 +17,7 @@ import pytest  # noqa: E402
 from game.ui import Hud, HudState, style  # noqa: E402
 from game.ui.hud import brake_height  # noqa: E402
 
-SIZE = (1280, 720)
+SIZE = (1600, 900)
 
 
 @pytest.fixture(scope="module")
