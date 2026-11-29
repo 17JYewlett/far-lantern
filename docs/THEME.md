@@ -27,7 +27,7 @@ sandbox, the renderer and the workshop stay. What a flight means changes:
 | What | Before | Now |
 |---|---|---|
 | The lantern | A flame that is also an instrument | Also a **candle that burns down** while you fly. The light left when you finish is how fast you were |
-| Free flight | Fly wherever you like | Fly wherever you like, but **every goal is timed** (first orbit, land on Nib, wake a world, back on the pad), with a par time, a title for a quick flight and a personal best |
+| Free flight | Fly wherever you like | Fly wherever you like, but **every goal is timed** (first orbit, land on the Moon, wake a world, back on the pad), with a par time, a title for a quick flight and a personal best |
 | The flight card | Cause, hint, title, stamp | Adds the time, the par and the best |
 | Story mode | Three quests, then the meeting | **Two short stories, each at most 4 to 5 minutes, each against a clock**: Frost Morning (one flight before dawn, the meeting, the launch) and Red Dust (a rescue on Mars in 2042 before a dust storm). Run out of time and you get the second-best ending |
 | Starting the game | Straight onto the pad | **A menu**: Free flight or Story, then a story picker |

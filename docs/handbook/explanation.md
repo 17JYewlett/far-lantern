@@ -25,6 +25,15 @@ where that rule lives in the code.
 - **Updated 2026-11-28 for the tutorial**, Round Before Tea (kit 0, sections
   1, 2.3, 3.1, 11 and 11.6), against its code, a hidden story smoke of its
   two runs and hidden menu shots at three window sizes.
+- **Updated 2026-11-29 (Stage 9)** for what Stages 1 to 7.5 changed: the
+  default window of 1600x900 and its 800 x 450 grid, the worlds' real names
+  (the Sun, Mercury, Earth, the Moon, Mars, Jupiter, Io and Europa), the story
+  clocks that run only in flight, and controllers with the Controls page.
+  Then the story chapters (11.6, 12 and 13, and the game's side of 14.2) were
+  brought in line with the scripts of Stages 4, 7 and 8: Frost Morning's cold
+  joint test and the meeting Sconce opens, Red Dust's landing coaching and
+  Pip's rock in both endings, and the tutorial's lines. Lines are quoted as
+  the keyboard reads them.
 
 ## Contents
 
@@ -63,13 +72,13 @@ three kits:
 | Kit | What it is |
 |---|---|
 | **Learn to fly** (key 0) | The tutorial: **Round Before Tea**, a story of about three minutes that teaches a first flight over the radio, one key a step: lift off, lean over, coast up, steering help on prograde, faster time, full power into orbit; then retrograde, the burn back, the parachute and a soft landing. Highlighted for a first-time player; behind `config.TUTORIAL` (section 11.6). |
-| **Free flight** (key 1) | A sandbox. Build a rocket on a grid in a workshop that is the launch pad itself, then fly it with real orbital mechanics around pocket-sized worlds (the home world, Tarn, is 1 km in radius). Every flight is timed against a goal with a par time. Landing on a sleeping world wakes it. |
+| **Free flight** (key 1) | A sandbox. Build a rocket on a grid in a workshop that is the launch pad itself, then fly it with real orbital mechanics around pocket-sized worlds (the home world, Earth, is 1 km in radius). Every flight is timed against a goal with a par time. Landing on a sleeping world wakes it. |
 | **Story** (key 2) | Three short stories, each played against a countdown and each meant to take at most 4 to 5 minutes: **Round Before Tea**, the tutorial (key 0 on the picker too); **Frost Morning**, a fictional story that carries the real lessons of the 1986 Challenger loss; and **Red Dust**, a rescue on Mars in an invented 2042. |
 
 Four ideas carry everything:
 
 - **Real orbits at toy scale.** Gravity, orbits, staging, drag and landing are
-  simulated (`game/sim`), but the worlds are tiny: low orbit of Tarn is 87 m/s
+  simulated (`game/sim`), but the worlds are tiny: low orbit of Earth is 87 m/s
   and one lap takes 87 s. The whole planet fits on screen.
 - **The lantern.** The pilot is a small living flame in a glass jar, drawn in
   the HUD. It is an instrument: it leans with acceleration, rounds into a blue
@@ -87,6 +96,11 @@ waterslide decals, one-ink instruction sheets, hazard tape). Worlds, rockets
 and particles are drawn by shaders and code; every sound is synthesised. The
 only bundled asset is one font, Jersey 10 (SIL Open Font License,
 `assets/fonts/Jersey10-Regular.ttf` with `Jersey10-OFL.txt`).
+
+It plays with the keyboard and mouse, or with a PlayStation or Xbox
+controller. The device used last decides which keys or button pictures every
+hint shows, and a **Controls** page on the lid lists every control and lets the
+player change them (section 5.1).
 
 ---
 
@@ -106,6 +120,8 @@ flowchart TD
     menu -- "0 Learn to fly" --> storyrun
     menu -- "2 Story" --> picker[Story picker]
     menu -- "Esc Quit" --> quit([quit])
+    menu -- "C Controls" --> controls[Controls page]
+    controls -- "Esc or Backspace" --> menu
     picker -- "0 / 1 / 2" --> storyrun[Story run: beats in order]
     picker -- "Esc or Backspace" --> menu
 
@@ -140,7 +156,7 @@ window and OpenGL context, builds the `Renderer`, sets the UI's pixel grid
 | Asked for | Opens |
 |---|---|
 | `--story NAME` | that story, through `game.scenes.menu.start_story` (it resumes a run that was put down) |
-| `--scene NAME` | that scene: `flight`, `build`, `menu`, `stories` (the picker), `story` (a new run of the first story, Frost Morning). `story_flight` is listed but needs a run in progress: use `--story` |
+| `--scene NAME` | that scene: `flight`, `build`, `menu`, `stories` (the picker), `story` (a new run of the first story, Frost Morning), `controls` (the Controls page). `story_flight` is listed but needs a run in progress: use `--story` |
 | `--preset NAME` | the flight scene in that situation (section 18.2) |
 | nothing | the menu |
 
@@ -163,7 +179,13 @@ free flight will fly, standing on its pad (`MenuScene._make_art`).
 | `2`, or click STORY | open the story picker (hidden when `config.STORY_MODE` is off) |
 | Up / `W` / Left, Down / `S` / Right / Tab | move the selection |
 | Enter, keypad Enter, Space | do the selected item |
+| `C`, or click Controls | open the Controls page (a small row above Quit; section 5.1) |
 | Esc | quit |
+
+On a controller the D-pad or the left stick moves the selection, Cross (A on
+Xbox) does the item, Circle (B) goes back from the picker and Options (Menu)
+is Esc. The number keys have no pad buttons: on a pad the player moves to a
+kit instead.
 
 Choosing free flight slides the lid off (`SLIDE_S` = 0.45 s) while the camera
 eases (`EASE_S` = 0.6 s) onto the exact framing the next scene starts with,
@@ -227,6 +249,10 @@ Esc is handled first by the scene's `on_escape()`, then by `App.escape()`:
 | Story scene (dialogue) | save the run and go to the story picker | - |
 | Story flight | the toast "Esc again for the menu. The story waits here." (`strings.MENU_ESC_AGAIN_STORY`) | the run is saved (`StoryFlow.to_menu`) and the picker opens |
 | Story card | to the story picker | - |
+| Controls page | cancel a row that waits for a key; otherwise back to the lid, its Controls row chosen | - |
+
+A controller's Options (PlayStation) or Menu (Xbox) button is Esc: the key
+and the button both call `App.press_escape`.
 
 A story run put down this way shows as "Paused" on the picker.
 
@@ -258,9 +284,10 @@ remake them. Small details in them (dialogue, toast boxes, which panel shows
 when) are being changed.
 
 **One pixel grid.** Every interface piece is drawn at a logical resolution of
-about 640 x 360 and scaled up by a whole number K, where
-`K = max(1, round(window_height / 360))`: 2 at 1280x720 and 1024x576, 3 at
-1920x1080 (`game/ui/kit.py`). Text is Jersey 10 at its one native size; big
+800 x 450 at the default 1600x900 window (`config.WINDOW_SIZE`) and scaled up
+by a whole number K, where `K = max(1, round(window_height / 380))`
+(`kit.LOGICAL_HEIGHT` is 380): 2 at 1600x900, 1280x720 (640 x 360 logical)
+and 1024x576 (512 x 288), 3 at 1920x1080 (640 x 360) (`game/ui/kit.py`). Text is Jersey 10 at its one native size; big
 numbers and titles are stencil glyphs drawn in code (`game/ui/stencil.py`).
 Labels carry small part numbers ("12 ALTITUDE", "21 WET MASS") because every
 readout is styled as a numbered part on a kit sheet; the numbers are
@@ -274,9 +301,10 @@ whatever is burning or acting now (`.impeccable/surfaces/game-ui.md`).
 |---|---|
 | FAR LANTERN, "a model rocket kit" | the title (`strings.TITLE`, `MENU_TAGLINE`) |
 | Kit cards, numbered 0, 1 and 2 | LEARN TO FLY ("First flight, by radio", "About 3 min"), FREE FLIGHT ("Kit No. 1") and STORY ("Kit No. 2"); the selected one is filled. Without the tutorial (`config.TUTORIAL` off) only 1 and 2 |
+| `C` Controls | a small row above Quit: the Controls page (only when the App has the `controls` scene) |
 | `ESC` Quit | quit |
-| "In the box:" | `14 parts, 6 worlds` (counted from `parts.PALETTE_ORDER` and the non-star bodies of the home system) and "1 small flame (keep lit)" when `HOOK_LANTERN` is on. Left out when the kits leave no room for it: with three kits it was absent at all three window sizes (a first-launch lid, 2026-11-28) |
-| Box-art window | the free-flight rocket on its pad at sim time 0, with a call-out naming it ("Tidy Button Mk I"); while LEARN TO FLY is highlighted, the tutorial's box instead: the Teaspoon on Tarn's pad by day, a call-out circled 0, the TEA IN 04:00 decal and the story's blurb as the caption |
+| "In the box:" | `14 parts, 7 worlds` (counted from `parts.PALETTE_ORDER` and the non-star bodies of the home system) and "1 small flame (keep lit)" when `HOOK_LANTERN` is on. Left out when the kits leave no room for it: with three kits it was absent at all three window sizes (a first-launch lid, 2026-11-28) |
+| Box-art window | the free-flight rocket on its pad at sim time 0, with a call-out naming it ("Tidy Button Mk I"); while LEARN TO FLY is highlighted, the tutorial's box instead: the Teaspoon on Earth's pad by day, a call-out circled 0, the TEA IN 03:30 decal and the story's blurb as the caption |
 | 1:72 badge, "Ages 8 to 108 / Batteries not included" | box-lid jokes (`MENU_SCALE`, `MENU_STICKER`; the sticker gives way to the blurb on the tutorial's box) |
 
 When the kits do not fit the side panel (three kits at 1024x576), it packs
@@ -284,17 +312,17 @@ itself tighter one step at a time until they do (`FITS` in
 `game/ui/menu_layout.py`): the tagline goes, the title drops a size, then the
 cards go compact (the key cap beside the kit's name, the note only if it fits
 on that row), and last each card keeps its first line of small print. At
-1280x720 and 1920x1080 the lid keeps its full design; at 1024x576 it drops
-the tagline and uses compact cards.
+1024x576 it drops the tagline and uses compact cards, and since the Controls
+row came (Stage 7.5c) the title also drops to the medium stencil there.
 
 ### 3.2 The story picker (capture `free/stories.png`)
 
 STORY, "Pick a kit. Mind the clock.", one card per story (section 2.3), and a
 box-art window showing the highlighted story's last flight (the Long Lantern on
-Tarn's pad at dawn for Frost Morning; the lander at the Mars base for Red Dust)
-with its clock decal at full time (DAWN IN 03:45, STORM IN 04:30) or the paused
+Earth's pad at dawn for Frost Morning; the lander at the Mars base for Red Dust)
+with its clock decal at full time (DAWN IN 02:30, STORM IN 03:45) or the paused
 time, and the story's blurb from `story/text.py` `STORY_BLURBS`; for Round
-Before Tea, the Teaspoon on Tarn's pad by day with TEA IN 04:00. The contents
+Before Tea, the Teaspoon on Earth's pad by day with TEA IN 03:30. The contents
 list reads "3 stories, 3 clocks" (two without the tutorial) and "Spare time
 not included". With the tutorial listed, the story names on the picker's
 cards are set in the smaller stencil, since "Round Before Tea" does not fit
@@ -335,14 +363,14 @@ to the flight scene on a frame where both draw the same picture.
 
 | Where | Element | Meaning |
 |---|---|---|
-| top left | world tag | the world whose pull you are in (TARN), the situation ("Landed", "In flight", "Coasting", "In orbit", "Leaving", "Resting" after a crash; `ui/style.py` `SITUATIONS`; "In flight" also while the engine burns on a path that comes back down) and an IN AIR chip only while flying inside the air, never standing on the ground (`style.LABELS["atmosphere"]`) |
+| top left | world tag | the world whose pull you are in (EARTH), the situation ("Landed", "In flight", "Coasting", "In orbit", "Leaving", "Resting" after a crash; `ui/style.py` `SITUATIONS`; "In flight" also while the engine burns on a path that comes back down) and an IN AIR chip only while flying inside the air, never standing on the ground (`style.LABELS["atmosphere"]`) |
 | top edge | toasts | short messages pressed on as decals and peeled off from the bottom up after a few seconds; kinds info, good, warn, danger, discovery. One is up at a time (`style.TOAST_MAX` = 1): toasts that arrive in the same moment share one decal, a newer one waits for the one before to peel off, and a toast with the same text as one still showing restarts it instead of stacking (`Hud.toast`). A toast takes the clear stretch of the top edge nearest the middle, keeping off the rocket, a stretch just past its nose, its marker rings and their labels, and wraps narrower if it must; with no room up there it rests just above the bottom strip. Once placed it moves only if the rocket or a ring runs into it |
-| an edge | big title | a stencil title card: FAR LANTERN the first time a flight leaves the air in a run, and "NIB is awake" when a world wakes. It is pressed onto the left edge under the world tag, or, if the rocket or its markers are there, the right edge under the clock, or the left edge above the bottom strip; never the middle. Its letters arrive one by one |
+| an edge | big title | a stencil title card: FAR LANTERN the first time a flight leaves the air in a run, and "THE MOON is awake" when a world wakes. It is pressed onto the left edge under the world tag, or, if the rocket or its markers are there, the right edge under the clock, or the left edge above the bottom strip; never the middle. Its letters arrive one by one |
 | top right | clock decal | free flight: `T+` time since liftoff with `PAR mm:ss` and the goal's name under it; it turns hazard yellow at 80 % of par (`ui/style.HUD_CLOCK_NEAR`) and hot red past par. Story mode: the countdown (DAWN IN, STORM IN) or a launch countdown `T-` |
 | under it | warp tag, HIGH / LOW decal | the time-warp level ("1X"), and the predicted high and low points of the path in metres above the world's base radius (its sea level; LOW is negative when the path dips inside the world) with the time to each ("in 00:19"); "away" when the path escapes |
 | right edge | landing aid | a ruler that appears while descending below 300 m (`LANDING_AID_ALTITUDE`) faster than 0.5 m/s: the ground at the bottom, the craft's line, and a dashed mark at the height where full-power braking has to begin |
 | bottom left | the lantern jar | the flame instrument, standing on its candle (section 6), framed as part No. 1 of the kit |
-| on the bottom strip | key hints | a strip of instruction sheet riding on top of the readout strip, from right of the jar to the window's right edge: the keys in boxes and what they do (`strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`), in one to three rows (the ten flight keys take two). Shown for the first `HINT_FLIGHTS` (3) flights of a run. They fold away, sinking down behind the strip, `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, and never cover the map or show under the flight card; `F1` hides them, or brings them back to stay, map view included (`FlightScene.toggle_hints`) |
+| on the bottom strip | key hints | a strip of instruction sheet riding on top of the readout strip, from right of the jar to the window's right edge: the keys in boxes (or a controller's button pictures, when a pad was used last) and what they do (`strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`), in one to three rows (the ten flight keys take two). Shown for the first `HINT_FLIGHTS` (3) flights of a run. They fold away, sinking down behind the strip, `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, and never cover the map or show under the flight card; `F1` hides them, or brings them back to stay, map view included (`FlightScene.toggle_hints`) |
 | bottom strip | 12 ALTITUDE | metres above the ground directly below (0 when standing), with vertical speed under it |
 | | 13 SPEED | m/s relative to the world you are around, with horizontal speed under it |
 | | 14 FUEL | hazard-striped bar and percentage of what the running stage can reach, with the delta-v left (`Δv`) under it |
@@ -400,7 +428,7 @@ has the rules that fill it):
 | a third step | the goal's speed tip, when the goal was missed or met over par |
 | goal block | the goal with a tick box, TIME, PAR and BEST in stencil, the speed tier with its speed epithet, a line about the best, and other goals met on the way |
 | numbered stats | Time aloft, Highest point, Top speed, Arrival speed (not for adrift), Fuel left, Parts still attached |
-| firsts | ticked lines such as "First liftoff", "First landing on Nib" (at most four) |
+| firsts | ticked lines such as "First liftoff", "First landing on the Moon" (at most four) |
 | stamp | TEXTBOOK, CLOSE ENOUGH, GOOD TRY or PROGRESS |
 | keys | `R` Fly again, `B` Back to the workshop (crash); `SPACE` Carry on, `R`, `B` (landing); `R`, `B`, `SPACE` Keep drifting (adrift) |
 
@@ -410,13 +438,15 @@ has the rules that fill it):
 |---|---|
 | behind everything | the backdrop: the real world through the real renderer (the pad at night, dawn or afternoon; the shop and meeting are the pad at night framed closer and dimmer; Mars's base; the lander in orbit; Round Before Tea's Teaspoon on the pad, and closer and dimmer for its shop). `game/scenes/story_stage.py` `PLACES` |
 | top left | chapter decal with the story's name; an `@title` stamps a title card ("Frost Morning", "The afternoon", "Dawn") |
-| top right | the story clock, spent in real seconds while you read |
+| top right | the story clock, held while people talk (it runs only in a flight; section 11.1) |
 | right | the evidence board (Frost Morning): "EVIDENCE" as a numbered parts list, the chart of seal damage against temperature, and the seal demonstration as three numbered panels |
 | bottom strip | the speaker's portrait in a sprue frame (a jar and flame for the lantern-folk, a helmet with a tinted visor for Red Dust's crew, a radio for Mission), their name, and the line typing out with a murmur voice |
 | bottom strip, at a choice | numbered choices (keys `1`-`9` or a click); the line they answer moves up into an ink caption |
 
 Keys: Space, Enter or a click first finish the typing, then go on. `1`-`9` pick
-a choice. Esc saves and goes to the story picker.
+a choice. Esc saves and goes to the story picker. On a controller Cross (A)
+goes on, and the D-pad moves the highlighted choice, which Cross (A) picks;
+the digit caps are dropped and only the highlighted choice shows the button.
 
 ### 3.9 Story flights (captures `story/frost_held_01_cold_soak.png`, `frost_pulled_05_dawn_launch_leak.png`, `frost_pulled_06_dawn_launch_hint.png`, `red_rescued_02_down_burn.png`)
 
@@ -426,11 +456,12 @@ The free-flight HUD, plus (`game/scenes/story_overlay.py`):
 |---|---|
 | objectives decal (under the world tag) | the quest's title and its objectives as numbered steps with tick boxes |
 | radio strip | the current radio line, with the speaker's name plate; lines play without pausing the flight |
-| call-outs | the one key the current step needs, pointing at the rocket: SPACE to light, `E` Escape tower (hot red, with one pip per second left of the abort window), `C` Parachute, `W S` Throttle when landing, `A D` Steer when climbing; a step that names its own call-out shows that one instead (the tutorial's: `Space` Light the engine, `A D` Lean over, `X` Engine off, `T` Until PROGRADE or Until RETRO, `.` Faster time, `Z` Full power or Burn, `C` Parachute, `W` Until it ticks, and on the landing `S` Less throttle or `W` A touch more; `text.CALLOUTS`), with its key only once the key is due: before that the plate has no key and says what it waits for ("Wait for HIGH 240", "Coast to the top", "Nose coming round", "Opens in the air", "Wait for 40 m", "Gently down": `text.CALLOUT_WAITS`), and a key at work is drawn pressed; and "The pad" or "The base" pointing at the landing site. Never more than one key call-out at a time; they keep clear of the HUD's decals on the edges and of the radio strip |
+| call-outs | the one key the current step needs, pointing at the rocket: SPACE to light, `E` Escape tower (hot red, with one pip per second left of the abort window), `C` Parachute, `W S` Throttle when landing, `A D` Steer when climbing; a step that names its own call-out shows that one instead (the tutorial's: `Space` Light the engine, `A D` Lean over, `X` Engine off, `T` Until PROGRADE or Until RETRO, `.` Faster time, `Z` Full power or Burn, `C` Parachute, `W` Until it ticks, and on the landing `S` Less throttle or `W` A touch more; `text.CALLOUTS`), with its key only once the key is due: before that the plate has no key and says what it waits for ("Wait for HIGH 240", "Coast to the top", "Nose coming round", "Opens in the air", "Wait for 40 m", "Gently down", and Frost Morning's joint test's "Up past 140 m" and "Soaking in the cold", which never show a key: `text.CALLOUT_WAITS`), and a key at work is drawn pressed; and "The pad" or "The base" pointing at the landing site. Never more than one key call-out at a time; they keep clear of the HUD's decals on the edges and of the radio strip |
 | hint card | after a failure: a kind line, `R` Fly it again, and for a skippable flight `G` Go on without it; for a missed abort a bar counts down to the automatic retry |
 | clock decal | the story countdown; once it has stopped, the launch clock (`T-` counting down, `T+` after liftoff) |
 | the storm (Red Dust) | dust in the world, lines on the map, and a STORM tag at the edge of the view while it is off screen |
 | the base (Red Dust's landing) | a paper plate naming the place, with a leader; while it is off screen, an edge tag with an arrow pointing the way (the same tag as the storm's, in paper), so a landing short of it can hop over |
+| the landing guide (any "land near" step: Mars Base, the pad) | since Stage 5 (`Overlay._landing_guide`): a tall beacon mast with a diamond head rising from the exact spot, visible from orbit; `[ ]` brackets on the ground at the zone's edges (100 m either side of the base); a mark where the current path meets the ground, which lights up inside the zone; and a faint dashed purple approach curve from low orbit down to the site (`theme` role `guide_line`), hidden once low over the strip |
 
 `B` does nothing in a story (there is no workshop there). `R` restarts the
 current attempt in every story flight except the watched afternoon launch,
@@ -570,7 +601,7 @@ sentence keeps its note but loses its pointer).
   engines and drop when empty (taking whatever hangs on them), each decoupler
   ends a stage. It matches the flown figure within about 0.3 % for the starters.
 - **Thrust / weight**: first-stage thrust over weight at the home world's
-  surface gravity (9 m/s^2 on Tarn).
+  surface gravity (9 m/s^2 on Earth).
 - **Height**: the design's bounding height in metres. **Stages**: one plus the
   number of decouplers.
 - **Markers**: the centre of mass, the centre of pressure (the centroid of
@@ -584,8 +615,8 @@ From `starter_designs()` (`game/sim/design.py`) and `mission_designs()`
 
 | Design | Built from | Wet kg | Thrust N | TWR (own home) | Delta-v m/s | Where it is used |
 |---|---|---|---|---|---|---|
-| Starter | Bell Engine, Tall Tank, Lantern Pod, two fins | 2150 | 25000 | 1.29 | 256 | the default rocket; reaches a low orbit of Tarn with fuel to spare |
-| Explorer | first stage: Bell Engine, Tall Tank, two boosters, two fins; decoupler; lander: Wick Engine, Short Tank, pod, two legs | 4340 | 65000 | 1.66 | 462 (201 + 261) | the moon presets; can land on Nib |
+| Starter | Bell Engine, Tall Tank, Lantern Pod, two fins | 2150 | 25000 | 1.29 | 256 | the default rocket; reaches a low orbit of Earth with fuel to spare |
+| Explorer | first stage: Bell Engine, Tall Tank, two boosters, two fins; decoupler; lander: Wick Engine, Short Tank, pod, two legs | 4340 | 65000 | 1.66 | 462 (201 + 261) | the moon presets; can land on the Moon |
 | Hopper | Wick Engine, Short Tank, pod, two legs | 1240 | 15000 | 1.34 | 261 | practising touchdowns |
 | Sample Kettle (`cold_soak`) | legs, Wick Engine, Short Tank at 10 %, Sample Canister, Parachute; no pod | 1025 full | 15000 | 1.63 | 364 full | Frost Morning's cold soak |
 | Long Lantern (`long_lantern`) | Bell Engine, Tall and Short Tank, pod, Parachute, Escape Tower, two boosters with fins | 4305 | 65000 | 1.68 | 339 | Frost Morning's launches |
@@ -602,7 +633,8 @@ pod, so `validate` would refuse it). Their names on screen come from
 
 ### 5.1 Controls
 
-From `game/scenes/flight_controls.py` (the tuples at its top are the bindings):
+The default keys, from `game/input/defaults.py` (the Controls page can change
+them; see the end of this section):
 
 | Key | Does |
 |---|---|
@@ -625,6 +657,40 @@ From `game/scenes/flight_controls.py` (the tuples at its top are the bindings):
 Any steering, throttle, Space, `T`, `C` or `E` key also takes over from an
 autopilot (`PILOT_KEYS`), which happens in the `ascent` preset and in Frost
 Morning's dawn launch.
+
+**Controllers** (Stage 7.5; `game/input/`, switch `config.CONTROLLER`). A
+PlayStation (DualShock 4, DualSense) or Xbox pad can be plugged in at any
+time; a note says it is ready, and pulling the last one out hands control
+back to the keyboard with a note. In flight the left stick steers by how far
+it leans, R2 and L2 (RT and LT on Xbox) move the throttle by how hard they
+are pulled, Cross (A) lights the engine or stages, Triangle (Y) is full
+power, Circle (B) cuts the engine, Square (X) the steering help, L1 and R1
+(LB and RB) slower and faster time, Create (View) the map, the right stick
+zooms, D-pad up the escape tower and D-pad down the parachute. `R` and `B`
+have no pad button by default (the cards have them). The root
+[README](../../README.md#controls) has every table, printed by
+`tools/controls_table.py --markdown`.
+
+**The last device used wins.** A button, or a stick or trigger pushed past
+half (`SWITCH_AXIS`, 0.5), switches every hint to that pad's button pictures:
+the key strip, the call-outs, the cards, the workshop labels and the key
+words in sentences ("Cross lights the engine"). Any key, a mouse click or the
+wheel switches back. Mouse movement and a resting stick never switch. Held
+input is read from both devices all the time, so the switch only changes the
+pictures.
+
+**The Controls page** (`C` on the lid, `game/scenes/controls.py`) has three
+tabs, Keyboard, PlayStation and Xbox, and opens on the one for the device
+used last. Its rows are grouped Flight, Cards, Workshop, Story and Menus,
+each a key cap or button picture and what it does. Enter (or Cross / A) on a
+row waits 5 s for a new key, or a pad button on a pad tab; a key that another
+action of the same context has makes the two swap, with a note. The menus'
+rows, the number keys and the game's own keys (Esc, F3, F12, C) are shown but
+fixed. Each tab ends with *Reset to defaults*, and the pad tabs have *Button
+pictures: Auto / PlayStation / Xbox*. A change is saved at once to
+`saves/controls.json` (section 15.1) and shows at once in every hint. No real
+controller has been tried yet: the pads were checked with posted events
+(`tools/pad_smoke.py`).
 
 ### 5.2 Liftoff and the throttle
 
@@ -691,7 +757,7 @@ Each parachute is **packed**, **armed**, **open** or **spent**. `C`
 
 An armed canopy opens by itself on the way down, in air, once the dynamic
 pressure is below `SIM_CHUTE_AUTO_Q` (800 Pa), and inflates over 1.2 s. The
-safe opening speed depends on the air: about 45 m/s at Tarn's pad, much faster
+safe opening speed depends on the air: about 45 m/s at Earth's pad, much faster
 where the air is thin (`World.chute_safe_speed`). A touchdown under an open
 canopy counts as safe below `SAFE_LANDING_SPEED_CHUTE` (6 m/s). The canopy only
 works in air: on airless moons it does nothing, and on Red Dust's thin Mars it
@@ -725,7 +791,7 @@ bottom edge times 1.15 (flying backwards brakes well); side-on area is the
 part's height (35 % for side parts) plus 2.2 times its fin area. Because each
 force acts at its part, stability is not scripted: fins low down keep the nose
 forward, fins high up flip the rocket. Air density falls off exponentially and
-is zero above the atmosphere's top (140 m on Tarn). Leaving it: "Out of the
+is zero above the atmosphere's top (140 m on Earth). Leaving it: "Out of the
 air. Stars ahead."; coming back: "Back into the air." Thrust does not depend
 on air pressure. There is no heating.
 
@@ -733,7 +799,8 @@ on air pressure. There is no heating.
 
 One world pulls at a time (patched conics): the vessel feels only the world
 whose **sphere of influence** it is inside. Crossing into a moon's sphere:
-"Nib has you now."; leaving: "Leaving Nib. Back in Tarn's keeping." Worlds ride
+"Now in the Moon's keeping."; leaving: "Leaving the Moon. Back in Earth's
+keeping." Worlds ride
 fixed circular rails and do not spin.
 
 The sim names the **situation** every frame (`World.situation`, shown in the
@@ -748,9 +815,9 @@ world tag):
 | `orbiting` | In orbit | a closed path whose low point clears the air and the highest hill |
 | `suborbital` | Coasting | anything else |
 
-The first time the situation becomes `orbiting`: "In orbit around Tarn. You can
+The first time the situation becomes `orbiting`: "In orbit around Earth. You can
 let go now." with a chime, and the orbit tones resolve into a chord (section 16).
-If the engine is still burning then, the toast says "In orbit around Tarn! X,
+If the engine is still burning then, the toast says "In orbit around Earth! X,
 engine off, before it runs away." instead (`strings.ORBIT_REACHED_BURNING`).
 
 The **trajectory line** (`World.predict`) is the vacuum prediction drawn as up
@@ -769,12 +836,12 @@ Three toasts read the line for the player:
   `FlightScene._high_enough_hint`). It is not said if the leaving-for-good
   toast came first.
 
-- "You are leaving Tarn for good. X cuts the engine." once per flight, when a
+- "You are leaving Earth for good. X cuts the engine." once per flight, when a
   burning rocket's path round the home world escapes without meeting a moon
   (`FlightScene._escape_hint`). On a world this small escape speed (134 m/s at
-  Tarn's surface) is only 1.55 times orbital speed, so holding full throttle
+  Earth's surface) is only 1.55 times orbital speed, so holding full throttle
   straight up leaves for good.
-- "On course to meet Nib. X keeps it." once per moon per flight, when a burn
+- "On course to meet the Moon. X keeps it." once per moon per flight, when a burn
   from orbit first puts the path through a moon's sphere (`_meet_hint`).
 
 ### 5.9 Time warp
@@ -823,13 +890,13 @@ fixed so orbits read as circles. A change of sphere of influence is eased
   m/s) without, the sideways speed at most 1.5 m/s and the tilt at most 20
   degrees. An unsafe touchdown where nothing broke: "Oof. That was a firm one."
 - **landed**: after 0.4 s nearly motionless with the centre of mass over its
-  support, the vessel is pinned: "Down safe on Nib.", "Back on the pad, safe and
-  sound." or "Down on Nib, more or less sideways." A pinned vessel does not move
+  support, the vessel is pinned: "Down safe on the Moon.", "Back on the pad, safe
+  and sound." or "Down on the Moon, more or less sideways." A pinned vessel does not move
   until thrust beats its weight.
 - **tipped over**: leaning more than 55 degrees from the ground normal while
   touching: "Over she goes. Steer to wiggle upright." Tipping is survivable. A
   landed craft lying down is let loose while the player steers, so the gyro can
-  roll it back onto its legs (this works on the low-gravity moons, not on Tarn).
+  roll it back onto its legs (this works on the low-gravity moons, not on Earth).
 
 ### 5.12 Damage and crashing
 
@@ -841,14 +908,14 @@ Decided per part corner as it meets the ground, with
   (`SIM_CRUMPLE_ABSORB`), so damage climbs from the bottom up and the pod, at 12
   m/s, is the toughest part. Whatever is no longer attached to the pod falls off.
 - above `CRASH_SPEED` (22 m/s) the whole vessel goes at once.
-- losing the pod is a crash. So is sinking into a world with no ground (Gloam,
-  "Gloam has no ground, only weather. The flame blew out.") or touching the
-  star ("Too close to Auren. Much too close."), and a stack breaking up after
+- losing the pod is a crash. So is sinking into a world with no ground (Jupiter,
+  "No ground on Jupiter, only weather. The flame blew out.") or touching the
+  star ("Too close to the Sun. Much too close."), and a stack breaking up after
   an injected leak (cause `breakup`, "It came apart in a puff of smoke. The
   flame blew out."; only story flights inject leaks, and they mute the crash
   toast, section 11.3).
 
-Measured on Tarn, dropping upright (from [docs/PHYSICS.md](../PHYSICS.md)
+Measured on Earth, dropping upright (from [docs/PHYSICS.md](../PHYSICS.md)
 section 7): the Starter (no legs) loses its fins at 4 m/s and its engine at 5;
 the Hopper (legs) is fine to 6 m/s; at 10 to 14 m/s both keep only the pod; at
 16 to 20 m/s everything goes, pod last; 25 m/s is an instant crash.
@@ -898,26 +965,28 @@ sits on the wick and shrinks with it (`wick_fraction`, `flame_scale`):
 
 ### 6.3 Waking worlds (`game/content/discoveries.py`)
 
-In the home system every world except Tarn and the star starts dormant
+In the home system every world except Earth and the Sun starts dormant
 (`visual.awaken` = 0.15: dim, grey, unlit). The rule: **any landing that comes
 to rest wakes the world it is on** (the sim's `landed` event), upright or
 lying down, whole or short of a few parts. A crash does not.
 
 When a world wakes, over `AWAKEN_SECONDS` (4.5 s) its colour floods in, its
 atmosphere glows and lights come on on its night side; a rising arpeggio plays;
-a burst rises from the landing site; the big title reads "NIB is awake"; and
-two toasts say the world's own line and the count ("1 of 5 worlds awake."):
+a burst rises from the landing site; the big title reads "THE MOON is awake";
+and two toasts say the world's own line and the count ("1 of 6 worlds awake."):
 
-| World | Line |
+| World | Line (`strings.AWAKEN`) |
 |---|---|
-| Kiln | "Kiln wakes. The embers remember." |
-| Nib | "Nib stirs. Dust glitters where you landed." |
-| Corra | "Corra wakes. Light runs through the ice." |
-| Mote | "Mote wakes, small and pleased." |
-| Gloam | "Gloam turns to look. Its bands begin to glow." |
+| Mercury | "Mercury wakes, warm right through. The embers remember." |
+| the Moon | "The Moon stirs. Dust glitters where you landed." |
+| Mars | "Mars wakes. The red dust remembers rain." |
+| Jupiter | "Jupiter turns to look. Its bands begin to glow." |
+| Io | "Io wakes with a sulphur sneeze." |
+| Europa | "Europa wakes. Light runs through the ice." |
 
-Gloam cannot be landed on (it is a gas giant), so it wakes 1.6 s after its
-moon Mote does (`AWAKEN_ECHO_DELAY`). Five worlds can wake; all five gives
+Jupiter cannot be landed on (it is a gas giant), so it wakes 1.6 s after one
+of its moons, Io or Europa, does (`AWAKEN_ECHO_DELAY`). Six worlds can wake;
+all six gives
 "Every world is awake. The whole sky is lit." Woken worlds are saved at once
 and stay awake across flights and boots. Red Dust's system never sleeps
 (`SystemDef.dormant` is False). Story flights fly in a sandbox session that
@@ -935,17 +1004,23 @@ switch `config.FLIGHT_CLOCK`).
 
 | Id | Name on screen | What counts | Par | Tier 2 ("Nippy") | Tier 3 ("Like a shot") |
 |---|---|---|---|---|---|
-| `orbit` | Round Tarn | the first `orbit_reached` around Tarn | 1:00 | 0:40 | 0:25 |
-| `home` | Home again | above the air, then come to rest upright on Tarn within 100 m of the pad (`GOAL_HOME_RADIUS_M`) | 1:00 | 0:40 | 0:30 |
-| `land_nib` | Land on Nib | come to rest upright on Nib | 20:00 | 15:00 | 12:00 |
-| `wake` | Wake a world | a world wakes; timed against the nearest sleeping world it could be (Nib's or Corra's times) | as that world | | |
-| `land_corra` | Land on Corra | come to rest upright on Corra | 55:00 | 40:00 | 30:00 |
+| `orbit` | Round Earth | the first `orbit_reached` around Earth | 1:00 | 0:40 | 0:25 |
+| `home` | Home again | above the air, then come to rest upright on Earth within 100 m of the pad (`GOAL_HOME_RADIUS_M`) | 1:00 | 0:40 | 0:30 |
+| `land_moon` | Land on the Moon | come to rest upright on the Moon | 20:00 | 15:00 | 12:00 |
+| `wake` | Wake a world | a world wakes; timed against the nearest sleeping world it could be (the Moon's or Mars's times) | as that world | | |
+| `land_mars` | Land on Mars | come to rest upright on Mars | 12:00:00 | 9:00:00 | 8:00:00 |
 
 Times are `tuning.GOAL_TIMES` (seconds). A goal's time is **sim seconds from
-the liftoff off the home pad**, so time warp counts: the long moon pars are
-only a minute or two of real time at the top warp. The pars were measured with
-the sim's autopilots on 2026-11-27 (the comment above `GOAL_TIMES` gives the
-runs). `wake` is offered only while Nib or Corra is still asleep.
+the liftoff off the home pad**, so time warp counts: the long pars (the
+Moon's, Mars's) read long on the decal but take far less real time at the
+top warp. The pars were measured with
+the sim's autopilots (the comment above `GOAL_TIMES` gives the runs; Land on
+Mars with the interplanetary autopilot, `game/sim/interplanetary.py`, when
+the worlds took real names on 2026-11-28). Mars's first transfer window opens
+about 20 minutes on the clock into a new flight, and time warp works on the
+pad, where the clock has not started. `wake` is offered only while the Moon
+or Mars is still asleep. Old saves that name `land_nib` read it as
+`land_moon`; a best for `land_corra` is dropped (`logbook.LEGACY_GOALS`).
 
 ### 7.2 Which goal is timed
 
@@ -966,9 +1041,10 @@ not timed.
 | 2 | Nippy | at or under the tier 2 mark |
 | 3 | Like a shot | at or under the tier 3 mark |
 
-Meeting the active goal: "Round Tarn in 00:37. Nippy!" (or "... Par is 01:00,
-but you got there."). Another goal met on the way: "On the way: Land on Nib in
-11:40." A new best that beats an earlier one: "A new best for Round Tarn!"
+Meeting the active goal: "Round Earth in 00:37. Nippy!" (or "... Par is 01:00,
+but you got there."). Another goal met on the way: "On the way: Land on the
+Moon in 11:40." A new best that beats an earlier one: "A new best for Round
+Earth!"
 Bests are kept per goal in `session.records` (`Records` in
 `game/content/logbook.py`) and saved; a new best must beat the old one by more
 than `GOAL_BEST_MARGIN` (0.05 s). The first time always counts as a best.
@@ -1074,33 +1150,45 @@ Two solar systems, each a data table in `game/sim/system_gen.py`; everything
 else is derived from it. Printed by `.venv/bin/python tools/sim_report.py`
 (seed 7).
 
-### 10.1 Tarn's system (free flight, Frost Morning and Round Before Tea)
+### 10.1 The Solar System (free flight, Frost Morning and Round Before Tea)
+
+A pocket-sized Solar System, system id `sol` (`SYSTEM`): the worlds keep their
+real order and rough sizes, not their real distances.
 
 | World | Kind | Around | Radius m | Gravity m/s^2 | Orbit radius m | Year / month | Air top m | Low orbit | Escape m/s | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Auren | star | - | 6000 | 40 | - | - | 2500 (corona) | - | 692.8 | touching it is a crash |
-| Kiln | lava | Auren | 600 | 6.0 | 180,000 | 3.5 h | 70 | 98 m, 55.6 m/s, 79 s | 84.9 | dormant; hills within 8 m |
-| **Tarn** (home) | terra | Auren | 1000 | 9.0 | 400,000 | 11.6 h | 140 | 196 m, 86.7 m/s, 87 s | 134.2 | the pad; hills within 10 m |
-| Nib | moon | Tarn | 260 | 1.8 | 14,000 | 57.8 min | none | 33 m, 20.4 m/s, 90 s | 30.6 | dormant; craters |
-| Corra | ice | Tarn | 180 | 1.2 | 30,000 | 3.0 h | 50 (thin) | 70 m, 12.5 m/s, 2.1 min | 20.8 | dormant; ridges |
-| Gloam | gas | Auren | 4000 | 12.0 | 1,000,000 | 46.0 h | 600 | 840 m, 199.2 m/s, 2.5 min | 309.8 | no ground: sinking in is a crash; wakes when Mote does |
-| Mote | moon | Gloam | 150 | 1.0 | 40,000 | 60.5 min | none | 32 m, 11.1 m/s, 103 s | 17.3 | dormant; craters |
+| the Sun | star | - | 6000 | 40 | - | - | 2500 (corona) | - | 692.8 | touching it is a crash |
+| Mercury | lava | the Sun | 400 | 3.6 | 180,000 | 3.5 h | none | 48 m, 35.9 m/s, 79 s | 53.7 | dormant; craters within 8 m |
+| **Earth** (home) | terra | the Sun | 1000 | 9.0 | 400,000 | 11.6 h | 140 | 196 m, 86.7 m/s, 87 s | 134.2 | the pad; hills within 10 m |
+| the Moon | moon | Earth | 260 | 1.8 | 14,000 | 57.8 min | none | 33 m, 20.4 m/s, 90 s | 30.6 | dormant; craters |
+| Mars | mars | the Sun | 540 | 3.4 | 610,000 | 21.9 h | 60 (a tenth of Earth's air) | 84 m, 39.9 m/s, 98 s | 60.6 | dormant; craters within 10 m |
+| Jupiter | jupiter | the Sun | 4000 | 12.0 | 1,400,000 | 76.2 h | 600 | 840 m, 199.2 m/s, 2.5 min | 309.8 | no ground: sinking in is a crash; wakes when Io or Europa does |
+| Io | desert | Jupiter | 150 | 1.0 | 40,000 | 60.5 min | none | 35 m, 11.0 m/s, 106 s | 17.3 | dormant; sulphur plains, hills within 6 m |
+| Europa | ice | Jupiter | 170 | 1.2 | 64,000 | 2.0 h | none | 34 m, 13.0 m/s, 98 s | 20.2 | dormant; cracked ice, ridges within 5 m |
 
-From a 196 m orbit of Tarn, a Hohmann transfer to Nib costs 31.0 m/s and takes
-11.6 minutes (0.7 s of real time at 1000x); to Corra 33.6 m/s and 34 minutes;
-to Gloam 36.5 m/s and 13.5 hours. The launch pad sits at the top of Tarn
+From a 196 m orbit of Earth, a Hohmann transfer to the Moon costs 31.0 m/s
+and takes 11.6 minutes (0.7 s of real time at 1000x); to Mercury 36.6 m/s and
+3.6 hours; to Mars 36.1 m/s and 8.3 hours (about half a minute at 1000x); to
+Jupiter 36.8 m/s and 19.6 hours. The launch pad sits at the top of Earth
 (`PAD_ANGLE` = pi/2), 3 m above the base radius, level for 28 m either side
 and blended into the hills over the next 70 m. Bodies do not spin, so the
-time of day at the pad is Tarn's place in its 11.6-hour year: a new free
+time of day at the pad is Earth's place in its 11.6-hour year: a new free
 flight always starts at sim time 0, in daylight.
+
+The worlds had invented names until 2026-11-28: Auren (now the Sun), Kiln
+(Mercury), Tarn (Earth), Nib (the Moon), Corra (gone: Tarn's second, icy
+moon), Gloam (Jupiter) and Mote (Io); Mars and Europa are new. Earth and the
+Moon kept Tarn's and Nib's rows, ground and numbers, so every story and goal
+timing held. Old ids still resolve (`system_gen.LEGACY_IDS`; the old system
+name `tarn` builds `sol`), and old saves migrate.
 
 ### 10.2 Red Dust's system (Red Dust only)
 
 | World | Kind | Around | Radius m | Gravity m/s^2 | Orbit radius m | Air top m | Low orbit | Notes |
 |---|---|---|---|---|---|---|---|---|
-| Sun | star | - | 6000 | 40 | - | 2500 | - | |
+| the Sun | star | - | 6000 | 40 | - | 2500 | - | |
 | Earth | terra | Sun | 1000 | 9.0 | 330,000 | 140 | 196 m | far away; a voice on the radio |
-| **Mars** (home) | mars | Sun | 1200 | 3.0 | 500,000 | 90 (air a tenth of Tarn's at the ground) | 144 m, 56.7 m/s, 2.5 min | the base at the top (`MARS_BASE_ANGLE` = pi/2, 2 m up); craters within 12 m |
+| **Mars** (home) | mars | Sun | 1200 | 3.0 | 500,000 | 90 (air a tenth of Earth's at the ground) | 144 m, 56.7 m/s, 2.5 min | the base at the top (`MARS_BASE_ANGLE` = pi/2, 2 m up); craters within 12 m |
 | Phobos | moon | Mars | 40 | 0.3 | 3,400 | none | 31 m | |
 | Deimos | moon | Mars | 25 | 0.2 | 8,400 | none | 31 m | |
 
@@ -1133,19 +1221,22 @@ A story is a list of **beats** (`Beat` in `story/model.py`), each a `scene`
 | | Frost Morning | Red Dust | Round Before Tea |
 |---|---|---|---|
 | Label | DAWN IN (DAWN once out) | STORM IN (STORM once out) | TEA IN (TEA once out) |
-| Length (`tuning.CLOCK_S`) | 225 s (03:45) | 270 s (04:30) | 240 s (04:00) |
+| Length (`tuning.CLOCK_S`) | 150 s (02:30) | 225 s (03:45) | 210 s (03:30) |
 | Warning (yellow) at | 60 s left | 60 s left | 60 s left |
 | Danger (hot red) at | 30 s left | 30 s left | 30 s left |
 | Stops when | the meeting (or `too_late`) ends | the climb to orbit ends, or an ending plays | the flight home ends, or an ending plays |
-| Running out means | `too_late` instead of the meeting (from the shop or the cold soak); during the meeting, the kettle boils at the next choice (`Beat.out_knot`) and Sconce decides with what has been shown | `ending_snug` (from any beat) | `ending_tea` (from any beat; a flight is ended) |
+| Running out means | `too_late` instead of the meeting (from the cold soak); a clock already out when the meeting begins (as from a save) makes the kettle boil at the next choice (`Beat.out_knot`), and Sconce decides with what has been shown | `ending_snug` (from any beat) | `ending_tea` (from any beat; a flight is ended) |
 
-Scenes spend the clock in **real seconds** while lines are read; flights spend
-it in **sim seconds**, so time warp spends it faster, except a flight with
+**Only flights spend the clock** (since Stage 3, [DECISIONS.md](../DECISIONS.md)
+entry 48). While people talk (a story scene, the hold after a flight) it
+holds, and its decal shows the time left. A flight spends it in **sim
+seconds**, so time warp spends it faster, except a flight with
 `Flight.warp_spends_clock` False, which spends real seconds: both of Round
-Before Tea's flights, so its lesson in faster time does not burn the tea. It never runs backwards
-and stops at 00:00. The decal is put away once an ending plays and stays away
+Before Tea's flights, so its lesson in faster time does not burn the tea. It
+never runs backwards and stops at 00:00. The decal is put away once an ending plays and stays away
 through the credits and the card (`StoryScene._shows_clock`). The run's **elapsed time** (shown on the card) counts every
-second spent, scenes and flights, until the card, even after the clock stops.
+second, scenes and flights, until the card, even after the clock stops
+(`StoryState.pass_time` counts a scene's seconds without spending the clock).
 
 The rule from [DECISIONS.md](../DECISIONS.md) entry 33: every story, played
 start to finish by someone new to it, takes at most 4 to 5 minutes
@@ -1289,9 +1380,9 @@ It is kit 0 on the lid and on the picker (section 2.3), and the story
 `listing()` leaves it out while `config.TUTORIAL` is off; `--story
 round_before_tea` and `start_story` still start it.
 
-**Synopsis.** One ordinary morning on Tarn, some while before the Long
+**Synopsis.** One ordinary morning on Earth, some while before the Long
 Lantern flies, the kettle goes on in the booster shop. Tallow, the old seal
-engineer, sends the apprentice (you) on a first flight: once round Tarn and
+engineer, sends the apprentice (you) on a first flight: once round Earth and
 home before the tea is poured. He is on the radio, one key at a time; Gauge,
 the weather keeper, reads out the numbers. The rocket is the Teaspoon
 (`first_flight` in `game/sim/missions.py`): legs, a Wick engine, a short
@@ -1299,11 +1390,11 @@ tank, two fins, a pod and a parachute, thrust to weight 1.29.
 
 | Beat | Kind | What happens |
 |---|---|---|
-| `morning` | scene | Tallow sets the job; Gauge: "Tea in under four minutes." One choice ("I'm ready." or "What if I crash?"). TEA IN 04:00 starts |
-| `up` | flight | Quest `first_up`, *Up and Round*, from Tarn's pad by day |
-| `home` | flight | Quest `first_home`, *Down for Tea*, from a 280 m orbit with the tank 30 % full; its first radio line hands over ("Round once. Now home.") |
-| `ending_home` | scene | Back in the shop, Tallow pours the tea: **Home for Tea** |
-| `ending_tea` | scene | The tea came first; one cup waits on the side: **Tea First** |
+| `morning` | scene | The pad by day (`@backdrop pad day`). The narrator: "One ordinary morning on Earth. In the booster shop, the kettle goes on." Tallow sets the job ("Your first flight. Once round Earth and home before the tea is poured."); Gauge: "Tea in three and a half minutes. I timed the kettle. Twice."; Tallow says why 140 matters ("Earth's air ends at 140 metres. Above it, nothing slows you.") and "I'll be on the radio, one key at a time." One choice: "I'm ready." or "What if I crash?" ("Then it's a puff of smoke. R strikes a match, and up you go."). TEA IN 03:30 is set; it runs once the rocket flies |
+| `up` | flight | Quest `first_up`, *Up and Round*, from Earth's pad by day |
+| `home` | flight | Quest `first_home`, *Down for Tea*, from a 280 m orbit with the tank 30 % full; its first radio line hands over ("Round once. Now home. T until it says RETRO, for braking.") |
+| `ending_home` | scene | Back in the shop, Tallow pours the tea: "Once round and home again. That's a proper first flight." Gauge has a chart for the tea's colour, and Tallow looks ahead to Frost Morning: "There's a big launch coming. We'll want steady flyers." **Home for Tea** |
+| `ending_tea` | scene | The tea came first; one cup waits on the side. Tallow: "Come in and have a cup. We'll finish after." and "Nobody flies well on an empty cup." **Tea First** |
 | `card` | card | The ending, the time, the best |
 
 **Up and Round** has six steps, each ticked on the real event or state and
@@ -1316,18 +1407,42 @@ and whenever the engine is lit (reaching the top without it ticks the box
 too); `Z` at the top (its key shows 2 s before it; until then "Coast to the
 top") until the orbit closes. A crash fails it, and so do coming back down
 (`off_target`: an early `X` lands the Teaspoon on the pad with the lean
-already ticked) and leaving Tarn's pull (`adrift`: no lean, or `Z` long
+already ticked) and leaving Earth's pull (`adrift`: no lean, or `Z` long
 before the top). The hint card is worded for the step in hand.
 
 **Down for Tea** has six: `T` until RETRO (two presses from HOLD; the box
 ticks once the nose has come round); `Z` until the line dips into the air;
 `X`; `C` (the canopy opens, and the steering help goes to HOLD by itself);
 below 40 m, `W` until the box ticks at 20 % throttle (the chute alone comes
-down at 6 to 7 m/s, over the legs' 6); land anywhere on Tarn slower than 6
+down at 6 to 7 m/s, over the legs' 6); land anywhere on Earth slower than 6
 m/s (the plate asks for `S` if it climbs, `W` if it falls too fast without
 the touch on). A crash, a landing over 6 m/s (`too_fast`, whose hint says W
 below 40 metres), a gentle landing before the steps before it
 (`landed_early`) or a dry tank still in orbit (`adrift`) fails it.
+
+**The radio** names the next key as each step ticks, so a line never only
+reads out a plate. As the keyboard reads them:
+
+| Moment | Line |
+|---|---|
+| liftoff | Tallow: "Up she goes. Hold A or D until the box ticks." |
+| the lean ticks | Gauge: "Keep it burning. X when HIGH passes 240, well above the air." |
+| the engine is off | Tallow: "Coasting up. Now T, until it says PROGRADE." |
+| PROGRADE ticks | Tallow: "Nose on the path. The full stop key speeds up time." |
+| faster time ticks | Gauge: "Time slows itself near the top. Then Z, until LOW passes 140." |
+| in orbit | Tallow: "Round you go. Low point above 140 metres: that's an orbit." |
+| the home flight starts | Tallow: "Round once. Now home. T until it says RETRO, for braking." |
+| RETRO ticks | Tallow: "Nose round. Now Z, until the line dips." |
+| the line dips | Tallow: "That's it. X, engine off." |
+| the engine is off | Gauge: "C for the chute. It opens itself once you're in the air." |
+| the canopy opens | Tallow: "Chute's out, and she hangs straight." Gauge: "Below 40 metres, W until the box ticks. Then let go." |
+| the touch of W ticks | Gauge: "Let go of W. Under six metres a second, please." |
+| down | Tallow: "Down, and gently. Just in time for the pot." |
+
+Stage 8 added Tallow's morning line about 140 m and the "well above the air"
+and "until LOW passes 140" in the climb, and checked that every radio line
+stays within 72 characters with each device's words
+([DECISIONS.md](../DECISIONS.md) entry 61).
 
 A step whose key has been due, and not pressed, brings one radio line that
 says how: after 13 s for `Space`, 4 s for the lean, 1.5 s for the climb's `X`
@@ -1339,9 +1454,10 @@ tea is poured mid-flight, `radio_tea_poured` plays, the flight ends
 (`Beat.interrupt`) and the run goes to `ending_tea`.
 
 **How long it takes.** The story smoke's scripted pilot, one key a step with
-a first pilot's pauses, takes 1:37 to Home for Tea (the climb 21 s, the
-flight home 28 s, 02:49 left on the clock); the picker plans 3:00
-(`RUN_TIME_S`). Nobody has flown it by hand.
+a first pilot's pauses, takes 1:41 to Home for Tea with the Stage 8 lines
+(the morning 27 s, the climb 21 s, the flight home 28 s; 02:44
+left on the clock); the picker plans 3:00 (`RUN_TIME_S`). Nobody has flown
+it by hand.
 
 ---
 
@@ -1349,19 +1465,24 @@ flight home 28 s, 02:49 left on the clock); the picker plans 3:00
 
 ### 12.1 Synopsis
 
-On the planet Tarn, the biggest rocket anyone has built, the **Long Lantern**,
+On Earth, the biggest rocket anyone has built, the **Long Lantern**,
 is to launch at dawn on the coldest morning anyone can remember, carrying three
-crew. You are the newest apprentice in the booster shop. Your mentor Tallow,
-the old seal engineer, thinks the cold stops a seal springing back into its
-joint fast enough to hold the fire, and he needs proof by dawn. You fly a seal
-above the air, where it is colder than dawn, and bring it home; it comes back
-stiff. At the meeting before the launch you make the case to Director Sconce,
-who will decide when the kettle boils. Make it well and the launch waits for
+crew (Captain Votive, Ember and Moss) to wake Europa. You are the newest
+apprentice in the booster shop. Your mentor Tallow, the old seal engineer,
+knows you from your first flight (Round Before Tea). Each joint in the
+boosters has a rubber seal that springs back when squeezed; in the cold it is
+slower, and too slow lets booster fire out through the seam. Director Sconce
+will want proof. You fly a test joint in the Sample Kettle up above the air,
+where it is colder than dawn; after three seconds there Gauge pressures the
+joint, and hot gas gets past the seal. Bring it home and the scorched seal is
+your proof. At the meeting before the launch Sconce opens with his own chart
+of the damaged flights, which seems to say it is not the cold, and you answer
+it; he decides when the kettle boils. Answer it well and the launch waits for
 a warm afternoon: you watch the Long Lantern climb to orbit in the sun (ending
-**Held**). Make it badly, or run out of time, and it flies at dawn: a few
-seconds after liftoff a plume shows at the side of a booster, and you have
-about three seconds to fire the escape tower and pull the crew clear (ending
-**Pulled Away**: the rocket is lost, nobody is). Either way the credits carry a
+**Held**). Fall short, or run out of time, and it flies at dawn with you on
+the abort switch: two seconds after liftoff a plume shows at the side of a
+booster, and you have three seconds to fire the escape tower and pull the
+crew clear (ending **Pulled Away**: the rocket is lost, nobody is). Either way the credits carry a
 short dedication to the real crew and engineers.
 
 The theme is the twist: **you are fast so that the people in charge can afford
@@ -1390,9 +1511,9 @@ README.
 
 ```mermaid
 flowchart TD
-    shop[1 shop: scene, DAWN IN 03:45 starts] --> cold[2 cold_soak: flight, night]
+    shop[1 shop: scene, DAWN IN 02:30 waits for the flight] --> cold[2 cold_soak: flight, the joint test at night]
     shop -. "clock out" .-> late
-    cold -- "done: earns the stiff seal" --> meeting[3 meeting: scene, stops the clock]
+    cold -- "done: earns the scorched seal" --> meeting[3 meeting: scene, Sconce opens, stops the clock]
     cold -- "G: go on without it" --> meeting
     cold -. "clock out, mid-flight" .-> late[too_late: scene, stops the clock]
     meeting -- "held = 1" --> held[4a held: scene, afternoon pad]
@@ -1411,65 +1532,101 @@ From `BEATS` in `game/content/story/stories/frost_morning.py`:
 
 | Beat | Kind | Budget s | What happens | Goes to |
 |---|---|---|---|---|
-| `shop` | scene | 40 | Night, in the shop. Tallow welcomes the "new hands" (a joke: none of them has hands) and squeezes a seal to show it springing back (`@demo seal_squeeze`). The worry: cold slows the seal, and he needs proof by dawn. Gauge says the time aloud ("Dawn in under four minutes") and the forecast, minus four. Tallow gives the job and the keys: Space, then C for the chute | `cold_soak`; `too_late` if the clock is out |
-| `cold_soak` | flight | 90 | Fly the seal above the air and home (12.4) | `meeting`; `too_late` if the clock runs out mid-flight; skippable |
-| `meeting` | scene | 60 | The case, scored (12.5). Gauge brings both charts. If dawn comes mid-meeting, the kettle boils at the next choice | `held` if `held` = 1, else `launched`; stops the clock |
-| `too_late` | scene | 15 | Instead of the meeting, when dawn came first. Tallow, quietly: there is still the tower | `launched`; stops the clock |
+| `shop` | scene | 40 | Night. The Long Lantern stands on the pad, the rocket the picker showed. The narrator: "The coldest night anyone remembers. At dawn the Long Lantern flies to wake Europa." Tallow greets you ("There you are.") and says Captain Votive, Ember and Moss are aboard her, waiting for dawn. With the seal diagram (`@demo seal_squeeze`) he explains a booster joint: a rubber seal that springs back when squeezed; in the cold, "Slower. Too slow, and booster fire gets out sideways through the seam. She'd come apart." The diagram goes (`@demo off`). Gauge: "Dawn in two and a half minutes, at minus four point nought." Then the test pad (`@backdrop test_pad night`): "Director Sconce will want proof. The Sample Kettle takes a test joint up where it's colder than dawn." Gauge: "The air ends at 140 metres. Ten per cent fuel is plenty. Three seconds above it, then I pressure the joint." DAWN IN 02:30 is set; it runs from the joint test | `cold_soak`; `too_late` if the clock is out |
+| `cold_soak` | flight | 90 | The Cold Booster Joint Test, five steps (12.4) | `meeting`; `too_late` if the clock runs out mid-flight; skippable |
+| `meeting` | scene | 60 | The case, scored (12.5). Sconce opens with his chart of the damaged flights; the player answers with the seal, Gauge's chart of every flight and Tallow. A clock already out at a choice makes the kettle boil there | `held` if `held` = 1, else `launched`; stops the clock |
+| `too_late` | scene | 15 | Instead of the meeting, when dawn came first. Tallow, quietly: "Dawn got here before the meeting did. Never mind. There's still the tower." | `launched`; stops the clock |
 | `held` | scene | 15 | The pad in the afternoon, two lines: Gauge, "Two in the afternoon, plus thirteen at the pad. A lovely ordinary day."; Votive, "Long Lantern, all three aboard. Watch us go, apprentice." | `afternoon_launch` |
-| `afternoon_launch` | flight | 30 | Watched: T-5, then the crew's autopilot flies the Long Lantern to orbit. Radio: the seals warm and happy, then orbit | `ending_held` |
-| `launched` | scene | 15 | The pad at dawn, minus four. Votive hands you the escape tower; Tallow says what to watch for: a plume at a booster, three seconds to press E, then C | `dawn_launch` |
+| `afternoon_launch` | flight | 30 | Watched: T-5, then the crew's autopilot flies the Long Lantern to orbit. Radio at liftoff: Tallow, "Seals warm and happy. Look at her climb."; Votive, "Leaning over now. All steady." In orbit: Votive, "Orbit. The Long Lantern is in orbit."; Tallow, "Worth the wait." | `ending_held` |
+| `launched` | scene | 15 | The pad at dawn. Gauge: "Dawn. Minus four point nought." Tallow puts you on the abort switch: "You saw what a cold joint does, so you're on the abort switch. If a booster leaks, E fires the escape tower." Votive: "All three aboard. You'll have three seconds, apprentice." | `dawn_launch` |
 | `dawn_launch` | flight | 30 | The leak and the abort (12.6) | `ending_pulled_away` |
-| `ending_held` | scene | 20 | Night, a few nights later: Corra the ice moon lights up (the crew woke it). Sconce will put the kettle on sooner next time; Tallow: you hurried, so they didn't have to. Records ending `held` | `credits` |
-| `ending_pulled_away` | scene | 20 | The shop that afternoon: the crew in blankets, being given a lot of tea. Votive: the Long Lantern is gone, none of them is, and that is the right way round. Sconce admits hearing Tallow's warnings for years while being in a hurry, and promises that every chart will show every flight from now on. Records ending `pulled_away` | `credits` |
-| `credits` | scene | 20 | Tallow thanks you; then the dedication (section 14.3) | `card` |
+| `ending_held` | scene | 20 | Night, a few nights later: "Europa lights up. The crew landed, and the sleeping moon woke." Votive: "Long Lantern, all well. Thank you for the afternoon." Sconce: "Next time that shop is worried, I'll put the kettle on sooner." Tallow: "Good flying, apprentice. You hurried, so they didn't have to." Records ending `held` | `credits` |
+| `ending_pulled_away` | scene | 20 | The shop that afternoon: the crew in blankets, being given a lot of tea. Votive: "The Long Lantern is gone. None of us is. That's the right way round." Sconce: "You told me for years, Tallow. I heard the words, but I was in a hurry." and "From now on, every chart shows every flight." Tallow: "The next one flies warm." Records ending `pulled_away` | `credits` |
+| `credits` | scene | 20 | The dedication alone, under its `# DRAFT` comment (section 14.3). Stage 7 took out Tallow's "Thank you for playing" before it | `card` |
 | `card` | card | 10 | The story card: Held or Pulled Away, the time, the best to that ending (NEW BEST only for Held) | the picker |
 
-### 12.4 The cold soak (quest `cold_soak`)
+### 12.4 The Cold Booster Joint Test (quest `cold_soak`)
+
+Since Stage 4 the cold soak is a test of a pressurised booster joint, taught a
+step at a time as the tutorial's flights are ([DECISIONS.md](../DECISIONS.md)
+entry 51; its title on the objectives decal is "Cold Joint Test").
 
 | | |
 |---|---|
-| Rocket | Sample Kettle (`cold_soak`): two legs, Wick Engine, Short Tank 10 % full (72 kg of fuel, about 1.4 s of burn; `MISSION_STARTS` in `game/sim/missions.py`, [DECISIONS.md](../DECISIONS.md) entry 45), Sample Canister, Parachute on top. No pod |
-| Start | on Tarn's pad at night (`Start("pad")`, time "night") |
-| Objectives, in order | 1 "Carry the seal above the air" (cross Tarn's 140 m air top with the canister aboard); 2 "Open the parachute" (the sim's `chute_open`); 3 "Land within 200 m of the pad, slower than 6 m/s" (`HOME_RADIUS_M`, `HOME_MAX_TOUCHDOWN`, canister still aboard) |
-| What the player does | Space (full throttle, straight up is fine), `C` at any time to arm the chute (it opens itself on the way down), then wait. Flown that way the rocket climbs to about 190 m and lands back on the pad at about 4.6 m/s, about 23 s after liftoff (`tools/sim_report.py --fly --missions`) |
-| Fails on | `crashed`, `part_lost` (the canister), `off_target`, `too_fast`, `landed_early` (down before the chute objective) |
-| Radio | liftoff, above the air (a reminder to press C), chute open (Gauge: under six metres a second, please), landed OK, landed far, too fast, crashed, and the dawn warning at one minute left |
-| Reward | the **stiff seal** (`stiff_seal`), added by the flow when the flight succeeds. The script never adds it |
-| Skip | `G` on the hint card goes on to the meeting without the seal, which makes holding the launch impossible |
+| Rocket | Sample Kettle (`cold_soak`): two legs, Wick Engine, Short Tank 10 % full (72 kg of fuel, about 1.4 s of burn; `MISSION_STARTS` in `game/sim/missions.py`, [DECISIONS.md](../DECISIONS.md) entry 45), the Sample Canister (the test joint), Parachute on top. No pod |
+| Start | on Earth's pad at night (`Start("pad", HOME)`, time "night") |
+| What the player does | `Space`, then nothing: straight up is right. The tank is dry about 1.4 s after liftoff and the Kettle coasts out of the air. Then `C` for the chute, which opens itself back in the air. Flown straight up it leaves the air 4.2 s after liftoff, tops out at about 197 m and is back in the air at 12.6 s (the `SOAK_S` comment in `tuning.py`); `tools/sim_report.py --fly --missions`, with the chute armed from the start, tops out at 191 m and lands back on the pad at 4.6 m/s, 23.2 s after liftoff |
+| Fails on | `crashed`, `part_lost` (the canister), `off_target`, `too_fast`, `landed_early` (down before the steps before the landing are done). Two hints are worded for the step in hand (`text.QUEST_FAIL_HINTS`): a crash before the chute ("C for the chute before it falls back into the air.") and a landing before the soak ("Back down before the cold soak was done. Fly straight up: it needs time above the air.") |
+| Reward | the **scorched test seal** (`stiff_seal`), added by the flow when the flight succeeds. The script never adds it |
+| Skip | `G` on the hint card ("Go on without it") goes on to the meeting without the seal, which makes holding the launch impossible |
+
+The five steps, each with its own call-out (`Objective.callout`). The climb
+and the soak wait on the world alone (`steps.NO_KEY_KINDS`), so their plates
+never show a key; with the tank dry, the landing plate asks for no throttle.
+
+| Step | Label (the objectives decal) | Its call-out | Ticks when | Radio as it ticks |
+|---|---|---|---|---|
+| `light` | Lift off from the pad | `Space` Light the engine | the liftoff | Tallow: "Straight up. Let her climb past 140 metres." |
+| `above_air` | Up past the air, 140 m | no key: "Up past 140 m" | the canister crosses Earth's 140 m air top | Gauge: "Above the air. Now wait." |
+| `soak` | Soak the joint for 3 s | no key: "Soaking in the cold" | 3 sim seconds in all above the air (`SOAK_S`), just before the top | Gauge's pressure pulse: "Full pressure. Hot gas got past the seal! Now the chute." |
+| `chute` | Open the parachute | `C` Parachute until it is armed, then "Opens in the air" | the sim's `chute_open` | Gauge: "Chute's open. Under six metres a second, please." |
+| `home` | Land within 200 m of the pad, under 6 m/s | no key: "Gently down"; the landing guide marks the pad (section 13.4) | at rest within 200 m of the pad (`HOME_RADIUS_M`), under 6 m/s (`HOME_MAX_TOUCHDOWN`), the canister aboard | Tallow: "Down soft, joint and all. Now we show the director." |
+
+The other radio lines: "Space lights the engine. Whenever you're ready." if
+`Space` waits 13 s on the pad (`STALL_S`); "C for the chute. It opens in the
+air." if `C` waits 5 s after the soak (`SOAK_CHUTE_STALL_S`); landed far
+("Safe, but too far to walk before dawn. R to fly again."), too fast ("Bit
+of a thump. C sooner next time. R to fly again."), crashed ("Puff of smoke.
+That's all right. R strikes a match."), and Gauge at one minute left: "Under a
+minute to dawn! Bring it home, quick."
 
 ### 12.5 The meeting and its scoring
 
-Sconce opens: the whole planet will be watching, and the decision comes when
-the kettle boils. The player picks from up to four moves, each once. The score
-is the script variable `heard`; the decision is the variable `held`. From the
-knot `meeting` in `scripts/frost_morning.story`:
+The narrator: "Director Sconce runs the launch. Go or wait, it is his to
+say." Sconce: "All of Earth is watching. When the kettle boils, I decide."
+Since Stage 4 he then opens the case himself, before the first choice
+(`MeetingRule.opener`, [DECISIONS.md](../DECISIONS.md) entry 52): his chart
+of the damaged flights goes on the table (`@show chart_damaged`) with "Our
+damaged flights. Flight 4 was scorched at plus twenty-four. So it's not the
+cold." and "Give me a reason to wait that I can say out loud." The opener is
+no choice of the player's and scores nothing. The player answers with up to
+three moves, each once, in any order. The score is the script variable
+`heard`; the decision is the variable `held`. From the knots `meeting` to
+`decide` in `scripts/frost_morning.story`:
 
-| Move (the choice's words) | Needs | `heard` | What is shown and said |
+| Answer (the choice's words) | Needs | `heard` | What is shown and said |
 |---|---|---|---|
-| Squeeze the seal and drop it in meltwater | the stiff seal (`ev_stiff_seal`) | +4 | `@demo seal_cup`: the seal stays squashed. Sconce, small: "Oh." |
-| Show Gauge's chart of every flight | nothing | +4 | `@show chart_all`: twelve flights; every one under plus nineteen came back sooty or worse. If the damaged-only chart was shown first, Sconce answers the warm dot out loud: +1 more |
-| Show the usual chart of damaged flights (**the trap**) | nothing | -1 | `@show chart_damaged`: Sconce, fairly, points at the warm damaged flight (plus twenty-four): so it is not the cold. If the full chart was already shown, Sconce concedes it is the only warm one: +1 back |
-| Ask Tallow to speak | nothing | +1 | "It worked last time. That's what worries me." |
+| Squeeze the scorched seal, drop it in meltwater | the scorched test seal (`ev_stiff_seal`), earned by bringing the test joint home | +4 | `@demo seal_cup`. The narrator: "You squeeze the scorched test seal and drop it in meltwater. It stays squashed." Tallow: "That one flew, and hot gas got past it. A slow seal is a late seal." Sconce, small: "Oh." |
+| Show Gauge's chart of all twelve flights | nothing | +4 | `@show chart_all`. Gauge: "The clean flights too, all twelve. Every one under plus nineteen came back sooty or worse." You: "So Flight 4 is the odd one out. And dawn is colder than all twelve." |
+| Ask Tallow what he thinks | nothing | +1 | "Twelve flights, and every one came home. It worked last time. That's what worries me." |
 
-Sconce decides **as soon as the seal and the full chart have both been shown**,
-or when the kettle boils after three moves (`shown >= 3`), or when dawn comes
-mid-meeting: once the clock is out, the scene goes to `kettle_boils` at its
-next choice (the meeting beat's `Beat.out_knot`; [DECISIONS.md](../DECISIONS.md)
-entry 44) and Sconce decides with what has been shown so far. `heard >= 8`
-holds the launch. Every combination works out as:
+Tallow is heard on every path that holds the launch
+(`MeetingRule.must_hear`): once the seal and the full chart are both shown, if
+nobody has asked him, he speaks up on his own ("Before Sconce can answer,
+Tallow's flame leans in.", then the same line). Then Sconce decides at once.
+Without the seal (the joint test left with `G`), once the chart and Tallow
+are heard, the kettle boils ("The kettle clicks off.") and Sconce decides. A
+clock already out at a choice (as from a save; in play the joint test's own
+clock-out goes to `too_late` first) sends the scene to `kettle_boils` there
+(the meeting beat's `Beat.out_knot`; [DECISIONS.md](../DECISIONS.md) entry
+44, amended by entry 52), and Sconce decides with what has been shown so far.
+`heard >= 8` holds the launch. Every way it can end:
 
 | Shown | `heard` | Decision |
 |---|---|---|
-| the seal and the full chart, in either order, with or without one other move | 8 or 9 | **held**: "Never mind the kettle. We hold, and fly this afternoon." |
-| the seal and two others, no full chart | 4 | go at dawn; Sconce: one cup is one seal, and every flight was needed (`dawn_seal_only`) |
-| the full chart and two others, no seal | 5 | go at dawn; Sconce: charts get argued both ways, and it needed to be seen happening (`dawn_chart_only`) |
-| no seal at all (the cold soak skipped) | at most 5 | go at dawn |
+| the seal and the full chart, in either order, and Tallow (asked, or on his own) | 9 | **held**: "Never mind the kettle. We hold, and fly this afternoon in the warm." and "They'll be disappointed. Disappointed and safe. I can live with that." |
+| the full chart, with or without Tallow, no seal | 4 or 5 | go at dawn (`dawn_chart_only`): "Your chart worries me. But charts get argued both ways." and "I needed to see the cold do it, with that test joint, here on the table." In play this is the only way to fall short: the joint test left unfinished |
+| the seal, with or without Tallow, no full chart | 4 or 5 | go at dawn (`dawn_seal_only`): "That seal will keep me up. But one cup is one seal. I needed every flight." Only after a clock already out at a choice |
+| nothing, or only Tallow | 0 or 1 | go at dawn (`dawn_no_case`): "The kettle's boiled, and nobody has shown me otherwise." Only after a clock already out at a choice |
 
-Each way of falling short gets its honest reason, which is also the hint for
-the next run. The meeting resets its own variables when it starts, so a replay
-starts clean. The lint (`lint_meeting.py`) plays every path and checks that
-`held` ends 1 only on a path that showed both the seal and the full chart, and
-that the trap never raises the score.
+Every way to dawn ends with "We go at dawn. Tallow, thank you for telling me.
+Please keep telling me." Each way of falling short gets its honest reason,
+which is also the hint for the next run. The meeting resets its own variables
+when it starts, so a replay starts clean. The lint (`lint_meeting.py`) plays
+every path, with and without the seal, and checks that `held` ends 1 only on a
+path that showed both the seal and the full chart and heard Tallow, that some
+path holds when the seal is in hand, and that the opener is shown before the
+first choice and never raises the score.
 
 **The chart's data** (`story/evidence.py` `FLIGHTS`, all invented): twelve
 earlier flights of the booster family, launch-morning temperature against seal
@@ -1480,9 +1637,9 @@ damage (0 clean, 1 sooty, 2 scorched, 3 badly scorched):
 | Air at the pad (°C) | 22 | 19 | 13 | **24** | 21 | 16 | 26 | 18 | **6** | 20 | 23 | **8** |
 | Damage | 0 | 0 | 2 | **2** | 0 | 1 | 0 | 1 | **3** | 0 | 0 | **3** |
 
-The **damaged-only chart** was drawn after flight 8 (`DAMAGED_CHART_UP_TO`)
+Sconce's **damaged-only chart** was drawn after flight 8 (`DAMAGED_CHART_UP_TO`)
 and shows only flights 3, 4, 6 and 8: the dots wander, and the worst sits on a
-warm morning (flight 4, plus 24), so it looks like noise. The **chart of every
+warm morning (flight 4, plus 24), so it looks like noise. Gauge's **chart of every
 flight** adds the clean warm flights and the two coldest (9 and 12, flown since
 the old chart was drawn, both badly scorched): every flight below plus 19 came
 back damaged. Both are drawn on one axis from -6 to 30 °C with a marker for
@@ -1493,11 +1650,12 @@ back damaged. Both are drawn on one axis from -6 to 30 °C with a marker for
 | | |
 |---|---|
 | Rocket | Long Lantern: Bell Engine, Tall and Short Tank, pod, Parachute, Escape Tower, two boosters with fins |
-| Start | Tarn's pad at dawn; T-5 countdown, then the crew's autopilot lifts off |
+| Start | Earth's pad at dawn; T-5 countdown, then the crew's autopilot lifts off |
 | The failure | at liftoff + 2 s (`SEAL_LEAK_AFTER_LIFTOFF_S`) the sim's injected `joint_leak` starts on a booster: a plume out of the side, a sideways shove, lost thrust. 3.5 s after it starts (`SIM_LEAK_BREAKUP_S`) the stack breaks up |
-| Objectives, in order | 1 "Fire the escape tower" within 3 s of the leak (`ABORT_WINDOW_S`, counted from the sim's `failure` event); 2 "Open the parachute"; 3 "Land the crew pod slower than 6 m/s" (anywhere on Tarn, the pod aboard) |
-| What the player does | watch the boosters; at the plume, `E` (the call-out turns hot red with three pips); then `C`; then wait for the pod to come down. Measured with a hidden sim script on 2026-11-28 (the crew's gravity-turn autopilot, the leak at T+2, the chute armed a second after the tower): firing 0.3 to 2.5 s after the leak landed the pod 23 to 33 s after liftoff; firing at 2.95 s, the very end of the window, lifted it to about 255 m and landed it about 44 s after liftoff. (The "pod thrown to 800 m" in the `SEAL_LEAK_AFTER_LIFTOFF_S` comment was a leak at T+6, before it moved to T+2) |
-| A miss | 3 s after the leak the objective's deadline passes (`missed`), Tallow's radio says "back ten seconds" and the hint card follows a second later; at 3.5 s after the leak the stack breaks up in a puff of smoke (the crash toast is muted in story flights). After `AUTO_RETRY_AFTER_S` (3.5 s) the attempt restarts at T-10 (`RETRY_REWIND_S`) by itself; `R`, Space or Enter retry sooner. From the second miss the hint is plainer (`HINT_AFTER_MISSES`, `FAIL_HINT_AGAIN`, and the radio's `radio_abort_hint`). It is never a loss |
+| Objectives, in order | 1 "Fire the escape tower" within 3 s of the leak (`ABORT_WINDOW_S`, counted from the sim's `failure` event); 2 "Open the parachute"; 3 "Land the crew pod slower than 6 m/s" (anywhere on Earth, the pod aboard) |
+| What the player does | watch the boosters; at the plume, `E` (the call-out turns hot red with three pips); then `C`; then wait for the pod to come down. Measured with a hidden sim script on 2026-11-28 (the crew's gravity-turn autopilot, the leak at T+2, the chute armed a second after the tower): firing 0.3 to 2.5 s after the leak landed the pod 23 to 33 s after liftoff; firing at 2.95 s, the very end of the window, lifted it to about 255 m and landed it about 44 s after liftoff. `tools/sim_report.py --fly --missions`, re-run on 2026-11-29, lands the pod 24.5 s after liftoff with the tower fired 0.5 s after the leak, 31.9 s at 1.5 s and 54.9 s at 3 s. (The "pod thrown to 800 m" in the `SEAL_LEAK_AFTER_LIFTOFF_S` comment was a leak at T+6, before it moved to T+2) |
+| Radio | liftoff (Votive: "Off the pad. Watch the boosters."), the leak (Tallow: "That's the seal. E, now."), the tower fired (Votive: "Tower's fired, we're clear! C for the chute."), the pod's canopy, which has its own urgent line since Stage 4 (`radio_abort_chute`: Votive, "Chute's out! We're coming down under it."; Tallow, "Nothing more to press. Let it bring you home."), and the pod down (Votive: "Pod's down. Three flames, all lit."; Tallow: "All lit.") |
+| A miss | 3 s after the leak the objective's deadline passes (`missed`), Tallow's radio says "Not that time. Back ten seconds. Plume, then E." and the hint card follows a second later; at 3.5 s after the leak the stack breaks up in a puff of smoke (the crash toast is muted in story flights). After `AUTO_RETRY_AFTER_S` (3.5 s) the attempt restarts at T-10 (`RETRY_REWIND_S`) by itself; `R`, Space or Enter retry sooner. From the second miss (`HINT_AFTER_MISSES`) the hint is plainer: the card's `FAIL_HINT_AGAIN` ("When the plume shows, press E straight away. You have about three seconds.") and the radio's `radio_abort_hint` ("E is the tower. See the plume, press E straight away."). It is never a loss |
 | Fails on | `crashed`, `missed`, `too_fast`, `landed_early` |
 
 The tracker only asks that the tower fired, so pressing `E` after liftoff but
@@ -1507,10 +1665,11 @@ the crew's autopilot.
 ### 12.7 How long it takes
 
 The story smoke (`tools/story_smoke.py`) plays every path at a fixed 1/60 s
-per frame, spending each line's estimated reading time on the clock, and fails
-a timed run over five minutes. Played the intended way it took 3:03 (Held);
-with the meeting lost and one abort missed, 3:44 (Pulled Away). The full
-table, for every story, is in section 13.6.
+per frame, counting each line's estimated reading time into the run's time
+(a scene holds the clock), and fails a timed run over five minutes. Played the
+intended way it took 3:34 (Held); with the joint test left unfinished, the
+meeting lost for want of the seal and one abort missed, 3:48 (Pulled Away).
+The full table, for every story, is in section 13.6.
 
 ---
 
@@ -1520,11 +1679,14 @@ table, for every story, is in section 13.6.
 
 Mars, 2042, all invented. A dust storm is coming over the ridge and the base's
 ascent engine will not light, so three people are stranded. Your rescue lander
-took six months to get here; the storm will take four and a half minutes. You
-come down from orbit and land beside the base. Pip, the youngest scientist,
-asks if their first Mars rock can come. The crew board ("Three aboard, and
-your tanks topped up from ours. Go."), and you climb back to orbit, above
-the storm. Make it before the storm
+took six months to get here; the storm on the ridge will take under four
+minutes. You come down from orbit and land beside the base, and the crew say
+which key and when: full power when the base is just ahead, the engine off
+when the touchdown mark reaches the base, then the chute and the throttle.
+Pip, the youngest scientist, asks if their first Mars rock can come; bring it
+and Pip names it Four Minutes, and it has a line in either ending. The crew
+board ("Three aboard, and your tanks topped up from ours. Go."), and you
+climb back to orbit, above the storm. Make it before the storm
 reaches the base and they are **Rescued**. If the storm gets there first, at
 any point, the lander rides it out on the ground with everyone inside for a
 week, **Snug**, and flies home when it clears. Meanwhile Earth keeps calling,
@@ -1549,7 +1711,7 @@ and bobs the helmet instead of changing a face.
 
 ```mermaid
 flowchart TD
-    call[1 call: scene, STORM IN 04:30 starts] --> down[2 down: flight, land by the base]
+    call[1 call: scene, STORM IN 03:45 waits for the flight] --> down[2 down: flight, land by the base]
     down -- done --> board["3 boarding: scene, Pip's rock"]
     board --> up[4 up: flight, back to orbit, stops the clock]
     up -- done --> rescued[ending_rescued: scene]
@@ -1563,12 +1725,12 @@ flowchart TD
 
 | Beat | Kind | Budget s | What happens | Goes to |
 |---|---|---|---|---|
-| `call` | scene | 30 | Mars from orbit. The narrator gives the year and the four and a half minutes; Rhee: three of us and an ascent engine that won't light; Juno: it's lovely inside, it still won't light; Mission's first late message (a quiet week on the forecast); Pip notices Earth is twenty minutes behind; Rhee: you've got four, burn when we're just ahead | `down`; `ending_snug` if the storm is out |
+| `call` | scene | 30 | Mars from orbit. The narrator: "Mars, 2042. Your lander took six months to get here. The storm on the ridge will take under four minutes." Rhee: "Lander, this is Base. Three of us, and one ascent engine that won't light." Juno: "I took it apart. It's lovely inside. It still won't light." Mission's first late message ("A quiet week on the forecast. Enjoy it!"); Pip notices Earth is twenty minutes behind. Then the plan, since Stage 8 with its keys: Rhee, "They'll know in twenty. You've got under four. When the base is just ahead, Z for full power."; Juno, "The purple line shows the way down. X when the touchdown mark reaches the base." STORM IN 03:45 is set; it runs once the lander flies | `down`; `ending_snug` if the storm is out |
 | `down` | flight | 90 | Land beside the base (13.4) | `boarding`; `ending_snug` if the storm arrives mid-flight |
-| `boarding` | scene | 15 | `@demo boarding`: the three crew run from the habitat dome to the lander and one waves. Pip's question, the one choice: **Bring the rock** (sets `took_rock`; Pip names it Four Minutes) or **No time, Pip!** (a fond goodbye to the rock). Rhee: "Three aboard, and your tanks topped up from ours. Go." | `up`; `ending_snug` if the storm is out |
+| `boarding` | scene | 15 | `@demo boarding`: the three crew run from the habitat dome to the lander and one waves. Pip's question, "My first rock! Can it come?", is the one choice: **Bring the rock.** (sets `took_rock`; "Thank you! I've named it Four Minutes.") or **No time, Pip!** ("Fair. Bye, rock. You were a good rock."). Rhee: "Three aboard, and your tanks topped up from ours. Go." | `up`; `ending_snug` if the storm is out |
 | `up` | flight | 60 | Climb back to orbit (13.5) | `ending_rescued`; `ending_snug` if the storm arrives mid-flight. Stops the clock |
-| `ending_rescued` | scene | 20 | From orbit: the storm tucks the base in below like a red blanket. Mission's latest message finally warns of a storm. Rhee counts four aboard and thanks you; with the rock aboard Pip adds that Four Minutes is the first rock ever rescued from Mars. Records ending `rescued` | `card` |
-| `ending_snug` | scene | 20 | The base at night: a week of orange dark. Mission says to stay indoors; Juno: that, Earth, we can do; Pip has never been snowed in by dust; Rhee: everyone's safe, we fly when it clears. Records ending `snug` | `card` |
+| `ending_rescued` | scene | 20 | From orbit: "Below you, the storm tucks the base in like a red blanket. Up here, the sun is out." Mission's latest message finally warns of a storm ("Please leave as soon as you can."); Juno: "Will do, Earth." Rhee: "Counted again, to be sure. Still four. Thank you, pilot." With the rock aboard (`rescued_rock`), Pip: "And Four Minutes. The first rock ever rescued from Mars." Records ending `rescued` | `card` |
+| `ending_snug` | scene | 20 | The base at night: "The storm gets there first. For a week the world outside is orange and dark." Mission says to stay indoors; Juno: "Now that, Earth, we can do."; Pip: "I've never been snowed in by dust before. It's quite snug."; Rhee: "Everyone's safe. When it clears, we fly home. Thank you for coming, pilot." With the rock aboard (`snug_rock`, since Stage 8), Pip: "Four Minutes came in out of the dust too. Snug as a rock." Records ending `snug` | `card` |
 | `card` | card | 10 | Rescued or Snug, the time, the best to that ending (NEW BEST only for Rescued) | the picker |
 
 ### 13.4 Down (quest `down`)
@@ -1578,10 +1740,11 @@ flowchart TD
 | Rocket | Second Wind (`red_dust_lander`): legs, Wick Engine, Tall Tank, pod, Parachute; full tanks, 363 m/s of delta-v |
 | Start | a 144 m circular orbit of Mars (its low orbit), 90 degrees before the base going counter-clockwise (`MISSION_STARTS`, `orbit_lead_deg`), in daylight, with the steering help already on retrograde (`START_STEERING`) |
 | Objective | "Land within 100 m of the base, slower than 5 m/s" (`BASE_RADIUS_M`, `BASE_MAX_TOUCHDOWN`) |
-| What the player does | coast until the base is about 10 degrees ahead (`burn_lead_deg`; the "The base" call-out and the line show it, and while the base is off screen an edge tag points the way); full throttle backwards until the sideways speed is gone; cut the engine (`X`) when the line ends at the base; `C` for the chute, which in thin air only helps a little; then brake with the engine (`W` `S`; below 120 m and falling faster than 8 m/s the call-out says `Z X`, full power, instead: `BRAKE_HINT_ALT_M`, `BRAKE_HINT_FALL` in `story_overlay.py`) and touch down gently |
+| What is drawn | the landing guide while this step is in hand ([DECISIONS.md](../DECISIONS.md) entry 54, `Overlay._landing_guide` in `story_overlay.py`): a purple beacon on the base, tall enough to see from orbit, with the distance on its plate; the ±100 m zone in purple with paper posts at its ends; the touchdown mark, an X where the predicted path meets the ground, purple outside the zone and paper in a purple diamond inside it; and a dashed purple guide from low orbit down to the base. While the base is off screen an edge tag points the way |
+| What the player does | what the call said (Stage 8, [DECISIONS.md](../DECISIONS.md) entry 61). The steering help is already on retrograde, so the lines say only when to burn and when to stop: coast until the base is just ahead, then `Z`, full power; keep burning as the predicted low point dips into the air; `X` the moment the touchdown mark reaches the base; then `C`, and `W` to brake on the engine, because in Mars's thin air, 90 m deep, the chute only takes the edge off; touch down under 5 m/s. Below 120 m and falling faster than 8 m/s the call-out says `Z X`, full power, instead of `W S` (`BRAKE_HINT_ALT_M`, `BRAKE_HINT_FALL` in `story_overlay.py`). Flown in the pure sim before the lines were written: full power with the base 10 to 30 degrees ahead (200 to 600 m on the base's plate), `X` as the mark reaches the base, then `C` and `W`, came down 8 to 56 m from the base; burning much earlier lands 150 to 330 m short, which a hop over fixes; with the base only 5 degrees ahead it cannot stop in time. Nobody has flown it by hand |
 | Not failures | landing more than 100 m away ("Too far to walk in a storm. Hop over, or R to try again.") or touching down too hard ("Hard bump! Hop up and land softer, or R to try again.") are radio lines only: lift off and land again, or press `R` |
 | Fails on | a crash, or a bump that knocks the engine off (`fail_on = ("crashed", "part_lost")`, `keep_parts` the Wick Engine). The hint card for a lost engine is the quest's own (`text.QUEST_FAIL_HINTS`: "That bump knocked the engine off. Start braking sooner: Z is full power."), and `R` starts the flight again from orbit |
-| Radio | `radio_deorbit` when the predicted low point first dips into the ground or air (X, engine off, when the line ends at the base; C for the chute), chute open (it can't do it alone: W for some engine), near the base (within 600 m along the ground and below 400 m: within a hundred metres, under five a second), landed OK, landed far, too fast, crashed, Earth late (25 s after the start), and the storm warning |
+| Radio | `radio_deorbit` when the predicted low point first dips into the ground or air (Rhee: "Keep burning. X when the touchdown mark reaches the base."; Juno: "Then C for the chute. Thin air, and only 90 metres of it."); chute open (Juno: "Chute's out! It can't do it alone. W to brake on the engine."); near the base, within 600 m along the ground and below 400 m (Rhee: "I see you. Within a hundred metres, under five a second."); landed OK ("Down, and close. Hold the door. We're coming."); landed far and too fast (above); crashed ("Big puff of dust. No harm done. R to try again."); Earth late (25 s after the start); and the storm warning ("Under a minute to the storm. Keep going.") |
 
 ### 13.5 Up (quest `up`)
 
@@ -1592,10 +1755,12 @@ flowchart TD
 | Objective | "Climb back to orbit" (the situation becomes `orbiting` round Mars: a low point above the 90 m air top and the hills) |
 | What the player does | Space; lean over early (`A` `D`) and burn sideways; orbit is above the storm's dust (which reaches 100 m) |
 | Fails on | a crash, or tipping over and losing the engine (`part_lost`; hint: "She tipped and lost her engine. Lean over gently: tap A or D, a little at a time.") |
-| Radio | liftoff (lean over early, burn sideways), orbit (four aboard, all counted), Earth late (10 s after liftoff), the storm warning and the storm hitting |
+| Radio | liftoff (Rhee: "Lean over early, burn sideways. Orbit's above the storm."), orbit (Rhee: "Orbit. Four aboard, all counted."; Juno: "Someone tell Earth. In twenty minutes, they'll know."), Earth late (10 s after liftoff), the storm warning and the storm hitting (Juno: "That's the storm. I'd hold on to something."; Rhee: "We sit it out. Storms pass.") |
 
-On the gravity-turn autopilot the climb takes about 21 s
-(`game/sim/missions.py`). Nobody has timed it flown by hand.
+On the gravity-turn autopilot the climb takes about 21 s (20.7 s in
+`tools/sim_report.py --fly --missions`). Nobody has timed it flown by hand.
+Pip's rock weighs nothing: the climb's cargo is the three crew, set by the
+story director (`CREW_BOARDING`), which does not read `took_rock`.
 
 ### 13.6 The storm, Earth's messages, and how long it takes
 
@@ -1614,22 +1779,24 @@ the ascent engine (Juno: they did; it's lovely inside), then "Welcome to Mars.
 Take your time!" (Rhee: "Please don't."), then Pip noting they are still
 catching up.
 
-**Measured run times.** From the story smoke (`tools/story_smoke.py`,
-re-measured on 2026-11-28 at 1280x720 after the cold soak's 10 % tank, the
-meeting's out knot and the Red Dust climb refit; the scripted reader spends
-the lint's reading estimate for each line). A run time is the run's elapsed time plus 10 s
-for reading the card (`CARD_S`); the TIME on the story card itself leaves those
-10 s out, because the run is finished when the card opens:
+**Measured run times.** From the story smoke (`tools/story_smoke.py
+--no-shots`, re-measured on 2026-11-29 at 1280x720 with the Stage 8 scripts,
+as [docs/STORY.md](../STORY.md#measured-run-times) records; the scripted
+reader spends the lint's reading estimate for each line, counted into the run
+time but not on the clock, which a scene holds). A run time is the run's
+elapsed time plus 10 s for reading the card (`CARD_S`); the TIME on the story
+card itself leaves those 10 s out, because the run is finished when the card
+opens:
 
 | Run | Path | Ending | Run time | Where the time went |
 |---|---|---|---|---|
-| `frost_held` | the intended way: cold soak flown (Space, then C), seal then full chart, afternoon watched | Held | 3:03 | shop 36 s, cold soak 24 s, meeting 46 s, held 10 s, afternoon launch 23 s, ending 19 s, credits and card the rest; the clock stopped at 02:02 |
-| `frost_pulled` | meeting lost (trap, Tallow, full chart), first abort missed on purpose, second fired at the plume | Pulled Away | 3:44 | the dawn launch with one retry took 49 s; the clock stopped at 01:54 |
-| `frost_too_late` | dawn forced (the clock set to 0) during the cold soak | Pulled Away | 2:21 | short because the clock was forced, not run down |
-| `red_rescued` | the intended way: full power when the base is 10 degrees ahead, the sim's landing autopilot for the last part, rock taken, climb on the autopilot | Rescued | 2:34 | call 30 s, down 54 s, boarding 17 s, up 24 s; the clock stopped at 02:26 |
-| `red_snug` | the storm forced during the descent | Snug | 1:06 | forced, as above |
-| `tea_home` | Round Before Tea by its call-outs alone: each plate's key 0.9 s after it shows, A and W held while their plates show (no autopilot) | Home for Tea | 1:37 | morning 22 s, the climb 21 s, the flight home 28 s, then the ending and card; the clock stopped at 02:49 |
-| `tea_out` | the tea forced during the flight home | Tea First | 1:19 | forced, as above |
+| `frost_held` | the intended way: the joint test flown by its call-outs (Space, then nothing through the climb and the soak, C when its plate shows it), the seal then the full chart (Tallow speaks up on his own), the afternoon watched | Held | 3:34 | the joint test spent 24.1 s of the clock (the `CLOCK_S` comment in `tuning.py`); the clock stopped at 02:06 |
+| `frost_pulled` | the joint test left unfinished (Space, no C: a puff of smoke, then G), so no seal: Tallow, the full chart, the kettle boils; the first abort missed on purpose, the second fired at the plume | Pulled Away | 3:48 | the clock stopped at 02:12 |
+| `frost_too_late` | dawn forced (the clock set to 0) during the joint test | Pulled Away | 2:28 | short because the clock was forced, not run down |
+| `red_rescued` | the intended way: the steering help on retrograde, full power when the base is 10 degrees ahead, the sim's landing autopilot for the last part, the rock taken, the climb on the autopilot | Rescued | 2:40 | call 36 s, down 54 s, boarding 17 s, up 24 s; the clock stopped at 02:28 |
+| `red_snug` | the storm forced during the descent | Snug | 1:12 | forced, as above |
+| `tea_home` | Round Before Tea by its call-outs alone: each plate's key 0.9 s after it shows, a held key (A, W) let go 0.3 s after its plate changes (no autopilot) | Home for Tea | 1:41 | morning 27 s, the climb 21 s, the flight home 28 s, then the ending and card; the clock stopped at 02:44 |
+| `tea_out` | the tea forced during the flight home | Tea First | 1:23 | forced, as above |
 
 All seven passed (`STORY SMOKE OK`), inside the five-minute rule; `tea_home`
 must also stay under 4 minutes. A real first run is slower than a script: a
@@ -1708,13 +1875,13 @@ demonstration was at a televised hearing in February 1986.
 
 | The real lesson | In Frost Morning |
 |---|---|
-| a seal that cannot spring back in the cold | the seal flown above the air comes back stiff (`stiff_seal`) |
+| a seal that cannot spring back in the cold | a pressurised test joint flown into the cold above the air: hot gas gets past its seal, and it comes home scorched (`stiff_seal`) |
 | launch-morning air far below anything flown before | dawn at minus 4 °C; the coldest earlier flights were plus 6 and plus 8, both badly scorched |
-| the warm damaged flight that clouded the picture (about 75 °F, 24 °C) | flight 4 at plus 24, the trap Sconce fairly points at |
+| the warm damaged flight that clouded the picture (about 75 °F, 24 °C) | flight 4 at plus 24, which Sconce fairly opens the meeting with |
 | every cold launch damaged (below about 65 °F, 18 °C) | "every one under plus nineteen came back sooty or worse" |
-| the chart of damaged flights only, against the chart of every flight | the two charts at the meeting: the first costs a point, the second persuades |
-| Feynman's iced water | the seal squeezed and dropped into meltwater: the strongest move, earned by flying well |
-| "it worked last time" | Tallow says it aloud at the meeting |
+| the chart of damaged flights only, against the chart of every flight | the two charts at the meeting: Sconce leans on the first, and the second answers it |
+| Feynman's iced water | the scorched test seal squeezed and dropped into meltwater: the strongest answer, earned by flying the test well |
+| "it worked last time" | Tallow says it aloud at the meeting, on every path that holds the launch |
 | engineers overruled under pressure; no villain | Tallow warns; Sconce is a good person under a heavy load, and decides honestly on what is shown |
 | the plume at the side of the booster | the injected `joint_leak` on a booster, two seconds after liftoff |
 | no escape system | the Long Lantern has an escape tower and a parachute, so the worst ending is survivable |
@@ -1758,9 +1925,9 @@ be by the script lint (`game/content/story/lint.py`):
 - **No faces, no hands** for the lantern-folk in anything the player reads.
   The lint's `FaceRule` for Frost Morning rejects `FACE_WORDS`, `HAND_WORDS`
   and `NOD_WORDS` (`story/model.py`): face words, nods, and finger, thumb,
-  fist, shrug and shoulder. "Hand" itself is not on the list, which is how
-  Tallow's "None of us has hands" passes; the voice guide calls it the one
-  place hands come up.
+  fist, shrug and shoulder. "Hand" itself is not on the list. The one line
+  that used it, Tallow's "None of us has hands" joke in the shop, went in
+  Stage 7's rewrite, and the voice guide now keeps hands out of every line.
 
 Red Dust's line: Mars and its two moons are real (the map labels Phobos and
 Deimos; the script never names them) and everything else is invented (the
@@ -1773,9 +1940,9 @@ dust, the storm a week indoors).
 
 ## 15. Saves: what survives quitting
 
-### 15.1 The two files
+### 15.1 The three files
 
-`game/saves.py` keeps two JSON documents in `saves/` in the project folder
+`game/saves.py` keeps three JSON documents in `saves/` in the project folder
 (`config.SAVES_DIR`; the `FAR_LANTERN_SAVES` environment variable overrides
 it). Writes are atomic (written to `.json.tmp`, then replaced); a missing,
 unreadable or wrongly shaped file is treated as absent and never stops the
@@ -1785,14 +1952,15 @@ game.
 |---|---|---|
 | `last_design.json` | `{"design": RocketDesign.to_dict(), "name": NameTag.to_dict()}`: the parts as `part_id`, `gx`, `gy`, `flip`, and the name's `base`, `mark` and `flown` signature | on every workshop edit and rename, on LAUNCH, on the first liftoff of a flight, on leaving the workshop |
 | `progress.json` | below | after flights, wakes, goals met, goal changes and every story beat |
+| `controls.json` | the Controls page's changes, `Bindings.to_dict()`: `{"version": 1, "keyboard": {...}, "playstation": {...}, "xbox": {...}, "pictures": "auto"}`, only the rows changed from the defaults; read leniently (an unknown action or a bad input is dropped and its default kept) | after every change on the Controls page (`Session.save_controls`) |
 
 ```json
 {
   "seen_opening": true,
-  "logbook": {"flights": 7, "firsts": ["landing:nib", "liftoff", "orbit"], "best_height": 412.0},
-  "awake": {"awake": ["nib"]},
+  "logbook": {"flights": 7, "firsts": ["landing:moon", "liftoff", "orbit"], "best_height": 412.0},
+  "awake": {"awake": ["moon"]},
   "records": {"goals": {"orbit": 37.25}},
-  "goal": "land_nib",
+  "goal": "land_moon",
   "stories": {
     "version": 1,
     "records": {"red_dust": {"runs": 1, "endings": ["rescued"], "last_ending": "rescued",
@@ -1872,7 +2040,10 @@ game/saves.py            the two JSON save files
 game/sim/                the simulation: pure Python, no pygame, deterministic, tested headless
 game/render/             moderngl pipeline: HDR scene, worlds, atmospheres, bloom, particles, sprites
 game/art/                procedural rocket-part sprites and the pad
-game/ui/                 every interface surface: the kit, HUD, workshop, cards, menu, dialogue, portraits
+game/ui/                 every interface surface: the kit, HUD, workshop, cards, menu, dialogue, portraits,
+                         the Controls page, the controller button pictures (glyphs.py)
+game/input/              one table of controls: actions, default keys and pad buttons, Bindings, the pads,
+                         the last device used (no README; its notes are the package docstring)
 game/audio/              synthesised sound and murmur voices
 game/content/            the hook, goals, the report's rules, names, every player-facing string
 game/content/story/      the story engine, the three stories as data, the .story scripts, their labels
@@ -1899,7 +2070,7 @@ from `game.content.story`.
 
 | To change | Look in |
 |---|---|
-| what a key does in flight | `game/scenes/flight_controls.py` (bindings at the top) |
+| what a key does in flight | `game/scenes/flight_controls.py` (`act`); the default keys and pad buttons are `game/input/defaults.py`, and a player changes them on the Controls page |
 | what an event looks or sounds like, and its toast | `game/scenes/flight_effects.py` (`on_<event>`) |
 | any player-facing sentence | `game/content/strings.py`; story labels in `game/content/story/text.py`; dialogue in `game/content/story/scripts/*.story`; part and world names in `game/sim/parts.py` and `system_gen.py`; the workshop's placement and warning sentences in `game/sim/design.py` |
 | a part or a world | the data rows in `game/sim/parts.py`, `game/sim/system_gen.py` |
@@ -1930,17 +2101,18 @@ from `game.content.story`.
 | `COLD_OPEN` | a first-timer's free flight goes straight to the pad | free flight always opens the workshop |
 | `STORY_MODE` | the menu offers STORY | story mode hidden (and so the tutorial's kit 0); `--story` accepts nothing |
 | `TUTORIAL` | kit 0, LEARN TO FLY, on the lid and first on the picker; highlighted for a first-time player | no kit 0, and the picker lists only Frost Morning and Red Dust: the menu as it was. `--story round_before_tea`, the story smoke and the tests still have the story |
+| `CONTROLLER` | PlayStation and Xbox pads, their button pictures and the last-device rule | the keyboard and mouse only, and no controller code starts |
 
 ### 18.2 The command line (`main.py`)
 
 | Flag | Does |
 |---|---|
-| `--scene NAME` | open `flight`, `build`, `menu`, `stories` or `story` (`story_flight` needs a run in progress; use `--story`) |
+| `--scene NAME` | open `flight`, `build`, `menu`, `stories`, `story` or `controls` (`story_flight` needs a run in progress; use `--story`) |
 | `--story NAME` | start `frost_morning`, `red_dust` or `round_before_tea` at once (resumes a paused run) |
-| `--preset NAME` | jump to a flight situation: `pad`, `ascent` (the autopilot flies a gravity turn; touch a key to take over), `orbit` (200 m round Tarn), `moon` (60 m round Nib, Explorer, lower stage dropped), `landed` (standing on Nib, which wakes), `map` (in orbit, map view), `crash` (falling toward the pad with dry tanks; run 480 frames to see the card) |
+| `--preset NAME` | jump to a flight situation: `pad`, `ascent` (the autopilot flies a gravity turn; touch a key to take over), `orbit` (200 m round Earth), `moon` (60 m round the Moon, Explorer, lower stage dropped), `landed` (standing on the Moon, which wakes), `map` (in orbit, map view), `crash` (falling toward the pad with dry tanks; run 480 frames to see the card) |
 | `--design NAME` | Starter, Explorer or Hopper (shown, not saved until edited) |
 | `--seed N` | solar-system seed (default 7) |
-| `--size WxH` | window size (default 1280x720; at least 320x200) |
+| `--size WxH` | window size (default 1600x900, `config.WINDOW_SIZE`; at least 320x200) |
 | `--frames N` | run N fixed 1/60 s frames, then exit and print timings |
 | `--screenshot PATH` | save a PNG of the last frame (needs `--frames`) |
 | `--hidden` | no visible window, silent (needs `--frames`) |
@@ -1957,6 +2129,8 @@ Always the project venv, never a global Python:
 .venv/bin/python tools/story_smoke.py --out DIR           # every story to every ending, hidden; prints STORY SMOKE OK
 .venv/bin/python tools/story_lint.py                      # the script lint
 .venv/bin/python tools/shots.py --out DIR                 # a PNG per preset, the workshop, the menu, the picker
+.venv/bin/python tools/pad_smoke.py --out DIR             # the game played from posted controller events; prints PAD SMOKE OK
+.venv/bin/python tools/controls_table.py --markdown       # every control's keys and pad buttons, as tables
 .venv/bin/python tools/sim_report.py                      # the tables in sections 4 and 10
 .venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot /tmp/shot.png
 ```
@@ -1975,7 +2149,6 @@ the old clock lengths) have been fixed in those documents. What still lags:
 
 | Where | Says | The code |
 |---|---|---|
-| docstrings of `story/clock.py`, `StoryState.spend` (`story/state.py`), `StoryFlow.spend` (`game/scenes/story_flow.py`) | flights spend the story clock in sim seconds; `clock.py` names only DAWN IN and STORM IN | a flight with `Flight.warp_spends_clock` False spends real seconds (Round Before Tea's); TEA IN 04:00 is the third clock |
 | `main.py` docstring, `story/__init__.py`, `game/content/README.md` | two stories | three (`stories.STORY_ORDER`) |
 | docstring of `game/scenes/build.py` | Esc with nothing held quits | Esc offers the menu first (section 2.5) |
 | docstring of `game/app.py` `AppOptions.scene` | "flight" or "build" | six scene names (`game.app.SCENES`) |
@@ -1988,8 +2161,8 @@ The live list is in [AGENTS.md](../../AGENTS.md) section 11.
 
 So that nobody looks for them: the tutorial (Round Before Tea) teaches
 flying only, so nothing teaches the workshop, staging, the map or a trip to a
-moon; no about page; no controls screen (the key hints strip is the only list in the
-game); no game-controller support; no music; no settings, pause, volume or
+moon; no about page; no rumble, light bar or touchpad on a controller (no
+real controller has been tried yet); no music; no settings, pause, volume or
 window resize; no in-game way to reset saves or pick a save slot; no
 confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for
 these are in [tocome.md](tocome.md).

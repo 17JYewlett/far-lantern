@@ -6,7 +6,7 @@ A pale-blue waterslide decal sheet down the right edge, printed in navy:
     23 THRUST / WEIGHT  [bar with a notch where thrust meets weight]
     24 HEIGHT        25 STAGES
     26 NEXT GOAL                [G]      the free-flight goal, its par and your best
-       Round Tarn             [<] [>]
+       Round Earth            [<] [>]
        PAR 01:00   BEST 00:37
     27 NOTES                             the launch reason (hazard tag), then each
        (1) Top-heavy in the air ...      warning, numbered like its call-out on the mat
@@ -32,7 +32,7 @@ class GoalRow:
     """One free-flight goal as the picker shows it (the scene fills these from game/content/goals.py)."""
 
     id: str
-    name: str                # "Round Tarn"
+    name: str                # "Round Earth"
     blurb: str = ""          # one line saying what it asks
     par: str = ""            # "01:00"
     best: str = ""           # "00:37", or a blank like "--:--" when never done

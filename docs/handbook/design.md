@@ -134,10 +134,19 @@ for bending it to a theme is [ROADMAP.md](../ROADMAP.md) section 2.
 ## 3. Real orbits at toy scale
 
 **Chosen.** Gravity, orbits and drag are real; the worlds are tiny. The home
-world, Tarn, has a radius of 1000 m and surface gravity of 9.0 m/s^2
+world, Earth, has a radius of 1000 m and surface gravity of 9.0 m/s^2
 (`SYSTEM` in `game/sim/system_gen.py`). Its low orbit, 196 m up, moves at
-86.7 m/s and a lap takes 87 seconds (`tools/sim_report.py`). The moons are smaller still: Nib
-has a radius of 260 m, Corra 180 m, Mote 150 m.
+86.7 m/s and a lap takes 87 seconds (`tools/sim_report.py`). The moons are smaller still: the Moon
+has a radius of 260 m, Europa 170 m, Io 150 m.
+
+The worlds are a pocket-sized real Solar System: the Sun, Mercury, Earth and
+the Moon, Mars, and Jupiter with Io and Europa. They keep their real order and
+rough sizes, not their real distances. Until 2026-11-28 they had invented
+names (Auren, Kiln, Tarn, Nib, Corra, Gloam, Mote); after the first playtest
+the person chose the real ones
+([IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md), Stage 2). Earth and the Moon
+kept the old home world's and moon's rows, so every timing held, and old ids
+still resolve (`system_gen.LEGACY_IDS`).
 
 Three engineering choices hold this up:
 
@@ -236,9 +245,9 @@ the jar and the wax are drawn in `game/ui/lantern.py`. DECISIONS
 unlit (`BodyVisual.awaken` at 0.15). Land on one and come to rest, and it
 wakes. Over 4.5 seconds (`AWAKEN_SECONDS`) colour floods in, the atmosphere
 glows, lights come on along its night side, a warm rising arpeggio plays, the
-title card reads "NIB is awake" and a toast counts the progress ("1 of 5
-worlds awake."). The gas giant Gloam cannot be landed on, so it wakes 1.6
-seconds after its moon Mote does (`AWAKEN_ECHO_DELAY`). Woken worlds stay
+title card reads "THE MOON is awake" and a toast counts the progress ("1 of 6
+worlds awake."). The gas giant Jupiter cannot be landed on, so it wakes 1.6
+seconds after one of its moons, Io or Europa, does (`AWAKEN_ECHO_DELAY`). Woken worlds stay
 awake across flights and across runs of the game (`session.awake`, saved in
 `saves/progress.json`).
 
@@ -338,9 +347,10 @@ The rule reshaped the stories:
 |---|---|---|
 | One story with three quests, then the meeting | Two short stories | Each fits five minutes, and there is room for a lighter one |
 | Frost Morning had a quest hunting old booster wrecks | Cut; its chart of past flights moved into the meeting | The lesson survived; the flight did not |
-| DAWN IN 05:00 | DAWN IN 03:45 (`CLOCK_S["frost_morning"]` = 225 s) | The dawn clock bounds the time to the end of the meeting (since 2026-11-28 dawn boils the kettle mid-meeting, DECISIONS entry 44). About 100 s of launch, ending and card follow it, and the whole run, failures included, must stay near five minutes |
+| DAWN IN 05:00 | DAWN IN 03:45, then 02:30 (`CLOCK_S["frost_morning"]` = 150 s) once the clock ran only in flight (DECISIONS entry 48) | The dawn clock bounds the flying before the meeting; the launch, ending and card follow it, and the whole run, failures included, must stay near five minutes |
 | The cold soak on 15 % of a tank, up to about 500 m | 10 % (`MISSION_STARTS["cold_soak"]`), up to about 190 m, home in about 23 s | The flight's job is above the air and back; the rest was waiting under the chute (DECISIONS entry 45) |
-| STORM IN 04:00 | STORM IN 04:30 (`CLOCK_S["red_dust"]` = 270 s) | It leaves room for one missed landing before the second-best ending |
+| STORM IN 04:00 | STORM IN 04:30, then 03:45 (`CLOCK_S["red_dust"]` = 225 s) once the clock ran only in flight | It leaves room for one missed landing before the second-best ending |
+| The clock ran while you read | It runs only in flight; talking scenes hold it (DECISIONS entry 48, Stage 3) | The playtest: reading the opening lines at a normal pace spent 85 s of the dawn clock before the player touched a key |
 | The held launch was flown | Watched, under the autopilot | To keep the run short |
 
 **Measured.** On 2026-11-28, after the late changes (the cold soak on a
@@ -348,7 +358,10 @@ tenth of a tank, dawn mid-meeting, the Red Dust climb refit),
 `tools/story_smoke.py` (hidden, 1280x720) timed Frost Morning played the
 intended way (Held) at 3:03, Frost Morning with the meeting lost and one
 missed abort (Pulled Away) at 3:44, and Red Dust (Rescued) at 2:34, each
-including the card's 10 s, and printed STORY SMOKE OK.
+including the card's 10 s, and printed STORY SMOKE OK. Re-measured on
+2026-11-29 with the Stage 8 scripts ([STORY.md](../STORY.md#measured-run-times)):
+Held 3:34, Pulled Away 3:48, Rescued 2:40 and Round Before Tea's Home for Tea
+1:41.
 The smoke reads at the lint's estimated pace and lets the sim's autopilots
 stand in for a pilot's hands on some flights, so a real first run will be
 slower; the 300 s ceiling is what it guards.
@@ -356,9 +369,9 @@ slower; the 300 s ceiling is what it guards.
 Free flight obeys the same rule: the pars were chosen so every goal fits
 (section 8).
 
-**Given up.** Long scenes, many choices per scene, a third story (still
-optional), and dialogue that waits for you: the clock runs while you read
-(section 11).
+**Given up.** Long scenes and many choices per scene. The reading budgets
+(`BEAT_BUDGET_S`, checked by the lint) keep the talk short now that the clock
+holds while you read (section 11).
 
 **To change it.** `RUN_TIME_MAX_S`, `RUN_TIME_S`, `CLOCK_S` and
 `BEAT_BUDGET_S` in `game/content/story/tuning.py`. DECISIONS
@@ -373,11 +386,16 @@ optional), and dialogue that waits for you: the clock runs while you read
 
 | Goal id | Shown as | Par | Tier 2 | Tier 3 |
 |---|---|---|---|---|
-| `orbit` | Round Tarn | 60 s | 40 s | 25 s |
+| `orbit` | Round Earth | 60 s | 40 s | 25 s |
 | `home` | Home again | 60 s | 40 s | 30 s |
-| `land_nib` | Land on Nib | 1200 s | 900 s | 720 s |
-| `wake` | Wake a world | the times of the nearest sleeping world it can be | | |
-| `land_corra` | Land on Corra | 3300 s | 2400 s | 1800 s |
+| `land_moon` | Land on the Moon | 1200 s | 900 s | 720 s |
+| `wake` | Wake a world | the times of the nearest sleeping world it can be (the Moon, else Mars) | | |
+| `land_mars` | Land on Mars | 43 200 s (12 h) | 32 400 s (9 h) | 28 800 s (8 h) |
+
+Until the worlds took real names (2026-11-28) the long goal was Land on
+Corra, a second moon of the home world. Earth has one moon, so the long goal
+became Land on Mars, measured with a new interplanetary autopilot
+(`game/sim/interplanetary.py`).
 
 - **The clock** starts at the liftoff off the home pad and counts sim
   seconds, so time warp counts. A liftoff from anywhere else (a preset that
@@ -405,14 +423,15 @@ orbit, or a faster-than-Hohmann arc to a moon found by a scripted search. So
 par is reachable for a careful newcomer and tier 3 is a real challenge.
 
 Warp counts because warp is a way of being quick, and the story clocks are
-spent the same way. With warp, the autopilot's real-time runs are 15 to 39 s
-for orbit, 23 to 42 s for home, 79 to 90 s for Nib and 134 to 147 s for Corra;
+spent the same way in flight. With warp, the autopilot's real-time runs were
+15 to 39 s for orbit, 23 to 42 s for home, 79 to 90 s for the Moon (then Nib)
+and 134 to 147 s for the old long goal, Corra (measured 2026-11-27);
 a first-time player takes two or three times as long, which still fits the
 4 to 5 minute rule.
 
-**Given up.** A real-time clock. Because warp counts, the moon pars read long
-on the decal (PAR 20:00 for Nib, 55:00 for Corra) though a run takes one and a
-half to two and a half real minutes. If a playtest finds that odd, the
+**Given up.** A real-time clock. Because warp counts, the long pars read long
+on the decal (PAR 20:00 for the Moon, 12:00:00 for Mars) though a Moon run
+takes about a minute and a half of real time. If a playtest finds that odd, the
 alternative is to sync the stopwatch with real seconds and re-measure the
 pars. There is no DECISIONS entry for "sim seconds, warp counts" yet; the
 reasoning lives in the docstring of `game/content/goals.py`. Add an entry if
@@ -455,7 +474,8 @@ Two rules make the card honest:
   crash read as "ran out of fuel". This bug was found by flying it.
 - **A flight that can only drift ends with a card.** The sim's author measured
   that a first-time player who holds the throttle and touches nothing leaves
-  Tarn for good, dry, in 13 seconds, then drifts for over six minutes with
+  the home world (Tarn then, Earth now, with the same numbers) for good, dry,
+  in 13 seconds, then drifts for over six minutes with
   nothing to do. That is the most likely first flight a judge will have. Now
   the adrift card comes after 5 seconds (`REPORT_ADRIFT_SECONDS`) with a joke,
   a real hint and `R` to try again.
@@ -498,12 +518,13 @@ thresholds `REPORT_*` in `game/content/tuning.py`, the pacing `REPORT_*` in
 
 **Chosen.** The game opens on a menu drawn as the lid of a model-kit box
 (`game/scenes/menu.py`, `game/ui/menu.py`). The side panel carries FAR
-LANTERN in stencil, the line "a model rocket kit" and two kits: FREE FLIGHT
-(key 1) and STORY (key 2), with Quit on Esc. Through a window in the lid you
+LANTERN in stencil, the line "a model rocket kit" and three kits: LEARN TO
+FLY (key 0, the tutorial story), FREE FLIGHT (key 1) and STORY (key 2), then
+two small rows, Controls (key `C`) and Quit (Esc). Through a window in the lid you
 see the box art: the real rocket on its real pad, drawn by the real renderer.
 The lid is printed with what a real box carries: a 1:72 scale badge, a
 sticker ("Ages 8 to 108", "Batteries not included") and an "In the box" list
-("14 parts, 6 worlds", "1 small flame (keep lit)"). The story picker is the
+("14 parts, 7 worlds", "1 small flame (keep lit)"). The story picker is the
 same lid with one kit per story, its run time, the best ending you have
 reached and your best time to it, its own box art and clock, and a "Start
 over" row (`R`) under a story that was put down.
@@ -527,11 +548,25 @@ box-lid jokes carry the tone before a single rocket has flown. Hot red is not
 used on the menu at all: nothing is burning yet.
 
 **Given up.** Booting straight onto the pad. A settings screen (there is none
-yet; see [tocome.md](tocome.md)).
+yet; see [tocome.md](tocome.md)). The one page of options is the **Controls**
+page (Stage 7.5c): every control in three tabs, Keyboard, PlayStation and
+Xbox, each one changeable, saved to `saves/controls.json`. It is a small row
+like Quit because the lid was already full at 1024x576.
+
+**Controllers.** Since Stage 7.5 a PlayStation or Xbox pad can play the
+game, and the last device used decides which keys or button pictures every
+hint shows. The button pictures are drawn in code in the kit's own style,
+one ink on the key cap (`game/ui/glyphs.py`): no console maker's logo,
+colours or font, because the game bundles no asset but its font (section
+18). Sentences name a key as a key word, `{key:ACTION}`, which reads "Space"
+or "Cross" for the device in use. Each pad family has its own saved set of
+controls, and a pad that is neither uses the Xbox set.
 
 **To change it.** The tuning tables at the top of `game/scenes/menu.py` and
 `game/ui/menu.py`, the words under "Menu" in `game/content/strings.py`,
-`COLD_OPEN` and `STORY_MODE` in `game/config.py`. DECISIONS
+`COLD_OPEN`, `STORY_MODE`, `TUTORIAL` and `CONTROLLER` in `game/config.py`;
+the controls in `game/input/` (`defaults.py` for the default keys and
+buttons, `tuning.py` for the dead zones). DECISIONS
 [18](../DECISIONS.md#18-cold-open-once-then-the-workshop) and
 [32](../DECISIONS.md#32-a-menu-first).
 
@@ -547,10 +582,12 @@ flowchart LR
     A[scene<br/>30-60 s] --> B[flight<br/>60-120 s] --> C[scene<br/>30-60 s] --> D[flight or ending<br/>30-90 s] --> E[story card]
 ```
 
-- **A clock from the first second.** A stencil decal top right counts down
-  (DAWN IN, STORM IN). Scenes spend it in real seconds, flights in sim
-  seconds, so time warp spends it too. It belongs to the race, so it is put
-  away once an ending plays.
+- **A clock on every frame.** A stencil decal top right counts down
+  (DAWN IN, STORM IN, TEA IN). Only flights spend it, in sim seconds, so time
+  warp spends it too; talking scenes hold it (DECISIONS entry 48). The
+  tutorial's flights spend real seconds instead, so its lesson in faster time
+  does not burn the tea. It belongs
+  to the race, so it is put away once an ending plays.
 - **Story flights speak through the story.** Free flight's narrating toasts
   stay quiet; only the answers to the player's own keys and a few flying
   warnings come up (DECISIONS entry 36).
@@ -559,8 +596,8 @@ flowchart LR
 - **Running out of time changes the ending; it never ends the game.** There
   is always a second-best ending, and nobody dies on screen.
 - **The candle burns with the story's clock.**
-- **No auto-advance.** The clock runs while you read. Space, Enter or a click
-  finishes the typing, then moves on.
+- **No auto-advance.** The clock holds while you read. Space, Enter or a
+  click (Cross or A on a pad) finishes the typing, then moves on.
 - **Dialogue lives on the bottom decal strip**, with the speaker's portrait in
   a sprue frame, a murmur voice (section 17), and choices as numbered
   call-outs.
@@ -580,9 +617,13 @@ in every frame. A ready-made rocket removes the workshop's minutes from a
 story that cannot afford them. Second-best endings keep the game cozy and keep
 the player moving instead of retrying the same minute.
 
-Reading spends the clock on purpose. As the story README puts it, every word
-costs the player flying time, so the writing has to be short, and the lint
-holds it to that.
+Reading used to spend the clock on purpose, so that every word cost the
+player flying time. The 2026-11-28 playtest found that reading Frost
+Morning's opening lines spent 85 s of the dawn clock before the player
+touched a key, so since Stage 3 the clock holds while people
+talk and runs only while the player flies. The writing still has to be short:
+the lint holds each scene to its reading budget, which keeps the whole run
+inside five minutes.
 
 Scripts are plain text because a writer should be able to read a story top to
 bottom and check it with one command (`tools/story_lint.py`), without reading
@@ -604,10 +645,10 @@ is [STORY.md](../STORY.md).
 
 ## 12. Frost Morning
 
-> The biggest rocket Tarn has ever built launches at dawn, on the coldest
-> morning anyone can remember. You are the newest apprentice in the booster
-> shop, and you have noticed what the cold does to a seal. Be fast, so they
-> don't have to be. ([STORY.md](../STORY.md))
+> The biggest rocket the lantern-folk have ever built launches at dawn, on
+> the coldest morning anyone can remember. You are the newest apprentice in
+> the booster shop, and you have noticed what the cold does to a seal. Be
+> fast, so they don't have to be. ([STORY.md](../STORY.md))
 
 ### 12.1 Why it is fictional
 
@@ -633,10 +674,10 @@ against primary sources before any are shown to a player):
 
 | The real lesson | What the player does |
 |---|---|
-| Cold makes the seal stiff | Fly a seal through the freezing night air; it comes back stiff |
-| Show all the data | The chart of every flight persuades; the chart of damaged flights only does not |
-| The simple demonstration wins | The seal squeezed and dropped in meltwater is the strongest move, and it is earned by flying well |
-| "It worked last time" | Tallow says it, and the full chart answers it |
+| Cold makes the seal stiff | Fly a pressurised test joint into the cold above the air: hot gas gets past its seal, and it comes home scorched |
+| Show all the data | Sconce leans on the chart of damaged flights only; the chart of every flight answers it |
+| The simple demonstration wins | The scorched seal squeezed and dropped in meltwater is the strongest answer, and it is earned by flying the test well |
+| "It worked last time" | Tallow says it on every path that holds the launch, and the full chart answers it |
 | Listen to the engineers | Sconce, going at dawn: "Tallow, thank you for telling me. Please keep telling me." In Pulled Away: "You told me for years, Tallow." |
 | A way out saves lives | The escape tower and the parachute exist, so the dawn launch is survivable: "The Long Lantern is gone. None of us is." |
 | Hurry is the danger | You hurry so the launch does not have to. Held: "Disappointed and safe." Pulled Away: "I heard the words, but I was in a hurry." |
@@ -652,7 +693,7 @@ free-flight pilot, with no faces and no hands. Each jar tells you who they are
 | You | The apprentice in the booster shop | The free-flight jar | 330 Hz, quick |
 | Tallow | Old seal engineer, your mentor | Dented copper, sooty glass, a slow steady flame | 150 Hz, the slowest |
 | Director Sconce | Runs the launch; carries the planet's hopes | Tall polished jar, a tidy flame that gutters under stress | 210 Hz |
-| Captain Votive | Commands the Long Lantern | Squat travel jar, calm blue-white flame | 185 Hz |
+| Captain Votive | Commands the Long Lantern (crew: Votive, Ember and Moss) | Squat travel jar, calm blue-white flame | 185 Hz |
 | Gauge | Keeps the weather | Thin jar with a thermometer on the side | 290 Hz, the fastest |
 
 **Why.** Lantern-folk came out of the story planning
@@ -668,8 +709,11 @@ leans, gutters, brightens. The lint enforces that. Frost Morning's `FaceRule`
 rejects face, hand and nod words in anything the player reads
 (`FACE_WORDS + HAND_WORDS + NOD_WORDS` in `game/content/story/model.py`).
 
-**Given up.** Two characters from the long draft, Ember the pilot and Moss the
-gardener, were cut for time.
+**Given up.** Two speaking parts from the long draft, Ember the pilot and Moss
+the gardener, were cut for time. Their names stayed on the crew list, and
+since Stage 7 Tallow names them in the shop ("Captain Votive, Ember and Moss
+are aboard her, waiting for dawn."), so a new player knows who is at risk;
+they do not speak (DECISIONS 53).
 
 ### 12.3 The line it holds
 
@@ -677,7 +721,9 @@ gardener, were cut for time.
 the story README:
 
 - No real names, likenesses, places, mission names, agencies, dates or
-  vehicle shapes anywhere but the dedication.
+  vehicle shapes anywhere but the dedication. The worlds are the exception:
+  Frost Morning may name the worlds it flies, Earth and Europa (the person's
+  decision, 2026-11-28; DECISIONS 53 and the lint's `ALLOWED_WORLDS`).
 - The only mention of the real event is a short dedication in the credits,
   which a person must review before it ships.
 - Nobody dies on screen. A missed abort is a retry, never a loss.
@@ -696,35 +742,50 @@ cannot slip by accident.
 ### 12.4 The meeting
 
 **Chosen.** The meeting is Frost Morning's one scene with a choice that
-matters. Sconce must decide, "when the kettle boils", whether the launch waits. The player
-puts things on the table:
+matters. Sconce must decide, "when the kettle boils", whether the launch
+waits. He opens the case himself, before the first choice, with his chart of
+the damaged flights only: "Our damaged flights. Flight 4 was scorched at plus
+twenty-four. So it's not the cold." The player answers it, in any order:
 
-- two **strong** moves: the stiff seal in meltwater, and Gauge's chart of
-  every flight;
-- one **trap**: the usual chart of damaged flights only;
-- one **weak** move: asking Tallow, who says "it worked last time".
+- two **strong** answers: the scorched test seal in meltwater, and Gauge's
+  chart of all twelve flights;
+- one **weak** one: asking Tallow, who says "It worked last time. That's
+  what worries me."
 
-The launch is held only if both strong moves were shown. The stiff seal exists
-only if the cold-soak canister came home safely; skip that flight with `G` and
-the strongest argument is gone. The kettle is the clock: if dawn comes while
-they talk, it boils at the next choice and Sconce decides with what is on the
-table (DECISIONS entry 44), so a slow meeting costs the argument, not the
-five minutes. Each way of falling short ends with Sconce's
+The launch is held only if both strong answers were shown, and Tallow is
+heard on every such path: if nobody asked him, he speaks up on his own before
+Sconce decides. The scorched seal exists only if the test joint came home
+safely; skip that flight with `G` and the strongest answer is gone, so once
+the chart and Tallow are heard the kettle boils and Sconce says what he was
+missing. The kettle is also the clock's way out: a clock already out at a
+choice boils it there, and Sconce decides with what is on the table
+(DECISIONS entries 44 and 52). Each way of falling short ends with Sconce's
 honest reason, which is also the hint for next time.
 
-**Why.** The trap is fair, and that is the point. On the damaged-only chart,
-the worst seal came back on a warm morning, so Sconce is right to say it does
-not look like the cold. Only the chart of every flight shows that nearly every
-warm flight came back clean and every cold one came back damaged. A game that
-made the wrong argument look stupid would teach nothing. The chart's invented
-data is shaped to teach that one thing, and a test holds it to that shape
+**Why.** The director's chart is fair, and that is the point. On it the worst
+seal came back on a warm morning, so Sconce is right to say it does not look
+like the cold. Only the chart of every flight shows that nearly every warm
+flight came back clean and every cold one came back damaged. A game that made
+the wrong argument look stupid would teach nothing. The chart's invented data
+is shaped to teach that one thing, and a test holds it to that shape
 (`trend()` in `game/content/story/evidence.py`).
 
-The rule is enforced, not hoped for. `MeetingRule(must_show=("stiff_seal",
-"chart_all"), trap="chart_damaged")` in `stories/frost_morning.py` declares
-it, and `game/content/story/lint_meeting.py` plays every path through the
-meeting: the launch is held only when every must-show item was shown, and the
-trap never raises the score.
+Until Stage 4 the damaged-only chart was the player's **trap**: a choice that
+cost a point. The playtest found that it punished curiosity, because the
+charts arrived unannounced and could not be looked at first. In the story it
+is the director who leans on that chart, and the player who answers it. The
+playtest also found that the two winning items ended the scene at once,
+skipping Tallow's best line, so now it is heard on every path that holds
+(DECISIONS 52).
+
+The rule is enforced, not hoped for. `MeetingRule("meeting", score="heard",
+decision="held", must_show=("stiff_seal", "chart_all"),
+opener="chart_damaged", must_hear=("ask_tallow",))` in
+`stories/frost_morning.py` declares it, and
+`game/content/story/lint_meeting.py` plays every path through the meeting,
+with and without the seal: the launch is held only when every must-show item
+was shown and Tallow spoke, and the opener is shown before the first choice
+and never raises the score.
 
 ### 12.5 The twist and the endings
 
@@ -733,7 +794,7 @@ trap never raises the score.
 | Ending | How you get it | What happens |
 |---|---|---|
 | **Held** | You made the case in the meeting | The launch waits for the afternoon (+13 °C at the pad); you watch it climb to orbit under the autopilot |
-| **Pulled Away** | Dawn came first, or the case was not made | The Long Lantern flies at dawn (-4 °C). Two seconds after liftoff a plume shows at the side of a booster. You have three seconds to fire the escape tower (`E`), then open the parachute (`C`). A miss goes back to ten seconds before liftoff |
+| **Pulled Away** | Dawn came first, or the case was not made | The Long Lantern flies at dawn (-4 °C), with you on the abort switch: "You saw what a cold joint does, so you're on the abort switch." Two seconds after liftoff a plume shows at the side of a booster. You have three seconds to fire the escape tower (`E`), then open the parachute (`C`). A miss goes back to ten seconds before liftoff |
 
 The timings are `SEAL_LEAK_AFTER_LIFTOFF_S` (2.0), `ABORT_WINDOW_S` (3.0) and
 `RETRY_REWIND_S` (10.0) in `game/content/story/tuning.py`. The leak was moved
@@ -741,6 +802,11 @@ from six seconds to two because at six the rocket was already too high for a
 clean abort (the pod was thrown to 800 m); at two it lands in 25 to 32 s
 (the tuning comment's figures; a re-run on 2026-11-28 is in
 [explanation.md](explanation.md) section 12.6).
+
+Since Stage 7 the abort is set up before it is asked for
+(DECISIONS 53). The playtest found the escape tower handed to an apprentice
+with no setup. Now Tallow gives the reason: the player is the one who has
+seen what a cold joint does, because they flew the test.
 
 **Why.** "Be fast, so they don't have to" is the twist. In the held ending the
 player's speed bought Sconce the patience to wait. In the other, the player's
@@ -758,6 +824,41 @@ in `game/content/story/tuning.py`; the chart in
 `game/content/story/README.md` (the voice guide and the line) belong to the
 writer: edit them through that role.
 
+### 12.6 The cold joint test
+
+**Chosen.** Frost Morning's first flight is the Cold Booster Joint Test
+(Stage 4, DECISIONS 51). The Sample Kettle carries a pressurised test joint
+(the canister) on a tenth of a tank, and the flight is taught a step at a
+time, as the tutorial's are. Five steps, each with its own call-out: `Space`
+to lift off; up past the air, 140 m; three seconds above it (`SOAK_S`), when
+Gauge pressures the joint ("Full pressure. Hot gas got past the seal! Now the
+chute."); `C` for the chute; and down within 200 m of the pad, under 6 m/s,
+with the joint aboard. The climb and the soak wait on the world, so their
+plates never show a key. The shop says why before the flight: "The air ends
+at 140 metres. Ten per cent fuel is plenty. Three seconds above it, then I
+pressure the joint."
+
+**Why.** The playtest found that flying a seal up only to make it cold made no
+sense when the meeting drops a seal in icy meltwater anyway. The prompt was
+one line, and nothing said where the air ends or why the tank is a tenth
+full. A pressurised joint in the cold above the air proves what the table
+cannot: hot gas gets past a cold seal. The seal it brings home is the
+scorched one the player drops in the meltwater, so the strongest answer in
+the meeting is earned by flying. Three seconds fits the flight: flown
+straight up, the Kettle spends 8.5 s above the air, so the soak ticks just
+before the top, and its radio line ends before the canopy opens.
+
+**Given up.** The old three-box flight ("carry the seal above the air", the
+chute, home) with no call-outs, and Gauge's polite chute line over the crew
+pod in the dawn abort, which now has its own urgent line.
+
+**To change it.** The `cold_soak` quest in
+`game/content/story/stories/frost_morning.py`; `SOAK_S`,
+`SOAK_CHUTE_STALL_S`, `HOME_RADIUS_M` and `HOME_MAX_TOUCHDOWN` in
+`game/content/story/tuning.py`; the call-outs in `text.CALLOUTS` and
+`text.CALLOUT_WAITS` (`game/content/story/text.py`).
+DECISIONS [51](../DECISIONS.md#51-frost-mornings-flight-is-a-cold-joint-test-in-five-steps).
+
 ---
 
 ## 13. Red Dust
@@ -770,16 +871,16 @@ writer: edit them through that role.
 real; the base, the crew, the lander and the year are invented. It runs in a
 second solar system with the same physics and scale (`RED_DUST` in
 `game/sim/system_gen.py`): a toy Mars with a radius of 1200 m, gravity of
-3.0 m/s^2 and air a tenth as dense as Tarn's at the ground, so a parachute
+3.0 m/s^2 and air a tenth as dense as Earth's at the ground, so a parachute
 only takes the edge off and the engine does the rest.
 
 | Beat | What happens |
 |---|---|
-| The call | The narrator gives the storm on the ridge; Rhee, on the radio: three people and an ascent engine that won't light. STORM IN 04:30 starts |
-| Down (flight) | Leave orbit and land within 100 m of the base, under 5 m/s. Landing far away or a little too hard is a radio line, not a failure: hop over, or `R`. A bump that knocks the engine off is a failure, because a lander without its engine cannot climb home |
-| Boarding | Three small figures in helmets run to the lander. Pip asks whether a rock can come |
+| The call | The narrator gives the storm on the ridge ("under four minutes"); Rhee, on the radio: three people and an ascent engine that won't light. It ends on the plan, with its keys: "When the base is just ahead, Z for full power." and "The purple line shows the way down. X when the touchdown mark reaches the base." STORM IN 03:45 waits for the flight |
+| Down (flight) | Leave orbit and land within 100 m of the base, under 5 m/s. The steering help is already on retrograde, so the radio says only when to burn and when to stop: keep burning, `X` when the touchdown mark reaches the base, then `C`, and `W` to brake on the engine. Landing far away or a little too hard is a radio line, not a failure: hop over, or `R`. A bump that knocks the engine off is a failure, because a lander without its engine cannot climb home |
+| Boarding | Three small figures in helmets run to the lander. Pip asks whether their first rock can come, the one choice. Brought, it is named Four Minutes |
 | Up (flight) | Climb back to orbit. Orbit is above the storm: safe. The climb starts as `R` would start it, whatever the landing left: engine off, steering help on hold (never the descent's retrograde, which points down on a climb), tanks 70 % full (DECISIONS entry 43) |
-| Ending | **Rescued**, or **Snug** if the storm got there first: the lander rides it out on the ground and the rescue flies when it clears |
+| Ending | **Rescued**, or **Snug** if the storm got there first: the lander rides it out on the ground and the rescue flies when it clears. If the rock came, Pip has a line about it in either ending |
 
 **The storm.** Be Fast here is literal. The storm front starts 150 degrees
 round from the base at a full clock and reaches it at 00:00, from the side the
@@ -810,11 +911,45 @@ the helmet (a hop, a tilt, a wave).
 on Mars in a fictional 2042, kept to the Be Fast theme (STORY.md, "Decisions
 so far"). Red Dust balances Frost Morning. It is lighter, its speed is literal, and no real
 tragedy sits behind it. It reuses the sim, the renderer and the director with
-one new system table. STORM IN 04:30 leaves room for one missed landing before
+one new system table. STORM IN 03:45 leaves room for one missed landing before
 the second-best ending.
 
+**Finding the base** (Stage 5, from the playtest). Landing near a base you
+cannot see was too hard, so the descent draws a guide over the world
+(`Overlay._landing_guide` in `game/scenes/story_overlay.py`): a tall beacon
+mast at the base, visible from orbit, with the distance on its plate; the
+100 m zone in purple along the ground, with paper posts at its ends; the
+touchdown mark, an X where the current path meets the ground, in a purple
+diamond once it is inside the zone; and a faint dashed purple approach curve
+from low orbit (the theme's `guide_line` role). The marks show where to come
+down; they do not fly the rocket (DECISIONS 54).
+
+**Saying which key and when** (Stage 8, DECISIONS 61). The playtest found
+"Burn when we're just ahead" too vague: it named no key and no place. Now
+the lines point at the marks. The call ends: "When the base is just ahead, Z
+for full power." and "The purple line shows the way down. X when the
+touchdown mark reaches the base." As the low point first dips into the air,
+`radio_deorbit` says "Keep burning. X when the touchdown mark reaches the
+base." and "Then C for the chute. Thin air, and only 90 metres of it." When
+the chute opens: "Chute's out! It can't do it alone. W to brake on the
+engine." The advice was flown in the pure sim before it was written: full
+power with the base 10 to 30 degrees ahead, then the cut as the mark reaches
+the base, came down 8 to 56 m from the base; burning much earlier lands 150
+to 330 m short, which a hop over fixes; with the base only 5 degrees ahead it
+cannot stop in time. Nobody has flown it by hand.
+
+**Pip's rock** pays off in both endings (Stage 8). Before, taking it went
+unremarked if the storm came first. Rescued: "And Four Minutes. The first
+rock ever rescued from Mars." Snug: "Four Minutes came in out of the dust
+too. Snug as a rock." The rock is a small kindness with no cost: it changes
+one line in each ending and nothing else.
+
 **Given up.** A real mission or agency (the lint bans the obvious names), Mars
-at real scale, and any mechanic built on the radio delay.
+at real scale, and any mechanic built on the radio delay. A weight for the
+rock (about 5 kg in the climb, so the choice costs a little), offered by the
+plan and left out: the climb's cargo is set by the story director
+(`CREW_BOARDING` in `game/scenes/story_director.py`), which does not read
+`took_rock`.
 
 **To change it.** `RED_DUST` in `game/sim/system_gen.py`;
 `game/content/story/stories/red_dust.py`; `CLOCK_S`, `BASE_RADIUS_M`,
@@ -945,10 +1080,13 @@ component specs are in the root [DESIGN.md](../../DESIGN.md); the code is
 coordinates), `game/ui/stencil.py`, `game/ui/fonts.py` and the roles in
 `game/theme.py`.
 
-**1. One pixel grid.** The interface is drawn at a logical resolution of about
-640 by 360 and scaled up by a whole number,
-`K = max(1, round(window height / 360))`: 2 at 1280x720 and 1024x576, 3 at
-1920x1080 (`kit.k_for`). Every piece is drawn with each pixel fully on or off,
+**1. One pixel grid.** The interface is drawn at a logical resolution of 800
+by 450 at the default 1600x900 window and scaled up by a whole number,
+`K = max(1, round(window height / 380))`: 2 at 1600x900, 1280x720 (640 by 360)
+and 1024x576 (512 by 288), 3 at 1920x1080 (`kit.k_for`). The default was
+1280x720 on a 640 by 360 grid (dividing by 360) until 2026-11-28, when the
+playtest found it cramped: 1600x900 gives a quarter more width and height at
+the same K. Every piece is drawn with each pixel fully on or off,
 scaled with nearest-neighbour and placed at a multiple of K. One screen, one
 pixel size. *Why:* mixed pixel sizes and antialiased edges are what make pixel
 art look like a filter over something else. *Enforced:* `tests/test_ui_kit.py`
@@ -1164,6 +1302,8 @@ and [19](../DECISIONS.md#19-scripted-runs-never-touch-the-save-files).
 | `FLIGHT_REPORT` | No slow motion and no card; toasts only (the logbook is still kept) |
 | `COLD_OPEN` | Free flight always opens the workshop |
 | `STORY_MODE` | The menu does not offer STORY |
+| `TUTORIAL` | No kit 0 (LEARN TO FLY) on the lid or the story picker |
+| `CONTROLLER` | The keyboard and mouse only; no controller code starts |
 
 Player-facing text lives in `game/content/strings.py`, story text in the
 `.story` scripts and `game/content/story/text.py`, colours and fonts as roles
@@ -1266,8 +1406,11 @@ asset needs the user's approval with file, source and size first. DECISIONS
 | Whether the first rocket should be honestly under-fuelled | DECISIONS [17](../DECISIONS.md#17-adrift-is-an-ending) |
 | A human playtest and listening pass | The root README, "First things for a human to check" |
 
-Features that are planned but not built (a tutorial, a controls pane, music,
-controller support, saving and progression) are in [tocome.md](tocome.md).
+Features that are planned but not built (an About page, music, saving and
+progression, more of the tutorial) are in [tocome.md](tocome.md). Controller
+support and the Controls page are built (Stage 7.5), but no real controller
+has been tried: a person should plug in a PlayStation and an Xbox pad and
+check the buttons and pictures.
 
 ---
 
@@ -1291,3 +1434,4 @@ controller support, saving and progression) are in [tocome.md](tocome.md).
 | Sounds | `game/audio/tuning.py`, `AUDIO_*` in `game/config.py` | |
 | Murmur voices | `Voice` rows in the story modules, the table in `game/audio/murmur.py` | |
 | Feature switches | `game/config.py` | DECISIONS 7 |
+| Default keys and pad buttons, dead zones | `game/input/defaults.py`, `game/input/tuning.py`; a player's own on the Controls page (`saves/controls.json`) | |

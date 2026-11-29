@@ -540,9 +540,9 @@ rules in `FlightScene.update`:
 | Toast | When | Where |
 |---|---|---|
 | "High enough! X now, then burn flat at the top." (`strings.HIGH_ENOUGH`, topic `high_enough`) | once per flight, round the home world, engine burning, still `flying` or `suborbital` (no orbit yet), when the high point passes `tuning.HIGH_ENOUGH_ORBITS` (2) times the low-orbit height | `FlightScene._high_enough_hint` |
-| "In orbit around Tarn! X, engine off, before it runs away." (`strings.ORBIT_REACHED_BURNING`, topic `orbit`) | the orbit closes while the engine is still lit (otherwise `ORBIT_REACHED`) | `EventReactions.on_orbit_reached` |
-| "You are leaving Tarn for good. X cuts the engine." (`strings.ESCAPING`) | once per flight, engine burning, the path round the home world escapes and does not meet a moon | `FlightScene._escape_hint` |
-| "On course to meet Nib. X keeps it." (`strings.MEET_AHEAD`) | once per moon per flight, burning from an orbit, when the path first enters a moon's pull | `FlightScene._meet_hint` |
+| "In orbit around Earth! X, engine off, before it runs away." (`strings.ORBIT_REACHED_BURNING`, topic `orbit`) | the orbit closes while the engine is still lit (otherwise `ORBIT_REACHED`) | `EventReactions.on_orbit_reached` |
+| "You are leaving Earth for good. X cuts the engine." (`strings.ESCAPING`) | once per flight, engine burning, the path round the home world escapes and does not meet a moon | `FlightScene._escape_hint` |
+| "On course to meet the Moon. X keeps it." (`strings.MEET_AHEAD`) | once per moon per flight, burning from an orbit, when the path first enters a moon's pull | `FlightScene._meet_hint` |
 | "This stage is dry. Space lets it go." (`strings.FUEL_OUT_STAGE`) | again every `STAGE_REMINDER_SECONDS` (8) while a dry stage is carried with the throttle open and another stage waits, never while a card is busy | `FlightScene._stage_reminder` |
 | "HUD hidden. H brings it back." (`strings.HUD_HIDDEN`; the key is a key word, so it follows the bindings and the device) | a note for `HUD_HIDDEN_NOTE_SECONDS` (3), then gone (nothing fades) | `FlightControls.key_down`, drawn in `FlightScene.draw` |
 | The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
@@ -766,7 +766,8 @@ Hidden window, fixed 1/60 s steps, Apple M3 Pro, 2026-11-28. At 1024x576
 (`tools/shots.py --size 1024x576`) the presets cost 1.5 to 2.4 ms of CPU per
 frame (average 1.74 ms), the workshop 2.0, the menu 1.2, against a budget
 of 8. In `tools/smoke.py` at 1280x720 (re-run on 2026-11-28 after the HUD
-changes) the flight stages run at 1.7 to 2.1 ms and the workshop at 3.3.
+changes, before the default window became 1600x900) the flight stages run at
+1.7 to 2.1 ms and the workshop at 3.3.
 `main.py --frames N` prints these numbers
 at the end of every run and `tools/smoke.py` prints them per stage.
 
@@ -805,7 +806,7 @@ worst frame of about 0.4 s.
 - A rocket built above the grid's bottom row is set down on the pad at
   launch, and a lopsided one is centred on its centre of mass, so it can
   shift a little during the launch ease.
-- Free flight always flies Tarn's system; Red Dust's only exists in story
-  mode.
+- Free flight always flies the Solar System (`sol`: Earth, the Moon and the
+  rest); Red Dust's system only exists in story mode.
 - Nothing here has been played by a human. Every picture was checked by
   script; the feel of the controls has not been.

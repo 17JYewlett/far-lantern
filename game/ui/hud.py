@@ -3,9 +3,9 @@
 Layout (everything hugs an edge; the middle of the screen belongs to the world)::
 
     +----------------------------------------------------------------+
-    | [(o) TARN      ]          [ toasts ]           [T+    PAR 01:00]|
+    | [(o) EARTH     ]          [ toasts ]           [T+    PAR 01:00]|
     | [ In flight AIR]                                [00:41          ]|
-    | +-[T I T L E]-+                                 [Round Tarn BEST]|
+    | +-[T I T L E]-+                                [Round Earth BEST]|
     | +-------------+                                [>>1X][HIGH  LOW ]|
     |                                                          [ruler]|
     |  _1_ [A D] Steer  [W S] Throttle  [Z X] Full / off  [Space]      |

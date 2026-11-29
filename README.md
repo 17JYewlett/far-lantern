@@ -2,10 +2,11 @@
 
 A cozy 2D rocket-building and spaceflight game for a 48-72 hour game jam
 whose theme is **Be Fast** ([docs/THEME.md](docs/THEME.md)). Build a little
-rocket on the launch pad, fly real orbits at toy scale round pocket-sized
-storybook worlds against a clock, and wake up the sleeping worlds you land
+rocket on the launch pad, fly real orbits at toy scale round a pocket-sized
+Solar System against a clock, and wake up the sleeping worlds you land
 on. Or play one of three short stories against a clock; the first one
-teaches you to fly. Python 3.12,
+teaches you to fly. Play with the keyboard and mouse, or a PlayStation or
+Xbox controller. Python 3.12,
 pygame-ce, moderngl, numpy. Everything on screen is drawn by code and every
 sound is synthesised; the one bundled file is the pixel font Jersey 10
 (`assets/fonts/`, SIL Open Font License).
@@ -13,11 +14,12 @@ sound is synthesised; the one bundled file is the pixel font Jersey 10
 **Status: the whole game runs, and no person has played it.** The menu, free
 flight (workshop, launch, orbit, landing, crash, the report card, timed
 goals) and story mode (all three stories, the tutorial among them, every
-ending) work end to end. They are checked by 1162 headless tests, an
-end-to-end smoke run and a story smoke run that plays every story to every
-ending, all in hidden windows. **No human
-has played it or heard it yet**; read "What is rough" before trusting how it
-feels.
+ending) work end to end, with the keyboard or a controller. They are
+checked by 1289 headless tests, an end-to-end smoke run, a story smoke run
+that plays every story to every ending and a pad smoke run with a synthetic
+controller, all in hidden windows. **No human
+has played it or heard it yet, and no real controller has been tried**;
+read "What is rough" before trusting how it feels.
 
 Coding agents: read [AGENTS.md](AGENTS.md) first. Everyone: the handbook in
 [docs/handbook/](docs/handbook/README.md) explains the game, its
@@ -51,19 +53,23 @@ python3.12 -m venv .venv
 ```
 
 Other flags: `--scene` also takes `flight`, `menu`, `stories` (the story
-picker) and `story`; `--design NAME` (`Starter`, `Explorer`, `Hopper`),
-`--seed N`, `--size WxH` (at least 320x200), `--no-audio`. `--story` cannot
+picker), `story` and `controls` (the Controls page); `--design NAME`
+(`Starter`, `Explorer`, `Hopper`), `--seed N`, `--size WxH` (the default is
+1600x900; at least 320x200), `--no-audio`. `--story` cannot
 be combined with `--scene` or `--preset`. The full table is in
 [AGENTS.md](AGENTS.md#4-commands) section 4.
 
-A normal run keeps two small files in `saves/`: `last_design.json` (the
-rocket on the workbench and its name) and `progress.json` (whether you have
+A normal run keeps small files in `saves/`: `last_design.json` (the
+rocket on the workbench and its name), `progress.json` (whether you have
 launched before, the logbook, which worlds are awake, your best times, the
-goal you picked, and story progress). Delete the folder to start over. Runs
+goal you picked, and story progress) and, once you change a control,
+`controls.json`. Delete the folder to start over. Runs
 with `--frames`, `--hidden` or `--fresh` keep their saves in memory.
 
 Needs a GPU with OpenGL 3.3. Developed on macOS (Apple silicon); no other
-machine has been tried.
+machine has been tried. A PlayStation (DualShock 4, DualSense) or Xbox
+controller can be plugged in at any time; so far only synthetic ones have
+been tried (see "What is rough").
 
 ## How to play
 
@@ -87,6 +93,15 @@ draws the rocket free flight will fly, standing on its pad.
   best ending you have reached and your best time to it, and a paused run's
   clock (with **R Start over** under it). The tutorial is kit 0 there too;
   Frost Morning and Red Dust are 1 and 2.
+- **C CONTROLS.** A small row above Quit. The Controls page shows every
+  control in three tabs, **Keyboard**, **PlayStation** and **Xbox**, and
+  opens on the tab of the device you used last. Pick a row and press Enter
+  (or Cross / A), then the new key or button: a clash with another control
+  swaps the two, with a note. The menus' rows, the number keys and the
+  pad's pointer stick are fixed. Each tab ends with **Reset to defaults**;
+  the pad tabs also have **Button pictures: Auto / PlayStation / Xbox**,
+  for a pad that shows the wrong ones. Changes are saved at once. Esc,
+  Backspace or Circle / B goes back to the lid.
 - **Esc** quits.
 
 ### Free flight
@@ -104,17 +119,18 @@ radius: low orbit is 196 m up at 87 m/s, and one lap takes 87 s. A
 predicted trajectory line shows where you are going. Stage with Space, hurry
 time with `.`, and open a parachute with `C` if the rocket carries one (the
 parachute, the sample canister and the escape tower are on the workshop's
-second sprue). Seven bodies make up the home
-system: the star Auren, the home world Tarn and its moons Nib and Corra, the
-lava world Kiln, the ringed gas giant Gloam and its moon Mote.
+second sprue). Eight bodies make up the home
+system, a pocket-sized Solar System: the Sun, Mercury, the home world Earth
+and its Moon, Mars, and the gas giant Jupiter with its moons Io and Europa.
+They keep their real order and rough sizes, not their real distances.
 
 - **The lantern.** The pilot is a small flame in a jar (part No. 1 of the
   bottom strip). It leans with acceleration, rounds into a blue sphere in
   free fall and shrinks when things look bad. It stands on a **candle** that
   burns down with the goal clock.
-- **Waking worlds.** Every world but Tarn and the star starts dormant: grey,
-  dim and unlit. Landing on one wakes it (Gloam, which has no ground, wakes
-  shortly after its moon Mote does). Woken worlds stay awake across flights
+- **Waking worlds.** Every world but Earth and the Sun starts dormant: grey,
+  dim and unlit. Landing on one wakes it (Jupiter, which has no ground, wakes
+  shortly after Io or Europa does). Woken worlds stay awake across flights
   and boots.
 - **The flight card.** A crash slows the world for 1.3 s, then a card slides
   up with a probable cause, a real hint and the title your rocket has
@@ -130,11 +146,16 @@ the candle burns down to an ember after two pars.
 
 | Goal | What counts | Par | Tier 2 ("Nippy") | Tier 3 ("Like a shot") |
 |---|---|---|---|---|
-| Round Tarn | reach orbit round Tarn | 1:00 | 0:40 | 0:25 |
+| Round Earth | reach orbit round Earth | 1:00 | 0:40 | 0:25 |
 | Home again | go above the air, then come to rest upright within 100 m of the pad | 1:00 | 0:40 | 0:30 |
-| Land on Nib | come to rest upright on Nib | 20:00 | 15:00 | 12:00 |
-| Wake a world | a world wakes (offered while Nib or Corra sleeps; timed against the nearer one) | as that landing | | |
-| Land on Corra | come to rest upright on Corra | 55:00 | 40:00 | 30:00 |
+| Land on the Moon | come to rest upright on the Moon | 20:00 | 15:00 | 12:00 |
+| Wake a world | a world wakes (offered while the Moon or Mars sleeps; timed against the quicker landing) | as that landing | | |
+| Land on Mars | come to rest upright on Mars | 12 h | 9 h | 8 h |
+
+Mars is a long trip: leave when Mars is an eighth of the way round ahead of
+Earth. The first window opens about 20 minutes (on the clock) into a new
+flight; wait for it on the pad, since time warp works there and the goal's
+clock starts at liftoff.
 
 Pick the goal on the workshop's decal sheet with `G` or its arrows; with no
 pick, the first goal not yet met is timed. Every goal met on a flight is
@@ -157,12 +178,15 @@ the picker's **R Start over** begins it again from the top. The clock decal
 is put away once an ending plays, and stays away through the credits. The
 story card shows the time of this run and the best time to the ending you
 reached; it stamps **NEW BEST** only for the story's best ending (Held,
-Rescued, Home for Tea), never for the second-best one.
+Rescued, Home for Tea), never for the second-best one. The keys named
+below are the keyboard's defaults: every line, call-out and card names the
+key or button of the device you are using, and follows any change made on
+the Controls page.
 
 - **Round Before Tea** (clock **TEA IN 03:30**), the tutorial, kit 0. Your
   first flight, taught over the radio, in Frost Morning's world some while
   before the big launch: Tallow, the old seal engineer, teaches; Gauge, the
-  weather keeper, reads out the numbers. Fly once round Tarn and home before
+  weather keeper, reads out the numbers. Fly once round Earth and home before
   the tea is poured, in a small gentle rocket on legs with a parachute (the
   *Teaspoon*). Each flight's steps are its objectives, one key a step, each
   ticked on the real event and each with its own call-out pointing at the
@@ -178,20 +202,27 @@ Rescued, Home for Tea), never for the second-best one.
   `W` below 40 m until the box ticks at 20 % throttle, and land slower than
   6 m/s. A key left unpressed brings one radio line that says how, sooner in
   the climb (1.5 s for the `X`) than in orbit. A crash, a hard landing,
-  coming back down on the climb or leaving Tarn's pull shows the hint card,
+  coming back down on the climb or leaving Earth's pull shows the hint card,
   worded for the step in hand, and `R`. Down in time: **Home for Tea**. If the tea comes first, the flight
   ends and Tallow calls you in (**Tea First**): "We'll finish after".
-- **Frost Morning** (clock **DAWN IN 02:30**). On the planet Tarn the
-  biggest rocket anyone has built is to launch at dawn on the coldest
-  morning anyone can remember. You are the newest apprentice in the booster
-  shop, a lantern-folk flame in a jar like everyone else. Fly a seal above
-  the freezing air and bring it home under a parachute; it comes back stiff.
-  Then make the case at the meeting: the seal in meltwater, the chart of
-  every flight, or the trap (only the damaged flights). If dawn comes while
-  you talk, the kettle boils at the next choice and Director Sconce decides
-  with what you have shown. Make it well and the launch waits for the
-  afternoon, which you watch (**Held**). Make it badly, or run out of time,
-  and it flies at dawn: a plume shows at a booster and
+- **Frost Morning** (clock **DAWN IN 02:30**). On Earth the biggest rocket
+  anyone has built, the Long Lantern, is to launch at dawn on the coldest
+  morning anyone can remember, taking Captain Votive, Ember and Moss to wake
+  Europa. You are the newest apprentice in the booster shop, a lantern-folk
+  flame in a jar like everyone else; Tallow shows you how a booster's joints
+  are sealed, on a captioned three-panel diagram. First the Cold Joint Test,
+  one call-out a step: fly the Sample Kettle (a tenth of a tank) and its
+  pressurised test joint above Earth's air (140 m), hold it there for the
+  cold soak while Gauge pulses the pressure, then open the parachute (`C`)
+  and land within 200 m of the pad, slower than 6 m/s. The seal comes back
+  stiff. A failed test can be flown again (`R`) or left (`G`); then the
+  meeting has no seal. At the meeting Director Sconce opens with the chart
+  of the damaged flights only; answer with Gauge's chart of every flight,
+  the stiff seal in meltwater, and Tallow. The dawn clock runs only while
+  you fly the test, and the meeting stops it. Make the case well and the
+  launch waits for the afternoon, which you watch (**Held**). Make it
+  badly, or let dawn come during the test, and it flies at dawn: a plume
+  shows at a booster and
   you have about three seconds to fire the escape tower (`E`), then the
   parachute (`C`) (**Pulled Away**: the rocket is lost, nobody is). The
   story is fictional and carries the real lessons of the 1986 Challenger
@@ -200,8 +231,12 @@ Rescued, Home for Tea), never for the second-best one.
 - **Red Dust** (clock **STORM IN 03:45**). Mars, an invented 2042. A dust
   storm is coming and the base's ascent engine will not light. Come down from
   orbit and land within 100 m of the base (an edge tag points to it when it
-  is off screen), take the crew aboard (and, perhaps, Pip's first Mars
-  rock), and climb back to orbit before the storm arrives (**Rescued**). A
+  is off screen). A tall beacon marks Mars Base, with its distance on the
+  call-out; brackets on the ground mark the 100 m either side; a mark shows
+  where your path meets the ground, and lights up inside the brackets; and
+  a dashed purple line shows a good way down from orbit. Take the crew
+  aboard (and, perhaps, Pip's first Mars rock), and climb back to orbit
+  before the storm arrives (**Rescued**). A
   bump that knocks the lander's engine off fails the flight, and the hint
   card offers `R`; a landing too far away or a little hard is only a radio
   line (hop over, or `R`). The climb starts with the engine off, the
@@ -216,95 +251,160 @@ and ending is told in
 
 ## Controls
 
-Every binding below is read from the code: `game/scenes/flight_controls.py`
-(flight), `game/ui/builder.py` and `game/scenes/build.py` (workshop),
-`game/scenes/menu.py`, `game/scenes/story.py`,
-`game/scenes/story_director.py` and `game/app.py`. There is no controller
-support and no remapping yet ([docs/handbook/tocome.md](docs/handbook/tocome.md)).
+Every control is an action in one table of controls (`game/input/`). The
+keys and the PlayStation and Xbox buttons below are the defaults; the
+Controls page (`C` on the menu lid) changes them. The tables are printed
+from `game/input/defaults.py` by `tools/controls_table.py --markdown`: paste
+them in again after changing a default. Each place asks its own table, and
+a card that is up is asked first.
+
+The last device used decides what every hint shows. A pad's button, or a
+stick or trigger pushed past half way, switches every key strip, call-out,
+card, workshop label and key word in a sentence to that pad's buttons. Any
+key, a mouse click or the mouse wheel switches back. Mouse movement and a
+resting stick never switch. On a pad the left stick steers by how far it
+leans, and the triggers move the throttle by how hard they are pulled; in
+the workshop, R2 / RT launches when pulled fully. A pad whose name is
+neither PlayStation nor Xbox uses the Xbox buttons and pictures.
 
 ### Everywhere (the App)
 
-| Key | Does |
-|---|---|
-| `Esc` | A scene uses it first if it has something smaller to close (a held part, a card, the picker). Otherwise: on the menu, quit; in flight or the workshop, the first Esc shows "Esc again for the menu. Your rocket will wait." (in a story's flight, "Esc again for the menu. The story waits here.") and a second within 2.5 s goes to the menu, keeping your rocket or your story |
-| `F3` | Frame times |
-| `F12` | Save a PNG into the project's `captures/` |
-
-### The menu and the story picker
-
-| Input | Does |
-|---|---|
-| `0`, `1`, `2` (number row or keypad, or a click) | Pick a kit: LEARN TO FLY (the tutorial, started at once), FREE FLIGHT, STORY; on the picker, a story (`0` the tutorial, `1` Frost Morning, `2` Red Dust) |
-| Up / `W` / Left, Down / `S` / Right / `Tab` | Move the selection |
-| `Enter`, keypad Enter, `Space` | Do the selected item |
-| `R` | On the picker, when a run is paused: start that story over |
-| `Esc`, `Backspace` | On the picker: back to the lid. On the lid, `Esc` quits |
-
-### The workshop
-
-| Input | Does |
-|---|---|
-| Left click | Pick a part on a sprue, place it on the mat, press a button |
-| Right click | Remove the part under the cursor (off the mat: put the held part away) |
-| `1`-`9`, `0` | Pick a part on the first sprue: pod, short tank, tall tank, Bell engine, Wick engine, booster, decoupler, girder, nose cone, fin |
-| `Shift` + `1`-`4` | Pick a part on the second sprue: landing leg, parachute, sample canister, escape tower |
-| `M` (or MIRROR) | Mirror symmetry on and off (parts are placed and removed in pairs) |
-| `G` (or the goal arrows) | The next free-flight goal to be timed against |
-| `Tab` (or the die) | Roll a new name (the mark number is kept) |
-| STARTER, EXPLORER, HOPPER | Load a starter rocket |
-| CLEAR | Clear the mat |
-| `Enter`, keypad Enter (or LAUNCH) | Launch, if the design can fly; otherwise the reason shakes |
-| MENU | Back to the menu |
-| `Esc` | Put the held part away; with nothing held, the App's Esc (above) |
-
-The keypad digits pick parts too. The number keys follow the order on
-screen (categories, then `PALETTE_ORDER` in `game/sim/parts.py`), so a new
-part can move them.
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Esc` | Options | Menu | A scene uses it first (a held part, a card, the picker). On the menu: quit. In flight or the workshop: twice within 2.5 s for the menu |
+| `F3` | - | - | Frame times |
+| `F12` | - | - | Save a PNG into the project's captures/ |
 
 ### Flying
 
-| Key | Does |
-|---|---|
-| `Space` | Standing on the ground with the engine idle: light the engine. Otherwise: let go of a stage |
-| `A` `D` or Left Right | Steer (A turns the nose to the left) |
-| `W` `S` or `Shift` `Ctrl` | Throttle up, down (hold; slow near zero, about 3 s from off to full) |
-| `Z`, `X` | Full throttle, engine off |
-| `T` | Cycle the steering help: hold, prograde, retrograde, up, off |
-| `C` | Parachute: opens now if falling through air, otherwise opens itself on the way down |
-| `E` | Fire the escape tower (pulls the pod clear of the rocket) |
-| `,` `.` | Slower, faster time. A refusal says why |
-| `M` | Map view on and off |
-| mouse wheel, `-` `=` (also `+`, keypad `+` `-`) | Zoom |
-| `R` | Strike a match: back to the pad with the same rocket |
-| `B` | Back to the workshop with the rocket that was launched |
-| `H` | Hide or show the HUD |
-| `F1` | Hide or show the key strip on the bottom edge (in the first three flights of a run it shows by itself and folds away about 20 s after liftoff; F1 brings it back and keeps it up, map view too) |
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space` | Cross | A | On the ground with the engine idle: light the engine. Otherwise: let go of a stage |
+| `A`, `Left` | Left stick left, D-pad left | Left stick left, D-pad left | Steer left (the nose turns to the left) |
+| `D`, `Right` | Left stick right, D-pad right | Left stick right, D-pad right | Steer right |
+| `W`, `Left Shift`, `Right Shift` | R2 | RT | Throttle up (hold; slow near zero) |
+| `S`, `Left Ctrl`, `Right Ctrl` | L2 | LT | Throttle down (hold) |
+| `Z` | Triangle | Y | Full throttle |
+| `X` | Circle | B | Engine off |
+| `T` | Square | X | Cycle the steering help: hold, prograde, retrograde, up, off |
+| `,` | L1 | LB | Slower time |
+| `.` | R1 | RB | Faster time (a refusal says why) |
+| `=`, `+`, `keypad +` | Right stick up | Right stick up | Zoom in (also the mouse wheel) |
+| `-`, `keypad -` | Right stick down | Right stick down | Zoom out |
+| `M` | Create | View | Map view on and off |
+| `E` | D-pad up | D-pad up | Fire the escape tower |
+| `C` | D-pad down | D-pad down | Parachute: opens now if falling through air, otherwise opens itself on the way down |
+| `H` | R3 | RS | Hide or show the HUD |
+| `F1` | L3 | LS | Hide or show the key strip |
+| `R` | not set | not set | Strike a match: back to the pad with the same rocket (in a story: this flight again) |
+| `B` | not set | not set | Back to the workshop with the rocket that was launched (nothing in a story) |
 
-The key strip in free flight does not list `C` or `E`; none of the starter
-rockets carries a parachute or a tower. Story flights show them as
-call-outs when the step needs them.
+### The flight card (asked first while it is up)
 
-### The flight card
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space`, `Enter`, `keypad Enter` | Cross | A | After a landing, or adrift: put the card away and carry on |
+| `R` | Triangle | Y | Fly the same rocket again |
+| `B` | Circle | B | Back to the workshop |
 
-After a crash: `R` flies the same rocket again, `B` or `Esc` goes to the
-workshop. After a landing or the "adrift" card: `Space`, `Enter` or `Esc`
-puts the card away and the flight carries on. The card ignores keys for its
-first 0.35 s.
+### A story flight's hint card (asked first while it is up)
 
-### Story scenes and story flights
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `R`, `Space`, `Enter`, `keypad Enter` | Cross | A | Try the flight again |
+| `G` | Square | X | Go on without it (only where a flight is skippable) |
 
-| Where | Key | Does |
-|---|---|---|
-| A scene | `Space`, `Enter` (or a click) | Show the whole line, then go on |
-| A scene | `1`-`9` (or a click) | Pick a choice |
-| A scene | `Esc` | Save the run and go to the story picker (one press) |
-| A flight | the flying keys above | As in free flight; `B` does nothing |
-| A flight | `R` | Fly this flight again from its start (not in a flight you only watch) |
-| A flight's hint card | `R`, `Space`, `Enter` | Try again (a missed abort also restarts by itself) |
-| A flight's hint card | `G` | Go on without it (only where a flight is skippable, such as the cold soak) |
-| A flight | `Esc`, `Esc` | Save the run and go to the story picker |
-| The story card | `Enter`, `Space` | Back to the story picker |
-| The story card | `R` | Play the story again from the top |
+### The story card
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Enter`, `keypad Enter`, `Space` | Cross | A | Back to the story picker |
+| `R` | Triangle | Y | Play the story again from the top |
+
+### The workshop
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `1`-`9`, `0` (number row or keypad) | not set | not set | Pick a part on the first sprue (Shift with the number row: the second sprue) |
+| not set | L1 | LB | The previous part on the sprue |
+| not set | R1 | RB | The next part on the sprue |
+| not set | Left stick | Left stick | Move the pointer |
+| not set | Cross | A | Click; hold to drag |
+| not set | Circle | B | Remove the part under the pointer, or put the held part away |
+| `M` | Square | X | Mirror symmetry on and off |
+| `Tab` | Triangle | Y | Roll a new name |
+| `G` | Create | View | The next free-flight goal to be timed against |
+| `Enter`, `keypad Enter` | R2 | RT | LAUNCH, if the design can fly; otherwise the reason shakes |
+
+### The menu and the story picker
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `0`-`9` (number row or keypad) | not set | not set | Pick the kit with that number (0: LEARN TO FLY, 1: FREE FLIGHT, 2: STORY; on the picker, a story) |
+| `Up`, `W`, `Left` | D-pad up, Left stick up | D-pad up, Left stick up | Move the selection up |
+| `Down`, `S`, `Right`, `Tab` | D-pad down, Left stick down | D-pad down, Left stick down | Move the selection down |
+| `Enter`, `keypad Enter`, `Space` | Cross | A | Do the selected item |
+| `Backspace` | Circle | B | On the picker: back to the lid |
+
+### The story picker
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `R` | Triangle | Y | When a run is paused: start that story over |
+
+### Story scenes
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space`, `Enter`, `keypad Enter` | Cross | A | Show the whole line, then go on |
+| `1`-`9` (number row or keypad) | not set | not set | Pick a choice |
+| not set | D-pad up | D-pad up | Highlight the choice above |
+| not set | D-pad down | D-pad down | Highlight the choice below |
+
+### The Controls page
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Left` | L1 | LB | The tab to the left |
+| `Right` | R1 | RB | The tab to the right |
+
+### The mouse, and what the tables leave out
+
+- **The menu.** A click picks a kit. `C` on the lid opens the Controls
+  page. On the lid, `Esc` quits; on the picker, it goes back to the lid.
+- **The workshop.** Left click picks a part on a sprue, places it on the
+  mat or presses a button; right click removes the part under the cursor
+  (off the mat: puts the held part away). The buttons: STARTER, EXPLORER
+  and HOPPER load a starter rocket, CLEAR clears the mat, MENU goes back to
+  the menu, the die rolls a new name (the mark number is kept) and the goal
+  arrows pick the goal. `Esc` puts the held part away. The number keys pick
+  parts on the first sprue (pod, short tank, tall tank, Bell engine, Wick
+  engine, booster, decoupler, girder, nose cone, fin), and `Shift` with
+  `1`-`4` on the second (landing leg, parachute, sample canister, escape
+  tower). They follow the order on screen (categories, then
+  `PALETTE_ORDER` in `game/sim/parts.py`), so a new part can move them. On
+  a pad, point at a part instead, or step along the sprue with L1 / R1.
+- **Flying.** The mouse wheel zooms. The key strip on the bottom edge shows
+  by itself in the first three flights of a run and folds away about 20 s
+  after liftoff; `F1` brings it back and keeps it up, map view too. It does
+  not list `C` or `E` in free flight, since no starter rocket carries a
+  parachute or a tower; story flights show them as call-outs when the step
+  needs them.
+- **The flight card** ignores keys for its first 0.35 s. `Esc` also puts
+  it away (after a crash: to the workshop).
+- **Story scenes.** A click shows the whole line, then goes on, or picks a
+  choice. On a pad, the highlighted choice shows the south button (Cross /
+  A). `Esc` saves the run and goes to the story picker in one press.
+- **Story flights.** The flying keys work as in free flight, but `B` does
+  nothing. `R` flies this flight again from its start (not in a flight you
+  only watch); it has no pad button, so on a pad a line says "R on the
+  keyboard". `Esc` twice saves the run and goes to the story picker. A
+  missed abort restarts by itself.
+- **The Controls page.** Up and Down (or the D-pad) pick a row, `Enter`
+  (Cross / A) changes it, and `1`, `2` and `3` pick a tab. A row waits 5 s
+  for the new key or button; `Esc` cancels on the Keyboard tab, and
+  Options / Menu on a pad tab. `Esc`, `Backspace` or Circle / B goes back to
+  the lid.
 
 ## Check it without a human
 
@@ -312,9 +412,11 @@ Run these from the project root. Never point `--out` into the project.
 
 | Command | What it does | Success | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (51 files) | `1162 passed` (the count grows) | 30 to 60 s |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (59 files) | `1289 passed` (the count grows) | 30 to 60 s |
 | `.venv/bin/python tools/smoke.py --out /tmp/fl_smoke` | The free-flight loop in one hidden window: menu and picker, workshop clicks, launch, autopilot to orbit, warp with the map, a landing that wakes a moon, a crash, `R`, `B`, the saved design reloads. 18 PNGs; save files in `<out>/saves` | `SMOKE OK`, then a frame-time table per stage | 25 to 50 s |
 | `.venv/bin/python tools/story_smoke.py --out /tmp/fl_story` | All three stories through the real scenes with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`, `tea_home`, `tea_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | one line per beat, one line per run, `STORY SMOKE OK` | 2 to 5 min |
+| `.venv/bin/python tools/pad_smoke.py --out /tmp/fl_pad` | The game played with a synthetic PlayStation pad from posted controller events: the menu, lighting the engine and steering, the crash card, a part placed in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 11 PNGs with the pad's pictures; `--style xbox` for an Xbox pad | one line per stage, `PAD SMOKE OK` | 7 s |
+| `.venv/bin/python tools/controls_table.py --markdown` | The controls tables below, from the default bindings | the tables | instant |
 | `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script | `story lint: 3 script(s), no problems` | instant |
 | `.venv/bin/python tools/shots.py --out /tmp/fl_shots` | One PNG per preset plus the workshop, the menu and the story picker, each through `main.py` in its own hidden process, and a contact sheet | `ok NAME` lines and an average CPU per frame | 25 to 35 s |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot /tmp/orbit.png` | One situation, one frame | `saved PATH`, then a timing line | 3 s |
@@ -328,9 +430,10 @@ and `--screenshot` need `--frames`. F12 is the exception to "never writes
 the project": it always writes into `captures/`, so scripts use
 `app.save_frame(path)`. Each module also has a showcase tool in `tools/`:
 `render_showcase.py`, `parts_sheet.py`, `ui_sheet.py`, `audio_check.py` and
-`sim_report.py`. Check pictures at 1280x720, 1024x576 and 1920x1080 (the
-interface's pixel grid changes between them). To drive the game from your
-own script (post keys, hold keys, click the workshop), see
+`sim_report.py`. Check pictures at 1600x900 (the default), 1280x720,
+1024x576 and 1920x1080 (the interface's pixel grid changes between them).
+To drive the game from your own script (post keys, hold keys, click the
+workshop, plug in a controller), see
 [AGENTS.md](AGENTS.md#7-driving-the-game-from-a-script) section 7 and
 [game/scenes/README.md](game/scenes/README.md#driving-the-game-from-a-script).
 
@@ -339,8 +442,20 @@ own script (post keys, hold keys, click the workshop), see
 - **The menu.** A model-kit box lid, keys and mouse, box art drawn by the
   real renderer, an ease rather than a cut into free flight, kit 0 (LEARN TO
   FLY) highlighted for a first-time player, a side panel that packs itself
-  tighter when the kits do not fit (1024x576), and the story picker with run
-  times, endings, bests, pausing and "Start over".
+  tighter when the kits do not fit (1024x576), the story picker with run
+  times, endings, bests, pausing and "Start over", and a small CONTROLS row
+  (`C`).
+- **Controllers.** PlayStation and Xbox pads, plugged in or pulled out at
+  any time, with a note either way. The last device used decides every key
+  hint: the flight's key strip, the call-outs, the cards, the workshop's
+  labels, the menus and the key words in sentences ("Cross lights the
+  engine"). Button pictures are drawn in code in the kit's style, with no
+  maker's logo. The workshop has a stick-driven pointer. A button or
+  trigger held across a scene change counts only once it is let go, so a
+  trigger pulled to launch does not arrive held in flight.
+- **The Controls page.** Every control in Keyboard, PlayStation and Xbox
+  tabs, each changed in place (a clash swaps the two), with Reset and a
+  Button pictures choice; saved at once.
 - **The workshop.** Fourteen parts on two numbered sprues, mirror symmetry,
   a ghost of the held part, live mass, thrust-to-weight, delta-v, height and
   stages, markers for the centre of mass, the centre of pressure and the
@@ -353,9 +468,11 @@ own script (post keys, hold keys, click the workshop), see
   predicted trajectory, staging, boosters, drag that makes fins work, the
   steering help, landing legs, part-by-part damage, a parachute, an escape
   tower, two-tier time warp, and one continuous zoom from the pad to the
-  whole solar system.
-- **Be Fast.** Five timed goals with measured pars and three tiers, the
-  clock decal, splits, saved personal bests and the candle.
+  whole solar system: a pocket-sized Solar System with real names, from
+  the Sun and Mercury out to Jupiter, Io and Europa.
+- **Be Fast.** Five timed goals with measured pars and three tiers, up to
+  Land on Mars (par 12 hours, measured with an interplanetary autopilot),
+  the clock decal, splits, saved personal bests and the candle.
 - **The hook.** The lantern flame as an instrument, and worlds that wake
   when you land on them and stay awake.
 - **Failure that teaches.** Thirteen prioritised "probable cause" rules for
@@ -366,10 +483,15 @@ own script (post keys, hold keys, click the workshop), see
   story engine (parser, runner, flow, quests, records, a lint that also
   plays every meeting path) and a story director inside the flight scene:
   objectives, radio lines, a kind hint card and retries, crewed launches on
-  autopilot, an injected seal leak with a three-second abort window, Red
+  autopilot, clocks that hold while people talk, Frost Morning's guided
+  Cold Joint Test and a meeting where you answer Sconce's chart, an
+  injected seal leak with a three-second abort window, Red
   Dust's storm drawn as the clock, edge tags for the storm and the base
-  when they are off screen, a second solar system for Mars, lantern and
-  helmet portraits, an evidence board, and a synthesised murmur voice per
+  when they are off screen, Mars Base's landing guide (a beacon with its
+  distance, landing-zone brackets, a touchdown mark and a dashed purple
+  line down from orbit), a second solar system for Mars, lantern and
+  helmet portraits, an evidence board, a captioned seal diagram, and a
+  synthesised murmur voice per
   character. In a story flight only the answers to your own keys and a few
   flying warnings come up as toasts; the radio and the objectives tell the
   rest.
@@ -384,7 +506,8 @@ own script (post keys, hold keys, click the workshop), see
   whenever the engine is lit, so every burn is made at normal speed.
 - **The interface.** Pixel art in one visual world, *Sprue and Decals*
   (plastic model kits), drawn on one integer pixel grid: 2 screen pixels per
-  pixel at 1280x720 and 1024x576, 3 at 1920x1080. The flight HUD keeps to
+  pixel at 1600x900 (the default window), 1280x720 and 1024x576, 3 at
+  1920x1080. The flight HUD keeps to
   the edges: the key hints ride on the bottom strip and fold away, toasts
   and the title card step clear of the rocket and its markers, and the HUD
   slides off its edges when the flight card comes up.
@@ -393,8 +516,8 @@ own script (post keys, hold keys, click the workshop), see
   frame at 1280x720, and a fully synthesised soundscape whose orbit tones
   resolve into a chord when your orbit closes.
 - **Saves.** The rocket and its name, the logbook, awake worlds, goal
-  bests, the chosen goal and story progress. A bad save file never stops the
-  boot.
+  bests, the chosen goal, story progress and changed controls. A bad save
+  file never stops the boot.
 
 ## What is rough
 
@@ -405,11 +528,18 @@ Honest list. More detail is in the module READMEs,
 - **Nobody has played it or listened to it.** Control feel, camera pacing,
   difficulty, reading speed and every sound are unverified by a person. No
   script has opened a visible window, used a real mouse or played sound.
+- **No real controller has been tried.** The pads are checked with
+  synthetic controller events only. A person should plug in a PlayStation
+  and an Xbox pad, check the buttons and pictures both ways, unplug one, and
+  change a control and restart to see it kept. macOS may ask for
+  input-monitoring permission for some pads. There is no rumble, light
+  bar, touchpad or pause sheet.
 - **Story run times are scripted, not human.** The story smoke spends an
   estimated reading time per line and flies with autopilots where hands
-  would be. Frost Morning has no hard five-minute cap: its clock bounds the
-  time to the end of the meeting (dawn boils the kettle mid-meeting), but
-  not the launch after it, so a player who misses many aborts can run long.
+  would be. The clocks run only in flight, so reading costs nothing and
+  no story has a hard five-minute cap: Frost Morning's clock bounds only the
+  flying before the meeting, so a slow reader, or a player who misses many
+  aborts, can run long.
   Nobody has flown Red Dust's landing or climb by hand.
 - **The tutorial was tuned against a scripted novice, not a person.** Its
   lean (25 degrees), the 240 m high point before `X`, the stop in faster time
@@ -418,7 +548,7 @@ Honest list. More detail is in the module READMEs,
   scripted pilots who press each call-out's key 0.5 to 2 s after it shows.
   The smoke's scripted run takes about 1:37; a first-time player is expected
   to take about 3 minutes. Two timings are tight: `X` more than about 2.5 s
-  after HIGH passes 240 sends the Teaspoon out of Tarn's pull (the hint card
+  after HIGH passes 240 sends the Teaspoon out of Earth's pull (the hint card
   says so), and letting go of `W` much more than a second after its box ticks
   makes it hover until the tank is dry.
 - **The dedication is a draft.** It names the real event and must be
@@ -433,7 +563,7 @@ Honest list. More detail is in the module READMEs,
   "first" shows on the next card.
 - **`B` and `R` act at once**, with no "are you sure?". Esc asks twice.
 - **No pause, no settings, no window resize, no text entry** (names are
-  rolled, not typed), no controller, no music, no About page. The tutorial
+  rolled, not typed), no music, no About page. The tutorial
   teaches flying only: nothing yet teaches the workshop or the map. These
   are planned in [docs/handbook/tocome.md](docs/handbook/tocome.md).
 - **The interface was being polished** when this was written. The key
@@ -456,21 +586,23 @@ Honest list. More detail is in the module READMEs,
 main.py                 entry point and command-line flags
 AGENTS.md               instructions for coding agents (CLAUDE.md imports it)
 game/app.py             window, GL context, main loop, scene registry and switching, Esc
-game/config.py          cross-module numbers and the seven feature switches
+game/config.py          cross-module numbers and the eight feature switches
 game/theme.py           colour and font roles (Sprue and Decals)
 game/visuals.py         how a world looks (shared by the sim and the renderer)
-game/saves.py           the two small JSON save files
+game/saves.py           the small JSON save files (the design, progress, the controls)
 game/sim/               bodies, orbits, vessels, parachute, escape, failures, world clock, missions (pure: no pygame)
 game/render/            moderngl pipeline, shaders, camera, particles
 game/art/               procedural rocket-part sprites
-game/ui/                the pixel kit, HUD, workshop, cards, menu lid, dialogue, portraits, evidence board
+game/ui/                the pixel kit, HUD, workshop, cards, menu lid, dialogue, portraits, evidence board,
+                        button pictures, the Controls page
+game/input/             the table of controls: actions, default keys and buttons, the pads, the last device used
 game/audio/             synthesised sound and the story murmur
 game/content/           the hook, goals and the clock, the flight report, names, nearly every string
 game/content/story/     the story engine, the three stories and their .story scripts (pure: no pygame)
-game/scenes/            menu, workshop, flight, story scenes and the story director: where the modules meet
+game/scenes/            menu, workshop, flight, story scenes, the story director, the Controls page: where the modules meet
 assets/fonts/           Jersey 10 and its licence (the only bundled file)
 tests/                  pytest, headless
-tools/                  smoke tests, showcases, the story lint, the sim report
+tools/                  smoke tests (free flight, stories, a pad), showcases, the story lint, the sim report, the controls table
 docs/                   the documents below; docs/handbook/ explains everything in depth
 ```
 
@@ -511,12 +643,13 @@ section 20) list every file for each.
 
 | To | Change |
 |---|---|
-| Switch a feature off | in `game/config.py`: `HOOK_AWAKEN` (every world starts awake), `HOOK_LANTERN` (no flame, no jar), `FLIGHT_CLOCK` (no timed goals, no clock, no candle), `FLIGHT_REPORT` (no slow motion or card; toasts only), `COLD_OPEN` (FREE FLIGHT always opens the workshop), `STORY_MODE` (no STORY and no LEARN TO FLY on the menu), `TUTORIAL` (no kit 0 on the lid or the picker; the menu as it was before the tutorial). `tools/smoke.py` prints `SMOKE OK` with any or all of them off, and pytest passes with no failures (tests for a switched-off feature skip; measured 2026-11-28 with `TUTORIAL`, `STORY_MODE`, `FLIGHT_CLOCK` and all seven off) ([AGENTS.md](AGENTS.md#the-feature-switches) section 4) |
+| Switch a feature off | in `game/config.py`: `HOOK_AWAKEN` (every world starts awake), `HOOK_LANTERN` (no flame, no jar), `FLIGHT_CLOCK` (no timed goals, no clock, no candle), `FLIGHT_REPORT` (no slow motion or card; toasts only), `COLD_OPEN` (FREE FLIGHT always opens the workshop), `STORY_MODE` (no STORY and no LEARN TO FLY on the menu), `TUTORIAL` (no kit 0 on the lid or the picker; the menu as it was before the tutorial), `CONTROLLER` (the keyboard and mouse only; no controller code starts). `tools/smoke.py` prints `SMOKE OK` with any or all of them off, and pytest passes with no failures (tests for a switched-off feature skip; measured 2026-11-28 with `TUTORIAL`, `STORY_MODE`, `FLIGHT_CLOCK` and the first seven all off, before `CONTROLLER` existed; `CONTROLLER` off alone was measured later: 1270 passed, `SMOKE OK`) ([AGENTS.md](AGENTS.md#the-feature-switches) section 4) |
 | Swap the hook | `game/content/`, plus the call sites and small pieces in the scenes, sim, art, ui, render and audio listed by file and function in [game/content/README.md](game/content/README.md#swapping-the-hook) |
-| Reword anything | `game/content/strings.py`, except: part names and descriptions (`game/sim/parts.py`), world names (`game/sim/system_gen.py`), the workshop's placement, launch and warning sentences (`can_place`, `validate` and `stats` in `game/sim/design.py`), the UI's default labels (`LABELS` in `game/ui/style.py`, overridable through `strings.HUD_LABELS` and `strings.BUILDER_LABELS`), story dialogue (`game/content/story/scripts/*.story`) and story labels (`game/content/story/text.py`) |
+| Reword anything | `game/content/strings.py`, except: part names and descriptions (`game/sim/parts.py`), world names (`game/sim/system_gen.py`), the workshop's placement, launch and warning sentences (`can_place`, `validate` and `stats` in `game/sim/design.py`), the UI's default labels (`LABELS` in `game/ui/style.py`, overridable through `strings.HUD_LABELS` and `strings.BUILDER_LABELS`), story dialogue (`game/content/story/scripts/*.story`) and story labels (`game/content/story/text.py`). A sentence names a key as a key word, `{key:ACTION}`, never a bare key: how each key and button is said is `strings.KEY_WORDS` and `strings.PAD_WORDS` |
+| Change a default control | the action's keys or pad buttons in `game/input/defaults.py` (a new action also goes in `game/input/actions.py` and `strings.ACTION_LABELS`); then paste `tools/controls_table.py --markdown` into "Controls" here. The pads' dead zones and thresholds are `game/input/tuning.py` |
 | Re-skin | the `Theme` in `game/theme.py` (the active one is `SPRUE_AND_DECALS`); world palettes in `make_visual` in `game/visuals.py`; exhaust, smoke and burst colours in the tables at the top of `game/render/particles.py`; `ENGINE_GLOW` in `game/scenes/tuning.py` |
-| Add a part | in `game/sim/parts.py` one row in `CATALOG` and its id in `PALETTE_ORDER` (without the second it never shows in the workshop); the same id in the `frozen` dict of `test_frozen_part_fields_are_untouched` (`tests/test_sim_design.py`); in `game/art/` a `draw_<id>` function and its entry in `STACK_DRAWERS`, `SIDE_DRAWERS` or `SAFETY_DRAWERS` (optional at first: a placeholder is drawn). Then re-paste the part table in `docs/PHYSICS.md` (`tools/sim_report.py --markdown`), check which workshop keys moved, and fix the part counts ("Fourteen parts" here, the workshop key tables here and in `game/scenes/README.md`, "all 14 parts" in `game/art/README.md`) |
-| Add or retune a world | one row in `SYSTEM` (Tarn's system) or `RED_DUST` in `game/sim/system_gen.py`, parents before children; a new moon of the home world also goes in `test_tree_shape_and_lookup` (`tests/test_sim_system.py`). Retuning changes the measured pars in `GOAL_TIMES`. Then re-paste the PHYSICS tables |
+| Add a part | in `game/sim/parts.py` one row in `CATALOG` and its id in `PALETTE_ORDER` (without the second it never shows in the workshop); the same id in the `frozen` dict of `test_frozen_part_fields_are_untouched` (`tests/test_sim_design.py`); in `game/art/` a `draw_<id>` function and its entry in `STACK_DRAWERS`, `SIDE_DRAWERS` or `SAFETY_DRAWERS` (optional at first: a placeholder is drawn). Then re-paste the part table in `docs/PHYSICS.md` (`tools/sim_report.py --markdown`), check which workshop keys moved, and fix the part counts ("Fourteen parts" here, the workshop's part list under "Controls" here, the workshop key table in `game/scenes/README.md`, "all 14 parts" in `game/art/README.md`) |
+| Add or retune a world | one row in `SYSTEM` (the Solar System) or `RED_DUST` in `game/sim/system_gen.py`, parents before children; a new moon of the home world also goes in `test_tree_shape_and_lookup` (`tests/test_sim_system.py`). Retuning changes the measured pars in `GOAL_TIMES`. Then re-paste the PHYSICS tables |
 | Add a free-flight goal | a `Goal` in `GOALS` (`game/content/goals.py`), its times in `GOAL_TIMES` (`game/content/tuning.py`), its words in `strings.py` ("Be Fast") |
 | Add a report rule | one `Rule` in `CRASH_RULES` or `LANDED_RULES` in `game/content/report.py` (its place is its priority), an entry with the same id in `strings.REPORT_CRASH` or `REPORT_LANDED`; a new crash rule also goes in the list in `test_priority_order_of_the_crash_rules` (`tests/test_content_report.py`) |
 | Add a story | the steps in the docstring of `game/content/story/stories/__init__.py`, in full in the handbook's recipe 20.6 ([architecture_advanced.md](docs/handbook/architecture_advanced.md#206-add-a-story)); the script format is in [game/content/story/README.md](game/content/story/README.md) |
@@ -534,7 +667,7 @@ section 20) list every file for each.
 3. **Time every story by hand.** Someone new to each story plays it start
    to finish with a stopwatch. The rule is at most 5 minutes
    ([docs/DECISIONS.md](docs/DECISIONS.md) entry 33); the scripted runs took
-   about 3:03 (Frost Morning, Held), 2:34 (Red Dust, Rescued) and 1:37
+   about 3:34 (Frost Morning, Held), 2:34 (Red Dust, Rescued) and 1:37
    (Round Before Tea, Home for Tea). Note where they waited, read slowly or
    failed.
 4. **Learn to fly with the tutorial, as someone who never has.** Start the
@@ -559,9 +692,14 @@ section 20) list every file for each.
    1.3 s of slow motion the right length?
 10. **Build something lopsided.** Do the markers and the notes explain why it
     flies badly?
-11. **Go for a goal.** Do the pars feel fair? Moon pars read long (20:00 for
-    Nib) because warp counts: does that confuse?
-12. **Look at it at 1024x576 and 1920x1080** on a real screen.
+11. **Go for a goal.** Do the pars feel fair? Pars read long (20:00 for
+    the Moon, 12 hours for Mars) because warp counts: does that confuse?
+12. **Look at it at 1600x900, 1024x576 and 1920x1080** on a real screen.
+13. **Plug in a real PlayStation pad and a real Xbox pad**, by USB and by
+    Bluetooth if you can (about 30 minutes). Do the buttons do what the
+    controls tables say? Do the pictures switch to the pad and back to the
+    keyboard? Does unplugging hand back to the keyboard? Change a control on
+    the Controls page, restart, and check that it stuck.
 
 ## Licence
 
