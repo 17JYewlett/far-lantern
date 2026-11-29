@@ -1,4 +1,4 @@
-# Far Lantern (working title)
+# Far Lantern
 
 A cozy 2D rocket-building and spaceflight game for a 48-72 hour game jam
 whose theme is **Be Fast** ([docs/THEME.md](docs/THEME.md)). Build a little
