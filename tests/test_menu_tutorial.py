@@ -59,7 +59,7 @@ def tutorial(monkeypatch):
         monkeypatch.setitem(story_list.STORIES, TUT, stand_in)
         monkeypatch.setattr(story_list, "STORY_ORDER", story_list.STORY_ORDER + (TUT,))   # last: the menu lifts it
         for table, value in ((story_text.STORY_TITLES, "Round Before Tea"),
-                             (story_text.STORY_BLURBS, "Once round Tarn and home before the tea is poured."),
+                             (story_text.STORY_BLURBS, "Your first flight, by radio. Once round Earth and home before tea."),
                              (story_text.CLOCK_LABELS, "TEA IN"), (story_text.CLOCK_OUT_LABELS, "TEA"),
                              (story_tuning.RUN_TIME_S, 180.0), (story_tuning.CLOCK_S, 240.0),
                              (story_tuning.CLOCK_WARN_S, 60.0), (story_tuning.CLOCK_DANGER_S, 20.0)):

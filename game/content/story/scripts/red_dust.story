@@ -12,7 +12,8 @@
 #   3. boarding             the boarding demo (three crew run over); one small choice (Pip's rock)
 #   4. (up)                 radio_liftoff, radio_orbit
 #      either flight        radio_storm_warning, radio_storm_hits, radio_earth_late
-#   5. ending_rescued (in orbit before the storm) or ending_snug (the storm came first)
+#   5. ending_rescued (in orbit before the storm) or ending_snug (the storm came first);
+#      both say goodbye to Pip's rock if it came (took_rock: rescued_rock, snug_rock)
 #
 # MISSION is Earth, always twenty minutes behind: everything it says answers something
 # that is already over. That is the joke and the point: nobody can help you be fast.
@@ -24,10 +25,19 @@
 #   the base, under 5 m/s; radio_storm_warning says "under a minute" (CLOCK_WARN_S is 60 s
 #   and it can play late); Earth's delay is twenty minutes (story fact). The endings never
 #   name the run's time: the card shows it.
-# Keys said aloud match game/scenes/flight_controls.py: X cuts the engine, W is more
-# throttle, C the chute, R tries again. The descent starts with the steering help already
-# on retrograde, so the call only says when to burn. The climb starts on "hold" with the
-# tanks topped up (game/scenes/story_director.py), which the boarding line says.
+#   Mars's air ends 90 metres up (atmo_height in RED_DUST, game/sim/system_gen.py).
+# Keys said aloud are key words ({key:ACTION}, game/input/actions.py): Z full power, X cuts
+# the engine, C the chute, W more throttle, R tries again. The descent starts with the
+# steering help already on retrograde (story_director.START_STEERING), so the call only says
+# when to burn and when to stop. What the lines point at is drawn by _landing_guide in
+# game/scenes/story_overlay.py: a dashed purple line, the way down from orbit to the base;
+# a purple beacon standing on the base; and the touchdown mark, a cross where the predicted
+# path meets the ground (pale, in a purple diamond, once it is within 100 m of the base).
+# Flown in the sim: full power with the base 10 to 30 degrees ahead (200 to 600 m on the
+# base's plate), X the moment the mark reaches the base, C, then W in the air: down within
+# about 60 m. Burning much earlier lands short (a hop over), much later cannot stop in time.
+# The climb starts on "hold" with the tanks topped up (game/scenes/story_director.py),
+# which the boarding line says.
 # The format and the voice guide: game/content/story/README.md.
 # Check it: .venv/bin/python tools/story_lint.py
 
@@ -43,21 +53,23 @@ RHEE (calm): Lander, this is Base. Three of us, and one ascent engine that won't
 JUNO (bright): I took it apart. It's lovely inside. It still won't light.
 MISSION: Base, this is Earth. A quiet week on the forecast. Enjoy it!
 PIP (small): That's Earth. Twenty minutes behind. They don't know yet, do they?
-RHEE: They'll know in twenty. You've got under four. Burn when we're just ahead.
+RHEE: They'll know in twenty. You've got under four. When the base is just ahead, {key:full_throttle} for full power.
+JUNO: The purple line shows the way down. {key:cut_engine} when the touchdown mark reaches the base.
 -> END
 
 
 # ---------------------------------------------------------------- 2. radio: down
 # The pilot is flying while these show. Short, and each one says what to do next.
 
+# Plays as the low point first dips into the air: the burn has begun, and the mark is far ahead.
 === radio_deorbit
-RHEE: Coming down. {key:cut_engine}, engine off, when the line ends at the base.
-JUNO: {key:parachute} for the chute. The air's thin, but it tries.
+RHEE: Keep burning. {key:cut_engine} when the touchdown mark reaches the base.
+JUNO: Then {key:parachute} for the chute. Thin air, and only 90 metres of it.
 -> END
 
 # The air is thin: the chute helps, the engine does the rest.
 === radio_chute_open
-JUNO (bright): Chute's out! It can't do it alone. {key:throttle_up} for some engine.
+JUNO (bright): Chute's out! It can't do it alone. {key:throttle_up} to brake on the engine.
 -> END
 
 === radio_near_base
@@ -171,4 +183,9 @@ MISSION: Base, this is Earth. A storm is coming. Please stay indoors.
 JUNO (warm): Now that, Earth, we can do.
 PIP (small): I've never been snowed in by dust before. It's quite snug.
 RHEE (calm): Everyone's safe. When it clears, we fly home. Thank you for coming, pilot.
+@if took_rock -> snug_rock
+-> END
+
+=== snug_rock
+PIP (glad): Four Minutes came in out of the dust too. Snug as a rock.
 -> END
