@@ -121,9 +121,9 @@ order the workshop's picker lists them:
 |---|---|---|---|
 | `orbit` | orbit | the first `orbit_reached` round the home world | 60, 40, 25 |
 | `home` | home | above the air, then at rest upright within `GOAL_HOME_RADIUS_M` (100 m) of the pad | 60, 40, 30 |
-| `land_nib` | land | at rest upright on Nib | 1200, 900, 720 |
-| `wake` | wake | a world wakes; timed as the nearest sleeping world it lists (Nib, Corra) | as that landing |
-| `land_corra` | land | at rest upright on Corra | 3300, 2400, 1800 |
+| `land_moon` | land | at rest upright on the Moon | 1200, 900, 720 |
+| `wake` | wake | a world wakes; timed as the nearest sleeping world it lists (the Moon, Mars) | as that landing |
+| `land_mars` | land | at rest upright on Mars | 43200, 32400, 28800 (12, 9 and 8 hours) |
 
 - A goal's time is **sim seconds from the liftoff off the home pad**, so
   time warp counts. A liftoff from anywhere else never starts the clock.
@@ -143,8 +143,14 @@ order the workshop's picker lists them:
   candle, no goal picker.
 
 The pars were measured with the sim's autopilots and given a margin (the
-comment above `GOAL_TIMES` gives the runs). To add a goal: a `Goal` row, its
+comment above `GOAL_TIMES` gives the runs; Mars was timed with
+`game/sim/interplanetary.py`). To add a goal: a `Goal` row, its
 times, its words; `tests/test_content_goals.py` checks every goal has both.
+
+Until the worlds took real names (2026-11-28) the goals were `land_nib` and
+`land_corra`. An old save still loads: `logbook.LEGACY_GOALS` reads
+`land_nib` as `land_moon`, and Corra's goal and firsts are dropped
+(`LEGACY_GONE`).
 
 ## The flight report
 
@@ -367,7 +373,8 @@ build.BuildScene, build_info.goal_rows   name.note_edit / reroll / rename as the
 - The package imports with neither pygame nor moderngl loaded.
 - Landing on a dormant world returns one `Discovery`; a second landing returns
   none; the home world never does; `awaken` only ever rises and reaches 1.
-- Landing on Mote wakes Gloam about a second and a half later.
+- Landing on Io wakes Jupiter about a second and a half later
+  (`AWAKEN_ECHO_DELAY`, 1.6 s); Europa sleeps on until it is landed on.
 - `danger_score` is 0 on the ground and in a calm orbit, 1 when braking is
   already too late, and 0.45 for a nearly dry stage on the way up.
 - The flame emits about 240 particles a second in one batch per frame, rounds
@@ -384,7 +391,7 @@ telemetry for every rule, plus three flights of the real sim) and
 - The awake list, the logbook, the goal bests, the goal pick and the
   rocket's name are saved (see `game/scenes/session.py`); nothing about a
   flight in progress is.
-- Moon pars read long (20:00 for Nib, 55:00 for Corra) because warp counts;
+- Pars away from home read long (20:00 for the Moon, 12:00:00 for Mars) because warp counts;
   a tipped-over landing never meets a land or home goal (it can still wake
   a world); sim time, and so a goal clock, keeps running under a landing card
   that did not meet the goal. Each is a choice to confirm in a playtest.

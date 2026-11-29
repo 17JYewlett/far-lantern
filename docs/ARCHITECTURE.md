@@ -81,7 +81,8 @@ and the pixel interface were built.
    listed in `game/content/README.md`, "Swapping the hook". The renderer
    does not change.
 6. **The interface is one pixel grid.** Everything in `game/ui` is drawn at a
-   logical resolution of about 640x360 and scaled by a whole number K, with
+   logical resolution of about 800x450 at the default 1600x900 window
+   (640x360 at 1280x720) and scaled by a whole number K, with
    colours from theme roles ([GRAPHICS.md](GRAPHICS.md) section 14).
 7. **Everything can be screenshotted without a human.** `main.py` can jump to a
    preset situation or a story, run N frames in a hidden window and save a
@@ -161,7 +162,8 @@ section 2.1.
   literals.
 - **Screen space:** pixels, origin top-left, +y down (pygame convention). The
   UI lays out in logical pixels; one logical pixel is K screen pixels
-  (`kit.k_for(size)`: 2 at 1280x720 and 1024x576, 3 at 1920x1080).
+  (`kit.k_for(size)`, K = round(height / `kit.LOGICAL_HEIGHT`), 380: 2 at
+  1600x900, 1280x720 and 1024x576, 3 at 1920x1080).
 - **Python:** 3.12, run with `.venv/bin/python`. Type hints on public functions.
 
 ## 4. Frozen interfaces
@@ -199,11 +201,13 @@ class SolarSystem:
     root: Body              # the star
     home: Body              # where the launch pad is
     def get(self, body_id: str) -> Body
-    # extras: name ("tarn" or "red_dust"), pad_angle, sites, site(name) -> (Body, angle), extent
+    # extras: name ("sol" or "red_dust"), pad_angle, sites, site(name) -> (Body, angle), extent,
+    #   aliases (an old id such as "nib" finds the body it became: system_gen.LEGACY_IDS)
 
 # system_gen.py
-def generate_system(seed: int = config.DEFAULT_SEED, system: str = "tarn") -> SolarSystem
-SYSTEMS: dict[str, SystemDef]     # "tarn" (SYSTEM) and "red_dust" (RED_DUST)
+def generate_system(seed: int = config.DEFAULT_SEED, system: str = "sol") -> SolarSystem
+SYSTEMS: dict[str, SystemDef]     # "sol" (SYSTEM, the Solar System) and "red_dust" (RED_DUST)
+LEGACY_SYSTEMS: dict[str, str]    # {"tarn": "sol"}: the old name still builds the Solar System
 ```
 
 ```python
@@ -329,7 +333,10 @@ Other modules of the sim with public names: `game/sim/autopilot.py`
 (`GravityTurnAutopilot(world, target_altitude)` with `update(dt)`,
 `TransferAutopilot`, `LandingAutopilot`, and the one-call `fly_to_orbit`,
 `fly_transfer`, `fly_landing`), used by tests, presets, the story director
-and both smoke tools; `game/sim/clock.py` (the world clock:
+and both smoke tools; `game/sim/interplanetary.py` (flights between
+planets: `plan_departure(world, target_id)`, `PlanetTransferAutopilot`,
+`fly_interplanetary(world, target_id)`), used by the tests and
+`tools/sim_report.py` to time the Land on Mars goal; `game/sim/clock.py` (the world clock:
 `start_time(system, time_of_day, after=0.0)`, `day_length`,
 `sun_elevation`, ...); and `game/sim/missions.py` (`mission_designs()`,
 `MISSION_STARTS`, `mission_world(mission_id, seed, time_of_day=None,
@@ -676,7 +683,7 @@ class Logbook:
 class Records: ...                    # best time per goal; to_dict / from_dict
 
 # goals.py (Be Fast; switch config.FLIGHT_CLOCK)
-GOALS: tuple[Goal, ...]               # Goal(id, kind, body, via): orbit, home, land_nib, wake, land_corra
+GOALS: tuple[Goal, ...]               # Goal(id, kind, body, via): orbit, home, land_moon, wake, land_mars
 class GoalTracker: ...                # watches one flight's SimEvents and runs the clock for the active goal
 class Stopwatch: ...                  # free flight's clock: counts up from liftoff off the home pad
 class ClockFace: ...                  # what the clock decal shows for one frame (free flight or a story)
@@ -852,8 +859,8 @@ list every file for the common ones.
 | Swap the hook | `game/content/`, then every call site and small piece listed by file and function in `game/content/README.md`, "Swapping the hook" (files in `game/scenes/`, plus a line or two in sim, art, ui, audio and render); maybe one new part row | renderer, orbit code |
 | Turn a feature off | its switch in `game/config.py`: `HOOK_AWAKEN`, `HOOK_LANTERN`, `FLIGHT_CLOCK`, `FLIGHT_REPORT`, `COLD_OPEN`, `STORY_MODE`, `TUTORIAL`, `CONTROLLER` | everything else |
 | Add a part | in `game/sim/parts.py` one row in `CATALOG` and its id in `PALETTE_ORDER` (without it the part never shows in the workshop); the same id in the `frozen` dict of `test_frozen_part_fields_are_untouched` (`tests/test_sim_design.py`); a `draw_<id>` in `game/art/` and its entry in `STACK_DRAWERS`, `SIDE_DRAWERS` or `SAFETY_DRAWERS` (optional at first: a placeholder is drawn) | everything else |
-| Add or retune a world | one row in `SYSTEM` or `RED_DUST` in `game/sim/system_gen.py`, parents before children, optionally a kind in `game/visuals.py`; a new moon of the home world also goes in `test_tree_shape_and_lookup` (`tests/test_sim_system.py`) | everything else |
-| Add a solar system | a table and a `SystemDef` in `SYSTEMS` (`game/sim/system_gen.py`); a story `Flight` can name it. Free flight always builds Tarn's (`FlightScene.enter` and `BuildScene.enter` call `generate_system(seed)`) | the renderer |
+| Add or retune a world | one row in `SYSTEM` or `RED_DUST` in `game/sim/system_gen.py`, parents before children, optionally a kind in `game/visuals.py`; a new world also goes in `test_tree_shape_and_lookup` (`tests/test_sim_system.py`), which lists every name, the Sun's planets and each planet's moons | everything else |
+| Add a solar system | a table and a `SystemDef` in `SYSTEMS` (`game/sim/system_gen.py`); a story `Flight` can name it. Free flight always builds the Solar System, `"sol"` (`FlightScene.enter` and `BuildScene.enter` call `generate_system(seed)`) | the renderer |
 | Add a story | a module in `game/content/story/stories/`, its numbers and words, its `.story` script, runs in `tools/story_smoke.py` (handbook recipe 20.6) | the engine, the scenes |
 | Change the look (palette, bloom, grain) | `game/theme.py`, `game/visuals.py`, `game/config.py`, the tables at the top of `game/render/particles.py`, `ENGINE_GLOW` in `game/scenes/tuning.py`, shaders in `game/render/shaders/` | sim |
 | Add crater digging | edit `Body.terrain` in place, then `body.refresh_terrain()` and `renderer.set_terrain`; react to `debris_impact` / `crash` events; keep the list of craters in `Session` and re-apply it after `generate_system`, because each scene builds its own `SolarSystem` in `enter()` (as `Discoveries.load` does for awake worlds) | orbit code |

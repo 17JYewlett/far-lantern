@@ -715,7 +715,7 @@ most:
   in `game/scenes/story.py`). Renaming them breaks it.
 - **Tests pin some lists.** Adding a part means editing the `frozen` dict
   in `test_frozen_part_fields_are_untouched` (`tests/test_sim_design.py`);
-  adding a moon of the home world means editing
+  adding any world (a planet or a moon) means editing
   `test_tree_shape_and_lookup` (`tests/test_sim_system.py`). The full
   recipes are in the README's "Changing direction" table.
 - **Number keys follow the screen.** The workshop's `1`-`9`, `0` pick parts

@@ -148,7 +148,7 @@ class App:
         self.ctx = self.window.ctx
         self.renderer = Renderer(self.ctx, self.size, self.window.drawable_size)
         self.renderer.apply_theme(theme.ACTIVE)
-        kit.set_window(self.size)          # the UI's pixel grid: K = round(height / 360)
+        kit.set_window(self.size)          # the UI's pixel grid: K = round(height / kit.LOGICAL_HEIGHT), 380 (kit.k_for)
         self.ui = pygame.Surface(self.size, pygame.SRCALPHA)
         # A run nobody is watching is silent: a hidden window must not make noise either.
         self.audio = AudioEngine(enabled=opts.audio and not opts.scripted)

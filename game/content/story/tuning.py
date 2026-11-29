@@ -29,7 +29,7 @@ RUN_TIME_MAX_S = 300.0             # every story, played start to finish by some
 RUN_TIME_S: dict[str, float] = {   # the run time the story picker shows
     "frost_morning": 270.0,        # typical first run about 4:00 to 4:30
     "red_dust": 240.0,             # typical first run about 3:45
-    "round_before_tea": 180.0,     # the tutorial: a first run about 3:00 (the scripted smoke pilot, quick, takes 1:35)
+    "round_before_tea": 180.0,     # the tutorial: a first run about 3:00 (the scripted smoke pilot, quick, takes 1:41)
 }
 
 # ==========================================================================

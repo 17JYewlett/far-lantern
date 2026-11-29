@@ -10,7 +10,7 @@ code the game runs. If you retune something, run it again and paste the tables.
 ```bash
 .venv/bin/python tools/sim_report.py --fly          # tables, plus the test flights flown and timed
 .venv/bin/python tools/sim_report.py --fly --markdown   # the same as Markdown, to paste here
-.venv/bin/python -m pytest tests/test_sim_*.py -q   # 183 headless tests, about 5 s
+.venv/bin/python -m pytest tests/test_sim_*.py -q   # 190 headless tests, about 5 s
 ```
 
 Status: built, and used by free flight and both stories. Numbers marked
@@ -18,8 +18,12 @@ Status: built, and used by free flight and both stories. Numbers marked
 were re-pasted from `tools/sim_report.py --fly --markdown` on 2026-11-28,
 after the parts and features story mode needed were added (the parachute,
 the sample canister, the escape tower, injected failures, the world clock
-and the Red Dust system); the Tarn system, the original eleven parts, the
-starters and their flights did not change. The earlier review's sim fixes
+and the Red Dust system); the home system (then Tarn's), the original
+eleven parts, the starters and their flights did not change. The tables in
+sections 3 and 10 were pasted again on 2026-11-29, after the worlds took
+real names (the Solar System, [DECISIONS.md](DECISIONS.md) entry 50): Earth
+and the Moon kept the old home world's and moon's numbers, so none of the
+flights in section 10 moved. The earlier review's sim fixes
 are in [DECISIONS.md](DECISIONS.md) entry 25. How the code is put together,
 function by function, is
 [handbook/architecture_advanced.md](handbook/architecture_advanced.md)
@@ -29,7 +33,7 @@ section 5.
 
 1. [The model in one page](#1-the-model-in-one-page)
 2. [Where things are](#2-where-things-are)
-3. [The solar system](#3-the-solar-system) (Tarn's, [Red Dust's](#the-second-system-red-dust), [time of day](#time-of-day-the-world-clock))
+3. [The solar system](#3-the-solar-system) (the Solar System, [Red Dust's](#the-second-system-red-dust), [time of day](#time-of-day-the-world-clock))
 4. [Formulas](#4-formulas)
 5. [Stepping time](#5-stepping-time)
 6. [The rocket](#6-the-rocket) (parts, engines, staging, steering, air, [the parachute](#the-parachute), [the escape tower](#the-escape-tower), [injected failures](#injected-failures))
@@ -68,8 +72,9 @@ section 5.
 - **The sim only reports.** It appends `SimEvent`s and knows nothing about
   discoveries, sound or particles.
 - **Deterministic.** Same seed and same inputs give the same flight, bit for bit.
-- **Two little solar systems.** Tarn's (free flight and Frost Morning) and
-  Red Dust's toy Mars (Red Dust only), from the same code and the same
+- **Two little solar systems.** A pocket-sized Solar System (free flight,
+  Frost Morning and Round Before Tea) and Red Dust's toy Mars (Red Dust
+  only), from the same code and the same
   scale. A world clock starts a flight at a chosen time of day.
 - **Generic story parts.** A parachute, a sample canister and an escape
   tower are ordinary parts, and `World.inject_failure` plants a leaking
@@ -101,9 +106,10 @@ section 5.
 | `game/sim/clock.py` | the world clock: time of day at the pad, `start_time` |
 | `game/sim/missions.py` | the story rockets, where each starts, `mission_world`, `fly_site_landing` |
 | `game/sim/autopilot.py` | gravity turn, moon transfer, landing; one-call scripted flights |
+| `game/sim/interplanetary.py` | flights between planets: `plan_departure`, `PlanetTransferAutopilot`, `fly_interplanetary` |
 | `game/config.py` (section "Simulation") | every tunable that is not a part or a world |
 | `tools/sim_report.py` | prints every table in this file |
-| `tests/test_sim_*.py` | orbit, system, design, vessel, contact, warp, predict, tuning, parachute, escape, missions, Red Dust, the world clock, the flight keys |
+| `tests/test_sim_*.py` | orbit, system, design, vessel, contact, warp, predict, tuning, parachute, escape, missions, Red Dust, the world clock, the flight keys, flights between planets |
 
 The frozen interface names keep their documented homes: `World`, `SimEvent`,
 `TrajectoryPatch` and `Debris` import from `game.sim.world`; `PlacedPart`,
@@ -115,51 +121,63 @@ Conventions (units, axes, the grid-to-world mapping) are in ARCHITECTURE.md sect
 
 ## 3. The solar system
 
-Two tables in `game/sim/system_gen.py`: `SYSTEM` (Tarn's, used by free flight
-and Frost Morning) and `RED_DUST` (Red Dust's), both registered in `SYSTEMS`
-with their pad, sites and whether their worlds start dormant.
-`generate_system(seed, system="tarn")` builds one; free flight always builds
-Tarn's. Only radius, surface gravity, orbit radius, starting phase,
-atmosphere and terrain style are typed in; everything else is derived.
+Two tables in `game/sim/system_gen.py`: `SYSTEM` (the Solar System, system
+`"sol"`, used by free flight, Frost Morning and Round Before Tea) and
+`RED_DUST` (Red Dust's), both registered in `SYSTEMS` with their pad, sites
+and whether their worlds start dormant. `generate_system(seed, system="sol")`
+builds one; free flight always builds the Solar System. Its worlds had
+invented names until 2026-11-28 (Tarn was Earth and Nib the Moon;
+[DECISIONS.md](DECISIONS.md) entry 50 has the whole list). The old ids
+still work (`LEGACY_IDS`, through `SolarSystem.get`, and `LEGACY_SYSTEMS`:
+`"tarn"` builds `"sol"`). Only radius, surface gravity, orbit radius,
+starting phase, atmosphere and terrain style are typed in; everything else
+is derived.
 
-Transfers start from a 196 m orbit of Tarn. Measured, seed 7:
+Transfers start from a 196 m orbit of Earth. Measured, seed 7:
 
 | body | parent | kind | radius m | mu m3/s2 | g m/s2 | orbit radius | orbit period | SOI m | air top m | low orbit alt | low orbit m/s | low orbit period | escape m/s | from home: dv m/s | flight | arrive m/s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Auren | - | star | 6000 | 1.44e+09 | 40.00 | - | - | - | 2500 | 3500 | 389.3 | 2.6 min | 692.8 | - | - | - |
-| Kiln | Auren | lava | 600 | 2.16e+06 | 6.00 | 180000 | 3.5 h | 13357 | 70 | 98 | 55.6 | 79 s | 84.9 | 36.6 | 3.6 h | 15.6 |
-| Tarn (home) | Auren | terra | 1000 | 9e+06 | 9.00 | 400000 | 11.6 h | 52531 | 140 | 196 | 86.7 | 87 s | 134.2 | - | - | - |
-| Nib | Tarn | moon | 260 | 1.217e+05 | 1.80 | 14000 | 57.8 min | 2503 | - | 33 | 20.4 | 90 s | 30.6 | 31.0 | 11.6 min | 15.3 |
-| Corra | Tarn | ice | 180 | 3.888e+04 | 1.20 | 30000 | 3.0 h | 3399 | 50 | 70 | 12.5 | 2.1 min | 20.8 | 33.6 | 34.0 min | 12.5 |
-| Gloam | Auren | gas | 4000 | 1.92e+08 | 12.00 | 1000000 | 46.0 h | 446658 | 600 | 840 | 199.2 | 2.5 min | 309.8 | 36.5 | 13.5 h | 9.3 |
-| Mote | Gloam | moon | 150 | 2.25e+04 | 1.00 | 40000 | 60.5 min | 1071 | - | 32 | 11.1 | 103 s | 17.3 | - | - | - |
+| the Sun | - | star | 6000 | 1.44e+09 | 40.00 | - | - | - | 2500 | 3500 | 389.3 | 2.6 min | 692.8 | - | - | - |
+| Mercury | the Sun | lava | 400 | 5.76e+05 | 3.60 | 180000 | 3.5 h | 7872 | - | 48 | 35.9 | 79 s | 53.7 | 36.6 | 3.6 h | 15.6 |
+| Earth (home) | the Sun | terra | 1000 | 9e+06 | 9.00 | 400000 | 11.6 h | 52531 | 140 | 196 | 86.7 | 87 s | 134.2 | - | - | - |
+| the Moon | Earth | moon | 260 | 1.217e+05 | 1.80 | 14000 | 57.8 min | 2503 | - | 33 | 20.4 | 90 s | 30.6 | 31.0 | 11.6 min | 15.3 |
+| Mars | the Sun | mars | 540 | 9.914e+05 | 3.40 | 610000 | 21.9 h | 33151 | 60 | 84 | 39.9 | 98 s | 60.6 | 36.1 | 8.3 h | 5.3 |
+| Jupiter | the Sun | jupiter | 4000 | 1.92e+08 | 12.00 | 1400000 | 76.2 h | 625322 | 600 | 840 | 199.2 | 2.5 min | 309.8 | 36.8 | 19.6 h | 10.7 |
+| Io | Jupiter | desert | 150 | 2.25e+04 | 1.00 | 40000 | 60.5 min | 1071 | - | 35 | 11.0 | 106 s | 17.3 | - | - | - |
+| Europa | Jupiter | ice | 170 | 3.468e+04 | 1.20 | 64000 | 2.0 h | 2037 | - | 34 | 13.0 | 98 s | 20.2 | - | - | - |
 
-"from home: dv" is the burn from low Tarn orbit. "arrive" is the speed
+"from home: dv" is the burn from low Earth orbit. "arrive" is the speed
 relative to the target when you get there. At 1000x warp the 11.6 minute trip
-to Nib takes 0.7 s of real time and the 13.5 hour trip to Gloam takes 49 s.
+to the Moon takes 0.7 s of real time, the 8.3 hour trip to Mars about 30 s
+and the 19.6 hour trip to Jupiter about 71 s. These columns are a
+half-ellipse worked out from the table; the flights to Mars actually flown
+are in section 10.
 
 | body | landable | terrain min..max m | capture dv m/s | orbit to ground m/s | straight down from SOI m/s |
 |---|---|---|---|---|---|
-| Kiln | yes | -8.0 .. +7.8 | - | 55.6 | 82.9 |
-| Tarn | yes | -7.5 .. +10.0 | - | 86.7 | 132.9 |
-| Nib | yes | -6.1 .. +2.6 | 12.3 | 20.4 | 29.0 |
-| Corra | yes | -2.4 .. +3.7 | 9.2 | 12.5 | 20.2 |
-| Gloam | no (crash) | +0.0 .. +0.0 | - | 199.2 | 308.4 |
-| Mote | yes | -3.8 .. +1.9 | - | 11.1 | 16.1 |
+| Mercury | yes | -6.6 .. +2.8 | - | 35.9 | 52.3 |
+| Earth | yes | -7.5 .. +10.0 | - | 86.7 | 132.9 |
+| the Moon | yes | -6.1 .. +2.6 | 12.3 | 20.4 | 29.0 |
+| Mars | yes | -6.9 .. +5.4 | - | 39.9 | 60.1 |
+| Jupiter | no (crash) | +0.0 .. +0.0 | - | 199.2 | 308.8 |
+| Io | yes | -6.0 .. +5.5 | - | 11.0 | 16.1 |
+| Europa | yes | -3.1 .. +3.9 | - | 13.0 | 19.3 |
 
 Notes on the worlds:
 
-- **Auren** (the star) has no drag. Its "atmosphere" of 2500 m is the corona:
+- **The Sun** (the star) has no drag. Its "atmosphere" of 2500 m is the corona:
   rails warp lets go there, and touching the surface destroys the vessel.
-- **Tarn** has rolling hills within about 10 m. The launch pad is at world
+- **Earth** has rolling hills within about 10 m. The launch pad is at world
   angle pi/2 (the top), 3 m above the base radius, level for 28 m either side
   and blended into the hills over the next 70 m (`PAD_*` in `system_gen.py`).
-  Tarn starts at phase 245 degrees so the pad is in daylight with the sun
+  Earth starts at phase 245 degrees so the pad is in daylight with the sun
   about 25 degrees off overhead.
-- **Nib** and **Mote** are airless with a few crater bowls and raised rims.
-- **Corra** has a wisp of air (50 m) and soft ridges.
-- **Gloam** is a gas giant: thick air, no ground. Sinking below its radius is a crash.
-- Every world except Tarn and Auren starts with `visual.awaken = 0.15` when
+- **Mercury** and **the Moon** are airless with a few crater bowls and raised rims.
+- **Mars** has thin air (60 m deep, a tenth of Earth's density) and craters.
+  At 540 m it is much smaller than Red Dust's Mars (1200 m).
+- **Jupiter** is a gas giant: thick air, no ground. Sinking below its radius is a crash.
+- **Io** (low hills) and **Europa** (ridges) are Jupiter's airless moons.
+- Every world except Earth and the Sun starts with `visual.awaken = 0.15` when
   `config.HOOK_AWAKEN` is on. The sim never reads `visual`.
 - Bodies do not spin, so the ground does not move sideways under you.
 
@@ -187,7 +205,8 @@ Transfers start from a 144 m orbit of Mars. Measured, seed 7:
   deep, so a parachute only takes the edge off a descent. Its pad and the
   `base` site are at `MARS_BASE_ANGLE` (pi/2), 2 m above the base radius.
 - **Phobos** and **Deimos** are tiny and nearly gravity-free; **Earth** is a
-  distant copy of Tarn's numbers. Nothing in the story flies to them.
+  distant copy of free flight's Earth (the same size, gravity and air, on a
+  different orbit). Nothing in the story flies to them.
 - The system's worlds never start dormant (`SystemDef.dormant` is False).
 - A site named `base` makes the flight and story scenes draw the Mars base
   there (`game/scenes/mars_base.py`).
@@ -199,14 +218,14 @@ on its rail round the star: a "day" is the home world's year (`clock.py`,
 `day_length`). Named times are `config.SIM_TIME_OF_DAY`, the sun's elevation
 at the pad in degrees and whether it is rising:
 
-| Name | Sun elevation | Tarn, first such time | Mars, first such time |
+| Name | Sun elevation | Earth, first such time | Mars, first such time |
 |---|---|---|---|
 | `night` | -45 degrees, rising | 29 089 s | 47 970 s |
 | `dawn` | 3 degrees, rising | 34 674 s | 55 776 s |
 | `day` | 62 degrees, rising | 41 539 s | 6 830 s |
-| `afternoon` | 32 degrees, setting | 9 658 s | 20 814 s |
+| `afternoon` | 32 degrees, setting | 9 657 s | 20 814 s |
 
-A day is 41 888 s on Tarn (11.6 h) and 58 540 s on Mars (16.3 h).
+A day is 41 888 s on Earth (11.6 h) and 58 540 s on Red Dust's Mars (16.3 h).
 `start_time(system, name, after=0.0)` returns the first such moment and
 `World(system, design, start_time=t0)` starts the clock there; free flight
 starts at 0, the stories at the time their quest names.
@@ -306,7 +325,7 @@ in closed form and every frame is clamped to it:
 | sphere-of-influence exit | time to `r = 1.005 r_soi`, outbound | switch to the parent, drop to 1x |
 | entering a moon's sphere | sampled search with `SIM_RAILS_SEARCH_SAMPLES` (2048 per lap), refined by bisection | switch to the moon, drop to 1x |
 
-The terrain lead leaves time to brake: falling toward Nib at 50x, warp now
+The terrain lead leaves time to brake: falling toward the Moon at 50x, warp now
 lets go about 350 m up with 23 s to spare, where it used to let go 11 m up
 0.4 s from the ground. Asking for rails warp again inside those 20 s is
 refused ("Too close to the ground to warp faster."); 2x and 4x still work.
@@ -314,7 +333,8 @@ Orbits whose low point clears the floor are not affected. The encounter
 search for rails warp samples eight times as finely as the drawn prediction
 (`SIM_PREDICT_SEARCH_SAMPLES`, 256), so warp may stop for a fast grazing
 pass that the line does not show; in a sweep of 48 fast passes through
-Mote's sphere it missed none (it missed 7 with 256).
+Mote's sphere it missed none (it missed 7 with 256). Mote is Io now, with
+the same size and sphere.
 
 Dropping to 1x emits `warp_dropped` with a reason code. Opening the throttle
 during rails warp also drops to 1x. Moons move, so on a closed orbit with no
@@ -475,7 +495,7 @@ keyed by its `(gx, gy)`: **packed** (a blunt cap; its drag is the row's
   ground, under the escape tower) it arms. Pressing early is always safe.
 - **Tearing is by dynamic pressure**, `0.5 * rho * v^2`, not by speed:
   opening against more than `SIM_CHUTE_OPEN_MAX_Q` (1100 Pa) tears it
-  (`chute_torn`, then the part is destroyed). That is about 45 m/s at Tarn's
+  (`chute_torn`, then the part is destroyed). That is about 45 m/s at Earth's
   pad and much faster in thin air; `World.chute_safe_speed()` gives the safe
   speed here and now.
 - An armed canopy opens by itself on the way down, in air, below
@@ -554,7 +574,7 @@ Legs break at `config.SAFE_LANDING_SPEED` (6 m/s) and engines at
 `config.SAFE_LANDING_SPEED_NO_LEGS` (2.5 m/s): `parts.py` reads those two
 numbers from config, so "safe landing speed" means one thing everywhere.
 
-What that feels like (measured on Tarn, dropping upright):
+What that feels like (measured on Earth, dropping upright):
 
 | Touchdown | Starter (no legs, fins at the bottom) | Hopper (legs) |
 |---|---|---|
@@ -567,7 +587,7 @@ What that feels like (measured on Tarn, dropping upright):
 | 25 m/s | crash at once (cause `impact`) | crash at once |
 
 Tipping over is survivable. The rolling resistance slows the fall, and when
-the three starter designs are pushed over on Tarn and on Nib nothing breaks:
+the three starter designs are pushed over on Earth and on the Moon nothing breaks:
 they end up lying on their side, landed, with `upright = False`.
 
 ### Landing
@@ -586,12 +606,12 @@ they end up lying on their side, landed, with `upright = False`.
   ground normal while touching.
 - A landed vessel that is lying down (more than 20 degrees over) is let loose
   while the player steers, so the gyro can try to roll it back onto its legs.
-  This works on the moons and not on Tarn. If it ends up standing, a second
+  This works on the moons and not on Earth. If it ends up standing, a second
   `landed` event says so.
 
 `SAFE_LANDING_SIDE_SPEED` was lowered from 3.0 to 1.5 m/s. On the low-gravity
 moons a faster skid can trip a lander however low the friction is: the energy
-needed to tip the Hopper over is `g * 0.56 m`, which on Nib is a sideways speed
+needed to tip the Hopper over is `g * 0.56 m`, which on the Moon is a sideways speed
 of 1.4 m/s.
 
 ### Worlds you cannot land on
@@ -701,7 +721,7 @@ Targets and what the tests prove (`tests/test_sim_tuning.py`):
 | Starter reaches a stable low orbit under `GravityTurnAutopilot` | 201 x 189 m, periapsis 49 m above the air |
 | ... in roughly 35 to 60 s | 37.6 s |
 | ... with 20 to 35 % of its fuel left | 31.2 % (114 m/s of delta-v) |
-| Explorer can reach and land on the near moon | flown end to end: orbit at 18 s, inside Nib's sphere at 11.3 min, standing on Nib at 17.1 min, touchdown at 1.2 m/s on its legs |
+| Explorer can reach and land on the near moon | flown end to end: orbit at 18 s, inside the Moon's sphere at 11.3 min, standing on the Moon at 17.1 min, touchdown at 1.2 m/s on its legs |
 | ... with a margin | lander has 76 % of its fuel (217 m/s) left, 5 parts, enough to get home |
 | Under 1 ms of sim per frame at 4x physics warp | about 0.05 ms (tested below 1.0) |
 
@@ -713,11 +733,13 @@ Targets and what the tests prove (`tests/test_sim_tuning.py`):
 | cold_soak | 6 | 1025 | 305 | 720 | 15000 | 1.63 | 364 | 364 | 14.4 | 2.92 | 2.95 | 4x6 | No pod: nobody can fly it. |
 | long_lantern | 10 | 4305 | 1095 | 3210 | 65000 | 1.68 | 339 | 339 | 19.8 | 4.70 | 4.53 | 6x13 | none |
 | red_dust_lander | 6 | 2065 | 615 | 1450 | 15000 | 2.42 | 363 | 363 | 29.0 | 4.31 | 4.40 | 4x9 | none |
+| first_flight | 8 | 1295 | 575 | 720 | 15000 | 1.29 | 244 | 244 | 14.4 | 3.35 | 3.20 | 4x7 | none |
 
-The last three rows are the story rockets (`game/sim/missions.py`), never
+The last four rows are the story rockets (`game/sim/missions.py`), never
 built in the workshop: `cold_soak` (the Sample Kettle; no pod, so
-`validate()` refuses it), `long_lantern` (the Long Lantern) and
-`red_dust_lander` (the Second Wind; its TWR is on Mars). The table shows
+`validate()` refuses it), `long_lantern` (the Long Lantern),
+`red_dust_lander` (the Second Wind; its TWR is on Mars) and `first_flight`
+(Round Before Tea's rocket). The table shows
 full tanks; a story flight starts with the fill in `MISSION_STARTS` or the
 quest's own `Flight.fuel`: the cold soak flies on 10 % (72 kg, about 1.4 s
 of burn; it was 15 % until the scripted playtest of 2026-11-28, when the
@@ -734,10 +756,21 @@ flight climbed to about 500 m and took 38 s), and Red Dust's climb starts at
 | Explorer mission leg | result | mission clock | tank fuel kg |
 |---|---|---|---|
 | low orbit | ok | 18 s | 1250 |
-| inside Nib's sphere of influence | ok | 11.3 min | 979 |
-| standing on Nib | ok | 17.1 min | 550 |
+| inside the Moon's sphere of influence | ok | 11.3 min | 979 |
+| standing on the Moon | ok | 17.1 min | 550 |
 
 Lander after touchdown: 76 % fuel, 217 m/s of delta-v left, 5 parts.
+
+The Explorer is also flown to Mars: from a 200 m orbit with
+`fly_interplanetary` (`game/sim/interplanetary.py`), then down with
+`fly_landing`. The times are the mission clock. These two flights set the
+Land on Mars goal's times (`GOAL_TIMES["land_mars"]` in
+`game/content/tuning.py`):
+
+| Explorer to Mars | result | burn at | burn m/s | in Mars's sphere | standing on Mars | delta-v left m/s | wall s |
+|---|---|---|---|---|---|---|---|
+| half-ellipse | landed | 22.1 min | 34.7 | 8.0 h | 9.6 h | 185 | 0.12 |
+| faster arc (far side +15 %) | landed | 24.7 min | 34.7 | 5.8 h | 7.2 h | 179 | 0.14 |
 
 **The story rockets, flown** (`tools/sim_report.py --fly`, the way
 `tests/test_sim_missions.py` flies them; "from pad/base" is the distance
@@ -778,7 +811,7 @@ honest levers are a larger world or weaker gravity (section 11), not the engine.
 at the surface) is only 1.55 times orbital speed, so any rocket that reaches
 orbit with fuel to spare can also leave. Measured: a first-time player who
 holds full throttle on the Starter and touches nothing else goes straight up,
-runs dry at 13 s, and coasts out of Tarn's sphere of influence 6.6 minutes
+runs dry at 13 s, and coasts out of Earth's sphere of influence 6.6 minutes
 later with no fuel to come back. `World.situation()` turns to `"escaping"` at
 about 11 s, which is the moment for a kind hint.
 
@@ -793,7 +826,7 @@ Run `tools/sim_report.py --fly` and the sim tests after any of these.
 | a longer or shorter ascent for everyone | the home row of `SYSTEM`: a bigger `radius` or smaller `gravity` both lengthen it | every number in section 3 moves; re-derive with the report |
 | the autopilot's ascent time only | `TURN_END_ATMOSPHERE_FRACTION` in `autopilot.py`, or pass `turn_end` | 0.4 gives 38 s, 0.75 gives 18 s |
 | a moon nearer, farther, bigger | its row in `SYSTEM` | its sphere of influence must stay inside the parent's (tested) |
-| a new world | add a row (parents before children) | `test_sim_system.py`; a new moon of the home world also goes in `test_tree_shape_and_lookup`, which lists Tarn's moons |
+| a new world | add a row (parents before children) | `test_sim_system.py`; a new world also goes in `test_tree_shape_and_lookup`, which lists every world's name, the Sun's planets and each planet's moons |
 | a new part | add a row to `CATALOG` and its id to `PALETTE_ORDER` (without it the part never shows in the workshop); the art module can add a drawing later (a placeholder is drawn) | `test_frozen_part_fields_are_untouched` pins the set of ids: add the new id to its `frozen` dict |
 | gentler or harsher landings | `SAFE_LANDING_SPEED*` and `CRASH_SPEED` in config, `impact_tolerance` in `parts.py`, `SIM_CRUMPLE_ABSORB` | `test_sim_contact.py` |
 | less skidding, or less tripping over | `SIM_CONTACT_FRICTION`; raise it and landers trip on the moons, lower it and they slide further | `test_low_gravity_landing_with_some_sideways_speed_stays_upright` |
@@ -842,8 +875,14 @@ In `game/sim/autopilot.py`. They only write what a player could
 - `LandingAutopilot(world)`: deorbit, fall, brake along the gentlest constant
   deceleration that still stops in time, settle at 1.2 m/s.
 - One-call flights that step the world themselves: `fly_to_orbit(world, altitude)`,
-  `fly_transfer(world, "nib")`, `fly_landing(world)`. Handy for screenshot
+  `fly_transfer(world, "moon")`, `fly_landing(world)`. Handy for screenshot
   presets, though `place_in_orbit` and `place_landed` are instant.
+- In `game/sim/interplanetary.py`, from a low orbit to another planet:
+  `plan_departure(world, target_id)` plans the burn on the map's
+  prediction, `PlanetTransferAutopilot(world, plan)` flies it, and
+  `fly_interplanetary(world, "mars")` flies the whole leg into the target's
+  sphere of influence. The moon transfer's way (wait for the angle, burn
+  until the path meets the target) easily misses a planet that far off.
 - In `game/sim/missions.py`: `mission_world(id, seed, time_of_day=None,
   start_time=None)` builds the right system at the right time with a story
   rocket at its start; `start_mission(world, id)` puts it back there;
@@ -863,7 +902,7 @@ In `game/sim/autopilot.py`. They only write what a player could
   if it would land during rails warp or leaves its sphere of influence.
 - **No heating and no structural failure** beyond the injected joint leak.
   There is a parachute part now, but none of the starter rockets carries
-  one, so in free flight coming back to Tarn is survivable only under power
+  one, so in free flight coming back to Earth is survivable only under power
   unless the player adds one: a bare pod dropped from the top of the air
   arrives at 43 m/s (it would be 50 in a vacuum), and an empty Starter
   knocked out of a 200 m orbit arrives at 72 m/s. With a perfectly timed
@@ -914,7 +953,8 @@ Additions the integrator can rely on (all in the report this module shipped with
   `warp_message`, `step_fraction`, `load_design()`, `invalidate_prediction()`,
   and keyword options `angle`, `drop_stages`, `fuel_fraction` on the placement helpers.
 - Added for story mode: `World(system, design, *, start_time=0.0)`;
-  `generate_system(seed, system="tarn")` and `system_gen.SYSTEMS`;
+  `generate_system(seed, system="sol")` and `system_gen.SYSTEMS` (the
+  system was called `"tarn"` then);
   `SolarSystem.name`, `sites` and `site(name)`; on `World`,
   `deploy_parachutes()`, `arm_parachutes()`, `canopies()`,
   `chute_safe_speed()`, `chute_state()`, `chute_states()`, `chute_open()`,
@@ -924,6 +964,10 @@ Additions the integrator can rely on (all in the report this module shipped with
   `extra_plumes`; on `PartDef`, `chute_area`, `escape_thrust`,
   `escape_burn`; the world clock in `game/sim/clock.py`; the story rockets
   in `game/sim/missions.py`.
+- Added with the real Solar System: `system_gen.LEGACY_IDS` and
+  `LEGACY_SYSTEMS` (an old id or system name finds what it became, through
+  `SolarSystem.get` and `generate_system`), `SolarSystem.aliases`, and
+  `game/sim/interplanetary.py`.
 - `Vessel.fuel` and `fuel_capacity` count every tank still attached, all
   stages together, boosters excluded. For "this stage only" use `stage_fuel`.
 - `Vessel.altitude()` is the height of the rocket's *base* above the terrain

@@ -358,9 +358,10 @@ tenth of a tank, dawn mid-meeting, the Red Dust climb refit),
 `tools/story_smoke.py` (hidden, 1280x720) timed Frost Morning played the
 intended way (Held) at 3:03, Frost Morning with the meeting lost and one
 missed abort (Pulled Away) at 3:44, and Red Dust (Rescued) at 2:34, each
-including the card's 10 s, and printed STORY SMOKE OK. After Stage 7
-rewrote Frost Morning, the smoke run for Stage 7.5b timed Held at 3:34 and
-Round Before Tea's Home for Tea at 1:37.
+including the card's 10 s, and printed STORY SMOKE OK. Re-measured on
+2026-11-29 with the Stage 8 scripts ([STORY.md](../STORY.md#measured-run-times)):
+Held 3:34, Pulled Away 3:48, Rescued 2:40 and Round Before Tea's Home for Tea
+1:41.
 The smoke reads at the lint's estimated pace and lets the sim's autopilots
 stand in for a pilot's hands on some flights, so a real first run will be
 slower; the 300 s ceiling is what it guards.
@@ -583,7 +584,9 @@ flowchart LR
 
 - **A clock on every frame.** A stencil decal top right counts down
   (DAWN IN, STORM IN, TEA IN). Only flights spend it, in sim seconds, so time
-  warp spends it too; talking scenes hold it (DECISIONS entry 48). It belongs
+  warp spends it too; talking scenes hold it (DECISIONS entry 48). The
+  tutorial's flights spend real seconds instead, so its lesson in faster time
+  does not burn the tea. It belongs
   to the race, so it is put away once an ending plays.
 - **Story flights speak through the story.** Free flight's narrating toasts
   stay quiet; only the answers to the player's own keys and a few flying
@@ -642,10 +645,10 @@ is [STORY.md](../STORY.md).
 
 ## 12. Frost Morning
 
-> The biggest rocket Earth has ever built launches at dawn, on the coldest
-> morning anyone can remember. You are the newest apprentice in the booster
-> shop, and you have noticed what the cold does to a seal. Be fast, so they
-> don't have to be. ([STORY.md](../STORY.md))
+> The biggest rocket the lantern-folk have ever built launches at dawn, on
+> the coldest morning anyone can remember. You are the newest apprentice in
+> the booster shop, and you have noticed what the cold does to a seal. Be
+> fast, so they don't have to be. ([STORY.md](../STORY.md))
 
 ### 12.1 Why it is fictional
 
@@ -671,10 +674,10 @@ against primary sources before any are shown to a player):
 
 | The real lesson | What the player does |
 |---|---|
-| Cold makes the seal stiff | Fly a seal through the freezing night air; it comes back stiff |
-| Show all the data | The chart of every flight persuades; the chart of damaged flights only does not |
-| The simple demonstration wins | The seal squeezed and dropped in meltwater is the strongest move, and it is earned by flying well |
-| "It worked last time" | Tallow says it, and the full chart answers it |
+| Cold makes the seal stiff | Fly a pressurised test joint into the cold above the air: hot gas gets past its seal, and it comes home scorched |
+| Show all the data | Sconce leans on the chart of damaged flights only; the chart of every flight answers it |
+| The simple demonstration wins | The scorched seal squeezed and dropped in meltwater is the strongest answer, and it is earned by flying the test well |
+| "It worked last time" | Tallow says it on every path that holds the launch, and the full chart answers it |
 | Listen to the engineers | Sconce, going at dawn: "Tallow, thank you for telling me. Please keep telling me." In Pulled Away: "You told me for years, Tallow." |
 | A way out saves lives | The escape tower and the parachute exist, so the dawn launch is survivable: "The Long Lantern is gone. None of us is." |
 | Hurry is the danger | You hurry so the launch does not have to. Held: "Disappointed and safe." Pulled Away: "I heard the words, but I was in a hurry." |
@@ -690,7 +693,7 @@ free-flight pilot, with no faces and no hands. Each jar tells you who they are
 | You | The apprentice in the booster shop | The free-flight jar | 330 Hz, quick |
 | Tallow | Old seal engineer, your mentor | Dented copper, sooty glass, a slow steady flame | 150 Hz, the slowest |
 | Director Sconce | Runs the launch; carries the planet's hopes | Tall polished jar, a tidy flame that gutters under stress | 210 Hz |
-| Captain Votive | Commands the Long Lantern | Squat travel jar, calm blue-white flame | 185 Hz |
+| Captain Votive | Commands the Long Lantern (crew: Votive, Ember and Moss) | Squat travel jar, calm blue-white flame | 185 Hz |
 | Gauge | Keeps the weather | Thin jar with a thermometer on the side | 290 Hz, the fastest |
 
 **Why.** Lantern-folk came out of the story planning
@@ -706,8 +709,11 @@ leans, gutters, brightens. The lint enforces that. Frost Morning's `FaceRule`
 rejects face, hand and nod words in anything the player reads
 (`FACE_WORDS + HAND_WORDS + NOD_WORDS` in `game/content/story/model.py`).
 
-**Given up.** Two characters from the long draft, Ember the pilot and Moss the
-gardener, were cut for time.
+**Given up.** Two speaking parts from the long draft, Ember the pilot and Moss
+the gardener, were cut for time. Their names stayed on the crew list, and
+since Stage 7 Tallow names them in the shop ("Captain Votive, Ember and Moss
+are aboard her, waiting for dawn."), so a new player knows who is at risk;
+they do not speak (DECISIONS 53).
 
 ### 12.3 The line it holds
 
@@ -715,7 +721,9 @@ gardener, were cut for time.
 the story README:
 
 - No real names, likenesses, places, mission names, agencies, dates or
-  vehicle shapes anywhere but the dedication.
+  vehicle shapes anywhere but the dedication. The worlds are the exception:
+  Frost Morning may name the worlds it flies, Earth and Europa (the person's
+  decision, 2026-11-28; DECISIONS 53 and the lint's `ALLOWED_WORLDS`).
 - The only mention of the real event is a short dedication in the credits,
   which a person must review before it ships.
 - Nobody dies on screen. A missed abort is a retry, never a loss.
@@ -734,35 +742,50 @@ cannot slip by accident.
 ### 12.4 The meeting
 
 **Chosen.** The meeting is Frost Morning's one scene with a choice that
-matters. Sconce must decide, "when the kettle boils", whether the launch waits. The player
-puts things on the table:
+matters. Sconce must decide, "when the kettle boils", whether the launch
+waits. He opens the case himself, before the first choice, with his chart of
+the damaged flights only: "Our damaged flights. Flight 4 was scorched at plus
+twenty-four. So it's not the cold." The player answers it, in any order:
 
-- two **strong** moves: the stiff seal in meltwater, and Gauge's chart of
-  every flight;
-- one **trap**: the usual chart of damaged flights only;
-- one **weak** move: asking Tallow, who says "it worked last time".
+- two **strong** answers: the scorched test seal in meltwater, and Gauge's
+  chart of all twelve flights;
+- one **weak** one: asking Tallow, who says "It worked last time. That's
+  what worries me."
 
-The launch is held only if both strong moves were shown. The stiff seal exists
-only if the cold-soak canister came home safely; skip that flight with `G` and
-the strongest argument is gone. The kettle is the clock: if dawn comes while
-they talk, it boils at the next choice and Sconce decides with what is on the
-table (DECISIONS entry 44), so a slow meeting costs the argument, not the
-five minutes. Each way of falling short ends with Sconce's
+The launch is held only if both strong answers were shown, and Tallow is
+heard on every such path: if nobody asked him, he speaks up on his own before
+Sconce decides. The scorched seal exists only if the test joint came home
+safely; skip that flight with `G` and the strongest answer is gone, so once
+the chart and Tallow are heard the kettle boils and Sconce says what he was
+missing. The kettle is also the clock's way out: a clock already out at a
+choice boils it there, and Sconce decides with what is on the table
+(DECISIONS entries 44 and 52). Each way of falling short ends with Sconce's
 honest reason, which is also the hint for next time.
 
-**Why.** The trap is fair, and that is the point. On the damaged-only chart,
-the worst seal came back on a warm morning, so Sconce is right to say it does
-not look like the cold. Only the chart of every flight shows that nearly every
-warm flight came back clean and every cold one came back damaged. A game that
-made the wrong argument look stupid would teach nothing. The chart's invented
-data is shaped to teach that one thing, and a test holds it to that shape
+**Why.** The director's chart is fair, and that is the point. On it the worst
+seal came back on a warm morning, so Sconce is right to say it does not look
+like the cold. Only the chart of every flight shows that nearly every warm
+flight came back clean and every cold one came back damaged. A game that made
+the wrong argument look stupid would teach nothing. The chart's invented data
+is shaped to teach that one thing, and a test holds it to that shape
 (`trend()` in `game/content/story/evidence.py`).
 
-The rule is enforced, not hoped for. `MeetingRule(must_show=("stiff_seal",
-"chart_all"), trap="chart_damaged")` in `stories/frost_morning.py` declares
-it, and `game/content/story/lint_meeting.py` plays every path through the
-meeting: the launch is held only when every must-show item was shown, and the
-trap never raises the score.
+Until Stage 4 the damaged-only chart was the player's **trap**: a choice that
+cost a point. The playtest found that it punished curiosity, because the
+charts arrived unannounced and could not be looked at first. In the story it
+is the director who leans on that chart, and the player who answers it. The
+playtest also found that the two winning items ended the scene at once,
+skipping Tallow's best line, so now it is heard on every path that holds
+(DECISIONS 52).
+
+The rule is enforced, not hoped for. `MeetingRule("meeting", score="heard",
+decision="held", must_show=("stiff_seal", "chart_all"),
+opener="chart_damaged", must_hear=("ask_tallow",))` in
+`stories/frost_morning.py` declares it, and
+`game/content/story/lint_meeting.py` plays every path through the meeting,
+with and without the seal: the launch is held only when every must-show item
+was shown and Tallow spoke, and the opener is shown before the first choice
+and never raises the score.
 
 ### 12.5 The twist and the endings
 
@@ -771,7 +794,7 @@ trap never raises the score.
 | Ending | How you get it | What happens |
 |---|---|---|
 | **Held** | You made the case in the meeting | The launch waits for the afternoon (+13 °C at the pad); you watch it climb to orbit under the autopilot |
-| **Pulled Away** | Dawn came first, or the case was not made | The Long Lantern flies at dawn (-4 °C). Two seconds after liftoff a plume shows at the side of a booster. You have three seconds to fire the escape tower (`E`), then open the parachute (`C`). A miss goes back to ten seconds before liftoff |
+| **Pulled Away** | Dawn came first, or the case was not made | The Long Lantern flies at dawn (-4 °C), with you on the abort switch: "You saw what a cold joint does, so you're on the abort switch." Two seconds after liftoff a plume shows at the side of a booster. You have three seconds to fire the escape tower (`E`), then open the parachute (`C`). A miss goes back to ten seconds before liftoff |
 
 The timings are `SEAL_LEAK_AFTER_LIFTOFF_S` (2.0), `ABORT_WINDOW_S` (3.0) and
 `RETRY_REWIND_S` (10.0) in `game/content/story/tuning.py`. The leak was moved
@@ -779,6 +802,11 @@ from six seconds to two because at six the rocket was already too high for a
 clean abort (the pod was thrown to 800 m); at two it lands in 25 to 32 s
 (the tuning comment's figures; a re-run on 2026-11-28 is in
 [explanation.md](explanation.md) section 12.6).
+
+Since Stage 7 the abort is set up before it is asked for
+(DECISIONS 53). The playtest found the escape tower handed to an apprentice
+with no setup. Now Tallow gives the reason: the player is the one who has
+seen what a cold joint does, because they flew the test.
 
 **Why.** "Be fast, so they don't have to" is the twist. In the held ending the
 player's speed bought Sconce the patience to wait. In the other, the player's
@@ -795,6 +823,41 @@ in `game/content/story/tuning.py`; the chart in
 `game/content/story/evidence.py`. The script and
 `game/content/story/README.md` (the voice guide and the line) belong to the
 writer: edit them through that role.
+
+### 12.6 The cold joint test
+
+**Chosen.** Frost Morning's first flight is the Cold Booster Joint Test
+(Stage 4, DECISIONS 51). The Sample Kettle carries a pressurised test joint
+(the canister) on a tenth of a tank, and the flight is taught a step at a
+time, as the tutorial's are. Five steps, each with its own call-out: `Space`
+to lift off; up past the air, 140 m; three seconds above it (`SOAK_S`), when
+Gauge pressures the joint ("Full pressure. Hot gas got past the seal! Now the
+chute."); `C` for the chute; and down within 200 m of the pad, under 6 m/s,
+with the joint aboard. The climb and the soak wait on the world, so their
+plates never show a key. The shop says why before the flight: "The air ends
+at 140 metres. Ten per cent fuel is plenty. Three seconds above it, then I
+pressure the joint."
+
+**Why.** The playtest found that flying a seal up only to make it cold made no
+sense when the meeting drops a seal in icy meltwater anyway. The prompt was
+one line, and nothing said where the air ends or why the tank is a tenth
+full. A pressurised joint in the cold above the air proves what the table
+cannot: hot gas gets past a cold seal. The seal it brings home is the
+scorched one the player drops in the meltwater, so the strongest answer in
+the meeting is earned by flying. Three seconds fits the flight: flown
+straight up, the Kettle spends 8.5 s above the air, so the soak ticks just
+before the top, and its radio line ends before the canopy opens.
+
+**Given up.** The old three-box flight ("carry the seal above the air", the
+chute, home) with no call-outs, and Gauge's polite chute line over the crew
+pod in the dawn abort, which now has its own urgent line.
+
+**To change it.** The `cold_soak` quest in
+`game/content/story/stories/frost_morning.py`; `SOAK_S`,
+`SOAK_CHUTE_STALL_S`, `HOME_RADIUS_M` and `HOME_MAX_TOUCHDOWN` in
+`game/content/story/tuning.py`; the call-outs in `text.CALLOUTS` and
+`text.CALLOUT_WAITS` (`game/content/story/text.py`).
+DECISIONS [51](../DECISIONS.md#51-frost-mornings-flight-is-a-cold-joint-test-in-five-steps).
 
 ---
 
@@ -813,11 +876,11 @@ only takes the edge off and the engine does the rest.
 
 | Beat | What happens |
 |---|---|
-| The call | The narrator gives the storm on the ridge; Rhee, on the radio: three people and an ascent engine that won't light. STORM IN 03:45 waits for the flight |
-| Down (flight) | Leave orbit and land within 100 m of the base, under 5 m/s. Landing far away or a little too hard is a radio line, not a failure: hop over, or `R`. A bump that knocks the engine off is a failure, because a lander without its engine cannot climb home |
-| Boarding | Three small figures in helmets run to the lander. Pip asks whether a rock can come |
+| The call | The narrator gives the storm on the ridge ("under four minutes"); Rhee, on the radio: three people and an ascent engine that won't light. It ends on the plan, with its keys: "When the base is just ahead, Z for full power." and "The purple line shows the way down. X when the touchdown mark reaches the base." STORM IN 03:45 waits for the flight |
+| Down (flight) | Leave orbit and land within 100 m of the base, under 5 m/s. The steering help is already on retrograde, so the radio says only when to burn and when to stop: keep burning, `X` when the touchdown mark reaches the base, then `C`, and `W` to brake on the engine. Landing far away or a little too hard is a radio line, not a failure: hop over, or `R`. A bump that knocks the engine off is a failure, because a lander without its engine cannot climb home |
+| Boarding | Three small figures in helmets run to the lander. Pip asks whether their first rock can come, the one choice. Brought, it is named Four Minutes |
 | Up (flight) | Climb back to orbit. Orbit is above the storm: safe. The climb starts as `R` would start it, whatever the landing left: engine off, steering help on hold (never the descent's retrograde, which points down on a climb), tanks 70 % full (DECISIONS entry 43) |
-| Ending | **Rescued**, or **Snug** if the storm got there first: the lander rides it out on the ground and the rescue flies when it clears |
+| Ending | **Rescued**, or **Snug** if the storm got there first: the lander rides it out on the ground and the rescue flies when it clears. If the rock came, Pip has a line about it in either ending |
 
 **The storm.** Be Fast here is literal. The storm front starts 150 degrees
 round from the base at a full clock and reaches it at 00:00, from the side the
@@ -854,12 +917,39 @@ the second-best ending.
 **Finding the base** (Stage 5, from the playtest). Landing near a base you
 cannot see was too hard, so the descent draws a guide over the world
 (`Overlay._landing_guide` in `game/scenes/story_overlay.py`): a tall beacon
-mast at the base, visible from orbit; brackets on the ground at the edges of
-the 100 m zone; a mark where the current path meets the ground; and a faint
-dashed purple approach curve from low orbit (the theme's `guide_line` role).
+mast at the base, visible from orbit, with the distance on its plate; the
+100 m zone in purple along the ground, with paper posts at its ends; the
+touchdown mark, an X where the current path meets the ground, in a purple
+diamond once it is inside the zone; and a faint dashed purple approach curve
+from low orbit (the theme's `guide_line` role). The marks show where to come
+down; they do not fly the rocket (DECISIONS 54).
+
+**Saying which key and when** (Stage 8, DECISIONS 61). The playtest found
+"Burn when we're just ahead" too vague: it named no key and no place. Now
+the lines point at the marks. The call ends: "When the base is just ahead, Z
+for full power." and "The purple line shows the way down. X when the
+touchdown mark reaches the base." As the low point first dips into the air,
+`radio_deorbit` says "Keep burning. X when the touchdown mark reaches the
+base." and "Then C for the chute. Thin air, and only 90 metres of it." When
+the chute opens: "Chute's out! It can't do it alone. W to brake on the
+engine." The advice was flown in the pure sim before it was written: full
+power with the base 10 to 30 degrees ahead, then the cut as the mark reaches
+the base, came down 8 to 56 m from the base; burning much earlier lands 150
+to 330 m short, which a hop over fixes; with the base only 5 degrees ahead it
+cannot stop in time. Nobody has flown it by hand.
+
+**Pip's rock** pays off in both endings (Stage 8). Before, taking it went
+unremarked if the storm came first. Rescued: "And Four Minutes. The first
+rock ever rescued from Mars." Snug: "Four Minutes came in out of the dust
+too. Snug as a rock." The rock is a small kindness with no cost: it changes
+one line in each ending and nothing else.
 
 **Given up.** A real mission or agency (the lint bans the obvious names), Mars
-at real scale, and any mechanic built on the radio delay.
+at real scale, and any mechanic built on the radio delay. A weight for the
+rock (about 5 kg in the climb, so the choice costs a little), offered by the
+plan and left out: the climb's cargo is set by the story director
+(`CREW_BOARDING` in `game/scenes/story_director.py`), which does not read
+`took_rock`.
 
 **To change it.** `RED_DUST` in `game/sim/system_gen.py`;
 `game/content/story/stories/red_dust.py`; `CLOCK_S`, `BASE_RADIUS_M`,
