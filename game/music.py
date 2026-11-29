@@ -22,7 +22,9 @@ from typing import Any
 
 import pygame
 
-ROOT = Path(__file__).resolve().parent.parent
+from game import paths
+
+ROOT = paths.bundle_root()        # the project folder, or the PyInstaller bundle (game/paths.py)
 MUSIC_DIR = ROOT / "assets" / "music"
 ART_DIR = MUSIC_DIR / "art"
 

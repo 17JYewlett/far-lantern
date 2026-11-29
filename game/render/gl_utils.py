@@ -16,7 +16,9 @@ from typing import Any, Mapping
 
 import moderngl
 
-SHADER_DIR = Path(__file__).resolve().parent / "shaders"
+from game import paths
+
+SHADER_DIR = paths.bundle_root() / "game" / "render" / "shaders"    # dev or PyInstaller bundle (game/paths.py)
 
 _INCLUDE = re.compile(r'^\s*#include\s+"([^"]+)"\s*$', re.MULTILINE)
 

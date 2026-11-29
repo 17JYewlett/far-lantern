@@ -27,11 +27,12 @@ from types import MappingProxyType
 from typing import Mapping
 
 from game.content.story import text, tuning
+from game import paths
 from game.content.story.cast import CastMember
 from game.content.story.quests import Quest
 from game.content.story.script import Condition, parse_condition
 
-SCRIPTS = Path(__file__).resolve().parent / "scripts"
+SCRIPTS = paths.bundle_root() / "game" / "content" / "story" / "scripts"    # dev or PyInstaller bundle (game/paths.py)
 BEAT_KINDS = ("scene", "flight", "card")
 
 # Words a FaceRule can keep out (whole words, any case).

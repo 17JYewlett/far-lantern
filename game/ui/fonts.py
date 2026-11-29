@@ -29,6 +29,8 @@ import warnings
 from collections import OrderedDict
 from pathlib import Path
 
+from game import paths
+
 import pygame
 
 from game import config, theme
@@ -40,7 +42,7 @@ except Exception:  # noqa: BLE001
 
 Color = tuple[int, int, int]
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = paths.bundle_root()        # the project folder, or the PyInstaller bundle (game/paths.py)
 
 # Jersey 10's grid: 1400 units per em, 75 units per font pixel.
 NATIVE_SIZE = 1400 / 75       # freetype size at which one font pixel is one pixel

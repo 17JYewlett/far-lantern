@@ -24,7 +24,7 @@ import json
 import os
 from pathlib import Path
 
-from game import config
+from game import config, paths
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_DIR = "FAR_LANTERN_SAVES"       # environment variable that overrides the save folder
@@ -34,9 +34,16 @@ PROGRESS = "progress"
 
 
 def default_dir() -> Path:
-    """Where saves go: $FAR_LANTERN_SAVES if set, else <project>/<config.SAVES_DIR>."""
+    """Where saves go: $FAR_LANTERN_SAVES if set, else <project>/<config.SAVES_DIR>.
+
+    In a PyInstaller build: the per-user application data folder (game/paths.py), never the bundle.
+    """
     env = os.environ.get(ENV_DIR)
-    return Path(env).expanduser() if env else ROOT / config.SAVES_DIR
+    if env:
+        return Path(env).expanduser()
+    if paths.is_frozen():
+        return paths.user_data_dir() / config.SAVES_DIR
+    return ROOT / config.SAVES_DIR
 
 
 class SaveStore:
