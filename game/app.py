@@ -58,7 +58,7 @@ from typing import Any
 
 import pygame
 
-from game import config, saves, theme
+from game import config, paths, saves, theme
 from game.audio import AudioEngine
 from game.content import strings
 from game.input import device as input_device
@@ -75,7 +75,12 @@ from game import music as music_mod
 from game.ui.now_playing import NowPlaying
 
 ROOT = Path(__file__).resolve().parents[1]
-CAPTURE_DIR = ROOT / "captures"
+CAPTURE_DIR = ROOT / "captures"     # F12 in dev; a PyInstaller build uses capture_dir()
+
+
+def capture_dir() -> Path:
+    """Where F12 saves PNGs: the project's captures/ in dev, the user data folder when frozen."""
+    return paths.user_data_dir() / "captures" if paths.is_frozen() else CAPTURE_DIR
 
 # scene name -> "module:Class". Imported lazily; a module that does not exist yet is simply unavailable.
 SCENES: dict[str, str] = {
@@ -343,11 +348,11 @@ class App:
     def capture(self) -> Path:
         """F12: save a timestamped PNG into captures/ in the project folder."""
         stamp = time.strftime("%Y%m%d_%H%M%S")
-        path = CAPTURE_DIR / f"far_lantern_{stamp}.png"
+        path = capture_dir() / f"far_lantern_{stamp}.png"
         n = 1
         while path.exists():
             n += 1
-            path = CAPTURE_DIR / f"far_lantern_{stamp}_{n}.png"
+            path = capture_dir() / f"far_lantern_{stamp}_{n}.png"
         return self.save_frame(path)
 
     def _draw_stats(self) -> None:
