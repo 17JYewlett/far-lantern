@@ -159,7 +159,7 @@ class App:
         self.music = music_mod.MusicPlayer(on=getattr(self.session, "music_on", True),
                                            enabled=opts.audio and not opts.scripted)
         self.now_playing = NowPlaying()
-        self.renderer.ui_hook = self.now_playing.draw
+        self.renderer.ui_hook = lambda ui: music_mod.draw_now_playing(self, ui)
         # controllers: never started in a scripted run (posted controller events still count)
         self.pads = Pads(enabled=bool(getattr(config, "CONTROLLER", True)), start=not opts.scripted)
         self.tracker = input_device.Device()          # the device used last

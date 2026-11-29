@@ -143,3 +143,153 @@ class MusicPlayer:
                 pygame.mixer.music.stop()
             except Exception:
                 pass
+
+
+# ------------------------------------------------------------------ placement
+def _logical_rect(screen_rect: pygame.Rect, k: int) -> pygame.Rect:
+    x0, y0 = screen_rect.x // k, screen_rect.y // k
+    x1, y1 = -(-screen_rect.right // k), -(-screen_rect.bottom // k)
+    return pygame.Rect(x0, y0, max(0, x1 - x0), max(0, y1 - y0))
+
+
+def now_playing_space(app: Any, lw: int, lh: int, k: int) -> tuple[pygame.Rect | None, list[pygame.Rect], int] | None:
+    """Return `(bounds, avoid, clip_top)` in logical pixels for the active scene, or None to hide."""
+    from game.ui import dialogue, evidence, kit, stencil, style
+
+    scene = getattr(app, "scene", None)
+    name = getattr(app, "scene_name", "")
+    if scene is None:
+        return None, [], 0
+
+    if name == "controls":
+        return None                             # the Controls decal sheet covers the whole window
+
+    if name in ("menu", "stories"):
+        m_ui = getattr(scene, "ui", None)
+        slide = float(getattr(scene, "slide", 0.0))
+        if m_ui is not None and slide < 0.95:
+            off = int(getattr(m_ui, "_offset", 0))
+            win = m_ui.window.move(-off, 0)
+            left = max(6, win.x + 6)
+            right = min(lw - 6, win.right - 6)
+            if right <= left:
+                return None, [], 0
+            bounds = pygame.Rect(left, win.y + 6, right - left, max(0, win.h - 12))
+            areas = getattr(m_ui, "_areas", ())
+            avoid = [_logical_rect(a.move(-off * k, 0), k) for a in areas[4:]]
+            return bounds, avoid, win.y
+        return None, [], 0
+
+    if name == "story":
+        avoid: list[pygame.Rect] = []
+        if getattr(scene, "card", None) is not None:
+            cw = min(dialogue.CARD_W, lw - 2 * dialogue.EDGE)
+            ch = min(190, lh - 2 * dialogue.EDGE)
+            avoid.append(pygame.Rect((lw - cw) // 2, (lh - ch) // 2, cw, ch))
+        else:
+            p = getattr(scene, "player", None)
+            story = getattr(scene, "story", None)
+            if story is not None:
+                head = story.title.upper()
+                sub = p.title if p is not None and p.title and p.title.upper() != head else None
+                tw = stencil.width(sub.upper(), kit.MEDIUM) if sub else 0
+                chw = max(kit.text_width(head), tw) + 2 * kit.CLOCK_PAD + 2
+                chh = kit.CAP + 2 * kit.CLOCK_PAD + 2 + (kit.CLOCK_GAP + kit.MEDIUM if sub else 0)
+                avoid.append(pygame.Rect(dialogue.EDGE, dialogue.EDGE, chw, chh))
+                shows_clock = getattr(scene, "_shows_clock", None)
+                if callable(shows_clock) and shows_clock():
+                    clk = scene.state.clock
+                    lbl = story.clock_out_label if clk.out else story.clock_label
+                    ckw, ckh = kit.clock_size(lbl, clk.readout())
+                    cr = pygame.Rect(lw - dialogue.EDGE - ckw, dialogue.EDGE, ckw, ckh)
+                    avoid.append(cr)
+                else:
+                    cr = pygame.Rect(lw - dialogue.EDGE, dialogue.EDGE, 0, kit.CAP)
+                if p is not None and p.board:
+                    held = [e for e in story.evidence if e in scene.state.evidence]
+                    diag = ("demo" if p.demo in evidence.DEMO_PANELS
+                            else "chart" if p.shown in evidence.CHARTS else None)
+                    avoid.append(evidence.board_rect(
+                        lw, lh, cr.bottom + 6, lh - dialogue.STRIP_H - 6, len(held), diag))
+            if p is not None and p.title and p.title_age < dialogue.TITLE_STAMP_S:
+                big = stencil.width(p.title.upper(), kit.LARGE) + 2 * kit.CLOCK_PAD + 4
+                bh = kit.LARGE + 2 * kit.CLOCK_PAD + 4
+                avoid.append(pygame.Rect((lw - big) // 2, int(lh * dialogue.TITLE_Y), big, bh))
+            avoid.append(pygame.Rect(0, lh - dialogue.STRIP_H - 24, lw, dialogue.STRIP_H + 24))
+        note = getattr(scene, "_note", "")
+        if note and getattr(scene, "_note_age", 99.0) < 3.0:
+            nw = kit.text_width(note) - 1 + 10
+            avoid.append(pygame.Rect((lw - nw) // 2, dialogue.EDGE, nw, kit.CAP + 10))
+        return pygame.Rect(dialogue.EDGE, dialogue.EDGE, lw - 2 * dialogue.EDGE, lh - 2 * dialogue.EDGE), avoid, 0
+
+    if name in ("flight", "story_flight"):
+        avoid = []
+        hud = getattr(scene, "hud", None)
+        own = getattr(getattr(app, "now_playing", None), "last_rect", None)
+        if hud is not None and getattr(scene, "hud_visible", True) and getattr(scene, "_card_cover", 0.0) < 1.0:
+            for r in getattr(hud, "_occ", ()):
+                if own is None or r != own:
+                    avoid.append(pygame.Rect(r))
+        director = getattr(scene, "director", None)
+        overlay = getattr(director, "_overlay", None) if director is not None else None
+        if overlay is not None:
+            avoid.extend(pygame.Rect(r) for r in getattr(overlay, "_taken", ()) if r.w > 0 and r.h > 0)
+        rep = getattr(scene, "report", None)
+        if rep is not None and getattr(rep, "showing", False) and rep.report is not None:
+            kind = "crash" if rep.report.get("kind") in FAILED_KINDS else "landed"
+            card_ui = rep.cards.get(kind)
+            if card_ui is not None:
+                baked = card_ui._cache.get(card_ui._key(rep.report, ui_size := (lw * k, lh * k)))
+                if baked is None and card_ui._cache:
+                    baked = next(iter(card_ui._cache.values()))
+                if baked is not None:
+                    cw, ch = baked.final.get_width() // baked.k, baked.final.get_height() // baked.k
+                    avoid.append(pygame.Rect(baked.page_xy[0], baked.page_xy[1], cw, ch))
+        e = style.HUD_EDGE
+        return pygame.Rect(e, e, lw - 2 * e, lh - 2 * e), avoid, 0
+
+    if name == "build":
+        bui = getattr(scene, "ui", None)
+        if bui is not None:
+            m = style.WS_MARGIN
+            avoid = [
+                pygame.Rect(bui.sheet.rect),
+                pygame.Rect(bui._sprue.rect),
+                pygame.Rect(bui._mat),
+                pygame.Rect(0, bui._strip_y - 2, lw, lh - bui._strip_y + 2),
+            ]
+            if getattr(bui, "menu_enabled", False):
+                avoid.append(pygame.Rect(bui._menu.lrect))
+            lr = getattr(getattr(bui, "faces", None), "label_rect", None)
+            if lr is not None and lr.w > 0:
+                avoid.append(pygame.Rect(lr))
+            if getattr(bui, "_note_left", 0.0) > 0.0 and getattr(bui, "_note", ""):
+                nw = kit.text_width(bui._note) + 12
+                cx = lr.centerx if lr is not None and lr.w > 0 else lw // 2
+                ny = (lr.bottom if lr is not None and lr.w > 0 else 32) + 4
+                avoid.append(pygame.Rect(cx - nw // 2, ny, nw, kit.CAP + 8))
+            return pygame.Rect(m, m, lw - 2 * m, lh - 2 * m), avoid, 0
+
+    return None, [], 0
+
+
+def draw_now_playing(app: Any, ui: pygame.Surface) -> None:
+    """Draw `app.now_playing` in the top right clear of the scene's own UI, and reserve it on the HUD."""
+    from game.ui import kit
+
+    np_ui = getattr(app, "now_playing", None)
+    if np_ui is None or not np_ui.active:
+        return
+    k = kit.current_k()
+    lw, lh = ui.get_width() // k, ui.get_height() // k
+    space = now_playing_space(app, lw, lh, k)
+    if space is None:
+        np_ui.last_rect = None
+        return
+    bounds, avoid, clip_top = space
+    rect = np_ui.draw(ui, bounds=bounds, avoid=avoid, clip_top=clip_top)
+    if rect is not None and getattr(app, "scene_name", "") in ("flight", "story_flight"):
+        hud = getattr(getattr(app, "scene", None), "hud", None)
+        reserved = getattr(hud, "_reserved", None)
+        if isinstance(reserved, list) and rect not in reserved:
+            reserved.append(pygame.Rect(rect))
