@@ -291,6 +291,12 @@ class Renderer:
         The caller flips the display afterwards.
         """
         frame = self._require_frame()
+        hook = getattr(self, "ui_hook", None)       # the App's now-playing notice, over every scene
+        if hook is not None and ui is not None:
+            try:
+                hook(ui)
+            except Exception as exc:  # noqa: BLE001
+                print(f"ui hook: {exc}")
         lens = (0.0, 0.0, 0.0)
         star = self._bodies.star_px
         if star is not None and config.POST_LENS_GLOW > 0.0:

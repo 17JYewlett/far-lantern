@@ -90,6 +90,7 @@ class Session:
     flights: int = 0
     title_shown: bool = False
     seen_opening: bool = False
+    music_on: bool = True           # the lid's Music row (game/music.py); saved in progress.json
     borrowed: bool = False          # the workbench rocket came from --preset / --design and is not the player's yet
     records: Records = field(default_factory=Records)     # Be Fast: goal bests, story endings and bests
     goal_id: str = ""               # the free-flight goal being timed ("" = goals.default_goal picks)
@@ -124,6 +125,7 @@ class Session:
 
         progress = store.read(saves.PROGRESS) or {}
         session.seen_opening = bool(progress.get("seen_opening", False))
+        session.music_on = bool(progress.get("music", True))
         try:
             session.logbook = Logbook.from_dict(progress.get("logbook"))
         except Exception:  # noqa: BLE001 - as above
@@ -189,6 +191,7 @@ class Session:
         """Write saves/progress.json. Returns False if the file could not be written."""
         return self.store.write(saves.PROGRESS, {
             "seen_opening": self.seen_opening,
+            "music": self.music_on,
             "logbook": self.logbook.to_dict(),
             "awake": self.awake,
             "records": self.records.to_dict(),

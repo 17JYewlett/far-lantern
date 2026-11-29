@@ -71,6 +71,8 @@ from game.scenes.presets import PRESET_NAMES  # noqa: F401  (re-exported for mai
 from game.scenes.session import Session
 from game import ui
 from game.ui import fonts, kit
+from game import music as music_mod
+from game.ui.now_playing import NowPlaying
 
 ROOT = Path(__file__).resolve().parents[1]
 CAPTURE_DIR = ROOT / "captures"
@@ -153,6 +155,11 @@ class App:
         # A run nobody is watching is silent: a hidden window must not make noise either.
         self.audio = AudioEngine(enabled=opts.audio and not opts.scripted)
         self.session = self._start_session()
+        # music (game/music.py): streamed tracks, and the now-playing notice drawn over every scene
+        self.music = music_mod.MusicPlayer(on=getattr(self.session, "music_on", True),
+                                           enabled=opts.audio and not opts.scripted)
+        self.now_playing = NowPlaying()
+        self.renderer.ui_hook = self.now_playing.draw
         # controllers: never started in a scripted run (posted controller events still count)
         self.pads = Pads(enabled=bool(getattr(config, "CONTROLLER", True)), start=not opts.scripted)
         self.tracker = input_device.Device()          # the device used last
@@ -389,6 +396,34 @@ class App:
         if self.scene is not None:
             self.scene.handle_event(event)
 
+    def _update_music(self, dt: float) -> None:
+        """Play the track the moment wants (game/music.py) and show the notice when it changes."""
+        music = getattr(self, "music", None)
+        if music is None:
+            return
+        try:
+            track = music_mod.pick_track(self)
+            if music.want(track):
+                self.now_playing.show(music_mod.title_of(track), music_mod.ALBUM,
+                                      music_mod.ART_DIR / f"{track}.png")
+        except Exception as exc:  # noqa: BLE001 - music must never stop the game
+            print(f"music: {exc}")
+        self.now_playing.update(dt)
+
+    def toggle_music(self) -> bool:
+        """Music on or off (the lid's Music row, key M on the lid). Saved with the progress."""
+        on = not self.music.on
+        self.music.set_on(on)
+        self.session.music_on = on
+        try:
+            self.session.save_progress()
+        except Exception:  # noqa: BLE001
+            pass
+        if on and self.music.track:
+            self.now_playing.show(music_mod.title_of(self.music.track), music_mod.ALBUM,
+                                  music_mod.ART_DIR / f"{self.music.track}.png")
+        return on
+
     def step(self, dt: float, finish: bool = False) -> tuple[float, float, float]:
         """One whole frame: pending events, update, draw, flip. A scene must be active.
 
@@ -407,6 +442,7 @@ class App:
             raise RuntimeError("App.step needs an active scene: call switch() first")
         t0 = perf_counter()
         scene.update(dt)
+        self._update_music(dt)
         t1 = perf_counter()
         self.ui.fill((0, 0, 0, 0))
         if self.show_stats:
