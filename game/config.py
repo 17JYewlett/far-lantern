@@ -181,7 +181,7 @@ SIM_PREDICT_REFRESH = 0.25        # seconds of sim time a coasting prediction is
 
 # Parachutes (game/sim/parachute.py; the canopy's size is the part row's chute_area)
 SIM_CHUTE_OPEN_MAX_Q = 1100.0     # Pa: a canopy opened against more dynamic pressure than this tears
-                                  # (about 45 m/s at Tarn's pad, much faster where the air is thin)
+                                  # (about 45 m/s at Earth's pad, much faster where the air is thin)
 SIM_CHUTE_AUTO_Q = 800.0          # Pa: an armed canopy opens by itself below this, on the way down, in air
 SIM_CHUTE_INFLATE_S = 1.2         # seconds from opening to a full canopy
 SIM_CHUTE_RISER_M = 11.0          # metres from the parachute part to the canopy's hem (cosmetic: World.canopies();

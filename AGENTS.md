@@ -5,7 +5,7 @@ and for any engineer who works on this project without supervision. It is
 the canonical set of working instructions. `CLAUDE.md` imports it, so the
 two cannot drift; change the rules here, not there.
 
-Everything below was checked against the code on 2026-11-28: every command
+Everything below was checked against the code on 2026-11-29: every command
 was run (hidden) and every path exists. Where a document and the code
 disagree, the code wins.
 
@@ -32,19 +32,25 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
 
 - The game opens on a **menu** drawn as the lid of a model-kit box:
   `0` LEARN TO FLY (the tutorial, highlighted for a first-time player),
-  `1` FREE FLIGHT, `2` STORY, `Esc` quits.
+  `1` FREE FLIGHT, `2` STORY, a small `C` CONTROLS row, `Esc` quits.
 - **Free flight.** Build a rocket in the workshop, which is the launch pad
-  itself, then fly real orbits at toy scale round pocket-sized worlds (the
-  home world, Tarn, has a radius of 1 km). Every goal is timed against a par.
+  itself, then fly real orbits at toy scale round a pocket-sized Solar
+  System: the Sun, Mercury, Earth and the Moon, Mars, and Jupiter with Io
+  and Europa (the home world, Earth, has a radius of 1 km). Every goal is
+  timed against a par.
   The pilot is a lantern flame in a jar that doubles as an instrument and is
   now a candle burning down. Landing on a sleeping world wakes it. A crash
   or a landing brings a kind report card.
 - **Story mode.** Three stories of at most about 5 minutes each, against a
   clock. *Round Before Tea* is the tutorial: a first flight taught over the
-  radio, once round Tarn and home before the tea is poured (kit 0). *Frost
+  radio, once round Earth and home before the tea is poured (kit 0). *Frost
   Morning* is a fictional story that carries the real lessons of the 1986
   Challenger loss. *Red Dust* is a rescue on Mars in an invented 2042.
   Dialogue lives in `.story` scripts.
+- **Controls.** The keyboard and mouse, or a PlayStation or Xbox
+  controller. The last device used decides which key or button every hint
+  shows. Every key goes through one table of controls (`game/input/`), which
+  the player can change on the Controls page.
 - **Look.** The interface is pixel art in one visual world, *Sprue and
   Decals* (plastic model kits), drawn on one integer pixel grid. The worlds
   and rockets are drawn by a moderngl HDR renderer. Everything is drawn by
@@ -54,9 +60,10 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   pytest. Desktop only, OpenGL 3.3 core. Developed on macOS (Apple silicon);
   no other machine has been tried.
 - **Status.** The whole game runs and is checked by scripts and hidden
-  screenshots: about 1162 tests (the count grows), an end-to-end smoke and a
-  story smoke that plays all three stories to every ending. No person has
-  played it or listened to it.
+  screenshots: about 1289 tests (the count grows), an end-to-end smoke, a
+  story smoke that plays all three stories to every ending, and a pad smoke
+  that plays with a synthetic controller. No person has played it, listened
+  to it or tried a real controller.
 - **Version control.** The project is a git repository (branch `main`, first
   commit 2026-11-28, on GitHub). Work on a branch of your own and open a pull
   request; a person merges into `main` (section 8).
@@ -79,7 +86,9 @@ In this order, before changing anything:
 5. [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are.
    Add an entry when you change a choice.
 6. The README beside the code you will touch: `game/<module>/README.md`
-   (`game/sim` has none; its notes are [docs/PHYSICS.md](docs/PHYSICS.md)).
+   (`game/sim` has none; its notes are [docs/PHYSICS.md](docs/PHYSICS.md).
+   `game/input` has none; its notes are the docstring of
+   `game/input/__init__.py`).
 7. For story work: [docs/STORY.md](docs/STORY.md) and
    [game/content/story/README.md](game/content/story/README.md) (the script
    format, the voice guides and the line we hold).
@@ -117,7 +126,7 @@ also running, so treat them as rough.
 ### Play (for a person)
 
 ```bash
-.venv/bin/python main.py                      # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY, Esc quits
+.venv/bin/python main.py                      # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY, C CONTROLS, Esc quits
 .venv/bin/python main.py --fresh              # play as a first-time player; saves are neither read nor written
 .venv/bin/python main.py --story red_dust     # start a story at once: frost_morning, red_dust or round_before_tea
 .venv/bin/python main.py --scene build        # open the workshop
@@ -129,12 +138,12 @@ runs them like this; add `--hidden --frames N` (below).
 
 | Flag | Does |
 |---|---|
-| `--scene NAME` | Open a scene: `flight`, `build` (the workshop), `menu`, `stories` (the menu on its story picker), `story`. Default: the menu |
+| `--scene NAME` | Open a scene: `flight`, `build` (the workshop), `menu`, `stories` (the menu on its story picker), `story`, `controls` (the Controls page). Default: the menu |
 | `--story NAME` | Start a story: `frost_morning`, `red_dust` or `round_before_tea` (the tutorial; it starts with `TUTORIAL` off too). Cannot be combined with `--scene` or `--preset` |
 | `--preset NAME` | A flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
 | `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper` |
 | `--seed N` | Solar-system seed (default `config.DEFAULT_SEED`, 7) |
-| `--size WxH` | Window size, default 1280x720, at least 320x200 |
+| `--size WxH` | Window size, default 1600x900 (`config.WINDOW_SIZE`), at least 320x200 |
 | `--frames N` | Run N frames at a fixed 1/60 s each, then exit and print timings |
 | `--screenshot PATH` | Save a PNG of the last frame (needs `--frames`) |
 | `--hidden` | No visible window, no sound (needs `--frames`) |
@@ -145,13 +154,15 @@ runs them like this; add `--hidden --frames N` (below).
 
 | Command | What it does | Success prints | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (51 test files) | `1162 passed in 39.19s` (the count grows) | 30 to 60 s |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (59 test files) | `1289 passed in 44.49s` (the count grows) | 30 to 60 s |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
 | `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All three stories to every ending with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`, `tea_home`, `tea_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | 2 to 5 min |
+| `.venv/bin/python tools/pad_smoke.py --out $OUT/pad` | The game played with a synthetic PlayStation pad from posted controller events only, in one hidden window at 1280x720: the menu, lighting the engine and steering, the crash card, placing a part in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 11 PNGs with the pad's pictures. `--style xbox` plugs in an Xbox pad, `--size WxH` changes the window | A line per stage, `N frames` (994 by default), `PAD SMOKE OK`. On failure: `PAD SMOKE FAILED in stage '...'` and exit 1 | 7 s |
+| `.venv/bin/python tools/controls_table.py --markdown` | The controls tables, read from the default bindings (`game/input/defaults.py`): every action's keys and its PlayStation and Xbox buttons. Without `--markdown`, plain text | The tables, ready to paste into README.md's "Controls" | instant |
 | `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script (or the files given) | `story lint: 3 script(s), no problems`. Problems print as `file:line: message`, exit 1 | instant |
 | `.venv/bin/python tools/shots.py --out $OUT/shots` | One PNG per preset plus the workshop, the menu and the story picker, each through the real `main.py` in its own hidden process, and `sheet.png` | One `ok NAME ...` line per shot, `contact sheet: ...`, `average CPU per frame across presets: N ms (target: under 8 ms)` | 35 s |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot $OUT/shot.png` | One situation, one frame saved | `saved PATH`, then `frames 110 (after 10 warm-up)  update ... ms  draw ... ms ...` | 3 s |
-| `.venv/bin/python tools/ui_sheet.py --out $OUT/ui` | The kit pages, HUD, workshop and card sheets at 1280x720, 1024x576 and 1920x1080 | `saved PATH` lines; `--bench` adds `HUD update+draw at WxH: N ms per frame (budget 1.5 ms)` | 5 s |
+| `.venv/bin/python tools/ui_sheet.py --out $OUT/ui` | The kit pages, HUD, workshop and card sheets at 1600x900, 1280x720, 1024x576 and 1920x1080 (files for sizes other than 1600x900 get the size as a suffix) | `saved PATH` lines; `--bench` adds `HUD update+draw at WxH: N ms per frame (budget 1.5 ms)` | 5 s |
 | `.venv/bin/python tools/parts_sheet.py --out $OUT/parts` | Contact sheets of every part's albedo, normal and emissive maps, rockets, the pad, icons | `wrote PATH` lines, `contract checks: all passed` | 13 s |
 | `.venv/bin/python tools/render_showcase.py --out $OUT/render` | Eight renderer compositions with fake data, and a benchmark. `--check` runs a geometry self-check instead | `saved PATH`, `bench pad ... ms per frame`. With `--check`: `self-check passed` | 5 s |
 | `.venv/bin/python tools/audio_check.py --out $OUT/audio` | Builds the synthesised sound bank, checks every clip by numbers, writes WAVs and spectrograms. Never makes a sound (`--listen` is for a person) | `All hard checks passed.` Exit 1 on a hard failure | 10 s |
@@ -163,7 +174,8 @@ Useful options: `tools/shots.py --only menu,build,pad --size 1920x1080
 `tools/smoke.py --no-shots`. Each tool's docstring has the full list.
 
 When `--out` is left off, the tools write under the system temp folder
-(`<tmp>/far_lantern/build/...`; `tools/audio_check.py` uses
+(`<tmp>/far_lantern/build/...`, `tools/pad_smoke.py` in
+`<tmp>/far_lantern/build/pad_smoke`; `tools/audio_check.py` uses
 `<tmp>/far_lantern_audio_check`) or the folder named by an environment
 variable: `FAR_LANTERN_SMOKE_OUT` (both smokes, the same folder),
 `FAR_LANTERN_SHOTS_OUT`, `FAR_LANTERN_UI_OUT`, `FAR_LANTERN_ART_OUT`,
@@ -171,7 +183,7 @@ variable: `FAR_LANTERN_SMOKE_OUT` (both smokes, the same folder),
 
 ### The feature switches
 
-Seven switches in [game/config.py](game/config.py) turn the theme- and
+Eight switches in [game/config.py](game/config.py) turn the theme- and
 hook-dependent features off:
 
 | Switch | Off means |
@@ -183,6 +195,7 @@ hook-dependent features off:
 | `COLD_OPEN` | FREE FLIGHT always opens the workshop, never the pad |
 | `STORY_MODE` | The menu offers no STORY (and so no LEARN TO FLY) |
 | `TUTORIAL` | No kit 0 (LEARN TO FLY) on the lid and no tutorial on the story picker: the menu as it was. The story itself, `--story round_before_tea`, the story smoke and the tests still have it. It needs `STORY_MODE` |
+| `CONTROLLER` | The keyboard and mouse only: no controller code starts and no pad is read, so the hints keep to the keyboard's keys |
 
 The aim is that pytest and the smoke stay green with any switch off, alone or
 together. Measured again on 2026-11-28, after the tutorial was added (1133
@@ -193,7 +206,10 @@ after the tutorial's review fixes, at 1162 tests: 1162 passed, `SMOKE OK`); with
 `FLIGHT_CLOCK` off, 1132 passed and 1 skipped; with all seven off, 1109
 passed and 24 skipped, `SMOKE OK`. No test failed. (The earlier
 measurement, at 1025 tests, found `HOOK_AWAKEN`, `HOOK_LANTERN`,
-`FLIGHT_REPORT` and `COLD_OPEN` green alone; they were not re-run alone.) A
+`FLIGHT_REPORT` and `COLD_OPEN` green alone; they were not re-run alone.)
+Those measurements were taken before `CONTROLLER` existed, so "all seven
+off" means every switch but `CONTROLLER`. Stage 7.5b (2026-11-28) measured
+`CONTROLLER` off alone: 1270 passed and `SMOKE OK`. A
 test you add should skip or adapt when its switch is off, as
 `tests/test_content_hook.py` does.
 
@@ -225,9 +241,17 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
      label dicts;
    - story dialogue is in `game/content/story/scripts/*.story` and story
      labels in `game/content/story/text.py` (DECISIONS entry 35).
+
+   A sentence that names a key writes it as a key word, `{key:ACTION}` (for
+   example `{key:stage} lights the engine`), never a bare key name.
+   `game/content/key_words.py` fills it with the key or button of the device
+   in use: `strings.KEY_WORDS` for keys ("Space", "the full stop key") and
+   `strings.PAD_WORDS` for each pad's buttons ("Cross", "RT"). The Controls
+   page's line for each action is `strings.ACTION_LABELS`.
 4. **State that must survive a scene change goes in `app.session`**
    (`game/scenes/session.py`), never in a scene. That includes the story run
-   being played (`session.story`) and its saved progress (`session.stories`).
+   being played (`session.story`), its saved progress (`session.stories`) and
+   the controls (`session.bindings`).
 5. **Colours and fonts come from roles in `game/theme.py`**, never literals.
    The active theme is `SPRUE_AND_DECALS`; the earlier roles (`ui_text`,
    `ui_accent`, ...) are mapped onto it. Text drawn straight onto the world
@@ -236,11 +260,16 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
    (`game/visuals.py`); particle colours are the tables at the top of
    `game/render/particles.py`.
 6. **The interface is drawn on the kit's pixel grid.** `game/ui/kit.py`
-   draws at a logical resolution of about 640x360 and scales by a whole
-   number `K = max(1, round(window_height / 360))`: 2 at 1280x720 and
-   1024x576, 3 at 1920x1080. Lay out in logical pixels with the kit's
+   draws in logical pixels and scales by a whole number
+   `K = max(1, int(window_height / LOGICAL_HEIGHT + 0.5))` (`kit.k_for`,
+   `LOGICAL_HEIGHT = 380`): 2 at 1600x900 (the default, 800x450 logical),
+   1280x720 (640x360) and 1024x576 (512x288); 3 at 1920x1080 (640x360).
+   Lay out in logical pixels with the kit's
    pieces (`kit.Pen` and its `decal`, `readout`, `keycap`, `callout`,
-   `sprue`, `roundel`; `kit.clock`, `kit.sheet`, `kit.lid`). No
+   `sprue`, `roundel`; `kit.clock`, `kit.sheet`, `kit.lid`). A controller's
+   button pictures are code-drawn glyphs (`game/ui/glyphs.py`):
+   `kit.keycap` and `hud_parts.small_key` draw one for a label that starts
+   with `pad:`. No
    antialiasing, gradients, blur, glass or soft shadows; every K x K block is
    one colour (`tests/test_ui_hud_pixels.py` checks the HUD). Text is the
    pixel face (`fonts.pixel_face(k)`); big numbers and titles are code-drawn
@@ -255,12 +284,14 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
      add constants in its own section; do not rename or remove another
      module's constants.
    - Data rows: parts in `game/sim/parts.py` (`CATALOG`, `PALETTE_ORDER`),
-     worlds in `game/sim/system_gen.py` (`SYSTEM` for Tarn's system,
+     worlds in `game/sim/system_gen.py` (`SYSTEM` for the Solar System,
      `RED_DUST`, both listed in `SYSTEMS`), story rockets and starts in
-     `game/sim/missions.py` (`MISSION_STARTS`).
+     `game/sim/missions.py` (`MISSION_STARTS`), every action's default keys
+     and pad buttons in `game/input/defaults.py`.
    - A module's own numbers: its tuning file (`game/scenes/tuning.py`,
      `game/content/tuning.py`, `game/content/story/tuning.py`,
-     `game/audio/tuning.py`, `game/ui/style.py`, `game/art/style.py`), or a
+     `game/audio/tuning.py`, `game/input/tuning.py`, `game/ui/style.py`,
+     `game/art/style.py`), or a
      commented table at the top of the module, as `game/render/particles.py`,
      `game/ui/kit.py`, `game/scenes/menu.py`, `game/ui/menu.py`,
      `game/scenes/story.py`, `game/scenes/story_director.py`,
@@ -285,9 +316,13 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     `tools/story_smoke.py`. Numbers said aloud must agree with
     `game/content/story/tuning.py` (the clocks are `CLOCK_S`: DAWN IN 02:30,
     STORM IN 03:45, TEA IN 03:30; they run only in flight and hold while
-    people talk, DECISIONS entry 48). Every story, played start to finish by
+    people talk, DECISIONS entry 48). Time warp spends a clock, except in
+    Round Before Tea's flights (`Flight.warp_spends_clock` False: real
+    seconds). Frost Morning's dawn clock bounds only the flying before the
+    meeting; the meeting stops it. Every story, played start to finish by
     someone new to it, takes at most 5 minutes (`RUN_TIME_MAX_S`, DECISIONS
-    entry 33).
+    entry 33). Every key a line names is a key word, `{key:ACTION}` (rule
+    3); the lint fails on an unknown action and on a bare key name.
 13. **The line we hold** ([game/content/story/README.md](game/content/story/README.md#the-line-we-hold)).
     Frost Morning names no real people, places, missions, dates, agencies or
     vehicles, but it may name the worlds it flies, Earth and Europa (the
@@ -302,11 +337,22 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     puff of smoke and a kind hint, never grim. Short sentences, British
     spelling. Deep indigo space, never pure black.
 15. **Size of files.** The build aimed to keep modules under about 400
-    lines; nineteen modules in `game/` were over it on 2026-11-28 (for
-    example `game/ui/kit.py` at about 690, `game/scenes/flight.py` at about
-    590, `game/content/strings.py`; list them with
-    `wc -l game/*.py game/*/*.py game/content/story/*.py | sort -n | tail -20`).
+    lines; twenty-three modules in `game/` were over it on 2026-11-29 (for
+    example `game/scenes/story_overlay.py` at about 770, `game/ui/kit.py` at
+    about 700, `game/content/strings.py` at about 720; list them with
+    `wc -l game/*.py game/*/*.py game/content/story/*.py | sort -n | tail -25`).
     Put new behaviour in a new module rather than growing those.
+16. **Input goes through actions.** A scene asks the run's `Bindings`
+    (`game/input/bindings.py`; `bindings.of(app)`) whether an action was
+    pressed (`pressed(event, context)`, `held(action)`), never for a key. A
+    new control is an action in `game/input/actions.py` with its keys and
+    buttons in `game/input/defaults.py`. `game/input` imports only pygame,
+    `game.config` and the standard library; `game/ui` never imports it, and
+    `game/content` imports only `game/input/actions.py`. A pad press is never
+    posted as a keyboard or mouse event: it becomes an action inside the App
+    and the scene. Esc, F3, F12 and the lid's `C` are the App's or the
+    menu's own keys, not actions; the pad's Options / Menu button reaches
+    the same Esc entry point (`App.press_escape`).
 
 ## 6. Checking visual work
 
@@ -319,16 +365,19 @@ is wrong before you report.
   `AppOptions(hidden=True)`; `create_window` passes `pygame.HIDDEN`. Tests
   that draw set `SDL_VIDEODRIVER=dummy` before importing pygame, and no
   test creates a GL context.
-- Check **three window sizes**: 1280x720 (the default), 1024x576 and
-  1920x1080. The pixel grid changes K between them (2, 2, 3), and 1024x576
-  is where layouts run out of room.
+- Check **four window sizes**: 1600x900 (the default), 1280x720, 1024x576
+  and 1920x1080. The pixel grid changes K between them (2, 2, 2, 3), and
+  1024x576 is where layouts run out of room.
 
 ```bash
-.venv/bin/python tools/shots.py --out $OUT/s720
+.venv/bin/python tools/shots.py --out $OUT/s900                  # the default size, 1600x900
+.venv/bin/python tools/shots.py --out $OUT/s720 --size 1280x720
 .venv/bin/python tools/shots.py --out $OUT/s576 --size 1024x576
 .venv/bin/python tools/shots.py --out $OUT/s1080 --size 1920x1080
-.venv/bin/python tools/ui_sheet.py --out $OUT/ui                 # all three sizes by default
+.venv/bin/python tools/ui_sheet.py --out $OUT/ui                 # all four sizes by default
 .venv/bin/python tools/story_smoke.py --out $OUT/story --size 1024x576
+.venv/bin/python tools/pad_smoke.py --out $OUT/pad --style xbox --size 1024x576   # the pad's button pictures
+.venv/bin/python main.py --scene controls --frames 60 --hidden --screenshot $OUT/controls.png   # the Controls page
 .venv/bin/python main.py --scene build --frames 90 --hidden --size 1920x1080 --screenshot $OUT/workshop.png
 .venv/bin/python main.py --preset crash --frames 480 --hidden --screenshot $OUT/card.png   # the card has settled by 480
 ```
@@ -341,13 +390,15 @@ is wrong before you report.
   beat, so lines are half typed. To see a settled line, drive the scene
   longer (section 7).
 - A run with `--frames` prints CPU milliseconds per frame. The budget is
-  8 ms at 1280x720; `tools/shots.py` averages it. Frame times measured while
+  8 ms (it was set at 1280x720); `tools/shots.py` averages it, at 1600x900
+  unless given `--size`. Frame times measured while
   other agents are running are noisy.
 
 ## 7. Driving the game from a script
 
-`tools/smoke.py` and `tools/story_smoke.py` are the worked examples. The
-short version, checked on 2026-11-28 (it lights the engine, holds A, goes to
+`tools/smoke.py` and `tools/story_smoke.py` are the worked examples
+(`tools/pad_smoke.py` for a controller). The
+short version, checked on 2026-11-29 (it lights the engine, holds A, goes to
 the menu with two Esc presses, starts a story and saves a picture):
 
 ```python
@@ -393,6 +444,34 @@ app.save_frame("/tmp/fl/shot.png")           # never F12: it writes into the pro
 app.shutdown()
 ```
 
+A controller is posted the same way. No real pad is needed: a scripted run
+never starts SDL's controller support, but the App reads posted controller
+events as it would a real pad's (checked on 2026-11-29, in a flight on the
+pad, as above):
+
+```python
+PAD = 4                                      # an instance id of your choosing; every event of this pad carries it
+def pad(kind, **attrs):
+    pygame.event.post(pygame.event.Event(kind, instance_id=PAD, **attrs))
+
+pad(pygame.CONTROLLERDEVICEADDED, device_index=0, name="DualSense Wireless Controller")  # the name sets the pictures
+app.step(1 / 60)                             # "... is ready." shows; the pictures do not switch yet
+
+pad(pygame.CONTROLLERBUTTONDOWN, button=pygame.CONTROLLER_BUTTON_A)   # "south": Cross, or A on an Xbox pad
+app.step(1 / 60)                             # it lights the engine, and app.device is now "playstation"
+pad(pygame.CONTROLLERBUTTONUP, button=pygame.CONTROLLER_BUTTON_A)
+app.step(1 / 60)
+
+# a stick or a trigger stays where it was put until it is moved back; sticks run -32767..32767
+pad(pygame.CONTROLLERAXISMOTION, axis=pygame.CONTROLLER_AXIS_LEFTX, value=-26000)   # lean left: steer left
+for _ in range(10):
+    app.step(1 / 60)
+pad(pygame.CONTROLLERAXISMOTION, axis=pygame.CONTROLLER_AXIS_LEFTX, value=0)
+
+pad(pygame.CONTROLLERDEVICEREMOVED)          # pulled out: the keyboard has it again, with a note
+app.step(1 / 60)
+```
+
 - Pass `saves_dir=<scratch folder>` to `AppOptions` to test real save files.
   Never let a script reach the project's `saves/`.
 - Posted events work for one-shot keys and mouse clicks. Held keys (A/D,
@@ -407,8 +486,16 @@ app.shutdown()
   `MOUSEBUTTONDOWN` and `MOUSEBUTTONUP` at their centre (`click` in
   `tools/smoke.py`).
 - The menu: `0` LEARN TO FLY (the tutorial story, started at once), `1`
-  FREE FLIGHT, `2` STORY, Up/Down and Enter, the mouse. On the story picker
-  the tutorial is `0` too, and the other stories keep `1` and `2`.
+  FREE FLIGHT, `2` STORY, `C` CONTROLS (the Controls page, at once),
+  Up/Down and Enter, the mouse. On the story picker
+  the tutorial is `0` too, and the other stories keep `1` and `2`. The
+  Controls page opens directly with `app.switch("controls")`, or
+  `app.switch("controls", tab="xbox")`.
+- A controller's names for its buttons are `game/input/pad.py` `BUTTONS`
+  (SDL's buttons by position: `south`, `east`, `l1`, `dpad_up`, ...); the
+  pad's button for each action is in `game/input/defaults.py`. The pad
+  smoke's `Driver.press` and `point_at` show a press and steering the
+  workshop's pointer onto a part.
 - More detail, including presets and adding a scene:
   [game/scenes/README.md](game/scenes/README.md#driving-the-game-from-a-script).
 
@@ -476,7 +563,8 @@ agents on two machines share it, so nobody commits to it directly.
 Never force-push `main`, and never push to another agent's branch.
 
 **Never write `saves/`.** A normal run of `main.py` writes
-`saves/last_design.json` and `saves/progress.json`: those are the player's.
+`saves/last_design.json`, `saves/progress.json` and, once a control is
+changed on the Controls page, `saves/controls.json`: those are the player's.
 Runs with `--frames` or `--hidden` keep their saves in memory; `--fresh`
 too. `tools/smoke.py` and `tools/story_smoke.py` write to `<out>/saves`.
 Two exceptions catch people out: an `App` given `saves_dir=` writes there,
@@ -505,10 +593,14 @@ check, and every request for another owner.
 ## 9. Picking up a roadmap item, and what done means
 
 The features still to come are in
-[docs/handbook/tocome.md](docs/handbook/tocome.md): a first-run tutorial and
-an About page, optional game-controller support, a controls pane, music,
+[docs/handbook/tocome.md](docs/handbook/tocome.md): an About page and more
+teaching (the flying tutorial exists), music,
 track-change notifications with album art, general sound effects, proper
-saving, and smoother menus and progression. The older plan and the review
+saving, and smoother menus and progression. Controllers and the Controls
+page were built in Stage 7.5, cut down for the jam; what was left out is
+still there (rumble, the light bar, a pause sheet). The plan the late
+stages followed is [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md);
+the older plan and the review
 backlog are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 To pick an item up:
@@ -532,10 +624,11 @@ To pick an item up:
   `STORY SMOKE OK`. If you touched a script or `game/content/story/`,
   `tools/story_lint.py` is clean.
 - With your new switch off (if you added one), both stay green.
-- You have looked at screenshots of every screen you changed at 1280x720,
-  1024x576 and 1920x1080 (section 6), and fixed what was wrong.
+- You have looked at screenshots of every screen you changed at 1600x900,
+  1280x720, 1024x576 and 1920x1080 (section 6), and fixed what was wrong.
 - The documents say what the code now does: the module README, the
-  controls tables (README.md and `game/scenes/README.md`) if keys changed,
+  controls tables if keys changed (paste `tools/controls_table.py
+  --markdown` into README.md; `game/scenes/README.md` too),
   ARCHITECTURE section 4 if an interface changed, README "What works
   today", the handbook document that describes the feature, and the item's
   entry in `tocome.md`.
@@ -588,7 +681,9 @@ most:
   story picker it goes back to the lid first). In a story's talking scene
   one Esc saves the run and goes to the story picker; in a story flight the
   two-press rule applies and the run is saved. A scene can use Esc first
-  through `on_escape()` (a held part, a card).
+  through `on_escape()` (a held part, a card). The Controls page goes back
+  to the lid on Esc, Backspace or Circle / B (its `on_escape`). A pad's Options /
+  Menu button is Esc everywhere (`App.press_escape`).
 - **Story flights filter toasts.** Every flight toast goes through
   `flight_effects.say(scene, topic, ...)`; a story director lets through
   only the topics in `STORY_TOASTS` (`game/scenes/story_director.py`). A
@@ -597,7 +692,11 @@ most:
 - **Key hints are strings, and short.** `strings.HINTS_FLIGHT` must stay
   two rows deep on the key strip at 1024x576
   (`tests/test_ui_hud_pixels.py` checks the real lists fit), and the story
-  call-outs borrow its `W`, `A` and `Z` entries.
+  call-outs borrow its `W`, `A` and `Z` entries. The hint lists keep the
+  keyboard's default caps, `(cap, words)`; `game/input/defaults.py`
+  `CAP_ACTIONS` says which action each cap stands for, and the scene draws
+  the device's own cap or button picture in its place
+  (`tests/test_input_bindings.py` checks every cap maps to an action).
 - **The opening.** `App.opening_scene()` is the menu.
   `App.free_flight_scene()` is the pad for a first-time player and the
   workshop afterwards; "first time" is the `seen_opening` flag in
@@ -621,12 +720,20 @@ most:
   recipes are in the README's "Changing direction" table.
 - **Number keys follow the screen.** The workshop's `1`-`9`, `0` pick parts
   on the first sprue and `Shift` with a digit the second, in the order the
-  categories and `PALETTE_ORDER` give; a new part moves later keys. Key caps
-  the player reads are strings, separate from the bindings
-  (`game/scenes/flight_controls.py`); change both together, and search the
-  `.story` scripts for a key's letter.
+  categories and `PALETTE_ORDER` give; a new part moves later keys. They
+  are keyboard-only: on a pad the player points at a part, or steps along
+  the sprue with L1 / R1.
+- **Keys follow the bindings.** A default key is changed in one place,
+  `game/input/defaults.py`. Sentences and story lines name keys as key
+  words (rule 3), so they follow the bindings, a change on the Controls
+  page and the device in use by themselves; there is no key letter to
+  search the `.story` scripts for. A player's changes are in
+  `saves/controls.json` and win over the defaults.
 - **Nobody can hear the sound.** Audio is checked by numbers and
   spectrograms only ([game/audio/README.md](game/audio/README.md)).
+- **Nobody has tried a real controller.** The pads are checked with posted
+  events only (`tests/test_input_pad.py`, `tools/pad_smoke.py`). A
+  scripted run never starts SDL's controller support.
 
 ## 12. Changing this file
 

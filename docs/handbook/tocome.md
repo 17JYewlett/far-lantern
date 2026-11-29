@@ -475,8 +475,8 @@ What of the plan below now exists, and where:
 |---|---|
 | Kit 0 on the lid, selected on a first launch, not afterwards; key 0 | Yes: "LEARN TO FLY", small print "First flight, by radio", its run time as the note; highlighted while the player has never launched and never played or put down the tutorial (`menu_kits.first_launch`); `0` and keypad 0 in `DIGITS`. It is also kit 0 on the story picker. Enter or `0` starts the story at once |
 | `config.TUTORIAL` (off: the game exactly as today) | Yes. Off: no kit 0, the picker without the tutorial, menu pixels identical to before (a test checks). The story, `--story round_before_tea` and the story smoke keep it |
-| Sheet 1, Lift off, and sheet 2, Round Tarn | As one flight, *Up and Round*: `Space`, `A` or `D` (25 degrees), `X` once HIGH passes 240 m, `T` to PROGRADE, `.` (it stops itself 2 s before the high point), `Z` to orbit. W and S, `,` and zooming out are not taught; the map is not either (below) |
-| Sheet 4, Down on Nib | Partly, as the second flight, *Down for Tea*: home to Tarn rather than to Nib, and with the parachute (`T` to RETRO, `Z` until the line dips, `X`, `C`, land under 6 m/s with a touch of `W`). Nib does not wake |
+| Sheet 1, Lift off, and sheet 2, Round Earth | As one flight, *Up and Round*: `Space`, `A` or `D` (25 degrees), `X` once HIGH passes 240 m, `T` to PROGRADE, `.` (it stops itself 2 s before the high point), `Z` to orbit. W and S, `,` and zooming out are not taught; the map is not either (below) |
+| Sheet 4, Down on the Moon | Partly, as the second flight, *Down for Tea*: home to Earth rather than to the Moon, and with the parachute (`T` to RETRO, `Z` until the line dips, `X`, `C`, land under 6 m/s with a touch of `W`). The Moon does not wake |
 | Steps ticked on the real event or state | Yes: new objective kinds in `game/content/story/steps.py` (`lean`, `steering`, `engine_off`, `warp`, `map`, `deorbit`) and `liftoff`. The tracker stays pygame-free; the map state is passed in by the director |
 | One call-out at a time, the real key cap | Yes: `Objective.callout` names a `text.CALLOUTS` plate; the flight scene's SPACE plate stands aside while a step has its own. Tests check every key cap against `flight_controls.py` |
 | A stall: one extra line that says how | Yes, at 13 s (8 s for `X`, 6 s for `C`): a `stalled:<id>` trigger plays a radio knot, counted in real seconds |
@@ -490,8 +490,8 @@ What of the plan below now exists, and where:
 - **Sheet 3, the workshop.** Nothing teaches building. It needs the
   `guide` hook in `BuildScene` from the technical plan; the story engine has
   no workshop beat, so this is new work either way.
-- **The map step.** The engine has a `map` kind, but Tarn's map is framed for
-  its moons' orbits, so Tarn and the line shrink to a dot. A map lesson wants
+- **The map step.** The engine has a `map` kind, but Earth's map is framed
+  for the Moon's orbit, so Earth and the line are small. A map lesson wants
   a moon trip, or a map framing for the home world first.
 - **Sheet 5, the safety kit** (the escape tower `E`). Frost Morning teaches
   it in its dawn launch.
@@ -535,9 +535,9 @@ kit's booklet:
 | Sheet | Teaches | Starts | About |
 |---|---|---|---|
 | 1. Lift off | Space, throttle W/S, lean A/D, steering help T, engine off X, a kind crash and its card, R to strike a match | The pad, the Starter | 60 s |
-| 2. Round Tarn | Lean over, the HIGH and LOW marks, coast with time warp `.`, prograde with T, full power Z for the burn that closes the orbit, the map M and zooming out (wheel, `-`), back to normal time `,` | The pad | 90 s |
+| 2. Round Earth | Lean over, the HIGH and LOW marks, coast with time warp `.`, prograde with T, full power Z for the burn that closes the orbit, the map M and zooming out (wheel, `-`), back to normal time `,` | The pad | 90 s |
 | 3. The workshop | B to the workshop, pick a part (click or a number key), place, right click to remove, mirror M, the centre of mass and pressure markers, the notes, the next goal (G), a new name (Tab), LAUNCH | The workshop | 60 s |
-| 4. Down on Nib (optional) | Retrograde with T, the landing bar and its marker, legs, a soft landing; Nib wakes | Low orbit round Nib (as the `moon` preset) | 90 s |
+| 4. Down on the Moon (optional) | Retrograde with T, the landing bar and its marker, legs, a soft landing; the Moon wakes | Low orbit round the Moon (as the `moon` preset) | 90 s |
 | 5. Safety kit (optional) | The escape tower E and the parachute C | The pad, a rocket with both | 45 s |
 
 Sheets 1 to 3 are the core, about three and a half minutes, inside the
@@ -1604,9 +1604,9 @@ Every file gets the same envelope:
   "written": "2026-11-28T14:03:11Z",
   "seen_opening": true,
   "logbook": {"flights": 12, "firsts": ["liftoff", "orbit", "space"], "best_height": 412.3},
-  "awake": {"awake": ["nib"]},
+  "awake": {"awake": ["moon"]},
   "records": {"goals": {"orbit": 41.2}},
-  "goal": "land_nib",
+  "goal": "land_moon",
   "stories": {"version": 2, "records": {}, "runs": {"frost_morning": {"version": 2}}},
   "tutorial": {"offered": true, "left": false, "sheets": {"liftoff": "done"}},
   "last": {"mode": "story", "story": "frost_morning"}
@@ -1812,7 +1812,7 @@ items no longer apply:
 | VIS-4, the vessel passes behind the attitude dial in orbit | Open: `CAM_WORLD_FRAME` is still 1.42 (`game/scenes/tuning.py`). The dial has moved into the bottom strip since; re-check with an orbit capture before changing anything |
 | VIS-7, the flame appears before the jar after LAUNCH | Unverified after the redesign. Capture the first frames after LAUNCH |
 | VIS-10, the woken moon's veins on the day side | Open: `AWAKEN_EMISSIVE["moon"]` is still 1.6 (`game/content/tuning.py`) |
-| PLAY-7, the view turns and zooms just as the braking burn starts on Nib | Open: no look-ahead in `FlightCamera.update`. Needs a person to play it first |
+| PLAY-7, the view turns and zooms just as the braking burn starts on the Moon (then Nib) | Open: no look-ahead in `FlightCamera.update`. Needs a person to play it first |
 | SCN-X1, "This stage is dry" repeats every 8 s with no cap | Open (`STAGE_REMINDER_SECONDS = 8.0`). The fix workflow now routes flight toasts through `say` in `game/scenes/flight_effects.py`; checked on 2026-11-28, `say` has no repeat cap, so the reminder still repeats |
 | Feel numbers set by script (40 degrees a second, 3.25 s throttle) | Open: needs a person |
 | PLAY-5 (sideways speed and the landing bar), PLAY-11, SIM-9, CODE-8, CODE-12, DOC-2 | Left on purpose; unchanged |
@@ -1866,7 +1866,7 @@ not covered elsewhere in this document:
 | Red Dust's base backdrop always shows the lander on the base plate, even after landing up to 100 m away | Story scenes | `game/scenes/story_stage.py` |
 | Free-flight toasts ("Liftoff.", crash wording, "Parachute ready") show in story flights; the hint card says the same thing | Story flights | Fixed by the fix workflow on 2026-11-28 (DECISIONS entry 36): `flight_effects.say` asks `StoryDirector.allows_toast`, which lets through only the topics in `STORY_TOASTS` while counting down or flying. Check a story capture before closing it |
 | In free flight the C and E keys are never shown; the sim's events for the parachute, tower, leak and break-up have no reactions | Free flight | Section 9 and 11.1 |
-| Moon pars read long because warp counts (PAR 20:00 for Nib, 55:00 for Corra); tier 3 needs a faster-than-Hohmann arc, shown by a script, not by a test | Goals | A person judges; `game/content/goals.py` |
+| Long pars read long because warp counts (PAR 20:00 for the Moon, 12:00:00 for Mars); tier 3 needs a faster-than-Hohmann arc, shown by a script, not by a test | Goals | A person judges; `game/content/goals.py` |
 | A tipped-over landing never meets a land or home goal | Goals | Decide whether that is right |
 | Sim time, and so a goal clock, keeps running under a landing card that did not meet the goal | Goals | Pause the stopwatch while a card is up, or accept |
 | Two clock classes (`goals.Stopwatch` and the story's countdown `Clock`) share a display contract (`ClockFace`) | Code tidiness | Leave until something needs both |
@@ -1938,7 +1938,7 @@ What follows is now the recipe and the seeds for a fourth.
 Seed ideas for the user to choose from or reject (fictional, cozy, against a
 clock, nobody dies on screen): a night delivery of medicine to a moon
 outpost before the lantern's candle burns out; a race to relight a
-lighthouse beacon on Gloam's moon before a ship arrives in the dark. Whether
+lighthouse beacon on one of Jupiter's moons before a ship arrives in the dark. Whether
 another story also draws on a real event is the user's decision, and would
 need the same care as Frost Morning. Round Before Tea added to the recipe: a
 story that teaches with flights may use the teaching objective kinds and

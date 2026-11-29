@@ -1,13 +1,14 @@
 # game/ui
 
 The user interface: the flight HUD, the workshop, the flight card, the menu
-lid and the story picker, story dialogue, portraits, the evidence board and
-the story card. Pure pygame Surfaces, drawn entirely by code, in one visual
+lid and the story picker, story dialogue, portraits, the evidence board, the
+story card, the Controls page and the controller button pictures. Pure pygame Surfaces, drawn entirely by code, in one visual
 world, **Sprue and Decals** (plastic model kits), on **one integer pixel
 grid**. The one bundled file it uses is the pixel font Jersey 10
 (`assets/fonts/Jersey10-Regular.ttf`).
 
-It never imports `game.sim` or `game.render`. A scene reads the simulation,
+It never imports `game.sim`, `game.render` or `game.input` (keys and button
+pictures arrive as data). A scene reads the simulation,
 fills a plain dataclass, and hands it over; words arrive through `labels`
 dicts and the state objects. Two files are the exception to "no content":
 `dialogue.py` and `evidence.py` read story words and the chart's data from
@@ -33,7 +34,7 @@ from game.ui import kit, fonts, stencil, callouts
 See it without running the game:
 
 ```bash
-.venv/bin/python tools/ui_sheet.py --out /tmp/ui              # kit pages, HUD, workshop and card sheets at 1280x720, 1024x576, 1920x1080
+.venv/bin/python tools/ui_sheet.py --out /tmp/ui              # kit pages, HUD, workshop and card sheets at 1600x900, 1280x720, 1024x576, 1920x1080
 .venv/bin/python tools/ui_sheet.py --out /tmp/ui --bench      # also prints the HUD cost per frame
 .venv/bin/python tools/ui_sheet.py --out /tmp/ui --only kit   # kit | hud | builder | report
 .venv/bin/python tools/shots.py --out /tmp/shots --size 1024x576   # the real screens, through main.py
@@ -79,6 +80,8 @@ See it without running the game:
 | `card_parts.py` | Pieces both cards draw with (label, seal, keys in boxes, wrap, the bake) |
 | `story_card.py` | `StoryCard`: a story card on the same page (tested; the scene draws `dialogue.Card` instead) |
 | `menu.py` | `MenuUI`, `MenuView`, `MenuItem`: the title screen and the story picker as a kit-box lid |
+| `menu_layout.py` | The lid's side panel, measured (`plan`): where the title, the tagline and each kit go, and the steps (`FITS`) it takes to pack itself tighter when the kits do not fit |
+| `controls.py` | `ControlsUI`: the Controls page as a decal sheet (tabs, rows, the side panel, a note, the key strip) from a `ControlsView` the scene fills; `tab_at`, `row_at`, `fit_scroll`, `list_rows`; measures `style.CTL_*` |
 | `dialogue.py` | Story dialogue on the bottom strip, choices as call-outs, the chapter and clock decals, `Typewriter`, the story `Card` |
 | `portraits.py` | Story portraits in sprue frames: lantern-folk flames in jars, Red Dust's helmets |
 | `evidence.py` | The evidence board: the seal and the charts, as an instruction sheet's parts list |
@@ -86,15 +89,17 @@ See it without running the game:
 
 ## Ground rules
 
-- **One grid.** Everything is drawn at a logical resolution of about
-  640x360 with every pixel on or off, then scaled by a whole number
-  `K = max(1, round(window_height / 360))` with nearest-neighbour: 2 at
-  1280x720 and 1024x576, 3 at 1920x1080. Lay out in logical pixels.
+- **One grid.** Everything is drawn at a logical resolution of 800x450 at
+  the default 1600x900 window (`config.WINDOW_SIZE`) with every pixel on or
+  off, then scaled by a whole number
+  `K = max(1, round(window_height / 380))` (`kit.LOGICAL_HEIGHT` = 380) with
+  nearest-neighbour: 2 at 1600x900, 1280x720 (640x360 logical) and 1024x576
+  (512x288), 3 at 1920x1080 (640x360). Lay out in logical pixels.
   `kit.set_window(size)` is called once by the App; a widget is laid out
   once for the size given to its constructor (there is no live resize).
 - **No antialiasing, gradients, blur, glass or soft shadows.** Every K x K
   block is one colour. `tests/test_ui_hud_pixels.py` holds the HUD to that
-  at three sizes, and `tests/test_ui_kit.py` holds the kit.
+  at four sizes, and `tests/test_ui_kit.py` holds the kit.
 - **One surface, straight alpha.** Everything draws onto an `SRCALPHA`
   Surface the size of the window. The App clears it once per frame before
   `Scene.draw`; a scene must not clear it again (the F3 overlay is already
@@ -165,7 +170,7 @@ hud.update(dt)                         # eases numbers, moves toasts, runs slide
 # Scene.draw (the App has already cleared ui)
 hud.draw(ui, state)                    # a HudState the scene filled (game/scenes/hud_feed.py fill_hud, fill_clock)
 # events
-hud.toast("In orbit around Tarn.", kind="good", seconds=4.0)
+hud.toast("In orbit around Earth.", kind="good", seconds=4.0)
 ```
 
 Layout (everything hugs an edge):
@@ -178,7 +183,7 @@ Layout (everything hugs an edge):
 | right edge | the landing ruler, while descending low (it ends above the key strip) |
 | bottom strip | part No. 1 the lantern jar, then numbered readouts: 12 ALTITUDE, 13 SPEED, 14 FUEL, 15 THROTTLE, 16 STEER (the attitude roundel and the steering help) |
 | on the bottom strip | the key strip in the first flights: instruction-sheet paper from right of the jar to the window's right edge, one to three rows |
-| an edge | the title card (the game's title at the edge of the air, "NIB is awake"): left under the world tag, else right under the clock column, else left above the bottom strip |
+| an edge | the title card (the game's title at the edge of the air, "THE MOON is awake"): left under the world tag, else right under the clock column, else left above the bottom strip |
 
 Every number in `HudState` may be `None`; the readout shows `--`.
 `apoapsis_alt = math.inf` shows "away". `heading` and `prograde` are radians
@@ -383,9 +388,9 @@ The workshop scene draws in about 2 to 3.4 ms in all (the GPU world included;
 
 ## Things to know
 
-- **Check three sizes.** 1280x720, 1024x576 and 1920x1080 (K = 2, 2, 3).
-  1024x576 is the tightest canvas (512x288 logical); layouts run out of
-  room there first.
+- **Check four sizes.** 1600x900 (the default), 1280x720, 1024x576 and
+  1920x1080 (K = 2, 2, 2, 3). 1024x576 is the tightest canvas (512x288
+  logical); layouts run out of room there first.
 - **The font.** `fonts.py` finds the face from the theme's chains
   (`PIXEL_FONT` first). If the bundled file is missing it falls back to the
   system chains (antialiased, not pixel) with one warning.
@@ -400,8 +405,10 @@ The workshop scene draws in about 2 to 3.4 ms in all (the GPU world included;
   and friends return shared objects; copy one before drawing on it.
 - **The workshop backdrop is always the daytime pad**, so the workshop puts
   its words on paper plates, never straight on the sky.
-- **Key caps are strings, separate from the bindings.** Changing a key means
-  changing the scene's binding and the label the player reads.
+- **Key caps are strings, separate from the bindings.** The hint lists keep
+  their keyboard caps; the scene swaps in the cap to draw (a rebound key, or
+  a `pad:` picture) as it draws (`game/input/device.py`). A new default key
+  means its row in `game/input/defaults.py` and the cap the player reads.
 - The HUD redraws everything each frame because the App clears the surface.
   If that ever shows up in a profile, the next step is to keep the UI
   surface between frames and clear only the rectangles that changed.

@@ -49,10 +49,24 @@ rewrite history. Dates are when the decision was made.
 | 41 | 2026-11-28 | The HUD slides off its edges for the flight card; no fade | Active |
 | 42 | 2026-11-28 | Orbit rings far bigger than the screen are not drawn | Active |
 | 43 | 2026-11-28 | Red Dust's climb starts as R would start it; a lost engine fails the flight | Active, playtest it |
-| 44 | 2026-11-28 | Dawn can come mid-meeting: the kettle boils | Active |
+| 44 | 2026-11-28 | Dawn can come mid-meeting: the kettle boils | Amended by 48 and 52 |
 | 45 | 2026-11-28 | The cold soak flies on a tenth of a tank | Active |
 | 46 | 2026-11-28 | The tutorial is a third short story, Round Before Tea, offered as kit 0; its flights count the clock in real seconds; amends 33 | Active, playtest it |
 | 47 | 2026-11-28 | In the tutorial a key on a call-out means "press it now"; it fails "adrift" rather than drifting until tea; a touch of W is its own step; amends 46 | Active, playtest it |
+| 48 | 2026-11-28 | The story clock runs only in flight, and the clocks are shorter | Active |
+| 49 | 2026-11-28 | The default window is 1600x900, an 800x450 grid at K = 2; K is the height over 380 | Active |
+| 50 | 2026-11-28 | The worlds are the real Solar System; the long goal is Land on Mars | Active |
+| 51 | 2026-11-28 | Frost Morning's flight is a cold joint test in five steps; the abort has its own chute line | Active, playtest it |
+| 52 | 2026-11-28 | Sconce opens the meeting with the damaged-only chart; Tallow is heard on every winning path; amends 44 | Active |
+| 53 | 2026-11-28 | Frost Morning is told for a new player, and may name Earth and Europa | Active; the dedication still needs a person |
+| 54 | 2026-11-28 | Landing guidance: a beacon, the zone, a touchdown mark and a purple descent guide | Active, playtest it |
+| 55 | 2026-11-28 | The seal diagrams carry a heading and captions | Active |
+| 56 | 2026-11-28 | One table of controls: every key the scenes read is an action (`game/input`) | Active |
+| 57 | 2026-11-28 | PlayStation and Xbox pads; the last device used picks the pictures, held input is read from both | Active; no real pad tried yet |
+| 58 | 2026-11-28 | A key in a sentence is a key word, `{key:ACTION}`, checked by the lint | Active |
+| 59 | 2026-11-28 | The Controls page; changes saved at once to `saves/controls.json` | Active; no real pad tried yet |
+| 60 | 2026-11-28 | Controllers sit behind a switch, `config.CONTROLLER` | Active |
+| 61 | 2026-11-29 | Red Dust's call says which key and when, pointing at the landing marks; Pip's rock pays off in both endings; the tutorial's radio lines fit with every device's words | Active, playtest it |
 
 ---
 
@@ -928,3 +942,547 @@ plays the `tick` on each moment), the director's `_leaving` spends too, the
 story smoke's `_spend` and `StoryFlow.play_scene` call `state.spend`; put
 `tuning.CLOCK_S` back to 225, 270 and 240 and the opening lines back to
 "under four minutes", "four and a half minutes" and "You've got four".
+
+## 49. The default window is 1600x900, on an 800x450 grid
+
+**Decision.** The default window is 1600x900 (`config.WINDOW_SIZE`; it was
+1280x720). The interface draws it at K = 2, so it has an 800x450 logical
+grid: a quarter more room each way than 640x360. K is now the window height
+over 380, rounded (`kit.LOGICAL_HEIGHT = 380`, was 360; `kit.k_for`), so
+every height from 570 to 949 pixels is K = 2. The other sizes keep their K
+and their grid: 1280x720 and 1024x576 are K = 2 (640x360 and 512x288),
+1920x1080 is K = 3 (640x360) and 2560x1440 is K = 4. `tools/shots.py` takes
+its default `--size` from `config.WINDOW_SIZE`. `tools/ui_sheet.py` draws
+four sizes by default, 1600x900 first, and its 1600x900 files have no size
+suffix.
+
+**Why.** The first playtest found 1280x720 on a 640x360 grid too chunky and
+cramped, and asked for at least 15 to 20 % more
+([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md) section 3.1). 380 is the
+divisor that keeps every check size crisp. With 450, 1024x576 would fall to
+K = 1 and 1920x1080 to K = 2. With 360, 1600x900 would be K = 3, a 533x300
+grid with less room than before.
+
+**Consequence.** Visual checks cover four sizes: 1600x900 as well as
+1280x720, 1024x576 and 1920x1080. The three older sizes look as they did;
+the extra room is the new default window's.
+
+**To reverse.** `WINDOW_SIZE = (1280, 720)` in `game/config.py`.
+`LOGICAL_HEIGHT` can stay 380: it gives the same K as 360 at 720, 576 and
+1080. Set it back to 360 only if 1600x900 should be K = 3
+(`tests/test_ui_kit.py` pins K for each size).
+
+## 50. The worlds are the real Solar System; the long goal is Land on Mars
+
+**Decision.** Free flight, Frost Morning and Round Before Tea fly a
+pocket-sized Solar System: system `"sol"` (it was `"tarn"`), the table
+`SYSTEM` in `game/sim/system_gen.py`. The worlds keep their real order and
+rough sizes, not their distances, and the scale stays toy: Earth's radius is
+1 km. Earth and the Moon kept the old home world's and moon's numbers and
+ground, so no flight, par or story timing moved. The old worlds became:
+
+| Old | Now |
+|---|---|
+| Auren | the Sun |
+| Kiln | Mercury (airless now, and smaller) |
+| Tarn | Earth, the home world |
+| Nib | the Moon |
+| Gloam | Jupiter (farther out, with its own banded look, visual kind `jupiter`) |
+| Mote | Io |
+| Corra | gone: Earth has one moon |
+| (none) | Mars and Europa, new |
+
+Names carry their article ("the Sun", "the Moon"). Old ids still work:
+`LEGACY_IDS` (old body ids, through `SolarSystem.get`) and `LEGACY_SYSTEMS`
+(`"tarn"` builds `"sol"`). Old saves still load: `logbook.LEGACY_GOALS`
+reads `land_nib` as `land_moon`, and what went with Corra (its goal, its
+firsts: `LEGACY_GONE`) is dropped.
+
+With Corra gone, the long goal is Land on Mars (`land_mars` in `GOALS`,
+`game/content/goals.py`; "Wake a world" can now be the Moon or Mars). It was
+timed with a new interplanetary autopilot (`game/sim/interplanetary.py`,
+`fly_interplanetary`): par 12 h, tier marks 9 h and 8 h on the goal clock
+(`GOAL_TIMES["land_mars"]` in `game/content/tuning.py`). The first transfer
+window opens about 1300 s into a new flight (`MARS_PHASE_DEG`). Red Dust
+keeps its own system (`RED_DUST`), whose Mars (1.2 km, the home world) is
+bigger than free flight's (540 m).
+
+**Why.** The playtest feedback sheet asked to rename Tarn to Earth and drop
+the made-up worlds ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md) section 5),
+and the person chose the whole real Solar System over renaming the home
+world alone ([IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) section 1,
+decision 2). Keeping Earth and the Moon on the old numbers meant nothing had
+to be measured again. Mars needed a flight between planets, planned on the
+map's prediction first, to time it: the moon autopilot's way (wait for the
+angle, burn until the path meets the target) easily misses a small sphere of
+influence that far off. At the warps a player would use, Mars is about a
+minute and a half of real time (worked out from its legs, in the comment
+above `GOAL_TIMES`; no person has flown it), so it still fits a run-through
+(entry 33).
+
+**Consequence.** Entries 1 to 48 still say Tarn, Nib and Corra where they
+were written: read Earth, the Moon, and a moon that is gone.
+
+**To reverse.** Not one line. The old table is
+`git show ac8bcc3^:game/sim/system_gen.py`. Going back also means `GOALS`
+(`land_mars` back to `land_corra`) with
+`GOAL_TIMES["land_corra"] = (3300.0, 2400.0, 1800.0)`, the world lines in
+`strings.AWAKEN` and `strings.GOAL_NAMES`, and the tests that name worlds
+(`tests/test_sim_system.py` first).
+
+## 51. Frost Morning's flight is a cold joint test in five steps
+
+**Decision.** The cold soak (Frost Morning's first flight) is the Cold
+Booster Joint Test. The Sample Kettle carries a pressurised test joint (the
+canister), and the flight is taught a step at a time, as Round Before Tea's
+are (entry 46): five objectives, each with its own call-out
+(`Objective.callout`), in `game/content/story/stories/frost_morning.py`.
+
+1. `light`: Space lifts off (`radio_light_stall` after `STALL_S`, 13 s, on
+   the pad).
+2. `above_air`: up past the top of Earth's air, 140 m, with the canister.
+3. `soak`: `SOAK_S` (3 s) of sim time in all above the air, a new objective
+   kind (`quests.py`). Its radio line, `radio_pressure_pulse`, is Gauge's
+   pressure pulse: hot gas blows past the stiffened seal.
+4. `chute`: C (`radio_chute_stall` after `SOAK_CHUTE_STALL_S`, 5 s).
+5. `home`: down within `HOME_RADIUS_M` (200 m) of the pad, under
+   `HOME_MAX_TOUCHDOWN` (6 m/s), with the canister.
+
+`above_air` and `soak` wait on the world alone (`steps.NO_KEY_KINDS`): their
+plates never show a key. With the tank dry, the landing plate asks for no
+throttle (`steps.landing_key`). The seal is still earned only when the
+canister comes home. The dawn launch has its own urgent chute line,
+`radio_abort_chute`, instead of sharing the cold soak's polite
+`radio_chute_open`. No new keys. All the numbers are in
+`game/content/story/tuning.py`.
+
+**Why.** The playtest ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md)
+sections 3.3 and 4.1): flying a seal up only to make it cold made no sense
+when the meeting drops a seal in icy meltwater anyway, the prompt was one
+line, and nothing said where the air ends or why the tank is a tenth full.
+A pressurised joint in the cold above the air proves what the table cannot.
+3 s: the Kettle flown straight up spends 8.5 s above the air (out at 4.2 s,
+top at 197 m at 8.4 s, back in at 12.6 s), so the soak ticks just before
+the top and its radio line ends before the canopy opens. Gauge's "please"
+over a crew pod hanging under its canopy broke the tension of the abort.
+
+**To reverse.** In `frost_morning.py`, the `cold_soak` quest back to its
+three objectives without call-outs (`above_air`, `chute`, `home`) and
+without the `radio_light_stall`, `radio_pressure_pulse` and
+`radio_chute_stall` triggers; the dawn launch's `objective:chute` trigger
+back to `radio_chute_open`. The `soak` kind can stay: it costs the other
+stories nothing.
+
+## 52. Sconce opens the meeting; Tallow is always heard
+
+**Decision.** Frost Morning's meeting opens with Director Sconce putting
+the chart of damaged flights on the table himself, before the first choice:
+flight 4 was scorched on a warm morning, so it isn't the cold.
+`MeetingRule.opener = "chart_damaged"` replaces `MeetingRule.trap`, which
+was a choice that cost the player a point. The opener never raises the
+score. The player answers in any order: Gauge's chart of all twelve flights
+(4 to `heard`), the scorched seal in meltwater (4, offered only when the
+test came home) and Tallow (1). The launch is held at 8, so only on a path
+that showed the seal and the full chart. Every such path hears Tallow's "it
+worked last time" (`MeetingRule.must_hear = ("ask_tallow",)`): asked, or
+speaking up by himself (`tallow_speaks_up`) before Sconce decides. Without
+the seal, once the chart and Tallow are heard, the kettle boils
+(`kettle_boils`) and Sconce says what he was missing.
+`game/content/story/lint_meeting.py` plays every path and proves both rules.
+
+This amends entry 44. In play the kettle now boils for a meeting without the
+seal. The out knot entry 44 added stays (`out_knot="kettle_boils"`), but it
+runs only for a clock already out, and the cold soak's own clock-out goes to
+`too_late` first (entry 48).
+
+**Why.** The playtest ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md) section
+4.1, Beat 3): the charts arrived unannounced and could not be looked at
+first, so picking the damaged-only chart punished curiosity. In the story it
+is the director who leans on that chart, and the player who answers it. And
+the two winning items ended the scene at once, skipping Tallow's best line.
+
+**To reverse.** `opener=None, must_hear=()` on the `MeetingRule` in
+`frost_morning.py`, and the meeting knot back to offering `chart_damaged` as
+a choice (`git show 8863b65^:game/content/story/scripts/frost_morning.story`).
+The old `trap` field would need putting back in `MeetingRule`
+(`game/content/story/model.py`) and `lint_meeting.py`.
+
+## 53. Frost Morning is told for a new player, and may name Earth and Europa
+
+**Decision.** `frost_morning.story` is rewritten for someone who has read no
+design document. The shop opens on the Long Lantern, the rocket the story
+picker shows (`story_stage.PLACES[("frost_morning", "shop")]`). It says who
+is aboard (Captain Votive, Ember and Moss) and why (to wake Europa at dawn),
+and says plainly how a booster joint and its rubber seal work. The seal
+diagram is put away once explained (`@demo off`), and the scene cuts to the
+Sample Kettle on the test pad (`@backdrop test_pad night`) for the joint
+test. Both the backdrop and `@demo off` came with Stage 3. Tallow greets the
+player as someone he knows from Round Before Tea. The meeting introduces
+Director Sconce; the launch scene puts the player on the abort switch;
+Europa lights up in the held ending (it was Corra); Tallow's "Thank you for
+playing" before the dedication is gone. The credits dedication under its
+`# DRAFT` comment is unchanged, word for word. In `text.py` there is no
+"Tarn", Red Dust's rescue line counts four (Rhee's "Still four"), and the
+evidence lines and `DEMO_CAPTIONS` fit their panels at every size. DAWN IN
+02:30 is final (`tuning.CLOCK_S["frost_morning"]`).
+
+The line we hold changes, by the person's decision: Frost Morning may name
+the worlds it flies, Earth and Europa. It still names no real people,
+places, missions, dates, agencies or vehicles (AGENTS.md rule 13). No term
+in the lint's `BANNED_TERMS` may match a world in `ALLOWED_WORLDS` (Earth,
+Europa, Mars, Moon, Jupiter; `game/content/story/lint.py`), and
+`tests/test_story_lint_words.py` checks it.
+
+**Why.** The playtest ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md)
+sections 3.3 and 4.1): the stubby Kettle stood on screen while the narrator
+spoke of the Long Lantern, nobody said three crew were at risk, the seal was
+explained in shorthand, the escape tower was handed to an apprentice with no
+setup, "Corra lights up" meant nothing to a new player, and a fourth-wall
+joke came one line before a memorial. Naming the worlds followed entry 50:
+once the sky is the real Solar System, a made-up home world would stand out.
+
+**Consequence.** Measured for Stage 7's pull request: the shop reads in
+45.9 s and the meeting in 67.6 s, over their budgets of 40 s and 60 s
+(`tuning.BEAT_BUDGET_S`) but inside the lint's slack (`BUDGET_SLACK`,
+1.25). The story smoke's Held run took 3:34 and the Pulled run 3:48. The
+dedication still needs a person to approve its wording before it ships.
+
+**To reverse.** The script before the rewrite is
+`git show 29c431c^:game/content/story/scripts/frost_morning.story` (it still
+says Corra). Stage 3's part is the shop's look in `story_stage.PLACES`:
+`Look("cold_soak", zoom=2.6, ...)` brings the Kettle back to the opening.
+The naming rule cannot go back by itself: `BANNED_TERMS` applies to every
+script, and Red Dust and the tutorial name Earth too, so keeping Earth out
+of Frost Morning alone would need a ban list for one story.
+
+## 54. Landing guidance: a beacon, the zone, a touchdown mark and a purple guide
+
+**Decision.** While a story flight's step in hand is a `land_near` with a
+site, the story overlay draws four marks over the world
+(`Overlay._landing_guide`, `game/scenes/story_overlay.py`):
+
+- a beacon: a tall dashed mast rising from the exact site, with a diamond
+  head, at least `BEACON_MIN_PX` (24 logical pixels) tall so it shows from
+  orbit, never more than `BEACON_MAX_BODY_SHARE` (0.28) of the world's
+  radius;
+- the landing zone: the ground arc of plus or minus the step's radius in
+  purple, with paper [ ] posts at its ends, once it is at least
+  `ZONE_MIN_HALF_PX` (3 logical pixels) each side;
+- the touchdown mark: an X where the predicted path meets the ground
+  (`World.predict`), purple outside the zone, paper with a purple diamond
+  round it inside;
+- a dashed purple descent guide from low orbit down into the site, peeling
+  off `GUIDE_LEAD_DEG` (55 degrees) upstream, hidden once low over the strip
+  (`GUIDE_MIN_ALT_M`, 20 m).
+
+The site's plate and its edge tag add the ground distance ("The base ·
+1.4 km", in metres under a kilometre). None of it goes below
+`GUIDE_STRIP_CLEAR`, the bottom strip. The purple is a new theme role,
+`guide_line` (188, 136, 246), in `game/theme.py`. Red Dust's descent gets it
+for Mars Base (`BASE_RADIUS_M`, 100 m); so does Frost Morning's joint test
+for its landing at the pad (200 m, entry 51).
+
+**Why.** The playtest ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md)
+sections 1 and 3.4): the base was very hard to find from orbit, "burn when
+we're just ahead" was too vague, and the playtester asked whether a purple
+line would help. The marks show where to come down and where the path will
+land; they do not fly the rocket. The player still chooses when to burn and
+when to cut the engine.
+
+**To reverse.** Take out the `self._landing_guide(pen)` call in
+`Overlay.draw`. For the plate without the distance, `_site_callout` labels
+the site with `text.SITE_NAMES` alone instead of `_site_distance_label`. The
+`guide_line` role can stay.
+
+## 55. The seal diagrams carry a heading and captions
+
+**Decision.** Each seal diagram on the evidence board (`seal_squeeze`,
+`seal_cup`, `seal_stiff`) has a stencilled heading, BOOSTER JOINT SEAL
+(`text.DEMO_HEADING`), when no parts list sits above it, and a short caption
+under each numbered panel (`text.DEMO_CAPTIONS`): "Joint ring", "Squeezed",
+"Pops back" in the shop; "Squeezed", "Ice water", "Stays flat" in the
+meeting. The captions are in `ink_soft`, on the grid. `game/ui/evidence.py`
+keeps fallback words (`DEFAULT_DEMO_HEADING`, `DEFAULT_DEMO_CAPTIONS`) for
+a `text.py` without them; its panels give up a caption row (`DEMO_CAP_H`).
+
+**Why.** The playtest ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md)
+section 4.1): the three panels had no title or labels, a circle between two
+bars that looked abstract until someone explained it.
+
+**To reverse.** Give every demo `("", "", "")` in `text.DEMO_CAPTIONS` (the
+panels take the full height again), and drop the heading branch
+(`elif demo in DEMO_PANELS`) in `draw_board` with the `DEMO_HEAD_H` term in
+`board_rect`, both in `game/ui/evidence.py`.
+
+## 56. One table of controls: every key is an action
+
+**Decision.** Every key the scenes read goes through one table of input
+actions, the package `game/input/`. An action is a named thing the player
+does (`stage`, `steer_left`, `map`, `card_again`, `story_retry`). Each
+belongs to one context (`flight`, `flight_card`, `story_hint`, `story_end`,
+`workshop`, `menu`, `picker`, `story`, `controls`; `game/input/actions.py`).
+A card's context is asked before the flight's, so one key can mean one thing
+on a card and another in flight. Scenes ask
+`Bindings.pressed(event, context)` and `Bindings.held(action)` instead of
+naming keys; the run's table is `app.session.bindings` (rule 4).
+`game/input/defaults.py` holds every action's default keys (read from the
+code they replaced) and default pad inputs, the App's reserved inputs, and
+`CAP_ACTIONS`, which says which action each key cap the player reads stands
+for. Esc, F3 and F12 stay the App's keys, never actions.
+
+The hint lists keep their shape, `(keyboard cap, words)`, with today's caps
+(`strings.HINTS_*`, `text.CALLOUTS`, ...); a scene swaps in the cap to draw
+at draw time. Who may import what: `game/scenes`, tools and tests any of
+`game/input`; `game/content` only `actions.py` (pure, no pygame); `game/ui`
+never (keys reach `BuilderUI` as data, through `BuilderUI.set_keys`). The
+old key tuples (`PILOT_KEYS`, `DEPLOY_CHUTE`, ... in `flight_controls.py`,
+and the story director's) stay as aliases built from the table, because
+tests and both smokes read them. `tools/controls_table.py --markdown` prints
+the controls tables. No frozen signature changed, and nothing the player saw
+changed.
+
+**Why.** Controllers and a page that changes the controls (entries 57 and
+59) both need one place that says what each key and button does. Asking
+for actions keeps that place single: a rebind reaches every scene, hint and
+sentence at once.
+
+**To reverse.** Not sensibly: the scenes no longer name keys. One key
+changes by its row in `game/input/defaults.py` (`KEYBOARD`).
+
+## 57. PlayStation and Xbox pads; the last device used picks the pictures
+
+**Decision.** PlayStation (DualShock 4, DualSense) and Xbox pads work by USB
+or Bluetooth, plugged in at any time (`game/input/pad.py`: `Pads`, read
+from SDL's controller events only). A note says one is ready
+(`strings.PAD_READY`, "{name} is ready."). Pulling out the last one hands
+back to the keyboard with a note (`strings.PAD_GONE`); it does not pause.
+`pad.family(name)` sorts a pad by its name into `playstation`, `xbox` or
+`generic`, and a generic pad reads the Xbox table and pictures. PlayStation
+and Xbox each have their own table of controls, saved separately. The
+default layout is the plan's table
+([IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), Stage 7.5), in SDL's
+position names (`south` is Cross on PlayStation and A on Xbox; `defaults.PAD`).
+The Home button is left alone.
+
+The last device used wins, for the pictures only (`game/input/device.py`,
+`Device`; scenes read `app.device`). A pad button, or a stick or trigger
+pushed past `SWITCH_AXIS` (0.5, well above `DEAD_ZONE`, 0.18;
+`game/input/tuning.py`), switches every hint to that pad's button pictures:
+the flight's key strip, the call-outs, the cards, the workshop's labels, the
+menu, dialogue's next-line cap, and the key words (entry 58). Any real key
+press, mouse click or wheel switches straight back. Mouse movement and a
+stick at rest never switch. Held input is read from both devices all the
+time: `Bindings.held` reads `pygame.key.get_pressed()` and every pad on each
+call.
+
+Rules that come with it:
+
+- A pad press is never posted as a keyboard or mouse event. The workshop's
+  pad pointer (`game/scenes/build_pad.py`) hands its own events to
+  `BuilderUI` without posting them, so the tracker never sees them.
+- Esc and the pad's Options / Menu button both call `App.press_escape`, the
+  one entry point for the two-press rule.
+- A button or trigger held across a scene change, or as a card opens or
+  closes, counts as not pressed until it is let go once (`Pads.latch`).
+- The left stick steers by how far it leans, added to the keys' steer and
+  clamped to -1..1; the sim takes `input_steer` as before. R2 and L2 (RT and
+  LT) move the throttle by how hard they are pulled. A trigger counts as one
+  press past `LAUNCH_TRIGGER` (0.9).
+- The workshop's number keys stay keyboard-only: on a pad, the player points
+  at a part.
+- The button pictures are drawn in code, one ink on the cap
+  (`game/ui/glyphs.py`): a cross, circle, square and triangle for
+  PlayStation, the letters A, B, X and Y for Xbox, pills for the shoulders,
+  triggers and middle buttons. No console maker's logo, colours or fonts
+  (rule 9).
+
+Left for later, in [handbook/tocome.md](handbook/tocome.md): rumble, the
+DualSense light bar, the touchpad, a pause sheet, an Options page, and a
+workshop cursor that moves one grid cell a press.
+
+**Why.** The person asked for controllers. Following the last device means
+the pictures are right the moment a player picks up a pad, with nothing to
+set. A bumped mouse or a drifting stick must not make them flicker. Reading
+held input from both keeps the smokes' stand-in for `get_pressed` working
+and lets a player mix the two. A pad click posted as a mouse click would
+flip the pictures back to the keyboard. Without the latch, pulling RT to
+launch from the workshop would land in flight with the throttle already
+held.
+
+**Consequence.** No real controller has been tried: the tests and
+`tools/pad_smoke.py` post synthetic controller events. A person with a
+PlayStation pad and an Xbox pad should check the buttons, the pictures both
+ways, unplugging, and a rebind kept after a restart.
+
+**To reverse.** `config.CONTROLLER = False` (entry 60). To keep the pads
+but always draw keyboard keys, have `App.device` return `"keyboard"`.
+
+## 58. A key in a sentence is a key word
+
+**Decision.** A sentence that names a key writes it as a key word,
+`{key:ACTION}` (an action id, or `esc`). It is filled where the text is
+shown, in the words of the device in use (`game/content/key_words.py`,
+`fill`; the scenes' word function is in `game/scenes/key_text.py`):
+`{key:stage} lights the engine.` reads "Space lights the engine.", "Cross
+lights the engine." or "A lights the engine.". The words are
+`strings.KEY_WORDS` for keys ("Space", "the full stop key"; a key not listed
+is said as its cap) and `strings.PAD_WORDS` for each pad family. An action a
+pad has no button for is said as its key "on the keyboard"
+(`strings.KEY_WORD_ON_KEYBOARD`). Key words cover every key named in the
+three `.story` scripts (and nothing else in them), the story hints and
+objective labels in `text.py`, and the notes, toasts and rule hints in
+`strings.py`. In a `str.format` template a key word is doubled,
+`{{key:cut_engine}}`. A story line picks its words when it starts typing,
+so a line on screen never changes length. Key caps (the first half of a
+hint pair) stay plain keys in the strings, and a scene swaps in a picture
+as it draws (entry 56): plates show pictures, sentences say words.
+
+The story lint checks it (`game/content/story/lint_keys.py`, called from
+`lint.py`). It fails on a key word for an unknown action, on a stray brace,
+and on a key named bare where a key word belongs: Space, the full stop or
+comma key, a lone capital letter ("C for the chute"), or a lone A before
+"to" or "is". `paths.line_cost` measures a line filled with the keyboard
+words, so the reading budgets do not drift.
+
+**Why.** Lines named keys in plain words ("Space lights the engine", "R to
+fly again"), which would be wrong on a pad and after a rebind. A picture in
+the middle of running text would not read as a sentence. Filling once per
+line keeps the typewriter steady.
+
+**Consequence.** Two keyboard words changed a little: "the comma key" and
+"the full stop key". New lines must be written with key words; the lint
+refuses the old way.
+
+**To reverse.** Write each key word back as its keyboard word
+(`key_words.keyboard(text)` gives exactly that), and take the
+`check_key_words(rep)` call out of `game/content/story/lint.py`.
+
+## 59. The Controls page; changes are saved to `saves/controls.json`
+
+**Decision.** A Controls page (`game/scenes/controls.py`, drawn by
+`game/ui/controls.py`; `main.py --scene controls`) opens from a small
+CONTROLS row on the lid, key `C`, above Quit. The lid reads `C` directly,
+as it reads Esc. The page has three tabs, Keyboard, PlayStation and Xbox,
+and opens on the tab of the device used last. Its rows are grouped Flight,
+Cards, Workshop, Story and Menus; each is a key cap or button picture and a
+line from `strings.ACTION_LABELS`.
+
+To change a row, pick it and press Enter (or Cross / A). The row then waits
+`CAPTURE_S` (5 s) for a key, or, on a pad tab, for any connected pad's
+button. Only the tab's kind of input is taken. If another action in the same
+context has that input, the two swap, with a note (`Bindings.rebind`), so a
+clash is never saved. Refused with a note: the App's own inputs (Esc, F3,
+F12, the pad's Options / Menu and Home; while a row waits, F3 and F12 come to
+the page instead of the App) and keys a fixed row uses. Shown but fixed: the
+Menus rows, the numbered rows (the sprue's parts, a story's choices, the
+lid's kits) and the pad pointer's stick. Each tab ends with Reset to
+defaults; the pad tabs also have Button pictures: Auto / PlayStation / Xbox
+(`Bindings.pictures`), for a pad recognised wrongly. With no pad plugged in,
+the pad tabs can be read and say "Plug in a controller to change these."
+Esc, Backspace, or Circle / B goes back to the lid (`on_escape`).
+
+Every change is saved at once to `saves/controls.json`
+(`Session.save_controls`, through `SaveStore`):
+`{"version": 1, "keyboard": {...}, "playstation": {...}, "xbox": {...},
+"pictures": "auto"}`. The file holds only the rows that differ from the
+defaults (`Bindings.to_dict`). It is read leniently (`Bindings.from_dict`):
+an unknown or fixed action, an empty or bad row, or an App input is dropped
+and its default kept, and a context whose rows clash keeps its defaults.
+Scripted runs and `--fresh` keep it in memory (entry 19). A change shows at
+once in every hint, call-out and key word, because every scene reads the
+bindings as it draws.
+
+**Why.** The person asked to see every control and change them. Saving only
+the changed rows means a later build's new default reaches a player who
+never changed that control. Reading leniently means a hand-edited or older
+file never stops the game. The lid was already full at 1024x576, so
+CONTROLS is a small row, like Quit; at 1024x576 the lid's title drops one
+stencil size to make room.
+
+**To reverse.** Take `"controls"` out of `SCENES` in `game/app.py`: the lid
+shows the row only when the App has the scene (`MenuScene._controls_on`). A
+`controls.json` already saved is still read at start
+(`game/scenes/session.py`).
+
+## 60. Controllers sit behind a switch, `CONTROLLER`
+
+**Decision.** `config.CONTROLLER` (True) is the eighth feature switch. Off,
+the game is the keyboard and mouse only: `Pads(enabled=False)` never calls
+SDL's controller start (`pygame._sdl2.controller.init()`), the bindings get
+no pad to read (`App._wire_pads`), and the last device is always the
+keyboard, so no pad pictures, pad words or pad notes appear. The Controls
+page stays, for the keyboard; its pad tabs can be read but not changed. On
+or off, a scripted run never starts SDL's controller support, but with the
+switch on it reads posted controller events, which is how the tests and
+`tools/pad_smoke.py` drive the pads.
+
+**Why.** An optional feature gets a switch (AGENTS.md section 9), and a
+controller fault found at the jam can be turned off with one line. Measured
+for Stage 7.5b's pull request (1270 tests): with `CONTROLLER = False` in a
+scratch copy, the full suite passed and the smoke printed `SMOKE OK`. Stage
+7.5c's pull request records no run with it off, and it has not been run with
+the other seven switches off together.
+
+**To reverse.** To drop the switch, delete `CONTROLLER` from
+`game/config.py`. `App.__init__` reads it as
+`getattr(config, "CONTROLLER", True)`, so the pads then start in every run
+that is not scripted.
+
+## 61. Red Dust's call says which key and when; the rock pays off in both endings
+
+**Decision.** Stage 8 polished the Red Dust and Round Before Tea scripts.
+
+- **Red Dust's lines name the keys and point at the landing marks**
+  (entry 54). The `call` ends on the plan: "When the base is just ahead,
+  {key:full_throttle} for full power" and "The purple line shows the way
+  down. {key:cut_engine} when the touchdown mark reaches the base".
+  `radio_deorbit`, as the low point first dips into the air: "Keep burning.
+  {key:cut_engine} when the touchdown mark reaches the base." and "Then
+  {key:parachute} for the chute. Thin air, and only 90 metres of it."
+  `radio_chute_open` says the throttle brakes on the engine. Before, the
+  call said only "Burn when we're just ahead", and the deorbit line said to
+  cut the engine "when the line ends at the base".
+- **Pip's rock is answered in both endings.** `ending_snug` jumps to a new
+  knot, `snug_rock`, when `took_rock` is 1 ("Four Minutes came in out of
+  the dust too. Snug as a rock."), as `ending_rescued` already did with
+  `rescued_rock`. The rock still weighs nothing.
+- **The tutorial says Earth, and why 140 and 240 matter.** A new morning
+  line from Tallow: "Earth's air ends at 140 metres. Above it, nothing slows
+  you." `radio_leaning`: "{key:cut_engine} when HIGH passes 240, well above
+  the air." `radio_warp`: "Then {key:full_throttle}, until LOW passes 140."
+  The crash line lost "again" to keep the morning inside its reading budget.
+- **A tutorial radio line fits with every device's words.** The lint
+  measures a line with the keyboard's words; a pad's can be longer
+  ("Triangle" for Z, "D-pad down" for C). A new test in
+  `tests/test_story_round_before_tea.py` fills each radio line with the
+  keyboard, PlayStation and Xbox default words and holds every one to
+  `RADIO_LINE_MAX_CHARS` (72). The old `radio_warp` measured 73 with
+  "Triangle".
+- `strings.KEY_WORDS` is unchanged: the keyboard still says "the full stop
+  key" and "the comma key".
+
+**Why.** The playtest ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md)
+sections 4.2 and 4.3): "Burn when we're just ahead" did not say which key,
+or where the base was; taking the rock went unremarked in the snug ending;
+the tutorial never said why 140 m is special. Stage 7.5b's pull request
+noted that `radio_warp` ran one character over with a PlayStation pad.
+The call's advice was flown in the pure sim before it was written: full
+power with the base 10 to 30 degrees ahead, then the cut as the mark
+reaches the base, lands 8 to 56 m from the base; much earlier lands 150 to
+330 m short (a hop over fixes it); with the base 5 degrees ahead it cannot
+stop in time. The 5 kg cargo for the rock, which the plan offered as
+optional, was left out: the climb's cargo is set by the story director
+(`CREW_BOARDING` in `game/scenes/story_director.py`), outside the story's
+files, and `quests.Flight` has no cargo field.
+
+**Consequence.** Measured with `tools/story_smoke.py --no-shots`
+(`STORY SMOKE OK`): `red_rescued` 2:40 (2:34 before), `red_snug` 1:12,
+`tea_home` 1:41 (1:37 before), `tea_out` 1:23. The story lint is clean.
+Nobody has flown the new advice by hand.
+
+**To reverse.** The scripts before Stage 8 are
+`git show 6c09b52:game/content/story/scripts/red_dust.story` and
+`git show 6c09b52:game/content/story/scripts/round_before_tea.story`.
+Without `snug_rock`, delete that knot and the `@if took_rock -> snug_rock`
+line in `ending_snug`. The new test is
+`test_every_radio_line_fits_the_strip_with_every_devices_words`.

@@ -4,7 +4,11 @@ This folder explains the whole project to someone who has never seen it: an
 engineer, a coding agent (Claude or another platform), a writer or a
 reviewer who must work on it unsupervised. It was written on 2026-11-28,
 after the menu, story mode and the pixel interface were built, and
-fact-checked against the code the same day. The code is the final word: where
+fact-checked against the code the same day. On 2026-11-29 (Stage 9) it was
+brought up to date for the playtest's changes (Stages 1 to 7.5 of
+[../IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md)): the 1600x900
+window, the real Solar System, the flight-only story clock, controllers and
+the Controls page. The code is the final word: where
 a document disagrees with `game/`, `tests/` or `tools/`, the code wins, and
 the document should be fixed. The one thing the code cannot check is the
 summary of the real Challenger events behind Frost Morning
@@ -29,10 +33,10 @@ going to change anything.
 
 | Document | What it is for |
 |---|---|
-| [explanation.md](explanation.md) | The game as a player meets it, in fine detail: the menu, free flight (the workshop on the pad, flying, the timed goals, the candle, waking worlds, the report card), and story mode, with both stories told beat by beat and every ending. Read it to know what the game *is* before reading how it is built |
+| [explanation.md](explanation.md) | The game as a player meets it, in fine detail: the menu, free flight (the workshop on the pad, flying, the timed goals, the candle, waking worlds, the report card), and story mode, with the stories told beat by beat and every ending. Read it to know what the game *is* before reading how it is built |
 | [architecture_advanced.md](architecture_advanced.md) | How every major system works, down to the functions: the app loop and scene switching, the session and saves, the simulation, the renderer, the pixel interface kit, the workshop, the flight scene, the report, the clock and goals, the story engine and director, audio. It goes deeper than [../ARCHITECTURE.md](../ARCHITECTURE.md), which stays the contract of frozen interfaces |
 | [design.md](design.md) | Every design choice and why it was made: the brief and pillars, real orbits at toy scale, the lantern and the candle, waking worlds, Be Fast and the 4 to 5 minute rule, timed goals, kind failure, the menu, story mode and both stories, the Sprue and Decals interface, the pure simulation, the switches, synthesised sound, the one bundled font, and the choices still open. It tells the story behind the entries in [../DECISIONS.md](../DECISIONS.md), and ends with a "to change this, look here" index |
-| [tocome.md](tocome.md) | Features still to come, written for an agent to pick up: a first-run tutorial and an About page, optional game-controller support (such as a PS5 controller), a controls pane, music, pixel-art notifications with album art when the track changes, general sound effects, proper saving, and smoother menus and progression |
+| [tocome.md](tocome.md) | Features still to come, written for an agent to pick up: more of the first-run tutorial and an About page, music, pixel-art notifications with album art when the track changes, general sound effects, proper saving, and smoother menus and progression. Controller support and the Controls page are marked built there (Stage 7.5), with what was left out |
 | README.md | This index |
 
 ## Who should read what, in what order
@@ -46,6 +50,7 @@ anything) and [explanation.md](explanation.md).
 | Picking up an item from tocome.md | The item in [tocome.md](tocome.md), [AGENTS.md section 9](../../AGENTS.md#9-picking-up-a-roadmap-item-and-what-done-means), the parts of [architecture_advanced.md](architecture_advanced.md) the item names, the module READMEs, and [design.md](design.md) for the choices you must keep |
 | Working on flight or physics | [../PHYSICS.md](../PHYSICS.md), [architecture_advanced.md](architecture_advanced.md), [../../game/scenes/README.md](../../game/scenes/README.md) |
 | Working on the picture (worlds, rockets, effects) | [../GRAPHICS.md](../GRAPHICS.md), [../../game/render/README.md](../../game/render/README.md), [../../game/art/README.md](../../game/art/README.md) |
+| Working on controls or controllers | `game/input/__init__.py`, [../../game/scenes/README.md](../../game/scenes/README.md) ("Controls", "The Controls page"), [architecture_advanced.md](architecture_advanced.md) section 6.4, the root README's controls tables |
 | Working on the interface | [design.md](design.md), the visual system reference [../../DESIGN.md](../../DESIGN.md) at the root, [../../.impeccable/surfaces/game-ui.md](../../.impeccable/surfaces/game-ui.md), [../../PRODUCT.md](../../PRODUCT.md), [../../game/ui/README.md](../../game/ui/README.md) |
 | Writing or editing a story | [../STORY.md](../STORY.md), [../../game/content/story/README.md](../../game/content/story/README.md) (the script format, voice guides and the line we hold), then the scripts in `game/content/story/scripts/` |
 | Working on sound or music | [../../game/audio/README.md](../../game/audio/README.md), then the music and sound items in [tocome.md](tocome.md) |
@@ -92,7 +97,7 @@ raises).
 | Document | One line |
 |---|---|
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | The contract between modules: principles, the module map and its allowed imports, conventions (units, axes, frames, the build grid), the frozen interfaces, one frame's data flow |
-| [../DECISIONS.md](../DECISIONS.md) | The dated decision log (45 entries on 2026-11-28), each with why and how to reverse it; add new ones at the bottom |
+| [../DECISIONS.md](../DECISIONS.md) | The dated decision log, each entry with why and how to reverse it; add new ones at the bottom |
 | [../DESIGN.md](../DESIGN.md) | The original brief (see above) |
 | [../THEME.md](../THEME.md) | The jam theme, Be Fast: three readings, the decision to bend rather than swap, what changed and what did not |
 | [../STORY.md](../STORY.md) | Story mode's plan: the shape every story shares, Frost Morning and what it draws from the 1986 Challenger loss, the line we hold, Red Dust |
@@ -101,6 +106,8 @@ raises).
 | [../ROADMAP.md](../ROADMAP.md) | The plan made before the theme: the theme hour, the jam hour by hour, priorities and cut lines, risks, lanes for teammates, the submission checklist, review findings held for later |
 | [../IDEAS.md](../IDEAS.md) | The idea bank from the planning day: hooks, personality, visual identities, rendering techniques, each with a skeptic's verdict |
 | [../research/README.md](../research/README.md) | The raw planning-day research (`docs/research/ideation/*.json`) and the simulation pitfalls it warned about |
+| [../PLAYTEST_FEEDBACK.md](../PLAYTEST_FEEDBACK.md) | The first human playtest (2026-11-28): what felt wrong, with the code behind each point and a checklist |
+| [../IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md) | The staged plan that answered the playtest (Stages 1 to 10, with 7.5 for controllers), its owners and its checks |
 
 ### Beside the code
 
@@ -109,7 +116,8 @@ raises).
 | [../../game/scenes/README.md](../../game/scenes/README.md) | The scenes and the session, controls, the camera, the workshop, the flight report, presets, driving the game from a script, adding a scene |
 | [../../game/content/README.md](../../game/content/README.md) | The hook (waking worlds, the lantern), the flight report's rules, rocket names, strings, and every place to touch to swap the hook |
 | [../../game/content/story/README.md](../../game/content/story/README.md) | For writers: checking a script, the `.story` format and commands, writing for five minutes, knot conventions for both stories, the line we hold, voice guides |
-| [../../game/ui/README.md](../../game/ui/README.md) | The interface module: the HUD, the workshop panels, the report card, ground rules, performance |
+| [../../game/ui/README.md](../../game/ui/README.md) | The interface module: the HUD, the workshop panels, the report card, the button pictures, ground rules, performance |
+| `game/input/` (no README) | One table of controls for the keyboard and the PlayStation and Xbox pads: actions, default keys and buttons, `Bindings`, the pads and the last device used. Its notes are the package docstring (`game/input/__init__.py`), the "Controls" and "The Controls page" sections of the scenes README, and [architecture_advanced.md](architecture_advanced.md) section 6.4 |
 | [../../game/render/README.md](../../game/render/README.md) | A quick start for the renderer; the full write-up is GRAPHICS.md |
 | [../../game/art/README.md](../../game/art/README.md) | The procedural part sprites: what you get, conventions, how they are painted, checking and cost |
 | [../../game/audio/README.md](../../game/audio/README.md) | The synthesised sound: using it, what you hear, how it is made, tuning, checking without ears, the listening pass |
@@ -124,7 +132,7 @@ raises).
 | `captures/story_be_fast_mockups.png` | Mock-ups of three story-mode moments (a scene with choices, the cold-soak landing, the abort) drawn before story mode was built |
 | `captures/current_game.png` | Six screens of the first mockup's interface, before the pixel redesign: the "before" picture |
 | [../../assets/fonts/Jersey10-OFL.txt](../../assets/fonts/Jersey10-OFL.txt) | The licence of the one bundled file, the Jersey 10 font |
-| `game/content/story/scripts/frost_morning.story`, `red_dust.story` | The story scripts themselves: every line of dialogue in story mode |
+| `game/content/story/scripts/frost_morning.story`, `red_dust.story`, `round_before_tea.story` | The story scripts themselves: every line of dialogue in story mode |
 
 ## When documents disagree
 

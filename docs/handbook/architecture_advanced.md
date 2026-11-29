@@ -27,6 +27,12 @@ tutorial (Round Before Tea) was added and 1162 after its review fixes (the count
 hidden runs quoted were run as written. Where this file and the code
 disagree, the code is right: open the file named and trust it.
 
+**Updated 2026-11-29 (Stage 9)** for Stages 1 to 7.5: the 1600x900 default
+window and its 800 x 450 grid, the worlds' real names (system `sol`), the
+story clock that runs only in flight, and `game/input` (controllers, the
+last device used, the Controls page). The story sections (14, 15) keep
+their shape; the beats' details are the stories' modules and scripts.
+
 **What is moving.** While this was written, a fix pass was changing the
 interface drawing, the toasts, some flow details and the wording of the story
 scripts. This file describes structure and behaviour and leaves out pixel
@@ -64,13 +70,15 @@ One Python process opens one OpenGL 3.3 core window with pygame-ce, renders
 the world with moderngl into a floating-point target, draws the interface as
 pixel art onto a pygame Surface, and composites the two on the GPU. A small
 set of **scenes** take turns being active: the menu, the workshop, the flight,
-and story mode's dialogue scene and story flight. A pure-Python
+story mode's dialogue scene and story flight, and the Controls page. Input
+comes from the keyboard and mouse or a PlayStation or Xbox controller, read
+through one table of controls (`game/input`). A pure-Python
 **simulation** (`game/sim`) does the physics in fixed steps and reports what
 happened as events. Sound is synthesised with numpy at start-up and played
 through `pygame.mixer`. There are no image or audio files; the one asset
 is a font (`assets/fonts/Jersey10-Regular.ttf`, SIL Open Font License,
 licence beside it). Besides Python, the repository holds GLSL shaders
-(`game/render/shaders/`) and the two plain-text story scripts
+(`game/render/shaders/`) and the three plain-text story scripts
 (`game/content/story/scripts/*.story`).
 
 Versions in the project venv (checked): Python 3.12.2, pygame-ce 2.5.8,
@@ -95,9 +103,12 @@ Always the project venv, never a global Python.
 | `.venv/bin/python tools/story_lint.py` | Lint every `.story` script; exits 1 on a problem |
 | `.venv/bin/python tools/shots.py --out DIR` | One PNG per preset plus the workshop, menu and story picker, and a contact sheet |
 | `.venv/bin/python tools/sim_report.py [--fly] [--markdown]` | Print the system and part tables the sim is tuned to (both systems) |
+| `.venv/bin/python tools/pad_smoke.py --out DIR [--style xbox] [--size WxH] [--no-shots]` | The game played from posted controller events, hidden: menu, flight, card, workshop, dialogue, a story flight, the end card, unplugging; must print `PAD SMOKE OK` |
+| `.venv/bin/python tools/controls_table.py [--markdown]` | Every control's keys and PlayStation and Xbox buttons, read from `game/input/defaults.py` |
 
 Other flags: `--design NAME` (Starter, Explorer, Hopper), `--seed N`,
-`--size WxH` (at least 320x200), `--no-audio`. `--hidden` and `--screenshot`
+`--size WxH` (default 1600x900, `config.WINDOW_SIZE`; at least 320x200),
+`--no-audio`. `--scene controls` opens the Controls page. `--hidden` and `--screenshot`
 both need `--frames`; `--story` cannot be combined with `--scene` or
 `--preset` (`main.py` refuses these combinations). A `ValueError` raised while
 the first scene enters (an unknown `--design`, or `--scene story_flight`
@@ -111,18 +122,21 @@ game/app.py             App: window, GL context, renderer, audio, session, the f
 game/config.py          cross-module numbers and the feature switches
 game/theme.py           colour and font roles (theme.ACTIVE)
 game/visuals.py         BodyVisual: how a world looks (the only look the sim and renderer share)
-game/saves.py           SaveStore: the two small JSON save files
-game/sim/               physics, orbits, vessels, the world, autopilots, missions   (23 files, ~5.5k lines, no pygame)
+game/saves.py           SaveStore: the small JSON save files (last_design, progress, controls)
+game/sim/               physics, orbits, vessels, the world, autopilots, missions   (24 files, ~5.9k lines, no pygame)
 game/render/            moderngl pipeline, shaders, camera, particles               (13 files + 17 shaders)
 game/art/               procedural rocket-part sprites                               (12 files)
-game/ui/                the pixel kit, fonts, HUD, workshop panels, cards, menu, dialogue   (25 files)
+game/ui/                the pixel kit, fonts, HUD, workshop panels, cards, menu, dialogue,
+                        the Controls page, the controller button pictures              (30 files)
+game/input/             one table of controls: actions, default keys and pad buttons, Bindings,
+                        the pads, the last device used                                  (7 files)
 game/audio/             synthesised sound bank, mixer logic, the murmur              (11 files)
-game/content/           the hook, the clock and goals, the report, names, strings    (10 files, no pygame)
-game/content/story/     story engine: script parser, runner, flow, quests, lint      (16 files + 2 story modules + 2 scripts, no pygame)
-game/scenes/            where the modules meet: menu, workshop, flight, story        (23 files)
+game/content/           the hook, the clock and goals, the report, names, strings    (11 files, no pygame)
+game/content/story/     story engine: script parser, runner, flow, quests, lint      (18 files + 3 story modules + 3 scripts, no pygame)
+game/scenes/            where the modules meet: menu, workshop, flight, story, controls   (28 files)
 assets/fonts/           Jersey 10 and its licence
-tests/                  pytest, headless (47 test files and conftest.py)
-tools/                  smoke tests, showcases, lint, reports (9 files)
+tests/                  pytest, headless (59 test files and conftest.py)
+tools/                  smoke tests, showcases, lint, reports (11 files)
 docs/                   design, architecture, physics, graphics, decisions, story, theme, roadmap
 ```
 
@@ -138,6 +152,7 @@ docs/                   design, architecture, physics, graphics, decisions, stor
 | Words | [13.8](#138-strings-and-where-words-live) |
 | A story, a scene, a radio line | [14](#14-the-story-engine) and [15](#15-the-story-scenes) |
 | Saving | [4](#4-the-session-and-the-save-files) |
+| A key, a pad button, the Controls page | [6.4](#64-keys), `game/input/` (its package docstring) and `game/scenes/README.md`, "Controls" and "The Controls page" |
 | A new feature end to end | [20](#20-recipes-for-common-changes) |
 
 ## 2. Module map and dependency rules
@@ -159,10 +174,11 @@ every `import` in `game/` with `ast`:
 | `game/art` | `config`, `theme`, `sim.parts` | pygame, numpy | render, ui, content, the rest of sim |
 | `game/audio` | `config` | pygame (only `engine.py`), numpy | everything else |
 | `game/ui` | `config`, `theme`, and `content.story` in two files (below) | pygame, numpy | sim, render, art, audio |
-| `game/content` | `config`, `theme`, `sim.bodies`, `sim.events` | nothing | pygame, moderngl, render, ui, audio, scenes |
+| `game/input` | its own package | pygame (not `actions.py` or `tuning.py`) | everything else (the App passes `config.CONTROLLER` in) |
+| `game/content` | `config`, `theme`, `sim.bodies`, `sim.events`, `input.actions` (only `key_words.py`) | nothing | pygame, moderngl, render, ui, audio, scenes, the rest of `input` |
 | `game/content/story` | its own package, `sim.events`, `sim.orbit`, `sim.parts`, `sim.system_gen` | nothing | pygame, moderngl, render, ui, audio, scenes |
 | `game/scenes` | everything above | pygame, numpy | `game.app` at run time (only under `TYPE_CHECKING`) |
-| `game/app.py` | `config`, `saves`, `theme`, `audio`, `content.strings`, `render`, `scenes.base`, `scenes.presets`, `scenes.session`, `ui` | pygame | the scenes' own modules at import time: they load lazily ([3.2](#32-the-scene-registry)), and `App.begin` imports `scenes.menu.start_story` inside the function for `--story` |
+| `game/app.py` | `config`, `saves`, `theme`, `audio`, `content.strings`, `input.device`, `input.pad`, `render`, `scenes.base`, `scenes.key_text`, `scenes.presets`, `scenes.session`, `ui` | pygame | the scenes' own modules at import time: they load lazily ([3.2](#32-the-scene-registry)), and `App.begin` imports `scenes.menu.start_story` inside the function for `--story` |
 
 The exceptions, and why each is allowed:
 
@@ -181,6 +197,11 @@ The exceptions, and why each is allowed:
   `game.content.story` is pure, but keep new UI code from importing content.
   Pass words in, as `ReportCard` does with its `labels` argument and
   `story_card.card_dict` does with its `words` argument.
+- **`game/content/key_words.py` reads `game/input/actions.py`**, the pure
+  list of action ids, to fill `{key:ACTION}` in a sentence. It takes a
+  `word(action) -> str` function from the scene and never imports the
+  bindings. `game/ui` never imports `game/input`: keys and caps reach it as
+  data (`BuilderUI.set_keys`, `set_labels`, a `pad:` cap).
 
 ```mermaid
 flowchart TD
@@ -245,7 +266,8 @@ Content is rows in tables, not branches in logic:
 | What | Where |
 |---|---|
 | Parts | `CATALOG` and `PALETTE_ORDER` in `game/sim/parts.py` |
-| Worlds | `SYSTEM` (Tarn) and `RED_DUST` in `game/sim/system_gen.py`, registered in `SYSTEMS` |
+| Worlds | `SYSTEM` (the Solar System, id `sol`) and `RED_DUST` in `game/sim/system_gen.py`, registered in `SYSTEMS` |
+| Controls | the action ids in `game/input/actions.py`, the default keys and pad buttons in `game/input/defaults.py` |
 | How a world looks | `make_visual(kind, seed, ...)` in `game/visuals.py` |
 | Mission rockets and their starts | `mission_designs()` and `MISSION_STARTS` in `game/sim/missions.py` |
 | Report rules | `CRASH_RULES`, `LANDED_RULES` in `game/content/report.py` |
@@ -270,10 +292,12 @@ App.__init__
   pygame.init(); ui.clear_caches()
   create_window(size, config.TITLE, hidden=...)        game/render/window.py: GL 3.3 core, forward compatible
   Renderer(ctx, size, drawable_size); renderer.apply_theme(theme.ACTIVE)
-  kit.set_window(size)                                 the UI pixel grid: K = round(height / 360)
+  kit.set_window(size)                                 the UI pixel grid: K = round(height / 380)
   self.ui = pygame.Surface(size, SRCALPHA)             the one UI surface, window size
   AudioEngine(enabled=audio and not scripted)          builds the sound bank (well under a second)
   self.session = self._start_session()                 game/scenes/session.py, from the right SaveStore
+  Pads(enabled=config.CONTROLLER, start=not scripted)  game/input/pad.py: SDL's controller support only in a real run
+  the last-device tracker (app.tracker; app.device)    game/input/device.py
 
 App.run
   begin()                                              --story -> menu.start_story; else switch(opening_scene())
@@ -299,6 +323,7 @@ App.run
 | `stories` | `game.scenes.menu:StoryPickerScene` | The menu, opened on its story picker |
 | `story` | `game.scenes.story:StoryScene` | Story mode's dialogue scenes and the story card |
 | `story_flight` | `game.scenes.story_flow:StoryFlightScene` | A story's flight: `FlightScene` with a `StoryDirector` |
+| `controls` | `game.scenes.controls:ControlsScene` | The Controls page (`C` on the lid): every control in three tabs, and changing them |
 
 Scenes are imported on first use (`App._scene_class`). A module that does not
 exist makes the scene "unavailable" (`has_scene` returns False); a module
@@ -363,7 +388,10 @@ loop; tools call it directly.
 esc_offered -= dt
 for event in pygame.event.get(): _handle_event(event)
     QUIT                -> quit()
-    Esc                 -> scene.on_escape() if it has one; if that returns False -> App.escape()
+    every event         -> the pads and the last-device tracker first (pad notes through notify)
+    Options / Menu      -> press_escape(), as Esc
+    Esc                 -> press_escape(): scene.on_escape() if it has one; if that returns False -> App.escape()
+    F3, F12 while the scene is `capturing` (the Controls page waits for a key) -> the scene, which refuses them
     F3                  -> toggle the frame-time overlay
     F12                 -> capture() into <project>/captures/, toast "Saved <name>"
     anything else       -> scene.handle_event(event)
@@ -460,6 +488,8 @@ flowchart LR
     story_flight -- "flight over" --> story
     story -- "Esc, or the card" --> menu
     story_flight -- "Esc, Esc (run saved)" --> menu
+    menu -- "C Controls" --> controls
+    controls -- "Esc, Backspace" --> menu
 ```
 
 The workshop and the flight share one picture at the moment of the swap:
@@ -492,6 +522,7 @@ scene (CLAUDE.md rule).
 | `flights` | flights begun this run (key hints stay for `tuning.HINT_FLIGHTS` = 3) | not saved |
 | `title_shown` | the big title has had its moment this run | not saved |
 | `story` | the `StoryFlow` being played, if any | not saved (it saves `stories`) |
+| `bindings` | the run's controls (`game/input/bindings.Bindings`): keys, PlayStation and Xbox buttons, the Button pictures choice; scenes find it with `bindings.of(app)` | `controls.json` (only the rows changed from the defaults) |
 
 Methods: `Session.start(store, seed)` reads both files; `current_design()`
 returns the workbench rocket (the Starter if there is none, not a copy);
@@ -500,7 +531,8 @@ returns the workbench rocket (the Starter if there is none, not a copy);
 `save_design()` writes nothing while `borrowed`; `save_progress()` writes the
 whole progress document; `story_progress()` reads `stories` into a
 `StoryProgress`; `save_story(progress)` stores it and writes;
-`mark_opening_seen()`; the property `cold_open`.
+`mark_opening_seen()`; `save_controls()` (the Controls page, after every
+change); the property `cold_open`.
 
 ### 4.2 `SaveStore` and the file shapes
 
@@ -519,7 +551,15 @@ whole progress document; `story_progress()` reads `stories` into a
 saves/last_design.json   {"design": RocketDesign.to_dict(), "name": NameTag.to_dict()}
 saves/progress.json      {"seen_opening": bool, "logbook": {...}, "awake": {"awake": [ids]},
                           "records": {...}, "goal": "orbit", "stories": StoryProgress.to_dict()}
+saves/controls.json      Bindings.to_dict(): {"version": 1, "keyboard": {...}, "playstation": {...},
+                          "xbox": {...}, "pictures": "auto"}
 ```
+
+`controls.json` is read leniently (`Bindings.from_dict`): an unknown action
+or a bad input is dropped and its default kept. Saves made before the worlds
+took real names still load: old world ids (`"nib"`) and goal ids
+(`"land_nib"`) are read as the ones they became (`system_gen.LEGACY_IDS`,
+`logbook.LEGACY_GOALS`); what went with Corra is dropped.
 
 `Session.start` loads each part on its own, inside `try`, and leaves out
 whatever is missing or of the wrong shape, as if it were not there: the
@@ -552,6 +592,7 @@ F12 is outside all of this: it always writes into `<project>/captures/`.
 | `session.save_design()` | every workshop edit, rename and load (`BuildScene._save`); LAUNCH (`adopt`); the first liftoff of a flight (`FlightReport._on_liftoff`); leaving the workshop (`BuildScene.exit`) |
 | `session.save_progress()` | the first liftoff (opening seen, flight counted); every report (`FlightReport._make`, `close`); every goal met; a world waking (`EventReactions.announce`); leaving a flight (`FlightScene.exit`); picking a goal in the workshop |
 | `session.save_story(progress)` | after every story beat (`StoryFlow.save`, `story.save`), on Esc in a story, and at the story card |
+| `session.save_controls()` | after every change on the Controls page (a rebind, a swap, a reset, the Button pictures choice) |
 
 ## 5. The simulation
 
@@ -566,7 +607,7 @@ section "Simulation".
 | File | Holds |
 |---|---|
 | `parts.py` | `PartDef`, `CATALOG` (14 parts), `PALETTE_ORDER`. Data only |
-| `system_gen.py` | `BodySpec`, the `SYSTEM` (Tarn) and `RED_DUST` tables, `SystemDef`, `SYSTEMS`, the terrain generators, `generate_system` |
+| `system_gen.py` | `BodySpec`, the `SYSTEM` (the Solar System, `sol`) and `RED_DUST` tables, `SystemDef`, `SYSTEMS`, `LEGACY_IDS` and `LEGACY_SYSTEMS` (the old invented ids), the terrain generators, `generate_system` |
 | `bodies.py` | `Body` (rails, terrain lookup, air density), `SolarSystem` (tree, `get`, `site`, `extent`) |
 | `orbit.py` | `Orbit` and closed-form Kepler maths: elements, propagation, event times, sampling, Hohmann |
 | `partgraph.py` | `PlacedPart` and the part-graph helpers: occupancy, adjacency, components, blocked engines, fuel groups, splits, drag areas, mass properties |
@@ -587,6 +628,7 @@ section "Simulation".
 | `clock.py` | the world clock: time of day at the pad, `start_time` |
 | `missions.py` | `mission_designs`, `MISSION_STARTS`, `mission_world`, `start_mission`, `fly_site_landing`, `CREW_MASS_KG` |
 | `autopilot.py` | `GravityTurnAutopilot`, `TransferAutopilot`, `LandingAutopilot`, `fly_to_orbit`, `fly_transfer`, `fly_landing` |
+| `interplanetary.py` | flights between planets: `hohmann_lead`, `plan_departure`, `PlanetTransferAutopilot`, `fly_interplanetary` (Land on Mars's par was measured with it) |
 
 `World` is `class World(WarpMixin, PlacementMixin, FeaturesMixin)`: the
 mixins only make sense as part of `World` and use its fields freely. Public
@@ -621,10 +663,19 @@ derives the rest, so a table cannot drift from the physics:
 
 | System | Bodies (parent) | Home | Pad / sites | Dormant worlds |
 |---|---|---|---|---|
-| `tarn` (`SYSTEM`) | Auren (star); Kiln, Tarn, Gloam (Auren); Nib, Corra (Tarn); Mote (Gloam) | Tarn | pad at `PAD_ANGLE` = pi/2, 3 m high | yes |
-| `red_dust` (`RED_DUST`) | Sun (star); Earth, Mars (Sun); Phobos, Deimos (Mars) | Mars | pad and `base` at `MARS_BASE_ANGLE` = pi/2, 2 m high | no |
+| `sol` (`SYSTEM`) | the Sun (star); Mercury, Earth, Mars, Jupiter (the Sun); the Moon (Earth); Io, Europa (Jupiter) | Earth | pad at `PAD_ANGLE` = pi/2, 3 m high | yes |
+| `red_dust` (`RED_DUST`) | the Sun (star); Earth, Mars (the Sun); Phobos, Deimos (Mars) | Mars | pad and `base` at `MARS_BASE_ANGLE` = pi/2, 2 m high | no |
 
-Headline numbers (seed 7, `tools/sim_report.py`): Tarn is 1000 m in radius
+The `sol` system was `tarn` until 2026-11-28 (Auren, Kiln, Tarn, Nib, Corra,
+Gloam and Mote). Earth and the Moon kept Tarn's and Nib's rows, so their
+ground and every timing are unchanged. `SystemDef.aliases` lets
+`SolarSystem.get` still answer to an old id (`LEGACY_IDS`: `"tarn"` finds
+Earth, `"nib"` the Moon; Corra has no successor), and `generate_system`
+builds `sol` when asked for `"tarn"` (`LEGACY_SYSTEMS`). A body's name may
+carry its article ("the Moon", "the Sun"); lines that start with a name raise
+its first letter (`strings.opening_capital`).
+
+Headline numbers (seed 7, `tools/sim_report.py`): Earth is 1000 m in radius
 with surface gravity 9 m/s^2 and air to 140 m; low orbit is 196 m at 86.7 m/s,
 87 s a lap. Mars is 1200 m, 3 m/s^2, air a tenth as dense and 90 m deep; low
 orbit is 144 m at 56.7 m/s, 2.5 minutes a lap. The full tables are in
@@ -654,7 +705,7 @@ after a change.
 
 **`SolarSystem`**: `bodies` (parents first), `root`, `home`, `pad_angle`,
 `name` (which table built it), `sites` (`{"pad": (body_id, angle), ...}`),
-`get(id)`, `site(name) -> (Body, angle)`, `extent` (a radius that contains
+`aliases` (old id to id), `get(id)`, `site(name) -> (Body, angle)`, `extent` (a radius that contains
 every orbit, used to clip escape paths).
 
 ### 5.3 Kepler and patched conics
@@ -1142,9 +1193,10 @@ dry (`auto_stage`).
 
 | Class | Flies | Phases |
 |---|---|---|
-| `GravityTurnAutopilot(world, target_altitude, ccw=True, *, turn_start=6, turn_end=None, turn_shape=0.6, max_pitch_deg=86, min_climb=4, tolerance=12)` | pad to a circular orbit | ascent (tip over as the air thins until the apoapsis is high enough), coast, circularise. The default turn ends at 40 % of the air (about 38 s to orbit on Tarn); a bigger `turn_end` climbs steeper (about 18 s at 105 m) |
+| `GravityTurnAutopilot(world, target_altitude, ccw=True, *, turn_start=6, turn_end=None, turn_shape=0.6, max_pitch_deg=86, min_climb=4, tolerance=12)` | pad to a circular orbit | ascent (tip over as the air thins until the apoapsis is high enough), coast, circularise. The default turn ends at 40 % of the air (about 38 s to orbit on Earth); a bigger `turn_end` climbs steeper (about 18 s at 105 m) |
 | `TransferAutopilot(world, target_id)` | low orbit to a moon encounter | wait for the Hohmann phase angle, burn prograde until the prediction enters the target's sphere; `encounter` says if it did |
 | `LandingAutopilot(world, touch_speed=1.2, brake_fraction=0.7)` | anywhere near a body to standing on it | deorbit, fall (`coasting()` says when warp is safe), brake at the gentlest constant deceleration that stops in time, settle |
+| `PlanetTransferAutopilot(world, plan)` (`interplanetary.py`) | low orbit of one planet to another planet's sphere of influence | the burn is planned first with the same patched-conic prediction the map draws (`plan_departure`: when, and how much prograde), then flown; `fly_interplanetary(world, target_id)` plans, waits under warp, burns and coasts in |
 
 `fly_to_orbit`, `fly_transfer` and `fly_landing` run a whole leg, stepping
 the world themselves. Users: the `ascent` preset, the sim tests, the
@@ -1162,7 +1214,7 @@ launches with a `GravityTurnAutopilot`), and both smoke tools.
   or under the escape tower) it arms. Pressing early is always safe.
 - **Tearing** uses dynamic pressure, not speed: opening against more than
   `SIM_CHUTE_OPEN_MAX_Q` (1100 Pa) tears it (`chute_torn`, then the part is
-  destroyed). On Tarn that is about 45 m/s at the pad and far faster in the
+  destroyed). On Earth that is about 45 m/s at the pad and far faster in the
   thin top layer. `chute_safe_speed()` gives the safe speed for the air here.
 - An **armed** chute opens by itself on the way down once the dynamic
   pressure is below `SIM_CHUTE_AUTO_Q` (800 Pa) (`auto=True`).
@@ -1218,7 +1270,7 @@ the tower pulled the pod off first, only the abandoned debris comes apart.
 ### 5.22 The world clock
 
 `clock.py`. Worlds do not spin, so the time of day at the pad is the home
-world's place on its rail: a "day" is the home world's year (Tarn 41 888 s,
+world's place on its rail: a "day" is the home world's year (Earth 41 888 s,
 about 11.6 h; Red Dust's Mars 58 540 s). Named times are
 `config.SIM_TIME_OF_DAY` (sun elevation at the pad in degrees, rising?):
 `night` (-45, rising), `dawn` (3, rising), `day` (62, rising), `afternoon`
@@ -1234,8 +1286,8 @@ the workshop), with neutral ids:
 
 | Id | System, start | Parts (bottom up) |
 |---|---|---|
-| `cold_soak` | Tarn, pad, 10 % fuel (it was 15 %: [DECISIONS.md](../DECISIONS.md) entry 45) | legs, Wick engine, short tank, sample canister, parachute (no pod) |
-| `long_lantern` | Tarn, pad | Bell engine, tall and short tanks, pod, parachute, escape tower, two boosters, two fins |
+| `cold_soak` | Earth, pad, 10 % fuel (it was 15 %: [DECISIONS.md](../DECISIONS.md) entry 45) | legs, Wick engine, short tank, sample canister, parachute (no pod) |
+| `long_lantern` | Earth, pad | Bell engine, tall and short tanks, pod, parachute, escape tower, two boosters, two fins |
 | `red_dust_lander` | Red Dust, low orbit 90 degrees before the base | legs, Wick engine, tall tank, pod, parachute |
 
 `mission_world(id, seed, time_of_day=None, start_time=None) -> World`
@@ -1262,7 +1314,7 @@ between modules that never talk to each other directly. One helper per job:
 | File | Class or role |
 |---|---|
 | `flight.py` | `FlightScene`: set-up, the update and draw order, small rules (hints, toasts), `pick_design` |
-| `flight_controls.py` | `FlightControls`: keys and the wheel into requests; the key tuples |
+| `flight_controls.py` | `FlightControls`: each press looked up as a "flight" action in the run's bindings and carried out (`act`), held actions read with `Bindings.held`, the wheel; the old key tuples, kept as the defaults for tests and the smokes |
 | `flight_camera.py` | `FlightCamera`: one continuous zoom from the rocket to the system |
 | `flight_view.py` | `SpriteCache`, drawing worlds, orbit rings, trajectory, pad, canopies, craft |
 | `flight_labels.py` | world names, marker labels, the opening call-out, the key note (re-exported by `flight_view`) |
@@ -1279,7 +1331,7 @@ between modules that never talk to each other directly. One helper per job:
 
 1. The session is `director.session` in story mode (a sandbox), else
    `app.session`.
-2. `generate_system(seed)`: free flight is always the Tarn system.
+2. `generate_system(seed)`: free flight is always the Solar System (`sol`).
 3. The design: with no `design` on the pad, a copy of
    `session.current_design()`. Otherwise `pick_design(design,
    presets.default_design(preset))`; a rocket that differs from the
@@ -1362,11 +1414,45 @@ rocket's foot (on the ground) to its centre of mass (in flight).
 
 ### 6.4 Keys
 
-The tuples at the top of `flight_controls.py` are the whole binding.
-`tests/test_sim_keys.py` fails if a key is bound twice or if Esc, F3 or F12
-(the App's) is used.
+Since Stage 7.5a every key is an **action** of a context
+(`game/input/actions.py`): the flight's are `stage`, `steer_left`,
+`cut_engine`, `map` and the rest. `FlightControls` asks the run's bindings
+(`bindings.of(app)`, that is `app.session.bindings`) which action an event
+pressed (`Bindings.pressed(event, "flight")`) and whether one is held
+(`Bindings.held(action)`, which reads `pygame.key.get_pressed()` and the
+pads on every call), then carries it out (`act`). The default keys are
+`KEYBOARD` in `game/input/defaults.py` and the pad buttons `PAD`; a player
+changes them on the Controls page. The tuples at the top of
+`flight_controls.py` are those defaults, kept because tests and both smokes
+read them; nothing in the scene reads them. `tests/test_input_bindings.py`
+rejects a key bound twice in one context and checks every default cap the
+player reads; `tests/test_sim_keys.py` still checks the tuples and that Esc,
+F3 or F12 (the App's) is not used.
 
-| Tuple | Keys | Action |
+**A controller** (Stage 7.5b, `config.CONTROLLER`). `game/input/pad.py`
+(`Pads`, on `app.pads`) opens pads on `CONTROLLERDEVICEADDED`, drops them on
+`CONTROLLERDEVICEREMOVED` and builds a `PadState` from events only: sticks
+with a dead zone (`DEAD_ZONE`, 0.18), triggers 0 to 1, buttons and fresh
+presses. `family(name)` says `playstation`, `xbox` or `generic` (a generic
+pad uses the Xbox set and pictures). The left stick adds to the keys' steer
+(clamped to -1..1), the triggers move the throttle at a rate set by how hard
+they are pulled, and R2 / RT pulled past `LAUNCH_TRIGGER` (0.9) counts as one
+press. A button or trigger held across a scene change, or as a card opens or
+closes, counts as not pressed until it is let go once (the latch). A pad
+press is never posted as a keyboard or mouse event.
+
+**The last device used** (`game/input/device.py`, `app.tracker`; scenes read
+`app.device`: "keyboard" or a pad family). A button, or a stick or trigger
+past `SWITCH_AXIS` (0.5), switches to the pad; any real `KEYDOWN`,
+`MOUSEBUTTONDOWN` or `MOUSEWHEEL` switches back, never mouse movement. It
+only decides the pictures: a scene draws `device.cap(app, action)` or swaps a
+hint list's caps with `device.swap_caps(app, hints, context)`, and fills a
+sentence's key words (`{key:ACTION}`) with `key_text.fill(app, text)`, which
+uses `strings.KEY_WORDS` or the family's `strings.PAD_WORDS`. The hint lists
+in `strings.py` keep their keyboard caps; `defaults.CAP_ACTIONS` says which
+action each cap stands for.
+
+| Tuple (the default) | Keys | Action |
 |---|---|---|
 | `STEER_LEFT`, `STEER_RIGHT` | A / Left, D / Right | held: steer (A turns the nose left) |
 | `THROTTLE_UP`, `THROTTLE_DOWN` | W / Shift, S / Ctrl | held: throttle at `THROTTLE_RATE * max(THROTTLE_FINE_FLOOR, throttle)` (0.9, 0.15) per second |
@@ -1518,8 +1604,8 @@ in use. `clock_face()` returns the story countdown's face if one is set
 `presets.py`: `PRESET_NAMES = ("pad", "ascent", "orbit", "moon", "landed",
 "map", "crash")` and `PRESETS`, a name to a small function that uses the
 sim's `place_*` helpers (`pad` does nothing; `ascent` sets a
-`GravityTurnAutopilot`; `orbit` 200 m; `moon` 60 m round Nib with the lower
-stage dropped, Explorer by default; `landed` stands on Nib and queues a
+`GravityTurnAutopilot`; `orbit` 200 m; `moon` 60 m round the Moon with the
+lower stage dropped, Explorer by default; `landed` stands on the Moon and queues a
 `landed` event so the moon wakes; `map` is `orbit` plus the map framing;
 `crash` starts 120 m above the pad falling at 24 m/s on dry tanks). Then
 `scene.settle()` snaps the camera, HUD and flame. A liftoff that is not off
@@ -1575,7 +1661,10 @@ opened on its picker). The lid of a model-kit box, drawn by
 - Items: LEARN TO FLY (key 0, the tutorial story `round_before_tea`, only
   when `tutorial_on()`: `config.TUTORIAL`, story mode and the story itself),
   FREE FLIGHT (key 1), STORY (key 2, only when `story_mode_on()`:
-  `config.STORY_MODE` and at least one story), Quit (Esc). Kit 0 starts its
+  `config.STORY_MODE` and at least one story), Controls (a small row, key
+  `C`, `CONTROLS_KEY`, only when the App has the `controls` scene; it opens
+  the Controls page, which comes back to the lid with that row chosen),
+  Quit (Esc). Kit 0 starts its
   story at once, as a picker kit does. Which kits there are, their keys and
   who counts as new live in `game/scenes/menu_kits.py` (no pygame;
   `TUTORIAL_STORY`, `TUTORIAL_KEY`, `story_mode_on`, `tutorial_on`,
@@ -1593,12 +1682,14 @@ opened on its picker). The lid of a model-kit box, drawn by
   `RESTART_KEY` = R, added by the fix pass) begins that story again from the
   top (`start_story(app, id, seed, resume=False)`); then Back. Keys: the
   number on a kit, Up/Down (also W/S, Left/Right, Tab) and Enter (or Space),
-  the mouse; Backspace and Esc go back from the picker.
+  the mouse; Backspace and Esc go back from the picker. On a pad: the D-pad
+  or left stick, the south button (Cross / A) to choose, the east (Circle /
+  B) to go back; the kit numbers stay keyboard-only.
 - **Box art** (`BoxArt`): a `World` standing on its pad at a chosen time,
   framed in the lid's window. FREE FLIGHT shows the rocket it will fly
   (`session.current_design()`, or the Starter when that cannot fly) at
-  `t = 0`; a story shows its last flight's rocket (the Long Lantern on Tarn
-  at dawn, the lander at the Mars base, the Teaspoon on Tarn's pad by day),
+  `t = 0`; a story shows its last flight's rocket (the Long Lantern on Earth
+  at dawn, the lander at the Mars base, the Teaspoon on Earth's pad by day),
   with its clock decal and blurb (`_story_print`), on the lid too while kit
   0 is highlighted. The art of the stories the menu can show
   (`picker_stories()`) is baked one per frame after `WARM_S` (0.4 s) on the
@@ -1607,7 +1698,9 @@ opened on its picker). The lid of a model-kit box, drawn by
   (`game/ui/menu_layout.py`, `plan(view, side)`): when the kits do not fit
   above the hazard tape, it tries the packings in `FITS` in order (no
   tagline, a smaller title, compact cards with the key cap beside the name,
-  then one line of small print a card) and uses the first that fits.
+  then one line of small print a card) and uses the first that fits. With
+  the Controls row the lid at 1024x576 takes one step more: the title drops
+  to the medium stencil.
 - **Opening a kit**: the lid slides off over `SLIDE_S` (0.45 s). For free
   flight the camera meanwhile eases over `EASE_S` (0.6 s) onto the flight
   scene's first framing of the same world, then `_finish` switches to
@@ -1767,7 +1860,8 @@ class and the tables at the top of `kit.py` remain the source of truth.
   coupling. (Two story files import `game.content.story`; see
   [2.1](#21-who-may-import-whom).)
 - **One pixel grid.** Everything is laid out in logical pixels on a canvas
-  of about 640x360 and scaled by a whole number K with nearest-neighbour.
+  of 800x450 at the default 1600x900 window (640x360 at 1280x720) and scaled
+  by a whole number K with nearest-neighbour.
   No antialiasing, no gradients, no soft shadows, no alpha fades: things
   slide in whole logical pixels instead.
 - **Colours are theme roles** (`game/theme.py`), never literals. Numbers are
@@ -1787,9 +1881,13 @@ class and the tables at the top of `kit.py` remain the source of truth.
 `game/ui/kit.py`:
 
 ```
-K = max(1, int(window_height / 360 + 0.5))      kit.k_for(size): 2 at 1280x720 and 1024x576, 3 at 1920x1080
-logical canvas = window size // K                640x360, 512x288, 640x360
+K = max(1, int(window_height / 380 + 0.5))      kit.k_for(size): 2 at 1600x900, 1280x720 and 1024x576, 3 at 1920x1080
+logical canvas = window size // K                800x450, 640x360, 512x288, 640x360
 ```
+
+The default window is `config.WINDOW_SIZE` = (1600, 900). Until 2026-11-28 it
+was 1280x720 and `LOGICAL_HEIGHT` was 360 (Stage 1); dividing by 380 keeps K
+at 2 for 1600x900 as well as 720p and 576p, and gives 4 at 2560x1440.
 
 `kit.set_window(app.size)` is called once by the App (it also tells the
 fonts). Helpers: `k_for`, `current_k`, `logical_size`, `to_screen`,
@@ -1807,7 +1905,12 @@ Two ways to draw:
   `notch_mark`, `sprue(w, h, k, number, gates)`, `roundel`, `clock(label,
   value, state, k, note, template)` with `clock_size`, `sheet(w, h, k)`,
   `lid(w, h, k)` with `lid_layout`, `text(s, color, k)`, `text_width`,
-  `stencil_glyph`, `draw_stencil`, `clear_caches()`.
+  `stencil_glyph`, `draw_stencil`, `clear_caches()`. A `keycap` label that
+  starts with `pad:` (`"pad:playstation:south"`) is a controller button
+  picture, drawn in code by `game/ui/glyphs.py` (`glyph(cap, k, height,
+  color, fill)`, cached; one ink on the cap colour, on the K grid);
+  `hud_parts.small_key` and `pen.callout` take one too. The UI never picks
+  a cap: the scene passes the cap of the device in use.
 - **`Pen(dest, k=None)`** draws them straight onto a screen surface in
   logical coordinates and returns the logical rect each piece covered:
   `pen.text`, `stencil`, `decal`, `strip`, `readout`, `hazard_bar`, `tape`,
@@ -1815,7 +1918,7 @@ Two ways to draw:
   `clock`, `sheet`, `lid`, `blit`. `pen.w`, `pen.h` are the logical size.
 
 Measures (logical pixels) live at the top of `kit.py`: `LOGICAL_HEIGHT`
-(360), `CAP` (10), `TEXT_H` (15), `CAP_TOP` (2), `KEY_H`, `CIRCLE_D` (15),
+(380), `CAP` (10), `TEXT_H` (15), `CAP_TOP` (2), `KEY_H`, `CIRCLE_D` (15),
 `DASH` (3, 2), `SPRUE_BAR` (4), `TICK` (9), and the clock states
 (`normal`: ink on decal; `warning`: ink on hazard yellow; `danger`: paper on
 hot red).
@@ -2021,6 +2124,10 @@ the same circled number beside the mat with a leader to that part
   boarding demo. Animation steps at 10 fps.
 - `game/ui/evidence.py`: `draw_board`, `draw_chart` (the temperature and
   damage chart from `content.story.evidence`), `draw_demo` (the seal demos).
+- `game/ui/controls.py`: `ControlsUI(size)` draws the Controls page as a
+  decal sheet from a `ControlsView` the scene fills (tabs, rows, the side
+  panel, a note, the key strip); `tab_at(pos)`, `row_at(pos)`, `fit_scroll`,
+  `list_rows`. Its measures are `style.CTL_*`.
 
 ### 11.9 Labels and call-outs on the world
 
@@ -2093,7 +2200,7 @@ once the orbit clears it resolves into a major chord, with
 `AUDIO_ROOT_HZ` (D3, 146.83 Hz). Warp ducks the world layers.
 
 The scene fills `AudioState` from the world each frame
-(`hud_feed.audio_state(world)`: throttle, air relative to Tarn's ground
+(`hud_feed.audio_state(world)`: throttle, air relative to Earth's ground
 density, dynamic pressure, altitude, vertical speed, landed, periapsis
 clearance, warp). The workshop, the menu and the story scene pass a default
 `AudioState()`, which means "quiet, on the ground".
@@ -2152,6 +2259,10 @@ seven off (AGENTS.md section 4).
 | `COLD_OPEN` | a first-time FREE FLIGHT opens on the pad | always the workshop |
 | `STORY_MODE` | the menu offers STORY and `--story` works | no story picker, no LEARN TO FLY; `--story` has no choices |
 | `TUTORIAL` | kit 0, LEARN TO FLY, on the lid and first on the picker (needs `STORY_MODE`) | no kit 0; `stories.listing()` leaves the tutorial out, so the picker and the menu are as before. `--story round_before_tea`, the story smoke and the tests keep it |
+| `CONTROLLER` | PlayStation and Xbox pads, their button pictures and the last-device rule (`game/input`) | the keyboard and mouse only; `Pads` is built disabled and no controller code starts. The Stage 7.5b pull request measured the full suite (1270 passed) and `SMOKE OK` with it off |
+
+The all-switches-off measurement above was taken before `CONTROLLER`
+existed; it has not been run again with all eight off.
 
 ### 13.2 The hook: waking worlds and the lantern
 
@@ -2188,12 +2299,16 @@ out in free flight); a story countdown burns it to 0
 
 `goals.py`. The jam theme is Be Fast (DECISIONS entry 31; docs/THEME.md).
 
-- `GOALS`, in picker order: `orbit`, `home`, `land_nib`, `wake`,
-  `land_corra`. `GOAL_TIMES` in `content/tuning.py` holds `(par, tier 2
+- `GOALS`, in picker order: `orbit`, `home`, `land_moon`, `wake`,
+  `land_mars`. `GOAL_TIMES` in `content/tuning.py` holds `(par, tier 2
   mark, tier 3 mark)` in sim seconds: orbit (60, 40, 25), home (60, 40, 30),
-  land_nib (1200, 900, 720), land_corra (3300, 2400, 1800). `wake` borrows
-  the times of landing on the nearest world still asleep (Nib, else Corra)
-  and is not offered when none sleeps.
+  land_moon (1200, 900, 720), land_mars (43200, 32400, 28800: 12, 9 and 8
+  hours). `wake` borrows the times of landing on the nearest world still
+  asleep that it lists (`via`: the Moon, else Mars) and is not offered when
+  none sleeps. Names are filled from the world's name, with its article
+  ("Land on the Moon", "Round Earth"). An old goal id in a save is read
+  through `logbook.LEGACY_GOALS` (`land_nib` is `land_moon`; `land_corra`
+  is dropped).
 - **Time is sim seconds from the liftoff off the home pad**; time warp
   counts, because warp is a way of being quick. A liftoff from anywhere else
   never starts the clock.
@@ -2280,6 +2395,8 @@ number in Roman numerals that goes up when a design that has flown is edited
 | Story dialogue | `game/content/story/scripts/*.story` (DECISIONS entry 35) |
 | Story labels (titles, clock labels, cast names, endings, hints) | `game/content/story/text.py` |
 | Warp reasons | codes in `game/sim/events.py`; wording in `strings.warp_refused` / `warp_dropped` |
+| How a key is said in a sentence (`{key:ACTION}`) | `strings.KEY_WORDS` (the keyboard: "Space", "the full stop key") and `strings.PAD_WORDS` (per pad family: "Cross", "RT"); filled by `game/content/key_words.py` |
+| The Controls page | `strings.ACTION_LABELS` (one line per action) and the `CONTROLS_*` strings |
 
 ## 14. The story engine
 
@@ -2361,28 +2478,29 @@ command against the story's places, quests, evidence, demos and endings.
 clock and every quest `todo`. Fields: `story`, `vars`, `evidence` (in the
 order found), `quests` (`todo`, `active`, `done`), `ending`, `beat`,
 `clock`, `elapsed`, `finished`. `spend(seconds)` adds to `elapsed` and runs
-the clock down, returning the moments crossed. `get`/`set`,
+the clock down, returning the moments crossed; `pass_time(seconds)` adds to
+`elapsed` only (a talking scene). `get`/`set`,
 `add_evidence(id)` (also sets `ev_<id>` to 1), `start_quest`,
 `complete_quest`, `set_ending`. `to_dict()`/`from_dict()` never raise; the
 evidence list is the truth and `ev_` variables are rebuilt from it.
 
-**Scenes spend real seconds; flights spend sim seconds**, so time warp
-spends the story clock faster. That is deliberate: the clock is the theme.
-The exception is a flight with `Flight.warp_spends_clock` False, whose
+**Only flights spend the clock** (Stage 3, DECISIONS entry 48). A talking
+scene, and the hold after a flight, count their real seconds into `elapsed`
+with `pass_time` while the clock holds. A flight spends sim seconds, so time
+warp spends the story clock faster. That is deliberate: the clock is the
+theme. The exception is a flight with `Flight.warp_spends_clock` False, whose
 director spends real seconds (Round Before Tea's two flights: the lesson in
-faster time must not burn the tea). The run's `elapsed` follows the same
-seconds.
+faster time must not burn the tea).
 
 `Clock` (`clock.py`): `Clock.for_story(id)` uses `tuning.CLOCK_S`
-(Frost Morning 225 s, shown "DAWN IN 03:45"; Red Dust 270 s, "STORM IN
-04:30"; Round Before Tea 240 s, "TEA IN 04:00"), `CLOCK_WARN_S` (60 s for
+(Frost Morning 150 s, shown "DAWN IN 02:30"; Red Dust 225 s, "STORM IN
+03:45"; Round Before Tea 210 s, "TEA IN 03:30"), `CLOCK_WARN_S` (60 s for
 all three) and `CLOCK_DANGER_S` (30 s for all three).
 `spend(dt)` returns the thresholds crossed (`warning`, `danger`, `out`);
 `state` is `calm`, `warning`, `danger` or `out`; `fraction` is the candle;
 `readout()` rounds up (`00:01` until it is truly out); `stop()` freezes it;
 `announced` remembers which moments the radio has played (saved), so a
-warning crossed during a scene is heard once at the start of the next
-flight. It never runs backwards.
+warning is heard once a run, never again in a retry or a later flight. It never runs backwards.
 
 ### 14.5 Stories as data: `Story` and `Beat`
 
@@ -2418,19 +2536,19 @@ the story's quests) or `card` (the end card). Its fields drive the flow:
 The three stories' beats (from `stories/*.py`):
 
 ```
-Frost Morning (DAWN IN 03:45)
+Frost Morning (DAWN IN 02:30)
   shop (scene) -> cold_soak (flight, skippable, rewards stiff_seal, interrupt) -> meeting (scene, stops the clock)
      meeting --held--> held (scene) -> afternoon_launch (flight, watched) -> ending_held -> credits -> card
      meeting -------> launched (scene) -> dawn_launch (flight: leak at T+2, abort, chute) -> ending_pulled_away -> credits -> card
   clock out before the meeting (shop or cold_soak): too_late (scene, stops the clock) -> launched -> ...
 
-Red Dust (STORM IN 04:30)
+Red Dust (STORM IN 03:45)
   call (scene) -> down (flight from low orbit to the base, interrupt) -> boarding (scene)
      -> up (flight from the base to orbit, crew aboard, interrupt, stops the clock) -> ending_rescued -> card
   clock out at any beat before ending_rescued: ending_snug -> card
 
-Round Before Tea (TEA IN 04:00), the tutorial
-  morning (scene) -> up (flight first_up from Tarn's pad, interrupt)
+Round Before Tea (TEA IN 03:30), the tutorial
+  morning (scene) -> up (flight first_up from Earth's pad, interrupt)
      -> home (flight first_home from a 280 m orbit, interrupt, stops the clock) -> ending_home -> card
   clock out at any beat before ending_home: ending_tea -> card
 ```
@@ -2463,7 +2581,7 @@ rules:
 
 | `Flight` field | Meaning |
 |---|---|
-| `system` | `tarn` or `red_dust` |
+| `system` | `sol` or `red_dust` (a `game.sim.SYSTEMS` name; the old `tarn` still builds `sol`) |
 | `start` | `Start(kind, body, site, altitude)`: `pad`, `orbit` (altitude None means low orbit) or `landed` at a site |
 | `time` | the time of day at the start (`night`, `dawn`, `day`, `afternoon`) |
 | `design` | a `game.sim.mission_designs()` id; `design_name` from `text.DESIGN_NAMES` |
@@ -2683,14 +2801,19 @@ flight scene with it.
 - `StoryScene.enter(app, story=None, state=None, progress=None,
   resume=False, beat=None)`. A flight beat sets `handoff`, and `update` (never
   `enter`) hands over to the flow on the next frame.
-- Each frame: `state.spend(dt)` (real seconds; a crossed moment plays
-  `tick`), the typewriter (`TYPE_CPS` 45 characters a second, scaled by the
+- Each frame: `state.pass_time(dt)` (real seconds into the run's time; the
+  clock holds while people talk), the typewriter (`TYPE_CPS` 45 characters a second, scaled by the
   voice's pace and the mood), murmur chirps as letters appear, the backdrop.
 - At END: `flow.advance(state, "done")`, save, begin the next beat.
-- The clock ran out mid-scene (`_clock_out_cut`): if the beat has an
+- The clock out in a scene (`_clock_out_cut`): if the beat has an
   `out_knot` (Frost Morning's meeting: `kettle_boils`) and a menu is up, the
   player cuts to that knot (`ScenePlayer.cut_to`, `Runner.goto`), once per
-  beat.
+  beat. A scene no longer spends the clock, so only a clock that ran out
+  before the scene began (in a flight, or in a save) makes the jump.
+- On a pad (`app.device` not "keyboard"), the next-line cap and the choice
+  that would be picked show the south button, the digit caps are dropped,
+  and the D-pad moves `hover`; key words in a line are filled for the device
+  when the line starts typing, so a line on screen never changes length.
 - The clock decal is drawn only while `_shows_clock()`: not in an ending,
   nor after one (the credits, the card).
 - The card: `progress.finish(state)`, `progress.current = None`, save, and a
@@ -2824,7 +2947,8 @@ provides `system` (one generated system), `designs` (fresh starters) and
 
 | Files | Cover |
 |---|---|
-| `test_sim_*.py` (14) | orbits, the system tables, designs and placement, the vessel, contact, warp, prediction, tuning targets (Starter reaches orbit with fuel left; Explorer lands on Nib), parachute, escape, missions, Red Dust, the world clock, the flight keys |
+| `test_sim_*.py` | orbits, the system tables, designs and placement, the vessel, contact, warp, prediction, tuning targets (Starter reaches orbit with fuel left; Explorer lands on the Moon), parachute, escape, missions, Red Dust, the world clock, the flight keys, the interplanetary autopilot |
+| `test_input_*.py`, `test_controls_page.py`, `test_ui_glyphs.py`, `test_content_key_words.py` | the bindings and their defaults (no key twice in a context, every default cap maps to its action), pad events to `PadState`, dead zones, the last-device rule, the latch, hot-plug with a fake pad; the Controls page (every action once, rebind and save, swap, reserved inputs, reset, no capture without a pad); the button pictures at K 2 and 3; key words in sentences |
 | `test_content_*.py` (7) | the hook, the report rules and their order, goals, names, the session and saves, the workshop helpers, flight rules |
 | `test_story_*.py` (11) | the parser, the runner, quests, the flow, every story and script (parse, lint, every meeting path, every ending), the lint and its word rules, the director, the story UI |
 | `test_ui_*.py` (6) | the kit (including "no enclosed stencil counter"), the HUD, the HUD on the pixel grid at three sizes, the workshop UI, the cards, the paper-plate call-outs |
@@ -2833,8 +2957,9 @@ provides `system` (one generated system), `designs` (fresh starters) and
 
 Tests that pin data you might change: `test_frozen_part_fields_are_untouched`
 (`test_sim_design.py`: every part's category, size and mount, and `CATALOG ==
-PALETTE_ORDER`), `test_tree_shape_and_lookup` (`test_sim_system.py`: Tarn's
-moons are Nib and Corra), `test_priority_order_of_the_crash_rules`
+PALETTE_ORDER`), `test_tree_shape_and_lookup` (`test_sim_system.py`: the
+Sun's planets are Mercury, Earth, Mars and Jupiter in that order, Earth has
+the Moon, Jupiter has Io and Europa), `test_priority_order_of_the_crash_rules`
 (`test_content_report.py`), `test_only_the_two_story_scripts_remain`
 (`test_story_scripts.py`: the script files match the story ids),
 `test_no_flight_key_is_bound_twice_and_the_app_keys_are_left_alone`
@@ -2855,13 +2980,18 @@ All in `tools/`, all hidden, none writes into `saves/`.
 | `parts_sheet.py --out DIR` | every part's maps and lit previews, reference rockets, the pad, icons; checks the art contract | exit 0 and look |
 | `ui_sheet.py --out DIR [--only kit\|hud\|builder\|report] [--bench]` | kit pages and UI sheets at three sizes; HUD cost | look |
 | `audio_check.py [--out DIR] [--listen]` | measures every clip against limits, writes WAVs and a 76 s scripted flight mix; `--listen` plays them (needs a human) | exit 0 |
+| `pad_smoke.py --out DIR [--style xbox] [--size WxH] [--no-shots]` | the game played with a synthetic controller (a `CONTROLLERDEVICEADDED` event with a name, then button and axis events, which take a real pad's path); never starts SDL's controller support | prints `PAD SMOKE OK` (checked 2026-11-29, `--no-shots`: 994 frames) |
+| `controls_table.py [--markdown]` | every action's keys and PlayStation and Xbox buttons from the default `Bindings`, one table per context | the tables; `--markdown` is what the root README's "Controls" holds |
 
 **Driving the game from a script** (posting keys, holding keys, clicking the
 workshop) is documented with a worked example in `game/scenes/README.md`,
 "Driving the game from a script". In short: `App(AppOptions(hidden=True))`,
 `app.switch(...)`, `app.step(1/60)`, `pygame.event.post(...)` for one-shot
 keys and clicks, a stand-in for `pygame.key.get_pressed` for held keys,
-`app.save_frame(path)` (not F12), `app.shutdown()`. Since the menu came,
+`app.save_frame(path)` (not F12), `app.shutdown()`. A controller is posted
+the same way: a `CONTROLLERDEVICEADDED` event with a `name`, then
+`CONTROLLERBUTTONDOWN` / `UP` and `CONTROLLERAXISMOTION` (`tools/pad_smoke.py`
+is the worked example). Since the menu came,
 `app.switch(app.opening_scene())` opens the menu; use
 `app.switch(app.free_flight_scene())` or press 1.
 
@@ -2869,9 +2999,9 @@ keys and clicks, a stand-in for `pygame.key.get_pressed` for held keys,
 
 Never ask a human to look first. Run hidden with `--frames N --screenshot
 PATH` (or `tools/shots.py`, `story_smoke.py --out`), open the PNG and fix what
-is wrong before reporting (CLAUDE.md). Check at 1280x720, 1024x576 and
-1920x1080: K is 2, 2 and 3, and the 1024x576 canvas (512x288 logical) is the
-tightest.
+is wrong before reporting (CLAUDE.md). Check at 1600x900 (the default),
+1280x720, 1024x576 and 1920x1080: K is 2, 2, 2 and 3, and the 1024x576
+canvas (512x288 logical) is the tightest.
 
 ## 17. Configuration and tuning files
 
@@ -2879,13 +3009,15 @@ A tunable number never goes inside logic. Where each kind lives:
 
 | File | Owns |
 |---|---|
-| `game/config.py` | the loop (`TITLE`, `WINDOW_SIZE`, `TARGET_FPS`, `PHYSICS_DT`, `MAX_FRAME_DT`, `DEFAULT_SEED`), the grid and terrain (frozen), warp levels, the seven switches, landing rules, render and renderer knobs, every sim constant (`SIM_*`, `CRASH_SPEED`), parachute, escape and failure numbers, `SIM_TIME_OF_DAY`, audio headline knobs, saves folder |
+| `game/config.py` | the loop (`TITLE`, `WINDOW_SIZE`, `TARGET_FPS`, `PHYSICS_DT`, `MAX_FRAME_DT`, `DEFAULT_SEED`), the grid and terrain (frozen), warp levels, the eight switches, landing rules, render and renderer knobs, every sim constant (`SIM_*`, `CRASH_SPEED`), parachute, escape and failure numbers, `SIM_TIME_OF_DAY`, audio headline knobs, saves folder |
 | `game/sim/parts.py`, `game/sim/system_gen.py` | parts and worlds as data rows |
 | `game/sim/*.py` module constants | model constants owned by the sim, e.g. `partgraph.AERO_*`, `ENGINE_CLEARANCE_CELLS`, `flight.FELT_SMOOTHING`, `world.ORBIT_CHECK_STEPS`, `PAD_HALF_WIDTH_M`, `design.THRUST_OFFSET_WARN_M`, `failure.PENDING_BUSY_S` |
 | `game/scenes/tuning.py` | camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop |
 | `game/scenes/menu.py`, `story.py`, `story_director.py`, `story_overlay.py`, `story_stage.py` (tables at the top) | each story or menu scene's own numbers |
 | `game/content/tuning.py` | the hook, the lantern, the report thresholds, goal times, the candle |
 | `game/content/story/tuning.py` | story clocks, sites, the abort, the chart, beat budgets, reading estimate, script limits |
+| `game/input/tuning.py` | the pads' `DEAD_ZONE` (0.18), `SWITCH_AXIS` (0.5) and `LAUNCH_TRIGGER` (0.9) |
+| `game/input/defaults.py` | every action's default keys (`KEYBOARD`) and pad buttons (`PAD`), the App's reserved inputs, `CAP_ACTIONS` (data, not tuning, but where a default key changes) |
 | `game/audio/tuning.py` | mixer, layers, levels, easing, gain laws, the orbit resolve, one-shot peaks |
 | `game/ui/style.py` | the UI's measures (`HUD_*`, `WS_*`, `CARD_*` in logical pixels), `LABELS`, `CATEGORIES`, `SITUATIONS`, `TOAST_KINDS`, `SEAL_KINDS` |
 | `game/ui/kit.py`, `stencil.py`, `menu.py`, `dialogue.py` (tables at the top) | kit measures, glyph metrics, those surfaces' layouts |
@@ -2951,11 +3083,11 @@ Things that look simple and are not. Each one has cost someone time.
   seconds (`world.time`, which warp and slow motion scale). Particles,
   exhaust and the goal clock follow sim time (`sim_dt = world.time - before`);
   the camera, the HUD, toasts and clouds follow real time. A story's clock
-  is spent with real seconds in scenes and sim seconds in flights.
+  is spent only in flights, with sim seconds; scenes hold it.
 - **`renderer.begin_frame(camera, time, sun)` wants real seconds**
   (`session.clock`), or clouds race under warp.
-- **Goal times count warp.** A moon's par is 20:00 or 55:00 of sim time but
-  1.5 to 2.5 real minutes to fly. That is the design (DECISIONS entry 31).
+- **Goal times count warp.** The Moon's par is 20:00 and Mars's 12:00:00 of
+  sim time, far less of real time to fly. That is the design (DECISIONS entry 31).
 
 **Simulation**
 
@@ -2975,7 +3107,7 @@ Things that look simple and are not. Each one has cost someone time.
 - **`vessel.design` is a copy and changes** with staging, damage and the
   escape tower. `scene.design` is the rocket that was launched; B and R use
   that one.
-- **Free flight is always the Tarn system.** `FlightScene.enter` calls
+- **Free flight is always the Solar System (`sol`).** `FlightScene.enter` calls
   `generate_system(seed)` with the default system. Red Dust's system only
   exists inside story mode (through `StoryDirector.build_world`) and the
   story backdrops.
@@ -3085,7 +3217,7 @@ changed. Record a changed decision in `docs/DECISIONS.md`.
    `RED_DUST`), parents before children. `kind` must be in
    `game.visuals.VISUAL_KINDS`; a new kind needs a branch in `make_visual`
    and possibly in `body.frag` (GRAPHICS.md, "A new world kind").
-2. A new moon of Tarn: update `test_tree_shape_and_lookup`
+2. A new planet or moon: update `test_tree_shape_and_lookup`
    (`tests/test_sim_system.py`).
 3. `game/content/strings.py`, "The hook": an awaken line for its id
    (`awaken_line` falls back to its kind).
@@ -3203,7 +3335,9 @@ changed. Record a changed decision in `docs/DECISIONS.md`.
    others off; teach `smoke.py` what the switch promises when off (its
    docstring lists the existing ones).
 4. Document it: the switch table in AGENTS.md section 4 (CLAUDE.md imports
-   AGENTS.md), README.md's "Changing direction", and a DECISIONS entry.
+   AGENTS.md), README.md's "Changing direction", the switch tables in
+   [explanation.md](explanation.md) 18.1, [design.md](design.md) 16 and
+   section 13.1 here, and a DECISIONS entry.
 
 ### 20.9 Add a sound
 
@@ -3221,9 +3355,19 @@ changed. Record a changed decision in `docs/DECISIONS.md`.
 
 ### 20.10 Add or change a key binding
 
+Since Stage 7.5 a key is an action's default. To change a default key or pad
+button, edit the action's row in `game/input/defaults.py` (`KEYBOARD`, and
+`PAD` for both pad families); `tests/test_input_bindings.py` rejects a key
+bound twice in one context and checks every default cap. A new action needs
+its id in `game/input/actions.py` (in one context), rows in `KEYBOARD` and
+`PAD`, its branch in the scene's `act`, a line in `strings.ACTION_LABELS`
+(the Controls page) and, if a hint cap names it, a `CAP_ACTIONS` entry. A
+player changes their own keys on the Controls page. The table below is where
+each context's actions are carried out:
+
 | Where | What to edit |
 |---|---|
-| Flight | a tuple at the top of `game/scenes/flight_controls.py` and its branch in `FlightControls.key_down` (or `update` for a held key); add it to `PILOT_KEYS` if it means "I am flying". `tests/test_sim_keys.py` rejects clashes and the App's keys |
+| Flight | the action's branch in `FlightControls.act` (or `update` for a held one); add it to `PILOT_KEYS` if it means "I am flying"; the old tuple at the top of `game/scenes/flight_controls.py` mirrors the default. `tests/test_sim_keys.py` checks the tuples and the App's keys |
 | A story flight | `StoryDirector.handle_event` may swallow it (crewed flights, the hint card); `RETRY_KEYS`, `SKIP_KEYS` |
 | Report card | `DISMISS_KEYS` in `flight_report.py` |
 | Workshop | `BuilderUI._key` in `game/ui/builder.py`; Tab in `BuildScene.handle_event` |
@@ -3233,9 +3377,12 @@ changed. Record a changed decision in `docs/DECISIONS.md`.
 
 Then the key caps the player reads: `strings.HINTS_PAD`, `HINTS_FLIGHT`,
 `HINTS_CRASHED`, `OPENING_HINT`, `HINT_CHUTE`, `HINT_ESCAPE`,
-`REPORT_HINTS_*`, the UI's `style.LABELS`, the story's call-outs in
-`story_overlay.py`, and the controls tables in README.md and
-`game/scenes/README.md`.
+`REPORT_HINTS_*`, the UI's `style.LABELS`, the story's call-outs
+(`text.CALLOUTS`), and the controls tables in README.md and
+`game/scenes/README.md` (`tools/controls_table.py --markdown` prints them).
+Sentences and the `.story` scripts name a key as a key word,
+`{key:ACTION}`, and follow by themselves; the story lint refuses a bare key
+name.
 
 ### 20.11 Add a sim event
 
@@ -3283,7 +3430,10 @@ READMEs, STORY.md, the docstrings of `stories/frost_morning.py` and
 `game/scenes/flight_controls.py`. The table is kept as the record. (A later
 check, when the tutorial was added, found the `clock.py`, `tools/smoke.py`
 and `flight_controls.py` rows fixed too; what lags now is listed in
-[AGENTS.md](../../AGENTS.md) section 11.)
+[AGENTS.md](../../AGENTS.md) section 11.) The "code" column is the code as it
+was then: since then the clocks were shortened (02:30, 03:45, 03:30, Stage 3),
+`generate_system`'s default became `system="sol"` (Stage 2) and there are
+seven scenes (`controls`, Stage 7.5c).
 
 | Document | Says | The code |
 |---|---|---|
