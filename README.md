@@ -227,7 +227,7 @@ the Controls page.
   parachute (`C`) (**Pulled Away**: the rocket is lost, nobody is). The
   story is fictional and carries the real lessons of the 1986 Challenger
   loss; the only mention of the real event is a short dedication in the
-  credits, still marked DRAFT.
+  credits.
 - **Red Dust** (clock **STORM IN 03:45**). Mars, an invented 2042. A dust
   storm is coming and the base's ascent engine will not light. Come down from
   orbit and land within 100 m of the base (an edge tag points to it when it
@@ -235,7 +235,7 @@ the Controls page.
   call-out; brackets on the ground mark the 100 m either side; a mark shows
   where your path meets the ground, and lights up inside the brackets; and
   a dashed purple line shows a good way down from orbit. Take the crew
-  aboard (and, perhaps, Pip's first Mars rock), and climb back to orbit
+  aboard (and, perhaps, Pip's first Mars rock, 5 kg more to lift), and climb back to orbit
   before the storm arrives (**Rescued**). A
   bump that knocks the lander's engine off fails the flight, and the hint
   card offers `R`; a landing too far away or a little hard is only a radio
@@ -551,8 +551,6 @@ Honest list. More detail is in the module READMEs,
   after HIGH passes 240 sends the Teaspoon out of Earth's pull (the hint card
   says so), and letting go of `W` much more than a second after its box ticks
   makes it hover until the tank is dry.
-- **The dedication is a draft.** It names the real event and must be
-  approved by a person before it ships.
 - **The gentle way home is half there.** The parachute exists and story
   flights use it, but no starter rocket carries one and free flight's key
   strip does not show `C`. A Starter returning from orbit needs about 110 m/s
@@ -659,11 +657,12 @@ section 20) list every file for each.
 
 1. **Read the jam rules.** Are code written before the theme, AI help, a
    bundled font and a story drawn from a real disaster all allowed?
-2. **Review the dedication.** It is the `credits` knot of
-   `game/content/story/scripts/frost_morning.story`, under its `# DRAFT`
-   comment, and the only place the game names the real event. A person must
-   approve the wording (and check the facts in
-   [docs/STORY.md](docs/STORY.md) against primary sources) before it ships.
+2. **Check the facts in `docs/STORY.md`.** The dedication in the `credits`
+   knot of `game/content/story/scripts/frost_morning.story` (under its
+   `# DEDICATION` comment, the only place the game names the real event) was
+   approved on 2026-11-29 and is never reworded without a person. Before
+   quoting or expanding the background notes in [docs/STORY.md](docs/STORY.md)
+   (for example on an About page), check them against primary sources.
 3. **Time every story by hand.** Someone new to each story plays it start
    to finish with a stopwatch. The rule is at most 5 minutes
    ([docs/DECISIONS.md](docs/DECISIONS.md) entry 33); the scripted runs took

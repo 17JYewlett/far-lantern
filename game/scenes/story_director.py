@@ -78,6 +78,9 @@ OUT_HOLD_S = 3.5              # the clock ran out mid-flight: its radio line has
 COUNTDOWN_S = 5.0             # a crewed launch counts down from this (a retry from Flight.retry_rewind)
 AUTO_RETRY_REASONS = ("missed",)          # failures that restart by themselves (and on R)
 CREW_BOARDING: dict[str, int] = {"up": 3}  # people who board before a flight (quest id), CREW_MASS_KG each
+EXTRA_CARGO_KG: dict[str, tuple[str, float]] = {
+    "up": ("took_rock", story_tuning.ROCK_MASS_KG),   # extra cargo (state var, kg) carried when var > 0
+}
 START_STEERING: dict[str, str] = {"down": "retrograde", "up": "hold"}   # steering help already set (quest id).
 # The climb is "hold" (straight up, A and D lean it), never the descent's retrograde: retrograde of a climb
 # is straight down, so the lander would flip over as it lifted off.
@@ -270,8 +273,12 @@ class StoryDirector:
         self.fail_reason = None
         self.fail_hint = ""
         crew = CREW_BOARDING.get(self.quest.id, 0)
-        if crew:
-            world.vessel.set_cargo(crew * missions.CREW_MASS_KG)
+        cargo_kg = crew * missions.CREW_MASS_KG
+        extra = EXTRA_CARGO_KG.get(self.quest.id)
+        if extra is not None and self.state.get(extra[0]) > 0:
+            cargo_kg += extra[1]
+        if cargo_kg > 0.0:
+            world.vessel.set_cargo(cargo_kg)
         steering = START_STEERING.get(self.quest.id)
         if steering is not None:
             world.vessel.sas_mode = steering

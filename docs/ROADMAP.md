@@ -63,8 +63,8 @@ how to back out of a choice.
       [AGENTS.md](../AGENTS.md), so another agent can carry on
 - [ ] **One human playtest** (the README ends with what to look for),
       including timing both stories by hand
-- [ ] **A person approves the Frost Morning dedication** (the `credits` knot,
-      under `# DRAFT`)
+- [x] **A person approves the Frost Morning dedication** (the `credits` knot,
+      under `# DEDICATION`, approved 2026-11-29)
 - [ ] **Read the jam rules.** Is code written before the theme allowed? Are
       there engine, asset or AI-use restrictions? Is a browser build required?
 - [x] Put the project under version control before a second person touches it (git, 2026-11-28)

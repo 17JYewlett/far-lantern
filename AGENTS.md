@@ -328,7 +328,8 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     vehicles, but it may name the worlds it flies, Earth and Europa (the
     person's decision, 2026-11-28; the lint's `ALLOWED_WORLDS`). The only
     mention of the real event is the dedication in the `credits` knot, under
-    its `# DRAFT` comment; it is never reworded without a person. Anything
+    its `# DEDICATION` comment (approved 2026-11-29); it is never reworded
+    without a person. Anything
     that names or explains the real event (that dedication, or an About page) needs a
     person to approve the wording before it ships. Nobody dies on screen;
     there is no villain; the lantern-folk have no faces or hands. Red Dust

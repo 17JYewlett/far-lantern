@@ -58,7 +58,7 @@ rewrite history. Dates are when the decision was made.
 | 50 | 2026-11-28 | The worlds are the real Solar System; the long goal is Land on Mars | Active |
 | 51 | 2026-11-28 | Frost Morning's flight is a cold joint test in five steps; the abort has its own chute line | Active, playtest it |
 | 52 | 2026-11-28 | Sconce opens the meeting with the damaged-only chart; Tallow is heard on every winning path; amends 44 | Active |
-| 53 | 2026-11-28 | Frost Morning is told for a new player, and may name Earth and Europa | Active; the dedication still needs a person |
+| 53 | 2026-11-28 | Frost Morning is told for a new player, and may name Earth and Europa | Active; dedication approved (entry 62) |
 | 54 | 2026-11-28 | Landing guidance: a beacon, the zone, a touchdown mark and a purple descent guide | Active, playtest it |
 | 55 | 2026-11-28 | The seal diagrams carry a heading and captions | Active |
 | 56 | 2026-11-28 | One table of controls: every key the scenes read is an action (`game/input`) | Active |
@@ -67,6 +67,7 @@ rewrite history. Dates are when the decision was made.
 | 59 | 2026-11-28 | The Controls page; changes saved at once to `saves/controls.json` | Active; no real pad tried yet |
 | 60 | 2026-11-28 | Controllers sit behind a switch, `config.CONTROLLER` | Active |
 | 61 | 2026-11-29 | Red Dust's call says which key and when, pointing at the landing marks; Pip's rock pays off in both endings; the tutorial's radio lines fit with every device's words | Active, playtest it |
+| 62 | 2026-11-29 | Frost Morning's dedication is approved word for word; Pip's rock adds 5 kg to the climb home; amends 53 and 61 | Active |
 
 ---
 
@@ -1486,3 +1487,36 @@ Nobody has flown the new advice by hand.
 Without `snug_rock`, delete that knot and the `@if took_rock -> snug_rock`
 line in `ending_snug`. The new test is
 `test_every_radio_line_fits_the_strip_with_every_devices_words`.
+
+---
+
+## 62. Frost Morning's dedication is approved word for word; Pip's rock adds 5 kg on the climb home
+
+**Decision.** On 2026-11-29 the person reviewed and approved the three-line
+Challenger dedication in the `credits` knot of
+`game/content/story/scripts/frost_morning.story` unchanged, word for word, and
+asked to add 5 kg of cargo for Pip's Mars rock in *Red Dust*:
+
+- `frost_morning.story` (`credits`): the marker above the three `NARRATOR:`
+  lines is now `# DEDICATION: wording approved by a person (2026-11-29); never
+  change without a person`. The three lines themselves are untouched.
+- `game/content/story/lint.py`: `DEDICATION_MARKS` accepts `# DEDICATION` as
+  well as `# DRAFT` in `story.dedication` (`credits` for *Frost Morning*),
+  exempting only the contiguous block beneath it and keeping `BANNED_TERMS` and
+  `BANNED_DATES` enforced everywhere else.
+- `game/content/story/tuning.py` and `game/scenes/story_director.py`:
+  `ROCK_MASS_KG = 5.0` is added to the three crew's 240 kg on *Red Dust*'s
+  `up` flight whenever `took_rock` is 1 (`EXTRA_CARGO_KG`, applied in
+  `StoryDirector._begin_attempt` on both entry and `R`).
+- *Frost Morning*'s `meeting` backdrop stays outdoors on the pad for now (the
+  person chose to leave it as is).
+
+**Why.** The dedication needed a human's explicit approval before shipping
+([STORY.md](STORY.md), entry 53), and giving *Four Minutes* a real 5 kg mass
+makes the boarding choice physical in the simulation without upsetting the
+Second Wind's ascent margin (`CLIMB_FUEL = 0.7`).
+
+**To reverse.** Change `# DEDICATION` back to `# DRAFT` in
+`frost_morning.story`, or remove `EXTRA_CARGO_KG` in
+`game/scenes/story_director.py` (and `ROCK_MASS_KG` in
+`game/content/story/tuning.py`).

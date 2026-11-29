@@ -24,8 +24,8 @@ What it checks (the parser has already rejected anything not well formed):
 - each ending scene records its own ending, and nothing else records it
 - no real-world names, terms or dates (BANNED_TERMS, BANNED_DATES; whole words, any case, plurals
   too), anywhere in the file, comments included; the only exemption is the block of lines just under
-  the "# DRAFT" comment in the story's dedication knot, which must have that comment. The sim's
-  worlds are not on the list (ALLOWED_WORLDS: Frost Morning may name Earth and Europa)
+  the "# DEDICATION" (or "# DRAFT") comment in the story's dedication knot, which must have that
+  comment. The sim's worlds are not on the list (ALLOWED_WORLDS: Frost Morning may name Earth and Europa)
 - the story's FaceRule: no face words (and for the lantern-folk, no hands) in what the player reads
 - each scene reads within its run-time budget (tuning.BEAT_BUDGET_S, BUDGET_SLACK) on its longest path
 - the meeting (Story.meeting; lint_meeting.py): every path is played; the decision ends 0 or 1, only
@@ -67,6 +67,8 @@ BANNED_DATES: tuple[tuple[str, str], ...] = (
     ("28/1/86", r"(?<![0-9])(?:28[/.-]0?1|0?1[/.-]28)[/.-](?:19)?86(?![0-9])"),
 )
 DRAFT_MARK = "# DRAFT"
+DEDICATION_MARK = "# DEDICATION"
+DEDICATION_MARKS: tuple[str, ...] = (DEDICATION_MARK, DRAFT_MARK)
 def _term_pattern(term: str) -> re.Pattern[str]:
     body = r"[-‐-—\s]?".join(re.escape(part) for part in term.split("-"))   # O-ring, O ring, O–ring
     return re.compile(r"(?<![A-Za-z0-9])" + body + r"(?:['’]s|e?s)?(?![A-Za-z0-9])", re.IGNORECASE)
@@ -216,14 +218,14 @@ def _check_hand_set(rep: Report, cmd: Command, story: Story | None) -> None:
 
 # ============================================================================ real-world terms
 def _exempt_lines(script: Script, knot_name: str | None) -> set[int]:
-    """The block of lines just under the dedication knot's "# DRAFT" comment."""
+    """The block of lines just under the dedication knot's "# DEDICATION" (or "# DRAFT") comment."""
     knot = script.knots.get(knot_name) if knot_name else None
     out: set[int] = set()
     if knot is None:
         return out
     src = script.source
     for i in range(knot.source_line, knot.end_line + 1):
-        if src[i - 1].strip().startswith(DRAFT_MARK):
+        if src[i - 1].strip().startswith(DEDICATION_MARKS):
             j = i + 1
             while j <= knot.end_line and not src[j - 1].strip():
                 j += 1                          # blank lines between the mark and the block
@@ -245,10 +247,10 @@ def _check_banned(rep: Report, story: Story | None) -> None:
                            "(docs/STORY.md, 'The line we hold')")
     if story is not None and story.dedication is not None:
         knot = script.knots.get(story.dedication)
-        if knot is not None and not any(script.source[i - 1].strip().startswith(DRAFT_MARK)
+        if knot is not None and not any(script.source[i - 1].strip().startswith(DEDICATION_MARKS)
                                         for i in range(knot.source_line, knot.end_line + 1)):
-            rep.add(knot.source_line, "the dedication must sit just under "
-                                      "'# DRAFT: a person must review this wording before it ships'")
+            rep.add(knot.source_line, "the dedication must sit just under '# DEDICATION' "
+                                      "(or '# DRAFT: a person must review this wording before it ships')")
 
 
 def _check_faces(rep: Report, story: Story) -> None:

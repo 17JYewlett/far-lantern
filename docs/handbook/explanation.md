@@ -1542,7 +1542,7 @@ From `BEATS` in `game/content/story/stories/frost_morning.py`:
 | `dawn_launch` | flight | 30 | The leak and the abort (12.6) | `ending_pulled_away` |
 | `ending_held` | scene | 20 | Night, a few nights later: "Europa lights up. The crew landed, and the sleeping moon woke." Votive: "Long Lantern, all well. Thank you for the afternoon." Sconce: "Next time that shop is worried, I'll put the kettle on sooner." Tallow: "Good flying, apprentice. You hurried, so they didn't have to." Records ending `held` | `credits` |
 | `ending_pulled_away` | scene | 20 | The shop that afternoon: the crew in blankets, being given a lot of tea. Votive: "The Long Lantern is gone. None of us is. That's the right way round." Sconce: "You told me for years, Tallow. I heard the words, but I was in a hurry." and "From now on, every chart shows every flight." Tallow: "The next one flies warm." Records ending `pulled_away` | `credits` |
-| `credits` | scene | 20 | The dedication alone, under its `# DRAFT` comment (section 14.3). Stage 7 took out Tallow's "Thank you for playing" before it | `card` |
+| `credits` | scene | 20 | The dedication alone, under its `# DEDICATION` comment (section 14.3, approved 2026-11-29). Stage 7 took out Tallow's "Thank you for playing" before it | `card` |
 | `card` | card | 10 | The story card: Held or Pulled Away, the time, the best to that ending (NEW BEST only for Held) | the picker |
 
 ### 12.4 The Cold Booster Joint Test (quest `cold_soak`)
@@ -1759,8 +1759,9 @@ flowchart TD
 
 On the gravity-turn autopilot the climb takes about 21 s (20.7 s in
 `tools/sim_report.py --fly --missions`). Nobody has timed it flown by hand.
-Pip's rock weighs nothing: the climb's cargo is the three crew, set by the
-story director (`CREW_BOARDING`), which does not read `took_rock`.
+Pip's rock adds 5 kg (`ROCK_MASS_KG`) to the three crew's 240 kg when
+`took_rock` is 1, set by the story director (`CREW_BOARDING` and
+`EXTRA_CARGO_KG` in `game/scenes/story_director.py`).
 
 ### 13.6 The storm, Earth's messages, and how long it takes
 
@@ -1829,7 +1830,7 @@ quoting it anywhere. Check every line below against primary sources (the
 Report of the Presidential Commission on the Space Shuttle Challenger
 Accident, June 1986, with Richard Feynman's Appendix F; Diane Vaughan's *The
 Challenger Launch Decision*, 1996) before any of it is shown to a player.
-Inside the game the real event is named only in the DRAFT dedication
+Inside the game the real event is named only in the dedication
 (section 14.3).
 
 What docs/STORY.md records, and Frost Morning borrows because it made the
@@ -1912,9 +1913,9 @@ be by the script lint (`game/content/story/lint.py`):
   dedicated to the seven crew of the Space Shuttle Challenger, lost on 28 January
   1986, and to the engineers who warned about the cold the night before, and to
   everyone who speaks up when it is hard to. It sits directly under a
-  `# DRAFT: a person must review this wording before it ships` comment, as one
-  block, which is exactly what the lint exempts. **A person must approve it
-  before release.**
+  `# DEDICATION` comment (approved on 2026-11-29; `# DRAFT` is also accepted for
+  drafts), as one block, which is exactly what the lint exempts. Never alter it
+  without a person.
 - **Nobody dies on screen.** The worst outcome is a lost rocket and a puff of
   smoke; a missed abort is a retry. Both endings bring the crew home.
 - **No villain.** The antagonist is pressure: the schedule, a planet watching,

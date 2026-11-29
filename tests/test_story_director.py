@@ -393,7 +393,11 @@ def test_red_dust_down_starts_on_retrograde_and_a_landing_is_kept_for_the_climb_
     climb = FakeScene(up)
     assert climb.world is scene.world and run.kept_world is None and climb.world.vessel.landed
     v = climb.world.vessel
-    assert v.cargo_mass == pytest.approx(sd.CREW_BOARDING["up"] * missions.CREW_MASS_KG) and v.mass > dry
+    expected_cargo = sd.CREW_BOARDING["up"] * missions.CREW_MASS_KG + (
+        story_tuning.ROCK_MASS_KG if run.state.get("took_rock") > 0 else 0.0
+    )
+    assert run.state.get("took_rock") == 1              # boarding's default first choice takes Pip's rock
+    assert v.cargo_mass == pytest.approx(expected_cargo) and v.mass > dry
     # the base tops the tanks up and the engine is off, so the climb is the climb R would give
     assert v.fuel_fraction == pytest.approx(story_tuning.CLIMB_FUEL) == pytest.approx(up.start_fuel)
     assert v.input_throttle == 0.0 and v.sas_mode == "hold"
@@ -537,6 +541,25 @@ def test_the_climb_home_starts_on_hold_with_full_tanks_and_lifts_off_upright():
     fly(d, scene, 4.0)
     assert not v.landed and v.altitude() > 10.0
     assert abs(math.degrees(wrap_angle(v.angle - v.up_angle()))) < 5.0
+
+
+def test_taking_pips_rock_adds_its_mass_to_the_climb_home_and_keeps_it_on_retry():
+    crew_kg = 3 * missions.CREW_MASS_KG
+
+    run_no_rock = run_at("red_dust", "up")
+    d_no_rock = sd.StoryDirector(run_no_rock)
+    scene_no_rock = FakeScene(d_no_rock)
+    base_mass = scene_no_rock.world.vessel.mass
+    assert scene_no_rock.world.vessel.cargo_mass == pytest.approx(crew_kg)
+
+    run_rock = run_at("red_dust", "up")
+    run_rock.state.set("took_rock", 1)
+    d_rock = sd.StoryDirector(run_rock)
+    scene_rock = FakeScene(d_rock)
+    assert scene_rock.world.vessel.cargo_mass == pytest.approx(crew_kg + story_tuning.ROCK_MASS_KG)
+    assert scene_rock.world.vessel.mass == pytest.approx(base_mass + story_tuning.ROCK_MASS_KG)
+    d_rock.retry()
+    assert scene_rock.world.vessel.cargo_mass == pytest.approx(crew_kg + story_tuning.ROCK_MASS_KG)
 
 
 def test_coming_to_rest_on_retrograde_switches_the_steering_help_to_hold():

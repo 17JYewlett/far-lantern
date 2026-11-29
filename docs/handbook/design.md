@@ -736,7 +736,7 @@ the story README:
 `BANNED_DATES` in `game/content/story/lint.py` list the real names, terms and
 dates. The lint rejects them anywhere in a script, comments included, in any
 case and in plural. The single exemption is the block of lines directly under
-the `# DRAFT` comment in the story's dedication knot. A writer, human or agent,
+the `# DEDICATION` (or `# DRAFT`) comment in the story's dedication knot. A writer, human or agent,
 cannot slip by accident.
 
 ### 12.4 The meeting
@@ -1397,7 +1397,7 @@ asset needs the user's approval with file, source and size first. DECISIONS
 
 | Question | Where it is tracked |
 |---|---|
-| The dedication's wording; a person must review it before it ships | [STORY.md](../STORY.md#open-questions), the `# DRAFT` block in `frost_morning.story` |
+| ~~The dedication's wording; a person must review it before it ships~~ | Approved 2026-11-29 ([STORY.md](../STORY.md#open-questions), `# DEDICATION` in `frost_morning.story`) |
 | The jam's rules on code written before the theme and on AI-made assets | [THEME.md](../THEME.md#open), [ROADMAP.md](../ROADMAP.md) section 1 |
 | Whether "Far Lantern" stays as the title | DECISIONS [14](../DECISIONS.md#14-working-title) |
 | A third story | [STORY.md](../STORY.md#open-questions) |

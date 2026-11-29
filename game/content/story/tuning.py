@@ -112,6 +112,7 @@ NEAR_BASE_M = 600.0                # "near:base" fires within this ground distan
 NEAR_BASE_ALT_M = 400.0            # ... and below this height above the ground
 CLIMB_FUEL = 0.7                   # the climb home starts with the tanks this full (the base tops them up; R too).
                                    # The autopilot reaches orbit in 22 s with 0.41 left; full tanks made it 39 s
+ROCK_MASS_KG = 5.0                 # Pip's Mars rock ("Four Minutes"), carried on the climb when took_rock is 1
 EARTH_LATE_AFTER_START_S = 25.0    # Mission's first late message, seconds into the descent
 EARTH_LATE_AFTER_LIFTOFF_S = 10.0  # and its second, seconds after the climb home lifts off
 

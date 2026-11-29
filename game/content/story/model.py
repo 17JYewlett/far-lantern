@@ -115,7 +115,7 @@ class Story:
     evidence: Mapping[str, str] = field(default_factory=dict)     # id -> "flight:<quest>" | "scene:<knot>"
     meeting: MeetingRule | None = None
     faces: FaceRule | None = None
-    dedication: str | None = None                 # the knot whose "# DRAFT" block may name the real event
+    dedication: str | None = None                 # the knot whose "# DEDICATION" (or "# DRAFT") block may name the real event
 
     # ------------------------------------------------------------- words and numbers
     @property

@@ -141,10 +141,9 @@ Earth, and the Long Lantern flies to wake Europa (the person's decision,
 imitated real voices. The script lint (`game/content/story/lint.py`,
 `BANNED_TERMS`) enforces the names part: real-world names and dates fail
 anywhere in a script, comments included, except in the block under the
-`# DRAFT` comment in the `credits` knot, which holds the dedication; the sim's
+`# DEDICATION` (or `# DRAFT`) comment in the `credits` knot, which holds the dedication; the sim's
 worlds (`ALLOWED_WORLDS`) are not on the list, and a test holds every banned
-term clear of them. **That dedication is still a draft** and needs a person's
-approval.
+term clear of them. A person approved the dedication wording on 2026-11-29.
 
 ### Cast: lantern-folk
 
@@ -179,7 +178,7 @@ budgets are `BEAT_BUDGET_S` in `game/content/story/tuning.py`.
 | `dawn_launch` | flight | 30 | Two seconds after liftoff a joint leaks at a booster (the sim's injected `joint_leak`). Fire the escape tower within 3 s, open the parachute (`C`), land the pod under 6 m/s. The pod's canopy has its own urgent line (`radio_abort_chute`: nothing more to press). A miss restarts ten seconds before liftoff, with a plainer hint after two misses | `ending_pulled_away` |
 | `ending_held` | scene | 20 | A few nights later Europa lights up: the crew landed, and the sleeping moon woke. Records the ending **Held** | `credits` |
 | `ending_pulled_away` | scene | 20 | The crew in blankets, being given a lot of tea. The Long Lantern is gone; none of them is. Records the ending **Pulled Away** | `credits` |
-| `credits` | scene | 20 | The DRAFT dedication, alone (Tallow's "Thank you for playing" before it is gone) | `card` |
+| `credits` | scene | 20 | The dedication, alone, under `# DEDICATION` (Tallow's "Thank you for playing" before it is gone) | `card` |
 | `card` | card | 10 | Held or Pulled Away, the time, the best | the picker |
 
 | The real lesson | What the player does |
@@ -249,7 +248,7 @@ the story at any beat: when the clock runs out, the run goes to
 | `call` | scene | 30 | Mars from orbit. The narrator: under four minutes; Rhee: three of us and an ascent engine that won't light. Then what to do: when the base is just ahead, `Z` for full power; Juno: the purple line shows the way down, `X` when the touchdown mark reaches the base. STORM IN 03:45 is set; it runs once the lander flies | `down` |
 | `down` | flight | 90 | The Second Wind (legs, Wick engine, tall tank, pod, parachute), steering help already on retrograde, so the lines only say when to burn and when to stop: leave orbit and land within 100 m of the base under 5 m/s. The way is drawn ([DECISIONS.md](DECISIONS.md), entry 54): a purple beacon on the base with its distance, the ±100 m zone, the touchdown mark (a cross where the predicted path meets the ground, in a purple diamond once inside the zone) and a dashed purple guide down from orbit. As the low point dips into the air, Rhee: keep burning, `X` when the touchdown mark reaches the base; Juno: then `C`, the air is only 90 metres deep. The chute's line says `W` to brake on the engine, because the thin air's parachute cannot land it alone. Off screen, the base is shown by an edge tag; low and falling fast, the call-out becomes `Z X`. A landing too far away or a little hard is a radio line offering a hop or `R`. A crash, or a bump that knocks the engine off (`part_lost`), fails it | `boarding` |
 | `boarding` | scene | 15 | Three small figures run to the lander, one waves. Pip asks if their first Mars rock can come: the one choice. Rhee: "Three aboard, and your tanks topped up from ours. Go." | `up` |
-| `up` | flight | 60 | Three crew aboard (240 kg): climb back to orbit, above the storm's dust. It starts as `R` would start it, however the landing went: engine off, steering help on hold, tanks at 70 % (`CLIMB_FUEL`). A crash or a lost engine fails it. Stops the clock | `ending_rescued` |
+| `up` | flight | 60 | Three crew aboard (240 kg, plus 5 kg for Pip's rock when `took_rock` is 1): climb back to orbit, above the storm's dust. It starts as `R` would start it, however the landing went: engine off, steering help on hold, tanks at 70 % (`CLIMB_FUEL`). A crash or a lost engine fails it. Stops the clock | `ending_rescued` |
 | `ending_rescued` | scene | 20 | From orbit, the storm tucks the base in below. Earth's message finally warns of a storm. Rhee: "Still four". If the rock came, Pip: "And Four Minutes" (`rescued_rock`). Records **Rescued** | `card` |
 | `ending_snug` | scene | 20 | A week of orange dark inside the lander; everyone is safe and flies when it clears. If the rock came, Pip: "Four Minutes came in out of the dust too" (`snug_rock`). Records **Snug** | `card` |
 | `card` | card | 10 | Rescued or Snug, the time, the best | the picker |
@@ -265,9 +264,8 @@ the moment the touchdown mark reaches the base, then `C` and `W`, came down
 8 to 56 m from the base. Burning much earlier lands 150 to 330 m short,
 which a hop over fixes; burning with the base only 5 degrees ahead cannot
 stop in time. Nobody has flown it by hand. Pip's rock changes one line in
-each ending and nothing else: it weighs nothing, because the climb's cargo
-is the three crew, set by the story director (`CREW_BOARDING` in
-`game/scenes/story_director.py`), which does not read `took_rock`.
+each ending and adds 5 kg (`ROCK_MASS_KG`) to the climb's 240 kg crew cargo
+when `took_rock` is 1 (`EXTRA_CARGO_KG` in `game/scenes/story_director.py`).
 
 ## Story 3: Round Before Tea, the tutorial (about 3 minutes)
 
@@ -612,7 +610,7 @@ Never cut: the clocks, the meeting's choices, the abort, the dedication.
 
 | Risk | Mitigation | Status |
 |---|---|---|
-| A real tragedy in a cozy game reads as tasteless | Lantern-folk, nobody dies on screen, no villain, the dedication reviewed by a person | The dedication is still a draft |
+| A real tragedy in a cozy game reads as tasteless | Lantern-folk, nobody dies on screen, no villain, the dedication reviewed by a person | Dedication wording approved 2026-11-29 |
 | A run takes longer than 5 minutes | Every beat has a reading budget; the story smoke fails a timed run over 5 minutes; the clock bounds the flying before the meeting | Scripted runs pass; no human timing yet; a scene holds the clock, so a slow reader's time is not capped, and Frost Morning's dawn launch has no cap |
 | Generated dialogue reads generic | A voice guide per character, a reviewer cutting AI habits, a human edit pass | A writing pass was under way on 2026-11-28; no human has edited a line |
 | The abort or the Mars landing is too hard | Generous windows, restarts close to the hard moment, plainer hints after two misses; on Mars, a beacon, the landing zone, a touchdown mark and a purple guide, and a call that says which key and when | Nobody has flown either by hand |
@@ -620,7 +618,8 @@ Never cut: the clocks, the meeting's choices, the abort, the dedication.
 
 ## Open questions
 
-1. The dedication's wording (a person must approve it).
+1. ~~The dedication's wording (a person must approve it).~~ Approved on
+   2026-11-29, unchanged word for word.
 2. ~~Does the player fly ending A's launch, or watch it?~~ Decided: watched.
 3. ~~A third story, if time allows.~~ Built as the tutorial, Round Before
    Tea. A fourth could use the seeds in

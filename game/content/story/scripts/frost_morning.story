@@ -337,12 +337,12 @@ TALLOW (warm): The next one flies warm.
 
 # ---------------------------------------------------------------- credits
 # The dedication is the only place in the story that names the real event. It stays one
-# block of lines directly under the DRAFT comment (no blank line inside it): the lint
-# exempts exactly that block. Its words are never changed without a person.
+# block of lines directly under the DEDICATION comment (no blank line inside it): the lint
+# exempts exactly that block. Its words were approved by a person and are never changed without one.
 
 === credits
 @backdrop pad night
-# DRAFT: a person must review this wording before it ships
+# DEDICATION: wording approved by a person (2026-11-29); never change without a person
 NARRATOR: This story is made up. Its lesson is not.
 NARRATOR: It is dedicated to the seven crew of the Space Shuttle Challenger, lost on 28 January 1986.
 NARRATOR: And to the engineers who warned about the cold the night before, and to everyone who speaks up when it is hard to.

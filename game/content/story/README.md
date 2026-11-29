@@ -269,9 +269,10 @@ resets every variable it uses when it starts; `shop` resets `held`, `launched`
 resets `abort_misses`.
 
 **The dedication** in `credits` is the only place the real event is named. It
-sits directly under `# DRAFT: a person must review this wording before it
-ships`, as one block with no blank line inside it, which is exactly what the
-lint exempts. A person approves the wording before it ships.
+sits directly under `# DEDICATION: wording approved by a person (2026-11-29);
+never change without a person`, as one block with no blank line inside it,
+which is exactly what the lint exempts. A person approved its wording on
+2026-11-29; never alter it without a person.
 
 **Numbers said aloud** must agree with `tuning.py` and `evidence.py`: DAWN IN
 02:30 (`CLOCK_S`, held in the shop), so Gauge's "Dawn in two and a half minutes" in `shop`; "Under a
@@ -321,9 +322,10 @@ counter, `earth_late`, picks the message, and `call` resets it).
 sets `took_rock`, which both endings read: when it is 1, `ending_rescued`
 jumps to `rescued_rock` ("And Four Minutes. The first rock ever rescued from
 Mars.") and `ending_snug` to `snug_rock` ("Four Minutes came in out of the
-dust too. Snug as a rock."). `call` resets it. The rock weighs nothing: the
-climb's cargo is the three crew, set by the director (`CREW_BOARDING` in
-`game/scenes/story_director.py`), which does not read `took_rock`. The
+dust too. Snug as a rock."). `call` resets it. Bringing the rock adds 5 kg
+(`tuning.ROCK_MASS_KG`) to the three crew's 240 kg on the climb, set by the
+director (`CREW_BOARDING` and `EXTRA_CARGO_KG` in
+`game/scenes/story_director.py`). The
 boarding scene ends on Rhee's "Three aboard, and your tanks topped up from
 ours. Go.", which matches the climb's start: the director refits the landed
 lander with the tanks at `tuning.CLIMB_FUEL` (0.7), the engine off and the
@@ -487,7 +489,7 @@ high point", "the low point", "prograde", "retrograde".
 **Frost Morning** (from [docs/STORY.md](../../../docs/STORY.md)):
 
 - No real people, places, mission names, dates, agencies or vehicles anywhere
-  but the DRAFT dedication. The lint knows a list of them (`BANNED_TERMS`).
+  but the dedication in `credits` (under `# DEDICATION`). The lint knows a list of them (`BANNED_TERMS`).
 - The worlds may be named: the lantern-folk live on Earth, and the Long
   Lantern flies to wake Europa (the person's decision, 2026-11-28; the lint's
   `ALLOWED_WORLDS`, which no banned term may match).

@@ -24,7 +24,7 @@ All player-facing copy is split across these files (checked by `tools/story_lint
 
 | File | Purpose |
 |---|---|
-| `game/content/story/scripts/frost_morning.story` | **Story 1 script** (316 lines): shop intro, Cold Soak radio, launch meeting, afternoon/dawn launch radio, endings, and `# DRAFT` Challenger dedication. |
+| `game/content/story/scripts/frost_morning.story` | **Story 1 script** (349 lines): shop intro, Cold Soak radio, launch meeting, afternoon/dawn launch radio, endings, and `# DEDICATION` Challenger dedication. |
 | `game/content/story/scripts/red_dust.story` | **Story 2 script** (173 lines): Mars orbit call, descent radio, boarding choice, ascent radio, delayed Earth messages, and both endings. |
 | `game/content/story/scripts/round_before_tea.story` | **Tutorial / Story 0 script** (214 lines): step-by-step orbit & landing lesson over the radio (`0 LEARN TO FLY`). |
 | `game/content/story/text.py` | Story-mode UI copy: picker blurbs, cast names/roles, quest/objective labels, failure hints, evidence titles/descriptions, teaching call-outs, and ending summary cards. |
@@ -129,7 +129,7 @@ All player-facing copy is split across these files (checked by `tools/story_lint
 #### Beats 4–5 (`launched`, `ending_held`, `credits`, `frost_morning.story` L223–316)
 - **Sudden authority jump (`L248`):** `VOTIVE: Apprentice, the escape tower is yours.` Hands crew-abort responsibility to a brand-new shop apprentice with no setup (e.g. Tallow putting you on the pad watch switch because you saw the seal test). *Status:* **Fixed (Stage 7).** Tallow: "You saw what a cold joint does, so you're on the abort switch."
 - **Unexplained "waking a moon" (`L286`):** `ending_held` says *"Corra the ice moon lights up. The crew have woken it."* Players who try Story Mode before Free Flight have no idea moons "sleep" or "wake". *Status:* **Fixed (Stage 7).** The shop says the Long Lantern flies "to wake Europa", and the ending: "Europa lights up. The crew landed, and the sleeping moon woke."
-- **Fourth-wall break before solemn dedication (`L311–315`):** `TALLOW (warm): Thank you for playing, apprentice.` breaks the fourth wall one second before `NARRATOR` delivers the 28 January 1986 Challenger memorial dedication (which is also still marked `# DRAFT: a person must review this wording before it ships`). *Status:* **Fixed (Stage 7)** for the line: the credits hold the dedication alone. **Open** for the dedication: it is unchanged, still `# DRAFT`, and needs a person to approve it.
+- **Fourth-wall break before solemn dedication (`L311–315`):** `TALLOW (warm): Thank you for playing, apprentice.` breaks the fourth wall one second before `NARRATOR` delivers the 28 January 1986 Challenger memorial dedication (which was also marked `# DRAFT: a person must review this wording before it ships`). *Status:* **Fixed (Stage 7 + 2026-11-29).** The credits hold the dedication alone, and a person approved the wording unchanged word for word (`# DEDICATION`).
 
 ---
 
@@ -146,7 +146,7 @@ All player-facing copy is split across these files (checked by `tools/story_lint
      - *Status:* **Fixed (Stages 5 and 8).** The base has a beacon, a landing zone, a touchdown mark and a purple guide (Stage 5). The call now says "When the base is just ahead, Z for full power" and "The purple line shows the way down. X when the touchdown mark reaches the base" (Stage 8, shown with the keyboard's words).
   3. **Minimal player choice (`boarding`, L85–104):**
      - Only one choice in the entire story (*"Bring the rock."* vs. *"No time, Pip!"*): both options take the same clock time, add zero cargo mass, and if you reach `ending_snug` after taking the rock, `took_rock` isn't acknowledged at all.
-     - *Status:* **Partly (Stage 8).** Both endings now pay off the rock: `ending_snug` plays "Four Minutes came in out of the dust too. Snug as a rock." when it came. **Open:** it is still the only choice, and the rock still weighs nothing (the climb's cargo is set by `CREW_BOARDING` in `game/scenes/story_director.py`, which does not read `took_rock`).
+     - *Status:* **Fixed (Stage 8 + 2026-11-29).** Both endings pay off the rock (`ending_snug` plays "Four Minutes came in out of the dust too. Snug as a rock." when it came), and bringing it adds `5 kg` (`ROCK_MASS_KG`) to the climb's cargo (`EXTRA_CARGO_KG` in `game/scenes/story_director.py`, 245 kg vs. 240 kg).
 
 ---
 
@@ -194,16 +194,16 @@ The feedback sheet calls out: **"Rename TARN to EARTH, get rid of this fake refe
   - Label the seal diagram panels and unstick the diagram once the conversation moves on. *(Stage 6 labels; Stage 3 `@demo off`.)*
   - In the meeting, have Sconce cite the flawed damaged-only chart first so the player counters it with the full chart + test proof, and ensure Tallow's *"It worked last time"* line isn't skipped on the winning path. *(Stage 4.)*
   - Separate `radio_chute_open` between Cold Soak and the Dawn Launch emergency abort. *(Stage 4.)*
-  - Remove Tallow's fourth-wall *"Thank you for playing"* right before the Challenger dedication, and review/finalise the `# DRAFT` dedication copy. *(Stage 7 removed the line. The dedication review is open: see below.)*
-- [ ] **The `# DRAFT` dedication:** a person reviews and approves its wording before it ships. It is unchanged, word for word.
+  - Remove Tallow's fourth-wall *"Thank you for playing"* right before the Challenger dedication, and review/finalise the `# DRAFT` dedication copy. *(Stage 7 removed the line; wording approved 2026-11-29.)*
+- [x] **The Challenger dedication (`# DEDICATION`):** wording reviewed and approved by a person on 2026-11-29, unchanged word for word.
 - [ ] ***Frost Morning* meeting backdrop:** `meeting` still shows the Long Lantern outdoors while the lines talk of a table and a kettle.
 - [x] **Rename Tarn → Earth:** Update player-facing planet name (and confirm moon names / fable framing). *(Stage 2 the worlds; Stage 7 Frost Morning, Europa and `text.py`; Stage 8 the tutorial.)*
 - [x] ***Red Dust* landing UI & script fixes:**
   - Add a precise surface beacon / pin + `±100 m` landing zone indicator for Mars Base, plus a trajectory touchdown marker / subtle purple landing-track visual. *(Stage 5.)*
   - Clarify the deorbit radio instruction (*which key*, *when*, and *watching the path touch the base*). *(Stage 8.)*
   - Fix `text.py` `ENDING_LINES["rescued"]` (`"Three people going home"` → `"All four of you going home"` / `"Three crew rescued"` to match Rhee's `"Still four"`). *(Stage 7.)*
-  - Add a `took_rock` callback in `ending_snug` (and optional tiny mass/time trade-off in `boarding`). *(Stage 8 added the callback. The optional mass was left out: see below.)*
-- [ ] ***Red Dust* rock weight (optional):** about 5 kg of cargo in the climb when `took_rock` is 1. It needs the story director (`CREW_BOARDING`, `game/scenes/story_director.py`) to read `took_rock`.
+  - Add a `took_rock` callback in `ending_snug` (and optional tiny mass/time trade-off in `boarding`). *(Stage 8 added the callback; `5 kg` cargo added 2026-11-29.)*
+- [x] ***Red Dust* rock weight (optional):** `5 kg` of cargo (`ROCK_MASS_KG`) in the climb when `took_rock` is 1 (`EXTRA_CARGO_KG` in `game/scenes/story_director.py`).
 - [x] ***Round Before Tea* polish:** Mention *why* `140 m` matters (top of the air), ~~clarify *"full stop (`.`)"* for non-UK keyboards,~~ and smooth Tallow's greeting between *Round Before Tea* and *Frost Morning*. *(Stage 8 the 140 m; Stage 7 the greeting. The full stop is the next item.)*
 - [ ] ***Round Before Tea* "the full stop key":** still the keyboard's word (`strings.KEY_WORDS`). Stage 7.5b made it a key word, so a pad and a rebound key say their own button or key, and the call-out shows the `.` cap. Stage 8 kept the word; change that one entry if a US player is puzzled.
 - [ ] **Play it again:** nobody has played the reworked stories yet, and no real PlayStation or Xbox pad has been tried (Stage 7.5).

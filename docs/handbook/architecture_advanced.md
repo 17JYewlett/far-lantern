@@ -2694,7 +2694,7 @@ jump to radio knots; evidence comes only from its declared source and `ev_`
 variables are never set by hand; each ending knot records its own ending;
 **no real-world names, terms or dates** (`BANNED_TERMS`, `BANNED_DATES`;
 whole words, any case, comments included; the only exemption is the block
-under the `# DRAFT` comment in the dedication knot); the story's `FaceRule`
+under the `# DEDICATION` or `# DRAFT` comment in the dedication knot); the story's `FaceRule`
 (no face words, and for the lantern-folk no hand words, in what the player
 reads); each scene's longest path against its budget
 (`tuning.BEAT_BUDGET_S` times `BUDGET_SLACK` 1.25, estimated at 1 s a line
@@ -3154,8 +3154,8 @@ Things that look simple and are not. Each one has cost someone time.
 - **`tools/story_smoke.py` reads `StoryScene` internals** (`scene.player`,
   `scene.type`, `scene.card`). Renaming them breaks the smoke.
 - **The lint bans real-world names and dates anywhere in a script**,
-  comments included, with one exemption under `# DRAFT` in the dedication
-  knot. A banned word in a new line fails `pytest` too
+  comments included, with one exemption under `# DEDICATION` (or `# DRAFT`) in
+  the dedication knot. A banned word in a new line fails `pytest` too
   (`test_the_script_parses_and_lints_clean`).
 - **Rewording a design sentence in `design.py` can silently drop a
   workshop leader**: `build_info.WARNING_TARGETS` finds parts by keywords in

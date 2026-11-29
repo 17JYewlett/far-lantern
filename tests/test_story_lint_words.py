@@ -77,6 +77,19 @@ def test_only_the_draft_block_in_the_credits_is_exempt():
     assert any("'Challenger'" in m for _, m in messages(marked, "red_dust"))
 
 
+def test_approved_dedication_mark_exempts_only_the_credits_block():
+    approved = FROST.replace(
+        "# DRAFT: a person must review this wording before it ships",
+        "# DEDICATION: wording approved by a person (2026-11-29); never change without a person",
+    )
+    assert problems(approved) == []
+    after = approved.replace("NARRATOR: Made with care.", "NARRATOR: Made with care, not by NASA.")
+    assert only(after, "'NASA'")[0] == line_of(after, "not by NASA")
+    marked = RED.replace("NARRATOR: The storm wins, by a whisker.",
+                         "# DEDICATION: approved\nNARRATOR: Challenger.")
+    assert any("'Challenger'" in m for _, m in messages(marked, "red_dust"))
+
+
 # ------------------------------------------------------------------ faces
 @pytest.mark.parametrize("old, new", [
     ("Can you fly?", "Can you fly? He smiles."),
