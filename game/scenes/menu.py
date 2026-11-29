@@ -79,6 +79,7 @@ KIT_ACTION = "kit_"           # kit_0 .. kit_9: the number key picks the kit wit
 DIGITS = {k: str(n) for n in range(10) for k in _DEFAULT_KEYS[f"{KIT_ACTION}{n}"]}
 RESTART_KEY = _DEFAULT_KEYS["picker_restart"][0]   # the picker's "Start over" (its key cap is strings.PICKER_RESTART_KEY)
 CONTROLS_KEY = pygame.K_c     # the lid's Controls row (its cap is strings.MENU_CONTROLS_KEY; not an action, as Esc)
+MUSIC_KEY = pygame.K_m        # the lid's Music row (its cap is strings.MENU_MUSIC_KEY)
 CONTROLS_SCENE = "controls"   # the scene it opens; the row is there only when the App has it
 
 
@@ -212,6 +213,10 @@ class MenuScene(BaseScene):
         if story_mode_on():
             line = strings.MENU_STORY_LINE_TUTORIAL if tutorial_on() else strings.MENU_STORY_LINE
             out.append(MenuItem("story", "2", strings.MENU_STORY, (line,), strings.MENU_STORY_NOTE))
+        music = getattr(self.app, "music", None)
+        if music is not None and self.page == "main":   # the settings row: music on or off (game/music.py)
+            out.append(MenuItem("music", strings.MENU_MUSIC_KEY,
+                                strings.MENU_MUSIC_ON if music.on else strings.MENU_MUSIC_OFF, small=True))
         if self._controls_on():                     # a small row, like Quit: the lid is full at 1024x576
             out.append(MenuItem("controls", strings.MENU_CONTROLS_KEY, strings.MENU_CONTROLS, small=True))
         out.append(MenuItem("quit", strings.MENU_QUIT_KEY, strings.MENU_QUIT, small=True))
@@ -347,6 +352,10 @@ class MenuScene(BaseScene):
             if hit is not None:
                 self.selected = hit
                 self.activate()
+        elif event.type == pygame.KEYDOWN and event.key == MUSIC_KEY and self.page == "main" \
+                and any(it.id == "music" for it in self.items()):
+            self.selected = next(j for j, it in enumerate(self.items()) if it.id == "music")
+            self.activate()
         elif event.type == pygame.KEYDOWN and event.key == CONTROLS_KEY and self.page == "main" \
                 and any(it.id == "controls" for it in self.items()):
             self.selected = next(j for j, it in enumerate(self.items()) if it.id == "controls")
@@ -402,6 +411,13 @@ class MenuScene(BaseScene):
             self.set_page("stories")
         elif item.id == "back":
             self.set_page("main")
+        elif item.id == "music":
+            if self.app is not None:
+                self.audio.play("click")
+                self.app.toggle_music()
+                keep = self.selected
+                self._items = self._make_items()
+                self.selected = min(keep, len(self._items) - 1)
         elif item.id == "controls":
             if self.app is not None:
                 self.audio.play("click")

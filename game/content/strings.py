@@ -558,6 +558,9 @@ MENU_ESC_AGAIN = "{key:esc} again for the menu. Your rocket will wait."     # th
 MENU_ESC_AGAIN_STORY = "{key:esc} again for the menu. The story waits here."   # ... in a story's flight
 MENU_STORY_NOT_READY = "That story is still drying on the sprue. Try free flight!"
 MENU_CONTROLS = "Controls"                # a small row on the lid, over Quit: the Controls page (Stage 7.5c)
+MENU_MUSIC_ON = "Music: on"               # the lid's settings row (game/music.py): music on or off
+MENU_MUSIC_OFF = "Music: off"
+MENU_MUSIC_KEY = "M"
 MENU_CONTROLS_KEY = "C"                   # its key cap (the key itself is CONTROLS_KEY in game/scenes/menu.py)
 
 
