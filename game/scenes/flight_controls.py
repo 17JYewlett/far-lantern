@@ -204,6 +204,12 @@ class FlightControls:
         scene = self.scene
         b = self.bindings
         amount = b.amount
+        if _story_locked(scene):
+            # a story's cutscene (the crew flying, a countdown, a flight that is over, the hint card): the
+            # pilot's hands are off, held keys and sticks too, so nothing new happens while the story talks
+            scene.steer = 0.0
+            scene.cam.zoom_input = amount("zoom_in") - amount("zoom_out")    # looking about is still fine
+            return
         # positive = counter-clockwise = nose to the left (the stick leaning left steers left)
         scene.steer = max(-1.0, min(1.0, amount("steer_left") - amount("steer_right")))
         net = amount("throttle_up") - amount("throttle_down")
@@ -222,6 +228,17 @@ def _crew_flying(scene) -> bool:
     director keeps the pilot keys from them then (StoryDirector.handle_event), and so the stick too."""
     d = getattr(scene, "director", None)
     return d is not None and (bool(getattr(d, "watched", False)) or getattr(d, "phase", "") == "countdown")
+
+
+def _story_locked(scene) -> bool:
+    """Is a story flight in a cutscene, where the pilot must not fly? The crew flying (watched), the
+    countdown, the flight over and the next scene coming (leaving), and the hint card (failed). The
+    director already eats the pilot keys' presses then (StoryDirector.handle_event); this stops held
+    keys and sticks."""
+    d = getattr(scene, "director", None)
+    if d is None:
+        return False
+    return bool(getattr(d, "watched", False)) or getattr(d, "phase", "") in ("countdown", "leaving", "failed")
 
 
 def _pad_flying(b: input_bindings.Bindings) -> bool:

@@ -1,4 +1,4 @@
-"""Far Lantern (working title): a cozy rocket-building and spaceflight sandbox.
+"""Far Lantern: a cozy rocket-building and spaceflight sandbox.
 
 Package map (see docs/ARCHITECTURE.md for the contracts between these):
 
