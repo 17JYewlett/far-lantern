@@ -1,6 +1,6 @@
 # round_before_tea.story: the tutorial, Round Before Tea. About three minutes, against TEA IN 03:30.
 #
-# Your first flight, taught over the radio, in Frost Morning's world: Tarn, the booster
+# Your first flight, taught over the radio, in Frost Morning's world: Earth, the booster
 # shop, Tallow and Gauge, some while before the Long Lantern flies. Both endings are kind.
 #
 # The beats (game/content/story/stories/round_before_tea.py) and where the game starts each one:
@@ -24,15 +24,19 @@
 # Numbers said aloud must agree with game/content/story/tuning.py and the sim:
 #   TEA IN 03:30 in the morning (CLOCK_S), held there (the clock runs only in flight), so
 #   Gauge says "three and a half minutes";
-#   radio_tea_warning says "under a minute" (CLOCK_WARN_S is 60 s); X when HIGH passes 240
-#   (TEA_HIGH_POINT_M: Tarn's air top, 140 m, plus HIGH_POINT_CLEAR_M); the low point above
-#   140 is an orbit (the air top); W below 40 metres (EASE_ALT_M) until the box ticks at a
-#   throttle of 20 per cent (EASE_THROTTLE); land under six metres a second (TEA_MAX_TOUCHDOWN).
+#   radio_tea_warning says "under a minute" (CLOCK_WARN_S is 60 s); Earth's air ends at 140
+#   metres (atmo_height in SYSTEM, game/sim/system_gen.py), and above it nothing slows you
+#   (Tallow says so in the morning); X when HIGH passes 240 (TEA_HIGH_POINT_M: the air's top
+#   plus HIGH_POINT_CLEAR_M, so "well above the air"); the low point above 140 is an orbit;
+#   W below 40 metres (EASE_ALT_M) until the box ticks at a throttle of 20 per cent
+#   (EASE_THROTTLE); land under six metres a second (TEA_MAX_TOUCHDOWN).
 #   The endings never name the run's time: the card shows it.
-# Keys said aloud match game/scenes/flight_controls.py: Space lights the engine, A or D lean,
-# X cuts the engine, T steps the steering help (HOLD, PROGRADE, RETRO, UP, OFF), the full
-# stop key is faster time and the comma slower, Z is full power, C the chute,
-# W more throttle and S less, R strikes a match. The faster time stops itself just before
+# Keys said aloud are key words ({key:ACTION}, game/input/actions.py), so a line says the
+# player's own key or button. On the keyboard: Space lights the engine, A or D lean, X cuts
+# the engine, T steps the steering help (HOLD, PROGRADE, RETRO, UP, OFF), the full stop key
+# is faster time and the comma key slower, Z is full power, C the chute, W more throttle and
+# S less, R strikes a match. A radio line stays within 72 characters with the longest pad
+# words too ("Triangle" for Z, "D-pad down" for C). The faster time stops itself just before
 # the high point (story_director.WARP_TO_HIGH_POINT), which radio_warp says. When the
 # chute opens, the steering help goes to HOLD by itself (story_director.CHUTE_STEERING).
 # The format and the voice guide: game/content/story/README.md.
@@ -43,15 +47,16 @@
 === morning
 @backdrop pad day
 @title Round Before Tea
-NARRATOR: One ordinary morning on Tarn. In the booster shop, the kettle goes on.
-TALLOW (warm): Your first flight. Once round Tarn and home before the tea is poured.
+NARRATOR: One ordinary morning on Earth. In the booster shop, the kettle goes on.
+TALLOW (warm): Your first flight. Once round Earth and home before the tea is poured.
 GAUGE (bright): Tea in three and a half minutes. I timed the kettle. Twice.
+TALLOW: Earth's air ends at 140 metres. Above it, nothing slows you.
 TALLOW: I'll be on the radio, one key at a time.
 * I'm ready. -> ready
 * What if I crash? -> crash
 
 === crash
-TALLOW (calm): Then it's a puff of smoke. {key:story_retry} strikes a match, and up you go again.
+TALLOW (calm): Then it's a puff of smoke. {key:story_retry} strikes a match, and up you go.
 -> ready
 
 === ready
@@ -76,7 +81,7 @@ TALLOW: Hold {key:steer_left} or {key:steer_right}. Let go when the box ticks.
 
 # Said at the lean's tick, so the X call-out never stands alone: keep burning first.
 === radio_leaning
-GAUGE (bright): Keep it burning. {key:cut_engine} when HIGH passes 240 metres.
+GAUGE (bright): Keep it burning. {key:cut_engine} when HIGH passes 240, well above the air.
 -> END
 
 # Plays only once HIGH is past 240 and the engine is still burning.
@@ -101,7 +106,7 @@ GAUGE: {key:warp_faster}, for faster time. {key:warp_slower} slows it.
 -> END
 
 === radio_warp
-GAUGE: Time slows itself near the top. Then {key:full_throttle}, until the line goes round.
+GAUGE: Time slows itself near the top. Then {key:full_throttle}, until LOW passes 140.
 -> END
 
 # Plays only at the top, with no Z yet.

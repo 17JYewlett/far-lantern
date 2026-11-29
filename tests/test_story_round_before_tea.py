@@ -109,6 +109,9 @@ def test_the_numbers_said_aloud_are_the_rules():
     said = said_on_keys(" ".join(ln.text for ln in load(STORY.script_path).lines()))
     assert f"HIGH passes {T.TEA_HIGH_POINT_M:.0f}" in said and f"{T.TEA_HIGH_POINT_M:.0f} m" in UP.objectives[2].label
     assert f"above {earth.atmosphere_height:.0f} metres" in said and f"LOW passes {earth.atmosphere_height:.0f}" in said
+    assert f"Earth's air ends at {earth.atmosphere_height:.0f} metres" in said      # what 140 is, said in the morning
+    assert f"HIGH passes {T.TEA_HIGH_POINT_M:.0f}, well above the air" in said        # ... and why 240 is past it
+    assert "round Earth" in said and "Tarn" not in said
     assert "Under six metres a second" in said and HOME.objectives[-1].label == "Land slower than 6 m/s"
     assert f"Below {T.EASE_ALT_M:.0f} metres" in said and f"W below {T.EASE_ALT_M:.0f} metres" in said
     assert said_on_keys(HOME.objectives[4].label) == f"Below {T.EASE_ALT_M:.0f} m: W to {T.EASE_THROTTLE * 100:.0f}%"
@@ -156,6 +159,24 @@ def test_every_key_a_line_names_is_bound_so_and_the_modes_are_the_huds():
     cycle = scene_tuning.SAS_CYCLE                                # T from HOLD: PROGRADE once, RETRO twice
     assert cycle[(cycle.index("hold") + 1) % len(cycle)] == "prograde"
     assert cycle[(cycle.index("hold") + 2) % len(cycle)] == "retrograde"
+
+
+def test_every_radio_line_fits_the_strip_with_every_devices_words():
+    """The lint measures a line with the keyboard's words; a pad's can be longer ("Triangle" for Z, "D-pad down"
+    for C), so each radio line is measured with all three devices' default words too."""
+    from game.content import key_words
+    from game.input.bindings import Bindings
+    b = Bindings()
+    words = {device: key_words.words(device, b.cap) for device in ("keyboard", "playstation", "xbox")}
+    script = load(STORY.script_path)
+    for knot in script.knots.values():
+        if not knot.name.startswith("radio_"):
+            continue
+        for node in knot.nodes:
+            if isinstance(node, Line):
+                for device, word in words.items():
+                    said = key_words.fill(node.text, word)
+                    assert len(said) <= T.RADIO_LINE_MAX_CHARS, (node.line_id, device, said)
 
 
 @pytest.mark.parametrize("prefer, clock_out_at, ending", [
