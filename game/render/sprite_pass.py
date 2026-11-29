@@ -141,5 +141,8 @@ class SpritePass:
             u_emissive_gain=float(config.SPRITE_EMISSIVE_GAIN),
             u_specular=float(config.SPRITE_SPECULAR),
             u_lod_bias=-0.5,
+            u_pixel_scale=(float(config.PIXEL_SPRITE_PPM) / float(config.SPRITE_PPM)
+                           if getattr(config, "PIXEL_SPRITES", False) else 0.0),
+            u_bands=float(getattr(config, "PIXEL_LIGHT_BANDS", 0.0)) if getattr(config, "PIXEL_SPRITES", False) else 0.0,
         )
         self._vao.render(moderngl.TRIANGLE_STRIP, vertices=4)

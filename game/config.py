@@ -99,6 +99,9 @@ AMBIENT_GAIN_SPRITE = 3.2            # fill light on the unlit side of the rocke
 SUN_TILT = 0.38                      # how far the light leans toward the viewer (curves the terminator)
 SPRITE_EMISSIVE_GAIN = 3.5           # HDR multiplier on sprite emissive maps
 SPRITE_SPECULAR = 0.22               # strength of the soft highlight on sprites
+PIXEL_SPRITES = True                 # rockets and the pad as pixel art: chunky pixels and banded light (False: smooth)
+PIXEL_SPRITE_PPM = 10.0              # art pixels per metre when PIXEL_SPRITES (the sprites are drawn at SPRITE_PPM)
+PIXEL_LIGHT_BANDS = 4.0              # light levels on a pixel sprite (0: smooth light)
 
 # Background
 SPACE_COLOR = (0.0027, 0.0033, 0.0116)   # linear RGB of empty space (theme.space)
