@@ -171,9 +171,16 @@ def render_canopy(ppm: int = 24) -> SpriteSet:
     parachute's anchor, its "up" along Canopy.angle, scaled so its width is
     Canopy.diameter (the height follows the aspect ratio).
     """
-    from game import theme
-    key = (int(ppm), theme.ACTIVE)
+    from game import config, theme
+    from . import pixel
+    pixel_canopy = bool(getattr(config, "PIXEL_ART_PARTS", False)) and "canopy" in pixel.PIXEL_PAD
+    key = (int(ppm), theme.ACTIVE, pixel_canopy)
     hit = _canopy_cache.get(key)
+    if hit is None and pixel_canopy:     # hand-drawn pixel art (game/art/pixel_pad.py), inked
+        ppc = style.CANOPY_ART_PX
+        grid = (int(round(CANOPY_CELLS[0] * ppc)), int(round(CANOPY_CELLS[1] * ppc)))
+        size = (int(CANOPY_CELLS[0] * ppm), int(CANOPY_CELLS[1] * ppm))
+        hit = _canopy_cache[key] = pixel.sprite_layers("canopy", grid[0], grid[1], ppc, int(ppm), size).to_sprites()
     if hit is None:
         canvas = Canvas(CANOPY_CELLS[0], CANOPY_CELLS[1], int(ppm))
         draw_canopy(canvas)

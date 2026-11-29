@@ -99,6 +99,12 @@ AMBIENT_GAIN_SPRITE = 3.2            # fill light on the unlit side of the rocke
 SUN_TILT = 0.38                      # how far the light leans toward the viewer (curves the terminator)
 SPRITE_EMISSIVE_GAIN = 3.5           # HDR multiplier on sprite emissive maps
 SPRITE_SPECULAR = 0.22               # strength of the soft highlight on sprites
+PIXEL_SPRITES = True                 # rockets and the pad as pixel art: chunky pixels and banded light (False: smooth)
+PIXEL_SPRITE_PPM = 16.0              # art pixels per metre when PIXEL_SPRITES (the sprites are drawn at SPRITE_PPM);
+                                     # = game.art.style.ART_PX / CELL_M, so the blocks land on the art's pixels
+PIXEL_LIGHT_BANDS = 3.0              # light levels on a pixel sprite (0: smooth light); low-key, the shading is baked
+PIXEL_ART_PARTS = True               # rocket parts, the pad and the canopy drawn as hand-shaded pixel art
+                                     # (game/art/pixel.py); False: the smooth airbrushed drawings
 
 # Background
 SPACE_COLOR = (0.0027, 0.0033, 0.0116)   # linear RGB of empty space (theme.space)

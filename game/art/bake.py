@@ -17,7 +17,7 @@ import numpy as np
 from game import config, theme
 from game.sim import parts as catalog
 
-from . import style
+from . import pixel, style
 from .canvas import Canvas
 from .safety_parts import SAFETY_DRAWERS
 from .side_parts import SIDE_DRAWERS, draw_side_placeholder
@@ -44,6 +44,12 @@ def register_drawer(part_id: str, drawer: Drawer) -> None:
 def clear_cache() -> None:
     """Forget every baked part. Call after changing theme.ACTIVE colours in place or editing style values."""
     _layer_cache.clear()
+    pixel.clear_cache()
+
+
+def pixel_art() -> bool:
+    """Are parts drawn as pixel art (config.PIXEL_ART_PARTS)?"""
+    return bool(getattr(config, "PIXEL_ART_PARTS", False))
 
 
 def overdraw_px(ppm: int) -> int:
@@ -56,7 +62,7 @@ def part_layers(part_id: str, ppm: int = config.SPRITE_PPM, flip: bool = False) 
     ppm = int(ppm)
     if ppm < 1:
         raise ValueError(f"ppm must be at least 1, got {ppm}")
-    key = (part_id, ppm, bool(flip), theme.ACTIVE, config.HOOK_LANTERN)
+    key = (part_id, ppm, bool(flip), theme.ACTIVE, config.HOOK_LANTERN, pixel_art())
     hit = _layer_cache.get(key)
     if hit is not None:
         return hit
@@ -68,6 +74,11 @@ def part_layers(part_id: str, ppm: int = config.SPRITE_PPM, flip: bool = False) 
         except KeyError:
             known = ", ".join(sorted(catalog.CATALOG))
             raise KeyError(f"unknown part id {part_id!r}; the catalogue has: {known}") from None
+        if pixel_art() and pixel.has_drawer(part_id):
+            layers = pixel.part_layers(part_id, part.width, part.height, part.mount != catalog.MOUNT_SIDE, ppm,
+                                       overdraw_px(ppm))
+            _layer_cache[key] = layers
+            return layers
         drawer = DRAWERS.get(part_id)
         if drawer is None:      # a new catalogue row with no art yet still has to show up in the game
             drawer = draw_side_placeholder if part.mount == catalog.MOUNT_SIDE else draw_stack_placeholder
@@ -85,7 +96,11 @@ def render_part(part_id: str, ppm: int = config.SPRITE_PPM, flip: bool = False) 
     flip=True for the left (the normal map is mirrored correctly). The result
     is a fresh SpriteSet the caller owns.
     """
-    return part_layers(part_id, ppm, flip).cropped(overdraw_px(int(ppm))).to_sprites()
+    layers = part_layers(part_id, ppm, flip).cropped(overdraw_px(int(ppm)))
+    if pixel_art():
+        layers = _copy(layers)
+        pixel.ink_outline(layers, ppm)
+    return layers.to_sprites()
 
 
 def render_design(parts: Sequence[PlacedTuple], ppm: int = config.SPRITE_PPM) -> tuple[SpriteSet, tuple[int, int, int, int]]:
@@ -119,7 +134,10 @@ def render_design(parts: Sequence[PlacedTuple], ppm: int = config.SPRITE_PPM) ->
         layers = part_layers(pid, ppm, flip)
         out.over(layers, (gx - min_gx) * ppm - margin, (max_gy - gy - defs[index].height) * ppm - margin)
     out.renormalise()
-    _seam_occlusion(out, placed, defs, bounds, ppm)
+    if pixel_art():
+        pixel.ink_outline(out, ppm)          # the joints are the parts' own inner lines; ink round the outside
+    else:
+        _seam_occlusion(out, placed, defs, bounds, ppm)
     return out.to_sprites(), bounds
 
 
@@ -131,6 +149,10 @@ def _as_tuple(p) -> PlacedTuple:
         return (p.part_id, int(p.gx), int(p.gy), bool(getattr(p, "flip", False)))
     pid, gx, gy, *rest = p
     return (pid, int(gx), int(gy), bool(rest[0]) if rest else False)
+
+
+def _copy(layers: Layers) -> Layers:
+    return Layers(layers.rgb.copy(), layers.alpha.copy(), layers.normal.copy(), layers.emissive.copy())
 
 
 def _unknown(part_id: str):

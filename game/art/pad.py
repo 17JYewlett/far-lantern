@@ -28,9 +28,15 @@ _cache: dict[tuple, Layers] = {}
 
 def pad_layers(ppm: int = config.SPRITE_PPM) -> Layers:
     """Cached float layers of the pad. Treat as read-only."""
-    key = (int(ppm), theme.ACTIVE)
+    from . import pixel
+    pixel_pad = bool(getattr(config, "PIXEL_ART_PARTS", False)) and "pad" in pixel.PIXEL_PAD
+    key = (int(ppm), theme.ACTIVE, pixel_pad)
     if key not in _cache:
         w, h = style.PAD_SIZE_CELLS
+        if pixel_pad:              # hand-drawn pixel art (game/art/pixel_pad.py), inked
+            _cache[key] = pixel.sprite_layers("pad", w * style.ART_PX, h * style.ART_PX, style.ART_PX, int(ppm),
+                                              size=(w * int(ppm), h * int(ppm)))
+            return _cache[key]
         canvas = Canvas(w, h, int(ppm))
         draw_pad(canvas)
         _cache[key] = canvas.finish()
