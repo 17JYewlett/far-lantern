@@ -54,3 +54,33 @@ PREVIEW_EMISSIVE_GAIN = 1.25
 ICON_FILL = 0.88           # fraction of the icon square a part may occupy
 ICON_REF_CELLS = 2.3       # parts no bigger than this share one scale; bigger ones shrink to fit
 ICON_HALO = 0.55           # strength of the soft glow around emissive pixels in an icon
+
+# --- pixel art (game/art/pixel.py; on while config.PIXEL_ART_PARTS) ---------------
+ART_PX = 16                # art pixels per build-grid cell: a two-wide hull is 32 art pixels across.
+                           # config.PIXEL_SPRITE_PPM is ART_PX / CELL_M, so the sprite shader's blocks
+                           # land exactly on art pixels (2 x 2 texels each at SPRITE_PPM 32)
+PIXEL_MARGIN = 4           # art pixels of overdraw margin round a part (= OVERDRAW_CELLS * ART_PX)
+CANOPY_ART_PX = 12         # art pixels per cell of the open canopy: render_canopy() bakes at 24 ppm in
+                           # flight, so each art pixel is 2 x 2 texels there too (a 48 x 55 grid)
+# Shade ramps. Each ramp is a theme role (or a mix of two: (role_a, role_b, t)) and five amounts,
+# one per shade HI, LIGHT, MID, DARK, DEEP: a positive amount leans the role toward the warm white of
+# the sun, a negative one toward the navy ink. So lighter shades warm up and darker ones cool down
+# (hue shifting). Light roles (cream, cool white) put MID a little below the role, so the lit side
+# can still step up.
+PIXEL_WARM_WHITE = 0.55    # the light target: the sun role lifted this far toward white
+PIXEL_RAMPS = {
+    #  name          base                                   HI     LIGHT  MID    DARK   DEEP
+    "hull":       ("hull",                              (0.70, 0.30, -0.06, -0.26, -0.50)),
+    "hull_alt":   ("hull_alt",                          (0.70, 0.30, -0.06, -0.26, -0.50)),
+    "trim":       ("trim",                              (0.55, 0.22, 0.00, -0.30, -0.55)),
+    "trim_alt":   ("trim_alt",                          (0.55, 0.22, 0.00, -0.30, -0.55)),
+    "steel":      (("metal", "hull_alt", 0.45),         (0.55, 0.22, 0.00, -0.28, -0.52)),
+    "metal":      ("metal",                             (0.45, 0.18, 0.00, -0.32, -0.58)),
+    "metal_dark": ("metal_dark",                        (0.32, 0.12, 0.00, -0.30, -0.55)),
+    "glass":      (("metal_dark", "window_glow", 0.45), (0.60, 0.30, 0.00, -0.30, -0.55)),
+    "ember":      (("metal_dark", "flame_edge", 0.60),  (0.50, 0.25, 0.00, -0.30, -0.55)),
+}
+# cylinder banding across a round body, as fractions of its width from the LEFT (lit) edge:
+# MID rim | LIGHT | one HI column | LIGHT | MID | DARK
+CYL_BANDS = (0.09, 0.42, 0.68)   # LIGHT starts, MID starts, DARK starts
+CYL_HI_AT = 0.24                 # where the one-pixel highlight line sits

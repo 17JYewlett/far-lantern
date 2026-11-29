@@ -4,8 +4,10 @@ Every rocket part (all 14 in the catalogue), the composed rocket sprite, the
 workshop's palette icons, the launch pad and the open parachute canopy are
 drawn by code in this package. There are no image files and no artist.
 Nothing here needs a pygame display or a GL context. These sprites are the
-world's, drawn lit by the GPU renderer; they are not part of the pixel-art
-interface ([docs/GRAPHICS.md](../../docs/GRAPHICS.md) section 14).
+world's, drawn by the GPU renderer ([docs/GRAPHICS.md](../../docs/GRAPHICS.md)
+section 14). With `config.PIXEL_ART_PARTS` on (the default) the parts, the pad
+and the canopy are hand-shaded pixel art that matches the pixel-art interface;
+see "Pixel art" below. Off, every part has its smooth drawing.
 
 Related: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) section 4.3 (the
 frozen interface), `game/theme.py` (colours), `game/sim/parts.py` (part ids,
@@ -114,6 +116,8 @@ SpriteSet  (three RGBA pygame Surfaces)
 | `pad.py` | `render_pad` |
 | `preview.py` | `lit_preview`, `part_icon` |
 | `spriteset.py` | `SpriteSet`, `Layers`, Surface conversion, colour bleed |
+| `pixel.py` | The pixel-art style guide, `Grid`, the shade ramps, `to_layers`, the two outline passes, `PIXEL_DRAWERS` |
+| `pixel_stack.py`, `pixel_side.py`, `pixel_pad.py` | Pixel drawers: `PIXEL_STACK`, `PIXEL_SIDE`, `PIXEL_PAD` |
 
 Two ideas carry most of the look:
 
@@ -130,6 +134,36 @@ fin roots and booster brackets tuck under their neighbour. Parts are baked with
 a quarter-cell overdraw margin for this; `render_part` crops it off. Then it
 darkens the albedo softly along every joint between stacked parts and where a
 hull stands beside a side part.
+
+## Pixel art
+
+`pixel.py` holds the style guide (its docstring: read it before drawing), the
+`Grid` every pixel drawer paints on, the palette of shade ramps and the two
+outline passes. A part is a grid of `style.ART_PX` (16) art pixels per cell,
+each pixel a ramp name and one of five shades (HI, LIGHT, MID, DARK, DEEP)
+with the light from the upper left baked in. The normal map is flat, so the
+renderer only dims it; `config.PIXEL_SPRITE_PPM` is `ART_PX / CELL_M`, so the
+sprite shader's blocks land exactly on art pixels.
+
+```
+drawer(g: Grid)           paints ramps and shades (pixel_stack.py, pixel_side.py, pixel_pad.py)
+      |  g.selout(): the part's own edge pixels take their ramp's DEEP shade (stack parts: not the top row)
+      v
+to_layers(g, ppm)         nearest-neighbour up to ppm (32 -> 2x, 64 -> 4x), area average below 16
+      |  cached like any part; render_design composes it with the smooth parts
+      v
+ink_outline(layers, ppm)  the finished sprite's silhouette, one art pixel thick, becomes ink
+```
+
+So an edge that shows against the sky is ink, and an edge another part covers
+(a joint, a fin root against the hull) stays the darker shade of the local
+colour. The registries are `PIXEL_STACK`, `PIXEL_SIDE` (merged into
+`pixel.PIXEL_DRAWERS`) and `PIXEL_PAD` (`"pad"`, `"canopy"`); a part, the pad
+or the canopy with no pixel drawer falls back to its smooth drawing. Pixel
+icons (`part_icon`) show the art unlit, at a whole number of pixels per art
+pixel when they are big enough. The exemplars are `draw_nose` and
+`draw_tank_s` in `pixel_stack.py`; the shade ramps and the cylinder banding
+are `PIXEL_RAMPS` and `CYL_BANDS` in `style.py`.
 
 ## Changing things
 

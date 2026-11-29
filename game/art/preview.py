@@ -64,6 +64,8 @@ def part_icon(part_id: str, size: int) -> pygame.Surface:
     """
     size = int(size)
     ppm = icon_ppm(part_id, size)
+    if _pixel_icon(part_id):
+        return _pixel_part_icon(part_id, size, ppm)
     layers = part_layers(part_id, ppm, False).cropped(overdraw_px(ppm))
     w, h = layers.size
     rgb = lit_array(layers.rgb, layers.normal, layers.emissive)
@@ -89,6 +91,36 @@ def part_icon(part_id: str, size: int) -> pygame.Surface:
         out_rgb = np.where(new_a[..., None] > 1e-4, out_rgb / np.maximum(new_a, 1e-4)[..., None], 0.0)
         out_a = new_a
     return array_to_surface(np.dstack([np.clip(out_rgb, 0.0, 1.0), out_a]))
+
+
+def _pixel_icon(part_id: str) -> bool:
+    from game import config
+
+    from . import pixel
+    return bool(getattr(config, "PIXEL_ART_PARTS", False)) and pixel.has_drawer(part_id)
+
+
+def _pixel_part_icon(part_id: str, size: int, ppm: int) -> pygame.Surface:
+    """A pixel part's icon: its art as drawn (the shading is baked, so no light), inked, centred.
+    At ppm of ART_PX or more the scale is a whole number of art pixels; below, the art is averaged
+    down and inked one icon pixel thick, so it stays crisp when the builder thresholds its alpha."""
+    from . import pixel
+    if ppm >= style.ART_PX:                 # the nearest whole number of screen pixels per art pixel that fits
+        part = catalog.CATALOG[part_id]
+        fits = max(1, size // (max(part.width, part.height) * style.ART_PX))
+        ppm = min(max(1, int(round(ppm / style.ART_PX))), fits) * style.ART_PX
+    layers = part_layers(part_id, ppm, False).cropped(overdraw_px(ppm))
+    layers = Layers(layers.rgb.copy(), layers.alpha.copy(), layers.normal.copy(), layers.emissive.copy())
+    pixel.ink_outline(layers, ppm)
+    w, h = layers.size
+    out = np.zeros((size, size, 4), np.float32)
+    x0, y0 = (size - w) // 2, (size - h) // 2
+    sx0, sy0 = max(-x0, 0), max(-y0, 0)
+    dx0, dy0 = max(x0, 0), max(y0, 0)
+    cw, ch = min(w - sx0, size - dx0), min(h - sy0, size - dy0)
+    out[dy0:dy0 + ch, dx0:dx0 + cw, :3] = pixel.flat_icon(layers)[sy0:sy0 + ch, sx0:sx0 + cw]
+    out[dy0:dy0 + ch, dx0:dx0 + cw, 3] = layers.alpha[sy0:sy0 + ch, sx0:sx0 + cw]
+    return array_to_surface(out)
 
 
 def layers_from_sprites(sprites: SpriteSet) -> Layers:
