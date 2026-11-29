@@ -557,6 +557,119 @@ MENU_BACK_KEY = "Esc"
 MENU_ESC_AGAIN = "{key:esc} again for the menu. Your rocket will wait."     # the first Esc in flight or the workshop
 MENU_ESC_AGAIN_STORY = "{key:esc} again for the menu. The story waits here."   # ... in a story's flight
 MENU_STORY_NOT_READY = "That story is still drying on the sprue. Try free flight!"
+MENU_CONTROLS = "Controls"                # a small row on the lid, over Quit: the Controls page (Stage 7.5c)
+MENU_CONTROLS_KEY = "C"                   # its key cap (the key itself is CONTROLS_KEY in game/scenes/menu.py)
+
+
+# --------------------------------------------------------------------------
+# Controls: the Controls page (game/scenes/controls.py, game/ui/controls.py). A row is a key cap or a
+# button picture and a line from ACTION_LABELS. Keep the lines short: the list is about 290 logical
+# pixels wide at 1024 x 576, the cap takes about 60 of them, and the pixel face is about 6 a letter.
+# --------------------------------------------------------------------------
+ACTION_LABELS: dict[str, str] = {
+    # flight
+    "stage": "Light the engine; next stage",
+    "steer_left": "Steer left",
+    "steer_right": "Steer right",
+    "throttle_up": "Throttle up",
+    "throttle_down": "Throttle down",
+    "full_throttle": "Full power",
+    "cut_engine": "Engine off",
+    "sas": "Steering help",
+    "warp_slower": "Slower time",
+    "warp_faster": "Faster time",
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out",
+    "map": "Map",
+    "escape_tower": "Escape tower",
+    "parachute": "Parachute",
+    "hide_hud": "Hide the HUD",
+    "hide_hints": "Hide the key hints",
+    "restart": "Back to the pad, same rocket",
+    "to_workshop": "Back to the workshop",
+    # the cards
+    "card_carry_on": "Flight card: carry on",
+    "card_again": "Flight card: fly again",
+    "card_workshop": "Flight card: workshop",
+    "story_retry": "Hint card: try again",
+    "story_skip": "Hint card: skip it",
+    "story_end_menu": "Story card: to the stories",
+    "story_end_again": "Story card: play again",
+    # the workshop
+    **{f"part_{n}": f"Part {n % 10} on the sprue" for n in range(1, 11)},
+    "part": "A part, by its number",          # the one row for part_1 .. part_10 (fixed: the sprue shows them)
+    "prev_part": "Previous part",
+    "next_part": "Next part",
+    "move_pointer": "Move the pointer",
+    "pointer_click": "Click; hold to drag",
+    "remove_part": "Remove a part",
+    "mirror": "Mirror",
+    "rename": "A new name",
+    "next_goal": "Next goal",
+    "launch": "Launch",
+    # a story
+    "story_next": "Next line",
+    **{f"choice_{n}": f"Choice {n}" for n in range(1, 10)},
+    "choice": "A choice, by its number",      # the one row for choice_1 .. choice_9 (fixed: the choices show them)
+    "choice_up": "Choice above",
+    "choice_down": "Choice below",
+    # the menus (shown, never changed)
+    **{f"kit_{n}": f"Kit {n}" for n in range(10)},
+    "kit": "A kit, by its number",            # the one row for kit_0 .. kit_9
+    "menu_up": "Up",
+    "menu_down": "Down",
+    "menu_choose": "Choose",
+    "menu_back": "Back",
+    "picker_restart": "Start a story over",
+    "tab_prev": "Tab to the left",
+    "tab_next": "Tab to the right",
+}
+# The game's own keys, shown at the foot of the Menus group and never changed (they are not actions)
+CONTROLS_APP_LABELS: dict[str, str] = {
+    "esc": "Back; twice for the menu",
+    "f3": "Frame times",
+    "f12": "Save a screenshot",
+    "controls": "This page, from the lid",
+}
+CONTROLS_TITLE = "Controls"
+CONTROLS_TABS: dict[str, str] = {"keyboard": "Keyboard", "playstation": "PlayStation", "xbox": "Xbox"}
+CONTROLS_GROUPS: dict[str, str] = {"flight": "Flight", "cards": "Cards", "workshop": "Workshop", "story": "Story",
+                                   "menus": "Menus"}
+CONTROLS_SPAN = "{first}-{last}"          # the cap of a numbered row: "1-0", "0-9"
+CONTROLS_FIXED = "fixed"                  # marks a row that cannot be changed
+CONTROLS_NOT_SET = "not set"              # a row with no key or button on this tab
+CONTROLS_PICTURES = "Button pictures"     # the pad tabs' row: which pictures a pad shows
+CONTROLS_PICTURE_CHOICES: dict[str, str] = {"auto": "Auto", "playstation": "PlayStation", "xbox": "Xbox"}
+CONTROLS_RESET = "Reset to defaults"      # the last row of every tab
+CONTROLS_INPUTS = {"keyboard": "Keys:", "pad": "Buttons:"}     # the side panel: every input the row has ...
+CONTROLS_INPUTS_NONE = {"keyboard": "No key yet.", "pad": "No button yet."}   # ... or that it has none
+# The side panel's line about the chosen row
+CONTROLS_CHANGE = "{key:menu_choose} changes it."
+CONTROLS_WHY_FIXED = "The menus keep their keys, so nobody gets lost."
+CONTROLS_WHY_NUMBERS = "The number keys follow the numbers on screen."
+CONTROLS_WHY_STICK = "The left stick always moves the pointer."
+CONTROLS_WHY_APP = "The game keeps this one for itself."
+CONTROLS_WHY_PICTURES = "For a controller that shows the wrong pictures. {key:menu_choose} picks the next."
+CONTROLS_WHY_RESET = "Every control on this tab back as it came. {key:menu_choose} does it."
+CONTROLS_NO_PAD = "Plug in a controller to change these."
+# Changing a row: the side panel asks, then a note says what happened
+CONTROLS_ASK_KEY = "Press a key for {action}."
+CONTROLS_ASK_BUTTON = "Press a button for {action}."
+CONTROLS_ASK_CANCEL: dict[str, str] = {"keyboard": "Esc cancels.", "playstation": "Options cancels.",
+                                       "xbox": "Menu cancels."}
+CONTROLS_DONE = "{action}: now {key}."
+CONTROLS_SWAPPED = "{key} was on {other}, so they swapped: {other} is now {old}."
+CONTROLS_TAKEN = "{key} was on {other}, which has none now."
+CONTROLS_RESERVED = "{key} belongs to the game itself. Try another."
+CONTROLS_RESERVED_FIXED = "{key} is for {other}, which stays as it is. Try another."
+CONTROLS_TIMED_OUT = "Nothing pressed, so nothing changed."
+CONTROLS_CANCELLED = "Left as it was."
+CONTROLS_RESET_DONE = "{tab} controls are back as they came."
+CONTROLS_PICTURES_SET = "Button pictures: {choice}."
+CONTROLS_NOT_SAVED = "Changed, but it could not be saved."
+# The key strip along the page's foot: (what the keys do), by the actions in game/scenes/controls.py
+CONTROLS_HINTS: dict[str, str] = {"move": "Pick", "change": "Change", "tab": "Tab", "back": "Back",
+                                  "cancel": "Cancel"}
 
 
 # --------------------------------------------------------------------------

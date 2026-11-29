@@ -85,8 +85,8 @@ Audited by reading the code and running the game hidden on 2026-11-28.
 |---|---|---|---|
 | (a) Tutorial | Partly: the flying lessons exist, as a story | **Round Before Tea** (DECISIONS entry 46), the menu's kit 0 (`config.TUTORIAL`, `game/scenes/menu_kits.py`), highlighted for a first-time player: a third short story on the story engine whose two flights are the lessons, one key a step with its own call-out, ticked on the real state (`game/content/story/steps.py`), a radio helper line when a step stalls (`stalled:<id>`), the hint card and `R` after a crash, faster time that stops itself before the high point, and a clock that counts real seconds. Section 4.1 has the detail. Also: the cold open: a first-time player's FREE FLIGHT starts on the pad with one call-out, "Space: Light the engine" (`FlightScene._opening`, `flight_view.draw_opening_callout`, `strings.OPENING_HINT`). The key strip on the bottom edge for the first `HINT_FLIGHTS` = 3 flights of a run, F1 to hide it or pin it back (`game/scenes/tuning.py`, `strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`); it folds away `HINT_FOLD_SECONDS` = 20 s after liftoff and stays off the map unless pinned (DECISIONS entry 39). The flight card's cause and real hint (`game/content/report.py`). The workshop's numbered notes with leaders to the parts they mean (`game/scenes/build_info.py`). Story flights' call-outs for throttle, steering, the tower (E), the parachute (C) and the landing site, and the hint card after a miss (`game/scenes/story_overlay.py`, `Overlay._callouts`, `Overlay._card`) | Nothing teaches the workshop, staging, the map, a trip to a moon or the escape tower. No blinking key on a stall, no "Watch it once", no skipping a step, no index page or sheet stamps (section 4.1). In free flight the C and E keys are never shown, even on a rocket that carries those parts (`strings.HINT_CHUTE` and `HINT_ESCAPE` are used only by `story_overlay.py`) |
 | (a) About page | Missing | The only mention of the real event is the dedication at the end of Frost Morning, the `credits` knot of `game/content/story/scripts/frost_morning.story`, under a `# DRAFT: a person must review this wording before it ships` comment | An About page; credits for the font and the tools |
-| (b) Controller | Missing | Nothing in `game/`, `main.py`, `tools/` or `tests/` reads a joystick or a game controller. The installed pygame-ce 2.5.8 (SDL 2.32.10) has everything needed: section 5 lists what was checked | All of it |
-| (c) Controls pane | Partly | The in-flight key strip (above), the key rows on the flight card (`strings.REPORT_HINTS_*`) and the story card, the workshop's key labels (`game/ui/style.py` `LABELS`), and two hand-kept tables in [README.md](../../README.md) and [game/scenes/README.md](../../game/scenes/README.md) | A page with every binding, reachable from the menu and from a pause menu. There is no pause menu |
+| (b) Controller | Built (Stage 7.5b), cut down | PlayStation and Xbox pads, plugged in at any time (`game/input/pad.py`, `app.pads`); the last device used decides every key hint's pictures and every key word (`game/input/device.py`, `game/ui/glyphs.py`, `game/content/key_words.py`); the workshop on a pad (`game/scenes/build_pad.py`); `config.CONTROLLER`; `tools/pad_smoke.py`. Section 5 | Rumble, the light bar, the touchpad, a pause sheet, the Options page's controller settings, a grid-cell pointer. Nothing tried on a real pad |
+| (c) Controls pane | Built (Stage 7.5c), cut down | The Controls page (`game/scenes/controls.py`, `game/ui/controls.py`): C on the lid; every control in Keyboard, PlayStation and Xbox tabs, changed in place (a clash swaps), Button pictures, Reset; saved in `saves/controls.json`. One table of controls behind it (F3, `game/input/`) | Opening it from a pause sheet (there is none); a generated page of the same tables for the README (`tools/controls_table.py --markdown` prints them) |
 | (d) Music | Partly | The mixer already has a "music" group: the `pad` ambience and the orbit tones that resolve into a chord when the orbit closes (`game/audio/tuning.py` `LAYERS`, `WORLD_LAYERS`; `game/audio/mixing.py` `LayerMixer`). Pause and warp duck it (`DUCK_PAUSED`, `DUCK_WARP`), though nothing sets `paused` today | Tracks, playlists by context, crossfades, ducking under dialogue and the engine, any volume setting except the master |
 | (e) Now playing | Missing | Toasts exist only in the flight HUD (`Hud.toast` in `game/ui/hud.py`). The menu has a caption strip (`MenuScene.notify`) and the workshop has its own notes (`BuilderUI.notify`). Nothing draws above every scene | All of it |
 | (f) Sound effects | Partly | 15 synthesised one-shots (`game/audio/oneshots.py` `builders()`: `click`, `place`, `remove`, `error`, `launch`, `stage`, `booster_drop`, `touchdown_soft`, `touchdown_hard`, `crash`, `awaken`, `toast`, `relight`, `snuff`, `tick`) and the story murmur (`game/audio/murmur.py`), played from about 50 call sites | Many moments are silent or borrow a sound that does not fit; the table in section 9 lists them. In free flight the parachute, the escape tower, a leak, a break-up and falling debris make no sound of their own: `game/scenes/flight_effects.py` has no `on_chute_open`, `on_chute_torn`, `on_escape_fired`, `on_escape_jettisoned`, `on_failure` or `on_breakup` |
@@ -335,7 +335,27 @@ Agent: 5 to 7 hours. Depends on F1 for the page (the data part does not).
 
 ### F3. Input actions: one table of bindings
 
-#### Status today
+**Built in Stage 7.5 (2026-11-28 and 29), cut down for the jam:** F3, (b)
+and (c), in three parts ([docs/IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md),
+Stage 7.5). The code is `game/input/` (actions, defaults, `Bindings`, the
+pads, the last device used), `game/ui/glyphs.py` (button pictures),
+`game/content/key_words.py` (key words in sentences), `game/scenes/build_pad.py`
+(the workshop on a pad) and the Controls page (`game/scenes/controls.py`,
+`game/ui/controls.py`, `saves/controls.json`).
+**Left out** (still to come, as specified below): rumble, the DualSense light
+bar, the touchpad, a pause sheet (unplugging a pad mid-flight hands control
+back to the keyboard with a note; it does not pause), the Options page and
+the settings document (F2; the Controls page saves its own file instead),
+and moving the workshop's pointer one grid cell per press (the stick moves it
+freely). No real controller has been tried: a person still needs about 30
+minutes with a PlayStation and an Xbox pad (the plan's Stage 7.5 says what
+to check).
+
+F3 itself is built as `game/input/` (Stage 7.5a): `actions.py`, `defaults.py`,
+`bindings.py`. The plan below is how it was first specified, kept for its
+reasoning; where it and the code differ, the code wins.
+
+#### Status today (before Stage 7.5)
 
 Missing as a table. Keys are scattered: tuples at the top of
 `game/scenes/flight_controls.py` (`STEER_LEFT`, `THROTTLE_UP`,
@@ -844,7 +864,23 @@ sources, plus the approval. Depends on F1 for opening the page over the menu
 
 ## 5. (b) Game controllers, including the PS5 DualSense
 
-#### Status today
+**Built in Stage 7.5 (2026-11-28 and 29), cut down for the jam:** F3, (b)
+and (c), in three parts ([docs/IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md),
+Stage 7.5). The code is `game/input/` (actions, defaults, `Bindings`, the
+pads, the last device used), `game/ui/glyphs.py` (button pictures),
+`game/content/key_words.py` (key words in sentences), `game/scenes/build_pad.py`
+(the workshop on a pad) and the Controls page (`game/scenes/controls.py`,
+`game/ui/controls.py`, `saves/controls.json`).
+**Left out** (still to come, as specified below): rumble, the DualSense light
+bar, the touchpad, a pause sheet (unplugging a pad mid-flight hands control
+back to the keyboard with a note; it does not pause), the Options page and
+the settings document (F2; the Controls page saves its own file instead),
+and moving the workshop's pointer one grid cell per press (the stick moves it
+freely). No real controller has been tried: a person still needs about 30
+minutes with a PlayStation and an Xbox pad (the plan's Stage 7.5 says what
+to check).
+
+#### Status today (before Stage 7.5)
 
 Missing in the game. What the installed libraries offer was checked by
 running Python in the project's venv on 2026-11-28 (no controller was
@@ -1018,7 +1054,39 @@ notice) and F2 (settings).
 
 ## 6. (c) The controls pane
 
-#### Status today
+**Built in Stage 7.5 (2026-11-28 and 29), cut down for the jam:** F3, (b)
+and (c), in three parts ([docs/IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md),
+Stage 7.5). The code is `game/input/` (actions, defaults, `Bindings`, the
+pads, the last device used), `game/ui/glyphs.py` (button pictures),
+`game/content/key_words.py` (key words in sentences), `game/scenes/build_pad.py`
+(the workshop on a pad) and the Controls page (`game/scenes/controls.py`,
+`game/ui/controls.py`, `saves/controls.json`).
+**Left out** (still to come, as specified below): rumble, the DualSense light
+bar, the touchpad, a pause sheet (unplugging a pad mid-flight hands control
+back to the keyboard with a note; it does not pause), the Options page and
+the settings document (F2; the Controls page saves its own file instead),
+and moving the workshop's pointer one grid cell per press (the stick moves it
+freely). No real controller has been tried: a person still needs about 30
+minutes with a PlayStation and an Xbox pad (the plan's Stage 7.5 says what
+to check).
+
+What the Controls page does today: C (a small row over Quit) on the lid
+opens it, on the tab of the device used last. Rows are grouped Flight,
+Cards, Workshop, Story and Menus, each a key cap or button picture and a line
+from `strings.ACTION_LABELS`; the menus' rows, the number keys and the game's
+own keys (Esc, F3, F12) are shown but fixed. Enter (or Cross / A) on a row
+waits 5 s for a new key or button; Esc or Options cancels; the game's own
+inputs are refused; a clash swaps with a note. The pad tabs need a pad
+plugged in to change anything, and carry the *Button pictures* row. *Reset to
+defaults* ends every tab. Not built from v2 below: the "conflicts" list, a
+pause sheet to open it from, and the generated README tables. Where this
+section's v2 differs from what was built: a clash swaps the two controls
+(with a note) instead of being marked with hazard tape, the bindings are
+saved in their own `saves/controls.json` (there is no settings document,
+F2), the tabs are devices (Keyboard, PlayStation, Xbox) rather than groups,
+and the tests are `tests/test_controls_page.py`.
+
+#### Status today (before Stage 7.5)
 
 Partly: see the audit. No page lists every binding, and there is no pause
 menu to open one from.
@@ -1907,7 +1975,7 @@ page.
 | **Colour-blind safety** | Several states are told apart by colour: the clock's normal, warning and danger states (`kit.CLOCK_STATES`), toast kinds (`style.TOAST_KINDS`), the landing aid's descent-speed colour, the stamps' inks, the trajectory's two colours (`orbit_line`, `orbit_next`), the high and low marks (`marker_ap`, `marker_pe`) | Give every colour-coded state a second cue: the danger clock gains hazard tape on its edge, the warning clock stripes; toasts get their kind's icon; the landing aid a shape at the danger end. Then add a second palette (`Theme` variant in `game/theme.py`, chosen in Options) that shifts hot red and the trajectory colours apart for red-green deficiency. A test simulates deuteranopia, protanopia and tritanopia (a 3x3 matrix per type on linear RGB) and checks that each pair of state colours stays apart, using `theme.luminance` and `theme.contrast` | 6 to 8 h |
 | **Text size** | The interface is pixel art on one grid: K = round(window height / 360) (`kit.set_window`), so text grows only with the window | Two steps. First, "Larger text" for the places where reading matters most (dialogue, the flight card's cause and hint, toasts, the About page): draw the pixel face at 2K there, with layouts that already wrap by measured width. Second, a "UI scale" that uses K + 1 on large windows, which shrinks the logical canvas, so every layout must be checked at three sizes. Do the first; ask before the second | 6 to 10 h (first step) |
 | **Reduced motion** | None | One setting (F2) that: sets screen shake and flash to zero (`ScreenFeel`); stops the chromatic fringe kick on flashes (`config.POST_CHROMA_KICK` needs a run-time multiplier on the renderer); shortens the crash slow motion; makes the lid, sheet and notice slides instant; stops call-out keys blinking; types story lines instantly (with `help.typing`). Separate sliders for shake and flash | 4 to 6 h |
-| **Remapping** | None; keys are tuples in code | F3 and the controls pane v2 (section 6) | in F3 and (c) |
+| **Remapping** | Built: the Controls page (Stage 7.5c, section 6) | F3 and the controls pane v2 (section 6) | in F3 and (c) |
 | **Hold versus toggle** | Throttle is held (W/S) or set (Z/X); steering is held | With F3, an option to make A/D steering a toggle is possible; low priority | 2 h |
 | **Sound cues have visual twins** | Mostly: orbit reached has a toast; the orbit tones' meaning is also the LOW mark | Keep it so for every new sound in section 9 | in (f) |
 | **Reading time** | Toasts last 2 to 6 s; the story clock spends reading time | A "longer messages" option multiplying toast times; typing speed (F2) | 1 to 2 h |

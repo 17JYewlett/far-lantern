@@ -50,8 +50,13 @@ and the pixel interface were built.
    orbit helper and two site angles from the sim; two UI files
    (`game/ui/dialogue.py`, `game/ui/evidence.py`) read story words and data
    from `game.content.story`; and `content` may import the pure action list
-   `game/input/actions.py` (never the rest of `game/input`). `game/ui` never
-   imports `game/input`: keys reach it as data (`BuilderUI.set_keys`). Keep
+   `game/input/actions.py` (never the rest of `game/input`):
+   `game/content/key_words.py` does, to know every id a key word
+   (`{key:stage}`) may name, and takes the words themselves as a function
+   from the scene (`game/scenes/key_text.py` builds it from the bindings).
+   `game/ui` never imports `game/input`: keys reach it as data
+   (`BuilderUI.set_keys`, `BuilderUI.set_labels`, and caps such as
+   `"pad:xbox:south"` that `kit.keycap` draws with `game/ui/glyphs.py`). Keep
    new UI code from importing content: pass words in.
 3. **Data, not code, describes content.** Parts are rows in `game/sim/parts.py`.
    Worlds are rows in `game/sim/system_gen.py`. How a world looks is a
@@ -87,20 +92,20 @@ and the pixel interface were built.
 | Path | What it is | Imports allowed |
 |---|---|---|
 | `main.py` | Entry point and command-line flags | `game.app` (and `game.config`, `game.content.story.stories` for the flag choices) |
-| `game/config.py` | Central tunables and the six feature switches | none |
+| `game/config.py` | Central tunables and the feature switches | none |
 | `game/visuals.py` | `BodyVisual` and `make_visual` | stdlib |
 | `game/theme.py` | Colour and font roles (`theme.ACTIVE`, the Sprue and Decals theme) | stdlib |
 | `game/saves.py` | `SaveStore`: the small JSON save files | stdlib, `config` |
 | `game/sim/` | Bodies and the two solar systems, orbits, vessels, the world, parachute, escape tower, injected failures, the world clock, mission rockets, autopilots | stdlib, numpy, `config`, `visuals` |
 | `game/render/` | moderngl pipeline, shaders, camera, particles | pygame, moderngl, numpy, `config`, `visuals` |
 | `game/art/` | Procedural rocket-part sprites, the pad, the open canopy | pygame, numpy, `config`, `theme`, `sim.parts` |
-| `game/ui/` | The pixel kit and fonts, the HUD, the workshop, the flight and story cards, the menu lid, dialogue, portraits, the evidence board, call-outs | pygame, numpy, `config`, `theme`; `content.story` in `dialogue.py` and `evidence.py` only |
+| `game/ui/` | The pixel kit and fonts, the HUD, the workshop, the flight and story cards, the menu lid, dialogue, portraits, the evidence board, call-outs, the pads' button pictures (`glyphs.py`), the Controls page (`controls.py`) | pygame, numpy, `config`, `theme`; `content.story` in `dialogue.py` and `evidence.py` only |
 | `game/audio/` | Synthesised sound and the story murmur | pygame (`engine.py` only), numpy, `config` |
-| `game/content/` | The hook, the goals and the clock, the flight report rules, the logbook, names, strings | `config`, `theme`, sim types and events |
-| `game/input/` | The controls (Stage 7.5): the action ids and their contexts (`actions.py`), every action's default keys and pad buttons and the map from each default key cap to its action (`defaults.py`), `Bindings` (`bindings.py`), pad thresholds (`tuning.py`) | pygame, `config`, stdlib; `actions.py` imports nothing (game/content may import it) |
+| `game/content/` | The hook, the goals and the clock, the flight report rules, the logbook, names, strings, key words (`key_words.py`: `{key:ACTION}` in a sentence) | `config`, `theme`, sim types and events, `input.actions` |
+| `game/input/` | The controls (Stage 7.5): the action ids and their contexts (`actions.py`), every action's default keys and pad buttons and the map from each default key cap to its action (`defaults.py`), `Bindings` (`bindings.py`), the pads read from controller events (`pad.py`), the last device used and the caps to draw for it (`device.py`), pad thresholds (`tuning.py`) | pygame, `config`, stdlib; `actions.py` imports nothing (game/content may import it) |
 | `game/content/story/` | The story engine (script parser, runner, flow, quests, clock, records, lint) and the two stories | its own package, `sim.events`, `sim.orbit`, `sim.parts`, `sim.system_gen`; never pygame |
-| `game/scenes/` | The scenes (menu, workshop, flight, story, story flight), the session, the story director | everything above |
-| `game/app.py` | Window, GL context, loop, scene registry and switching, Esc | everything above (scene modules are imported lazily) |
+| `game/scenes/` | The scenes (menu, workshop, flight, story, story flight, the Controls page), the session, the story director, the workshop on a pad (`build_pad.py`), key words for the device in use (`key_text.py`) | everything above |
+| `game/app.py` | Window, GL context, loop, scene registry and switching, Esc, the pads and the last device used | everything above (scene modules are imported lazily) |
 | `assets/fonts/` | Jersey 10 and its licence, the only bundled file | - |
 | `tests/` | pytest, headless | anything. No test opens a window or a sound device (dummy SDL drivers, stand-in objects) and none creates a GL context |
 | `tools/` | Smoke tests, showcases, the story lint, the sim report | anything |
@@ -437,7 +442,10 @@ class BuilderUI:
     def screen_to_grid(self, sx: float, sy: float) -> tuple[int, int]
     # extras: set_parts(parts), set_goals(rows, chosen), set_note_targets(targets), notify(text, seconds),
     #         part_rect(part_id), button_rect(button_id, name=None), footprint_origin(...), update(dt),
-    #         set_keys({action id: keys}) (the scene's "workshop" bindings; DEFAULT_KEYS until then)
+    #         set_keys({action id: keys}) (the scene's "workshop" bindings; DEFAULT_KEYS until then),
+    #         set_labels(labels) (the key caps of the device in use; lays the panels out again),
+    #         act(action) ("launch", "mirror", "next_goal", "prev_part", "next_part": a pad's button),
+    #         pointer (a pad's pointer, screen pixels, drawn while a pad is in use; None hides it)
 
 class ReportCard:
     def __init__(self, size: tuple[int, int] | None = None, labels: dict[str, str] | None = None) -> None
@@ -459,7 +467,15 @@ and the story `Card` (`game/ui/dialogue.py`), portraits
 (`game/ui/portraits.py`), the evidence board (`game/ui/evidence.py`) and the
 paper-plate call-outs (`game/ui/callouts.py`). `game/ui/story_card.py`
 (`StoryCard`) is tested but not the card on screen: `StoryScene` draws
-`dialogue.Card`.
+`dialogue.Card`. Dialogue's `draw_next_hint`, `draw_choices` and `draw_card`
+take optional caps (`key`, `pick`, `keys`) so a pad's button pictures can
+stand in for the keyboard's.
+
+A key cap anywhere in the kit may be a pad's button picture: a label
+`"pad:<style>:<input>"` (`"pad:playstation:south"`) makes `kit.keycap` and
+`hud_parts.small_key` draw `glyphs.glyph` instead of a key's name. The
+Controls page is `ControlsUI` drawing a `ControlsView` (`game/ui/controls.py`):
+plain rows of caps and words that `game/scenes/controls.py` fills in.
 
 ### 4.5 `game/audio`
 
@@ -488,9 +504,11 @@ class Scene(Protocol):                                   # game/scenes/base.py; 
 ```
 
 A scene may also have `notify(text, kind)` (the App uses it for messages such
-as "screenshot saved" and the Esc note) and `on_escape() -> bool` (return
-True to use Esc up: a held part, a card, the story picker; otherwise the
-App's own Esc rule applies, below).
+as "screenshot saved", the Esc note and a pad plugged in or pulled out),
+`on_escape() -> bool` (return True to use Esc up: a held part, a card, the
+story picker, the Controls page; otherwise the App's own Esc rule applies,
+below) and `capturing` (True while the Controls page waits for a key: the App
+hands it F3 and F12, to be refused, instead of using them).
 
 ```python
 class App:
@@ -501,6 +519,13 @@ class App:
     def has_scene(self, name: str) -> bool
     def opening_scene(self) -> str                           # --scene; "flight" for --preset; else "menu"
     def free_flight_scene(self) -> str                       # what FREE FLIGHT opens: "flight" (the cold open) or "build"
+    pads: Pads                                               # the controllers (game/input/pad.py)
+    tracker: Device                                          # the device used last (game/input/device.py)
+    device: str                                              # what the scenes draw for: "keyboard", or a pad
+                                                             # family ("playstation", "xbox", "generic"),
+                                                             # after the Controls page's Button pictures
+    def press_escape(self) -> None                           # the Esc key and the pad's Options / Menu:
+                                                             # the scene's on_escape first, else escape()
     def escape(self) -> None                                 # Esc that the scene did not use
     def step(self, dt: float, finish: bool = False) -> tuple[float, float, float]
                                                              # one whole frame; returns update, draw, present ms
@@ -519,11 +544,14 @@ are imported on first use:
 | `stories` | `game.scenes.menu:StoryPickerScene` | the menu, opened on its story picker |
 | `story` | `game.scenes.story:StoryScene` | story mode's dialogue scenes and the story card |
 | `story_flight` | `game.scenes.story_flow:StoryFlightScene` | a story's flight: `FlightScene` run by a `StoryDirector` |
+| `controls` | `game.scenes.controls:ControlsScene` | the Controls page: every control in three tabs, and changing them |
 
 Scene kwargs in use: `flight` takes `preset`, `design` (a `RocketDesign` or a
 starter name), `seed`, `intro`, `director`; `build` takes `design`, `seed`,
 `from_flight`; `menu` takes `page` (`"main"` or `"stories"`), `design`,
-`seed`; `story` takes `story`, `state`, `progress`, `resume`, `beat`;
+`seed`, `select` (the id of the item to choose first); `controls` takes `tab`
+(`"keyboard"`, `"playstation"` or `"xbox"`; default: the device used last),
+`design`, `seed` (handed back to the lid); `story` takes `story`, `state`, `progress`, `resume`, `beat`;
 `story_flight` takes `state`, `progress`, `seed`, `director`. Every switch
 from a flight or the workshop passes `seed=self.system.seed`, so `--seed`
 lasts the run. A story run is started with `start_story(app, story_id)`
@@ -537,9 +565,10 @@ its helpers reference each other (DECISIONS entry 30). Scripts drive the App
 with `App.step`; see "Driving the game from a script" in
 `game/scenes/README.md`.
 
-**Esc.** The App keeps Esc, F3 and F12. Esc goes first to the scene's
-`on_escape()` (the story picker uses it to go back to the lid; a story
-scene uses it to save the run and open the picker). If the scene does not
+**Esc.** The App keeps Esc, F3 and F12. The pad's Options / Menu button is
+Esc too: both call `App.press_escape`. Esc goes first to the scene's
+`on_escape()` (the story picker and the Controls page use it to go back to
+the lid; a story scene uses it to save the run and open the picker). If the scene does not
 use it, `App.escape()` quits on the menu; elsewhere it shows "Esc again for
 the menu. Your rocket will wait." (in a story flight "Esc again for the
 menu. The story waits here."; `strings.MENU_ESC_AGAIN`,
@@ -551,7 +580,7 @@ Command line (all optional; `main.py`):
 
 ```
 .venv/bin/python main.py
-    --scene {flight,build,menu,stories,story,story_flight}   default: the menu (story_flight needs a run: use --story)
+    --scene {flight,build,menu,stories,story,story_flight,controls}   default: the menu (story_flight needs a run: use --story)
     --story {frost_morning,red_dust}                    start a story; not with --scene or --preset
     --preset {pad,ascent,orbit,moon,landed,map,crash}   jump straight to a flight situation
     --design NAME                                       starter design to load: Starter, Explorer, Hopper
@@ -591,13 +620,14 @@ class Session:
     story: object | None              # the StoryFlow being played; not saved (it saves `stories`)
     clock: float; flights: int; title_shown: bool; seen_opening: bool
     borrowed: bool                    # handed over by --preset / --design: not saved until it is the player's
-    bindings: Bindings                # the controls (game/input; section 4.10); the defaults, not saved yet
+    bindings: Bindings                # the controls (game/input; section 4.10), from saves/controls.json
     @classmethod
     def start(cls, store: SaveStore | None = None, seed: int | None = None) -> Session
     def current_design(self) -> RocketDesign
     def adopt(self, design: RocketDesign, save: bool = True) -> RocketDesign   # save=True also clears borrowed
     def save_design(self) -> bool     # saves/last_design.json; writes nothing while borrowed
     def save_progress(self) -> bool   # saves/progress.json
+    def save_controls(self) -> bool   # saves/controls.json: Bindings.to_dict() (the Controls page, after a change)
     def story_progress(self) -> StoryProgress
     def save_story(self, progress) -> bool
     def mark_opening_seen(self) -> None   # the first liftoff: later FREE FLIGHTs open the workshop
@@ -607,7 +637,10 @@ class Session:
 
 `Session.start` leaves out whatever part of a save file is unreadable or
 valid JSON of the wrong shape, as if it were missing; it never stops the
-boot. Which store a run uses is set by `App._start_session`
+boot. `controls.json` is read with `Bindings.from_dict`, which drops an
+unknown action or a bad input and keeps its default; it imports `game.input`
+only when there is such a file, so `game.scenes.session` imports without
+pygame. Which store a run uses is set by `App._start_session`
 (`game/scenes/README.md`, "The session"): a script's `saves_dir`, else memory
 for `--fresh` and for scripted runs without `FAR_LANTERN_SAVES`, else
 `$FAR_LANTERN_SAVES` or `saves/`. Story flights fly in a separate in-memory
@@ -740,9 +773,42 @@ class Bindings:
     def to_dict(self) -> dict; @classmethod from_dict(data) -> Bindings     # saves/controls.json, lenient
 of(app) -> Bindings                   # app.session.bindings, or the shared defaults (never rebind those)
 key_cap(key), key_name(key), key_for_cap(cap), key_token(key), key_from_token(token)
+
+# game/input/pad.py (Stage 7.5b): built from controller events only, so tests post synthetic ones
+class Pads:                           # app.pads; Bindings.pad reads it
+    def __init__(self, enabled=True, start=False)   # start: SDL's controller support (never in a scripted run)
+    def handle(self, event) -> tuple[str, str] | None    # ("ready", name) / ("gone", name) for the App's note
+    def press_of(self, event) -> tuple[str, str] | None  # (family, input) freshly pressed
+    def pads(self) -> list[tuple[str, PadState]]; def stick(self, which="lstick") -> (x, y)
+    def latch(self) -> None            # what is held now is not pressed until let go once (scene change, card)
+    connected: int
+family(name) -> str                   # "playstation", "xbox" or "generic"
+
+# game/input/device.py (Stage 7.5b)
+class Device: current: str; observe(event, pads) -> bool; to_keyboard() -> bool    # app.tracker
+of(app) -> str                        # app.device, or "keyboard" for a stand-in App
+cap(app, action), caps(app, actions), swap_cap(app, hint, context), swap_caps(app, hints, context),
+swap_key(app, cap, context)           # the caps to draw now: "Space", or "pad:<style>:<input>"
+picture(cap, device), shown(device, pictures), style_of(device)
+
+# game/content/key_words.py (pure; imports game/input/actions.py only)
+fill(text, word) -> str               # "{key:stage} lights the engine." -> "Space lights ..." / "Cross lights ..."
+words(device, cap) -> word; keyboard(text) -> str; actions_in(text); KNOWN; DEFAULT_CAPS
+# game/scenes/key_text.py
+word(app) -> word; fill(app, text) -> str     # in the words of the device in use, after the bindings
+
+# game/content/story/lint_keys.py: check_key_words(report)   the story lint's key-word rules (unknown ids, bare keys)
+# game/scenes/build_pad.py: BuildPad(scene)   the workshop on a pad: the stick's pointer, buttons as mouse events
+#                                             handed to BuilderUI without posting them
+
+# game/scenes/controls.py and controls_rows.py (Stage 7.5c)
+ControlsScene                          # the "controls" scene; on_escape: cancel a wait, else back to the lid
+controls_rows.page_rows(tab) -> list[PageRow]   # a tab's rows (headings, actions, Button pictures, Reset)
+CAPTURE_S                              # a row waits this long for a key or a button
 ```
 
-Esc, F3 and F12 are the App's and never actions. The hint lists keep their
+Esc, F3 and F12 are the App's and never actions (nor is C, the lid's
+Controls row, read by `MenuScene` itself). The hint lists keep their
 shape, `(keyboard cap, words)` with the default caps (`strings.HINTS_*`,
 `text.CALLOUTS`, ...); a scene that draws one swaps in the cap to draw with
 `swap_caps`. `tests/test_input_bindings.py` checks that every default cap
@@ -751,7 +817,7 @@ names an action bound to that key.
 ## 5. Data flow in one frame
 
 ```
-events (pygame) -> App (Esc, F3, F12) -> Scene.handle_event
+events (pygame) -> App (pads, last device; Esc or Options / Menu, F3, F12) -> Scene.handle_event
                 -> flight: vessel.input_* / world.stage() / world.set_warp() / deploy_parachutes() / fire_escape()
 Scene.update(dt):
     world.step(dt)                      fixed 1/120 s sub-steps, pure sim
@@ -784,7 +850,7 @@ list every file for the common ones.
 | If we decide to... | Touch | Leave alone |
 |---|---|---|
 | Swap the hook | `game/content/`, then every call site and small piece listed by file and function in `game/content/README.md`, "Swapping the hook" (files in `game/scenes/`, plus a line or two in sim, art, ui, audio and render); maybe one new part row | renderer, orbit code |
-| Turn a feature off | its switch in `game/config.py`: `HOOK_AWAKEN`, `HOOK_LANTERN`, `FLIGHT_CLOCK`, `FLIGHT_REPORT`, `COLD_OPEN`, `STORY_MODE` | everything else |
+| Turn a feature off | its switch in `game/config.py`: `HOOK_AWAKEN`, `HOOK_LANTERN`, `FLIGHT_CLOCK`, `FLIGHT_REPORT`, `COLD_OPEN`, `STORY_MODE`, `TUTORIAL`, `CONTROLLER` | everything else |
 | Add a part | in `game/sim/parts.py` one row in `CATALOG` and its id in `PALETTE_ORDER` (without it the part never shows in the workshop); the same id in the `frozen` dict of `test_frozen_part_fields_are_untouched` (`tests/test_sim_design.py`); a `draw_<id>` in `game/art/` and its entry in `STACK_DRAWERS`, `SIDE_DRAWERS` or `SAFETY_DRAWERS` (optional at first: a placeholder is drawn) | everything else |
 | Add or retune a world | one row in `SYSTEM` or `RED_DUST` in `game/sim/system_gen.py`, parents before children, optionally a kind in `game/visuals.py`; a new moon of the home world also goes in `test_tree_shape_and_lookup` (`tests/test_sim_system.py`) | everything else |
 | Add a solar system | a table and a `SystemDef` in `SYSTEMS` (`game/sim/system_gen.py`); a story `Flight` can name it. Free flight always builds Tarn's (`FlightScene.enter` and `BuildScene.enter` call `generate_system(seed)`) | the renderer |

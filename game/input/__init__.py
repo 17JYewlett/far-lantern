@@ -5,7 +5,15 @@
                   map from each default key cap the player reads to the action it stands for
     bindings.py   Bindings: pressed(event, context), held(action), cap(action, device), rebind,
                   to_dict / from_dict; `of(app)` finds the run's table (app.session.bindings)
+    pad.py        Pads: the PlayStation and Xbox controllers, read from controller events only
+                  (app.pads; tests and tools/pad_smoke.py post synthetic ones), and the latch
+    device.py     the last device used (app.tracker; app.device for the scenes) and the caps to draw
+                  for it: cap(app, action), swap_caps(app, hints, context), picture(cap, device)
     tuning.py     dead zones and thresholds for the pads
+
+The player changes the bindings on the Controls page (game/scenes/controls.py);
+the session saves them in saves/controls.json (Bindings.to_dict, read back
+leniently with Bindings.from_dict).
 
 An action is a named thing the player does (`stage`, `steer_left`, `map`,
 `card_again`, `story_retry`). The scenes ask "was `stage` pressed?" instead of

@@ -10,9 +10,14 @@ swapping the hook means replacing files in this folder and nothing else.
     telemetry.py     what the report knows about a flight: samples, recorder, summary
     logbook.py       firsts and records across flights
     names.py         generated rocket names with a mark number
+    key_words.py     key words: "{key:stage} lights the engine." said for the device in use ("Space", "Cross")
     tuning.py        the hook's and the report's numbers
 
-Imports allowed here: game.config, game.theme, game.visuals and sim types.
+A sentence names a key as a key word, {key:ACTION}; a str.format template doubles
+the braces, {{key:ACTION}}, so the key word survives the format (key_words.py).
+
+Imports allowed here: game.config, game.theme, game.visuals, sim types, and the
+pure action list game/input/actions.py (key_words.py; never the rest of game/input).
 Nothing in this package imports pygame, moderngl, the renderer, the UI or the
 audio, so it can be tested headless. See README.md in this folder.
 """

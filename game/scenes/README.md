@@ -15,6 +15,7 @@ scenes). This file is the module's working notes.
 .venv/bin/python main.py                          # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY
 .venv/bin/python main.py --scene build            # the workshop
 .venv/bin/python main.py --scene stories          # the menu on its story picker
+.venv/bin/python main.py --scene controls         # the Controls page (C on the lid)
 .venv/bin/python main.py --story red_dust         # a story at once
 .venv/bin/python main.py --preset orbit           # jump straight to a flight situation
 .venv/bin/python main.py --preset landed --design Hopper
@@ -34,6 +35,7 @@ Add `--hidden --frames N` to any `main.py` line when a script runs it.
 - [The camera](#the-camera)
 - [The session](#the-session)
 - [The menu](#the-menu)
+- [The Controls page](#the-controls-page)
 - [The workshop](#the-workshop)
 - [The flight report and the goal clock](#the-flight-report-and-the-goal-clock)
 - [The opening](#the-opening)
@@ -48,7 +50,7 @@ Add `--hidden --frames N` to any `main.py` line when a script runs it.
 
 ## The scenes
 
-Six names in `game.app.SCENES`; each module is imported on first use.
+Seven names in `game.app.SCENES`; each module is imported on first use.
 
 | Name | Class | What it is | Entered by |
 |---|---|---|---|
@@ -58,6 +60,7 @@ Six names in `game.app.SCENES`; each module is imported on first use.
 | `flight` | `flight.FlightScene` | Free flight | FREE FLIGHT the first time (the cold open); LAUNCH; `--preset` |
 | `story` | `story.StoryScene` | Story mode's dialogue scenes and the story card | `start_story`; the director handing back |
 | `story_flight` | `story_flow.StoryFlightScene` | A story's flight: `FlightScene` with a `StoryDirector` | a flight beat (`StoryFlow.go`) |
+| `controls` | `controls.ControlsScene` | The Controls page: every control in three tabs, and changing them | the lid's Controls row (`C`); `--scene controls` |
 
 `App.opening_scene()` is `--scene` if given, `flight` for `--preset`, else
 the menu. `App.free_flight_scene()` is what FREE FLIGHT opens: the pad for a
@@ -70,12 +73,16 @@ its own (it needs a run): use `--story`.
 | File | What it is |
 |---|---|
 | `base.py` | The `Scene` contract and a do-nothing `BaseScene` |
-| `session.py` | `Session`: the rocket on the workbench, its name, the logbook, awake worlds, goal bests, story progress; reads and writes `saves/` |
+| `session.py` | `Session`: the rocket on the workbench, its name, the logbook, awake worlds, goal bests, story progress, the controls; reads and writes `saves/` |
 | `menu.py` | `MenuScene` and `StoryPickerScene`: the lid, the picker, the box art; `start_story` |
 | `menu_kits.py` | Which kits the menu offers, with no pygame: kit 0 (the tutorial, `TUTORIAL_STORY`, `tutorial_on()`), the picker's order and keys (`picker_stories()`), and who counts as new (`first_launch(session)`) |
 | `build.py` | `BuildScene`: the workshop, which is the launch pad |
 | `build_edit.py` | Placing and removing parts with mirror symmetry (pure functions, tested headless) |
 | `build_info.py` | What the workshop tells the builder UI besides the numbers: the parts list, where each note points, the goal rows |
+| `build_pad.py` | `BuildPad`: the workshop on a pad. The left stick moves a pointer; its buttons become mouse events handed straight to `BuilderUI.handle_event` (never posted), and L1 / R1, mirror, next goal and LAUNCH go through `BuilderUI.act`; it keeps the workshop's caps on the device in use (`BuilderUI.set_labels`) |
+| `controls.py` | `ControlsScene`: the Controls page (below) |
+| `controls_rows.py` | Which rows each Controls tab lists, in which group, and which are fixed: `page_rows(tab)`, `owner(...)` (no pygame use) |
+| `key_text.py` | Key words for the device in use: `word(app)` and `fill(app, text)` turn a sentence's `{key:ACTION}` into "Space", "Cross" or "RT" after the run's bindings (`game/content/key_words.py`) |
 | `flight.py` | `FlightScene`: owns the `World` and wires everything together |
 | `flight_controls.py` | Keyboard and mouse for flight: looks each press up as a "flight" action in the run's bindings (`game/input`) and carries it out (`act`); the old key tuples are the defaults, kept for tests and the smokes |
 | `flight_camera.py` | `FlightCamera`: one continuous zoom from the rocket to the solar system |
@@ -111,10 +118,22 @@ story flight's hint card in `StoryDirector.handle_event`. The default keys
 are `game/input/defaults.py`; `tools/controls_table.py --markdown` prints
 these tables from it. Esc, F3 and F12 stay the App's (`App._handle_event`).
 
+Since Stage 7.5b a PlayStation or Xbox pad works too (`app.pads`,
+`game/input/pad.py`), and the last device used decides which pictures every
+key hint shows (`app.device`, `game/input/device.py`): a scene draws
+`device.cap(app, action)` or swaps a hint list's caps with
+`device.swap_caps(app, hints, context)`, and fills a sentence's key words
+with `key_text.fill(app, text)`. Since Stage 7.5c the player can change any
+control that is not fixed on the Controls page; the tables below are the
+defaults.
+
 ### Everywhere
 
 The App keeps three keys (`App._handle_event`): `Esc` (below), `F3` (frame
-times) and `F12` (a PNG into the project's `captures/`).
+times) and `F12` (a PNG into the project's `captures/`). A pad's Options /
+Menu button is Esc: the key and the button both call `App.press_escape`.
+While the Controls page waits for a key (`scene.capturing`), F3 and F12 go
+to the page instead, which refuses them with a note.
 
 **Esc** goes to the scene's `on_escape()` first. If the scene does not use
 it, `App.escape()` quits on the menu; anywhere else the first Esc shows
@@ -131,6 +150,7 @@ scene:
 | Flight | puts a landing or adrift card away; from a crash card goes to the workshop; otherwise the App's rule |
 | Story scene | saves the run and goes to the story picker (one press) |
 | Story flight | the App's rule; the second Esc saves the run and opens the picker (`StoryFlow.to_menu`) |
+| Controls page | cancels a row waiting for a key; otherwise back to the lid, its Controls row chosen |
 
 ### Menu
 
@@ -141,6 +161,7 @@ scene:
 | `Enter`, keypad Enter, `Space` | Do the selected item |
 | `R` | On the picker, with a run paused: start that story over (`RESTART_KEY`) |
 | `Backspace` | On the picker: back to the lid |
+| `C` | On the lid: the Controls page (`CONTROLS_KEY`; not an action, as Esc is not) |
 
 ### Workshop
 
@@ -297,7 +318,7 @@ its top edge), and two small pieces of state carried from frame to frame
 | `stories` | Story progress: endings reached, best times, the run in progress (`StoryProgress.to_dict()`) | `saves/progress.json` |
 | `seen_opening` | The player has launched at least once: later FREE FLIGHTs open the workshop | `saves/progress.json` |
 | `story` | The `StoryFlow` being played, if any | not saved (it saves `stories`) |
-| `bindings` | Which keys (and, from Stage 7.5b, pad buttons) do which action (`game/input/bindings.Bindings`); scenes find it with `bindings.of(app)`. A story flight's sandbox session has its own, unused: the scenes read the App's | not saved yet (Stage 7.5c: `saves/controls.json`) |
+| `bindings` | Which keys and pad buttons do which action, and the Button pictures choice (`game/input/bindings.Bindings`); scenes find it with `bindings.of(app)`. A story flight's sandbox session has its own, unused: the scenes read the App's | `saves/controls.json` (`save_controls()`), after every change on the Controls page; only the rows changed from the defaults |
 | `clock`, `flights`, `title_shown` | Cloud drift time, flights this run (the key strip shows for the first `HINT_FLIGHTS`), the title has had its moment | not saved |
 
 `Session.start(SaveStore(dir))` reads the files; `SaveStore(None)` keeps
@@ -336,7 +357,8 @@ at `t = 0`; on the picker, the highlighted story's last flight with its
 clock decal. Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
 Tea*, only when `menu_kits.tutorial_on()`: `config.TUTORIAL`, story mode and
 the story itself), FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
-and there is a story), Quit. Which kit is highlighted when the lid opens
+and there is a story), Controls (a small row like Quit, key `C`, only when
+the App has the `controls` scene), Quit. Which kit is highlighted when the lid opens
 (`MenuScene._default_selection`): LEARN TO FLY for a first-time player, one
 who has not played it and has not flown (no `seen_opening`, no story
 finished, the tutorial or another, and no tutorial run put down:
@@ -362,7 +384,40 @@ begins the story again from the top with a full clock. Kit 0 on the lid
 starts its story the same way, with no stop at the picker. The menu's numbers
 are the table at the top of `menu.py`; the side panel's, and the steps it
 takes to pack itself tighter when the kits do not fit, are in
-`game/ui/menu_layout.py`.
+`game/ui/menu_layout.py`. With the Controls row the lid at 1024x576 takes
+one more of those steps: the title drops to the medium stencil.
+
+## The Controls page
+
+`ControlsScene` (`controls.py`) draws a decal sheet over the sky
+(`game/ui/controls.py`, numbers `style.CTL_*`). Three tabs along the top,
+Keyboard, PlayStation and Xbox (their numbers `1` to `3` are their keys;
+Left / Right or L1 / R1 step through them), open on the device used last
+(`app.tracker.current`; a pad of neither family is the Xbox tab), or on
+`app.switch("controls", tab=...)`. The rows (`page_rows(tab)`) are grouped
+Flight, Cards, Workshop, Story and Menus, a key cap or button picture and a
+line from `strings.ACTION_LABELS` each. A tab lists what its device has: the
+keyboard tab the number keys, the pad tabs the pointer, the part steps and
+the choice steps (`KEYBOARD_ONLY`, `PAD_ONLY`). Shown but fixed: the menus'
+rows, the numbered rows (one row each for the parts, the choices and the
+kits: the numbers on screen are their keys), the pointer's stick, and the
+game's own keys at the foot of Menus (Esc, F3, F12, C; Options / Menu on a
+pad). The pad tabs then have *Button pictures: Auto / PlayStation / Xbox*
+(`Bindings.pictures`, which `App.device` applies), and every tab ends with
+*Reset to defaults* (`Bindings.reset(tab)`).
+
+Changing a row: Enter or the south button makes it wait (`Capture`) for a
+key, or on a pad tab a button from any connected pad (`Pads.press_of`), for
+`CAPTURE_S` (5 s), a hazard bar running down. Esc, Options / Menu or a click
+cancels. The game's own inputs are refused with a note, and so is an input
+that a fixed row has (the number keys); an input another action of the same
+context has makes the two swap (`Bindings.rebind`), with a note. With no pad
+plugged in, a pad tab can be read but says "Plug in a controller to change
+these." Every change calls `Session.save_controls()` at once and shows at
+once in the hints, call-outs and key words, which all read the bindings as
+they draw (the workshop reads its keys as it opens). Esc, Backspace or the
+east button (Circle / B) goes back to the lid (`on_escape`, since the App quits only from the lid and the
+picker), with its Controls row chosen (`menu` takes `select`).
 
 ## The workshop
 
@@ -489,7 +544,7 @@ rules in `FlightScene.update`:
 | "You are leaving Tarn for good. X cuts the engine." (`strings.ESCAPING`) | once per flight, engine burning, the path round the home world escapes and does not meet a moon | `FlightScene._escape_hint` |
 | "On course to meet Nib. X keeps it." (`strings.MEET_AHEAD`) | once per moon per flight, burning from an orbit, when the path first enters a moon's pull | `FlightScene._meet_hint` |
 | "This stage is dry. Space lets it go." (`strings.FUEL_OUT_STAGE`) | again every `STAGE_REMINDER_SECONDS` (8) while a dry stage is carried with the throttle open and another stage waits, never while a card is busy | `FlightScene._stage_reminder` |
-| "HUD hidden. H brings it back." (`strings.HUD_HIDDEN`) | a note for `HUD_HIDDEN_NOTE_SECONDS` (3), then gone (nothing fades) | `FlightControls.key_down`, drawn in `FlightScene.draw` |
+| "HUD hidden. H brings it back." (`strings.HUD_HIDDEN`; the key is a key word, so it follows the bindings and the device) | a note for `HUD_HIDDEN_NOTE_SECONDS` (3), then gone (nothing fades) | `FlightControls.key_down`, drawn in `FlightScene.draw` |
 | The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
 
 A toast with the same text and kind as one still showing restarts that
@@ -675,8 +730,10 @@ a longer example that also goes to the menu and starts a story.
    `renderer.end_frame(ui)`. A scene that switches scene from its own
    `update` must return at once. Release GPU sprites in `exit`.
 4. Optional hooks the App looks for: `notify(text, kind)` for messages such
-   as "screenshot saved" and the Esc note, and `on_escape() -> bool` to let
-   Esc close something smaller than the scene.
+   as "screenshot saved", the Esc note and a pad plugged in or pulled out,
+   `on_escape() -> bool` to let Esc (or a pad's Options / Menu) close
+   something smaller than the scene, and `capturing` (True while the scene
+   waits for any key: the App hands it F3 and F12 too).
 5. Add it to `tools/shots.py` if it should be screenshotted, and to the
    tables in this file.
 
@@ -684,7 +741,7 @@ a longer example that also goes to the menu and starts a story.
 
 | If we decide to... | Touch | Leave alone |
 |---|---|---|
-| Rebind keys | the action's row in `game/input/defaults.py` (`KEYBOARD`, and `PAD` for both pad families); `tests/test_input_bindings.py` rejects a key bound twice in one context and checks every default cap. A new action: its id in `game/input/actions.py` (one context), a row in `KEYBOARD` and `PAD`, its branch in the scene's `act`, and, if a cap names it, a `CAP_ACTIONS` entry. Esc, F3, F12: `App._handle_event`. Then the key caps the player reads: `strings.HINTS_*`, `OPENING_HINT`, `HINT_CHUTE`, `HINT_ESCAPE`, `REPORT_HINTS_*`, the labels in `game/ui/style.py` and `game/ui/dialogue.py`, `text.CALLOUTS`, the director's `RETRY_KEY_CAP` / `SKIP_KEY_CAP`, the `.story` scripts (search for the key's letter), and the controls tables (here and in the root README; `tools/controls_table.py --markdown` prints them) | everything else |
+| Change a default key | the action's row in `game/input/defaults.py` (`KEYBOARD`, and `PAD` for both pad families); `tests/test_input_bindings.py` rejects a key bound twice in one context and checks every default cap. A new action: its id in `game/input/actions.py` (one context), a row in `KEYBOARD` and `PAD`, its branch in the scene's `act`, its line in `strings.ACTION_LABELS` (the Controls page), and, if a cap names it, a `CAP_ACTIONS` entry. Esc, F3, F12: `App._handle_event`. Then the default caps in the hint lists: `strings.HINTS_*`, `OPENING_HINT`, `HINT_CHUTE`, `HINT_ESCAPE`, `REPORT_HINTS_*`, the labels in `game/ui/style.py` and `game/ui/dialogue.py`, `text.CALLOUTS`, the director's `RETRY_KEY_CAP` / `SKIP_KEY_CAP` (sentences and the `.story` scripts name keys as key words, `{key:ACTION}`, and follow by themselves), and the controls tables (here and in the root README; `tools/controls_table.py --markdown` prints them). A player changes their own keys on the Controls page | everything else |
 | Always open the workshop (no cold open) | `COLD_OPEN = False` in `game/config.py` | scenes |
 | Drop the report card and the slow motion | `FLIGHT_REPORT = False` in `game/config.py` (the logbook is still kept) | scenes |
 | Drop the timed goals | `FLIGHT_CLOCK = False` in `game/config.py` (no clock, no candle, no goal picker) | scenes |
