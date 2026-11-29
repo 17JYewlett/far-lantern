@@ -51,6 +51,7 @@ the whole package (and `story/`) runs headless.
 | `telemetry.py` | What the report knows about a flight: `Sample`, `FlightRecorder`, `FlightSummary`; clock formatting (`fmt_clock`) | none |
 | `logbook.py` | `Logbook`: firsts and the height record across flights; `Records`: the best time per goal | none |
 | `names.py` | `NameTag`: generated rocket names with a mark number | none |
+| `key_words.py` | Key words: `fill(text, word)` turns `{key:ACTION}` in a sentence into the key or button the player presses ("Space", "Cross", "RT"); the scene gives the `word` function (`game/scenes/key_text.py`). Pure: it imports only `game/input/actions.py` for the ids | none |
 | `tuning.py` | The hook's, the candle's, the goals' (`GOAL_TIMES`) and the report's numbers | none |
 | `story/` | Story mode: the script parser and runner, flow, quests, clock, records, lint, the three stories (Round Before Tea is the tutorial, also behind `config.TUTORIAL`), their `.story` scripts, `text.py` (story words) and `tuning.py` (story numbers) | `config.STORY_MODE` |
 
@@ -252,6 +253,18 @@ numerals, and the signature of the design that last flew.
 - Constants for single lines, dicts keyed by the sim's stable codes (crash
   cause, warp reason, steering-help mode, world id) where there are several.
 - `{body}`-style fields are filled by the helpers at the bottom of the file.
+- A sentence never names a key bare: it writes a key word, `{key:ACTION}`
+  (`{key:cut_engine} cuts the engine.`), which `key_words.fill` says in the
+  words of the device in use and of the player's own bindings ("X", "Circle",
+  "B"). The words are `KEY_WORDS` (a keyboard key by its cap: "the full stop
+  key") and `PAD_WORDS` (each pad family's buttons). In a template that
+  `str.format` fills before it is shown (a string with `{fields}`, the report
+  card's rule hints, `text.OBJECTIVES`), double the braces,
+  `{{key:cut_engine}}`, so the key word survives the format.
+- The Controls page's words are the "Controls" section: `ACTION_LABELS` (a
+  line for every action, plus `part`, `choice` and `kit` for the numbered
+  rows) and the `CONTROLS_*` notes. Keep the labels short: the list is about
+  290 logical pixels wide at 1024x576.
 
 World names and part names (and part descriptions) are not here: they are
 data rows in `game/sim/system_gen.py` and `game/sim/parts.py`. The workshop's

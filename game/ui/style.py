@@ -302,6 +302,33 @@ CARD_SEAL_TIME = 0.26         # seconds the seal takes to slide into place; the 
 CARD_SEAL_TRAVEL = (18, -6)   # logical pixels the seal starts away from its place (a waterslide decal)
 STORY_CARD_W = 440            # the story card's page width (cut to the canvas like CARD_W)
 
+# --------------------------------------------------------------------------
+# The Controls page (game/ui/controls.py): a decal sheet over the sky. Logical pixels (kit grid), seconds.
+# --------------------------------------------------------------------------
+CTL_MARGIN = 8                # the window's edge to the sheet
+CTL_INSET = (15, 12)          # the sheet's edge to its content: sides (clear of the registration marks), top and bottom
+CTL_TAB_GAP = 4               # between two tabs
+CTL_TAB_PAD = 3               # inside a tab: round its number and its name
+CTL_TAB_NUMBER = 12           # a tab's number: a square of sprue plastic
+CTL_RULE_GAP = 5              # the header to the rule under it, and the rule to the list
+CTL_SIDE_SHARE = 0.36         # the side panel's share of the content width ...
+CTL_SIDE_W = (150, 236)       # ... kept between these
+CTL_COLUMN_GAP = 10           # the list to the side panel
+CTL_ROW_H = 18                # a row of the list: a key cap (kit.KEY_H) and a pixel either side
+CTL_HEAD_H = 16               # a group's heading
+CTL_ROW_INDENT = 6            # a row's cap, in from the list's left edge (room for the chosen row's notch)
+CTL_CAP_COL = (28, 56)        # the cap column: at least, at most (a wider cap pushes its own row's words over)
+CTL_LABEL_GAP = 6             # a cap to its words
+CTL_ALSO_W = 360              # a list at least this wide also shows a row's other keys, faintly, at its right
+CTL_SCROLL_W = 3              # the scroll bar at the list's right edge
+CTL_SIDE_PAD = 6              # inside the side panel
+CTL_LINE = 13                 # pitch of wrapped lines in the side panel
+CTL_COUNTDOWN_H = 7           # the hazard bar that runs down while a row waits for a key
+CTL_FOOT_GAP = 6              # the list to the key strip at the page's foot
+CTL_HINT_GAP = (3, 10)        # the key strip: a cap to its words, and one hint to the next
+CTL_TAIL_PAD = 4              # a row's right end to its last mark
+CTL_NOTE_PAD = 3              # the note's paper plate: inset of its text
+
 
 def scale_for(size: tuple[int, int]) -> float:
     """UI scale for a window size: 1.0 at 1280x720, 0.8 at 1024x576."""

@@ -1,6 +1,8 @@
 """The menu: the lid of a model-kit box. LEARN TO FLY, FREE FLIGHT or STORY, then the story picker.
 
-    app.switch("menu")                      the lid: LEARN TO FLY (0), FREE FLIGHT (1), STORY (2), Quit (Esc)
+    app.switch("menu")                      the lid: LEARN TO FLY (0), FREE FLIGHT (1), STORY (2), Controls (C),
+                                            Quit (Esc)
+    app.switch("menu", select="controls")   the lid with that row chosen (the Controls page comes back so)
     app.switch("menu", page="stories")      straight onto the story picker (where a story run comes back to)
     app.switch("stories")                   the same, by scene name (`--scene stories`, tools/shots.py)
     start_story(app, "red_dust")            begin or resume a story run (the picker and `--story NAME`)
@@ -9,9 +11,10 @@
 The lid is drawn by game/ui/menu.py. Behind it the real renderer draws the box
 art: the rocket FREE FLIGHT will fly, on its pad; on the picker, the
 highlighted story's last flight with its clock decal. Keys: the number on a
-kit, Up / Down and Enter, the mouse; Esc goes back from the picker and quits
-from the lid. A story run put down with Esc carries on when its story is
-picked; while there is one, the picker also offers "Start over" (R), which
+kit, Up / Down and Enter, the mouse; C opens the Controls page (a small row
+over Quit, when the App has the "controls" scene); Esc goes back from the
+picker and quits from the lid. A story run put down with Esc carries on when
+its story is picked; while there is one, the picker also offers "Start over" (R), which
 begins that story again from the top. Picking a kit opens the box: the lid slides off and, for free
 flight, the camera eases onto the framing the flight scene starts with, so a
 first-time player lands on the pad (the cold open, DECISIONS entry 18) and
@@ -75,6 +78,8 @@ WARM_S = 0.4                  # on the lid this long: bake the stories' box art,
 KIT_ACTION = "kit_"           # kit_0 .. kit_9: the number key picks the kit with that key ("0" is LEARN TO FLY)
 DIGITS = {k: str(n) for n in range(10) for k in _DEFAULT_KEYS[f"{KIT_ACTION}{n}"]}
 RESTART_KEY = _DEFAULT_KEYS["picker_restart"][0]   # the picker's "Start over" (its key cap is strings.PICKER_RESTART_KEY)
+CONTROLS_KEY = pygame.K_c     # the lid's Controls row (its cap is strings.MENU_CONTROLS_KEY; not an action, as Esc)
+CONTROLS_SCENE = "controls"   # the scene it opens; the row is there only when the App has it
 
 
 def _smooth(t: float) -> float:
@@ -128,8 +133,9 @@ class MenuScene(BaseScene):
 
     # ------------------------------------------------------------------ set-up
     def enter(self, app: Any, page: str | None = None, design: RocketDesign | str | None = None,
-              seed: int | None = None, **_unused: Any) -> None:
-        """page "main" (the lid) or "stories" (the picker); design and seed are passed on to free flight."""
+              seed: int | None = None, select: str | None = None, **_unused: Any) -> None:
+        """page "main" (the lid) or "stories" (the picker); design and seed are passed on to free flight;
+        select: the id of the item to choose first (as the Controls page comes back to its row)."""
         super().enter(app)
         self.renderer: Renderer = app.renderer
         self.audio = app.audio
@@ -154,6 +160,9 @@ class MenuScene(BaseScene):
         self._idle = 0.0                            # seconds on the menu (the stories' art is baked after WARM_S)
         want = page or self.start_page
         self.set_page("stories" if want == "stories" and story_mode_on() else "main", sound=False)
+        ids = [it.id for it in self._items]
+        if select in ids:
+            self.selected = ids.index(select)
 
     def exit(self) -> None:
         """Free the GPU sprites (the terrain stays with the renderer, keyed by world id)."""
@@ -203,8 +212,15 @@ class MenuScene(BaseScene):
         if story_mode_on():
             line = strings.MENU_STORY_LINE_TUTORIAL if tutorial_on() else strings.MENU_STORY_LINE
             out.append(MenuItem("story", "2", strings.MENU_STORY, (line,), strings.MENU_STORY_NOTE))
+        if self._controls_on():                     # a small row, like Quit: the lid is full at 1024x576
+            out.append(MenuItem("controls", strings.MENU_CONTROLS_KEY, strings.MENU_CONTROLS, small=True))
         out.append(MenuItem("quit", strings.MENU_QUIT_KEY, strings.MENU_QUIT, small=True))
         return out
+
+    def _controls_on(self) -> bool:
+        """Is there a Controls page to open? (A test's stand-in App may have no such scene.)"""
+        has = getattr(self.app, "has_scene", None)
+        return bool(callable(has) and has(CONTROLS_SCENE))
 
     def contents(self) -> tuple[str, ...]:
         """The lid's contents list: the parts and worlds in free flight (and the flame, with the hook on)."""
@@ -331,6 +347,10 @@ class MenuScene(BaseScene):
             if hit is not None:
                 self.selected = hit
                 self.activate()
+        elif event.type == pygame.KEYDOWN and event.key == CONTROLS_KEY and self.page == "main" \
+                and any(it.id == "controls" for it in self.items()):
+            self.selected = next(j for j, it in enumerate(self.items()) if it.id == "controls")
+            self.activate()
         else:
             b = input_bindings.of(self.app)
             action = b.pressed(event, "menu") or b.pressed(event, "picker")
@@ -382,6 +402,10 @@ class MenuScene(BaseScene):
             self.set_page("stories")
         elif item.id == "back":
             self.set_page("main")
+        elif item.id == "controls":
+            if self.app is not None:
+                self.audio.play("click")
+                self.app.switch(CONTROLS_SCENE, seed=self.seed, design=self.design_arg)
         elif item.id == "free" or item.id.startswith(("story:", "restart:")):
             self.audio.play("place")
             self._leaving, self._leave_t = item, 0.0

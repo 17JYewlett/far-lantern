@@ -24,14 +24,17 @@ the flight numbers and send every woken world back to sleep.
                             chosen by the player: `save_design()` writes nothing until an edit, a new
                             name or LAUNCH makes it theirs (so their saved rocket is not replaced)
     session.bindings        which keys and pad buttons do what (game/input/bindings.Bindings; the scenes
-                            find it with `bindings.of(app)`). The default table for now: Stage 7.5c
-                            loads and saves it (saves/controls.json)
+                            find it with `bindings.of(app)`), read from saves/controls.json; the
+                            Controls page changes it and writes it back with save_controls()
 
-Two small JSON files hold the part that survives quitting (see game/saves.py):
+Three small JSON files hold the part that survives quitting (see game/saves.py):
 
     last_design.json    {"design": RocketDesign.to_dict(), "name": NameTag.to_dict()}
     progress.json       {"seen_opening": bool, "logbook": {...}, "awake": {...},
                          "records": Records.to_dict(), "goal": str, "stories": StoryProgress.to_dict()}
+    controls.json       Bindings.to_dict(): {"version": 1, "keyboard": {...}, "playstation": {...},
+                         "xbox": {...}, "pictures": "auto"}, only the rows changed from the defaults.
+                         Read leniently: an unknown action or a bad input is dropped, its default kept
 
 Screenshot runs, tests and `--fresh` use an in-memory store, so they always
 start as a first-time player and never touch a real save.
@@ -53,6 +56,7 @@ if TYPE_CHECKING:
     from game.input.bindings import Bindings
 
 DEFAULT_STARTER = "Starter"
+CONTROLS = getattr(saves, "CONTROLS", "controls")       # saves/controls.json: the Controls page's changes
 
 
 def _default_bindings() -> "Bindings":
@@ -60,6 +64,16 @@ def _default_bindings() -> "Bindings":
     imports without it (tests/test_content_session.py)."""
     from game.input.bindings import Bindings
     return Bindings()
+
+
+def _saved_bindings(data: dict) -> "Bindings":
+    """The controls a save holds, read leniently (Bindings.from_dict); the defaults if it cannot be read.
+    game/input is imported only when there is a save to read, for the reason above."""
+    from game.input.bindings import Bindings
+    try:
+        return Bindings.from_dict(data)
+    except Exception:  # noqa: BLE001 - a save of the wrong shape must never stop the game
+        return Bindings()
 
 
 @dataclass
@@ -81,7 +95,7 @@ class Session:
     goal_id: str = ""               # the free-flight goal being timed ("" = goals.default_goal picks)
     stories: dict = field(default_factory=dict)            # StoryProgress.to_dict(), kept as it is
     story: object | None = None     # the story run being played (story_flow.StoryFlow): not saved; it saves `stories`
-    bindings: "Bindings" = field(default_factory=_default_bindings)   # the controls (game/input): defaults, not saved yet
+    bindings: "Bindings" = field(default_factory=_default_bindings)   # the controls (game/input): saves/controls.json
 
     # ------------------------------------------------------------------ set-up
     @classmethod
@@ -125,6 +139,9 @@ class Session:
         session.goal_id = current_goal(goal) if isinstance(goal, str) else ""   # an old id: the goal it became
         stories = progress.get("stories")
         session.stories = stories if isinstance(stories, dict) else {}     # its own from_dict checks the rest
+        controls = store.read(CONTROLS)
+        if controls:
+            session.bindings = _saved_bindings(controls)
         return session
 
     # ------------------------------------------------------------------ design
@@ -159,6 +176,14 @@ class Session:
             return True
         self.design.name = self.name.full
         return self.store.write(saves.LAST_DESIGN, {"design": self.design.to_dict(), "name": self.name.to_dict()})
+
+    def save_controls(self) -> bool:
+        """Write saves/controls.json (the Controls page does, after every change). Returns False if the file
+        could not be written. Screenshot runs, tests and --fresh have an in-memory store."""
+        to_dict = getattr(self.bindings, "to_dict", None)
+        if not callable(to_dict):
+            return True
+        return self.store.write(CONTROLS, to_dict())
 
     def save_progress(self) -> bool:
         """Write saves/progress.json. Returns False if the file could not be written."""

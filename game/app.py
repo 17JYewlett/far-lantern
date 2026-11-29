@@ -5,7 +5,8 @@
 One frame:
 
     events -> pads, last device            (game/input: the controllers' state, and which device was used last)
-           -> scene.handle_event           (the App keeps F3 and F12, and Esc unless the scene's on_escape uses it)
+           -> scene.handle_event           (the App keeps F3 and F12, and Esc unless the scene's on_escape uses it;
+                                            a scene that is `capturing` a key, the Controls page, gets F3 and F12)
     scene.update(dt)                       dt is real seconds, clamped to config.MAX_FRAME_DT
     ui.fill((0, 0, 0, 0))                  the UI surface is cleared here, once
     scene.draw(renderer, ui)               the scene ends with renderer.end_frame(ui)
@@ -13,9 +14,10 @@ One frame:
 
 Scenes are looked up by name in `SCENES` and imported on first use: "flight",
 "build" (the workshop), "menu" (and "stories", the menu opened on its story
-picker), and whatever story mode registers. `app.switch(name, **kwargs)` changes
-scene; what should outlive a scene (the rocket, its name, the logbook) lives in
-`app.session` (game/scenes/session.py).
+picker), "controls" (the Controls page), and whatever story mode registers.
+`app.switch(name, **kwargs)` changes scene; what should outlive a scene (the
+rocket, its name, the logbook, the controls) lives in `app.session`
+(game/scenes/session.py).
 
 Which scene opens: `--scene` if given; "flight" if a `--preset` was asked for;
 `--story NAME` starts that story; otherwise the menu (the lid of a model-kit
@@ -81,6 +83,7 @@ SCENES: dict[str, str] = {
     "stories": "game.scenes.menu:StoryPickerScene",     # the menu, opened on the story picker
     "story": "game.scenes.story:StoryScene",            # story mode's dialogue scenes and card (story_flow.py)
     "story_flight": "game.scenes.story_flow:StoryFlightScene",  # story mode's flights, run by the story director
+    "controls": "game.scenes.controls:ControlsScene",   # the Controls page: every control, and changing them
 }
 SCENE_NAMES = tuple(SCENES)
 MENU_SCENE = "menu"               # where a plain start opens, and where Esc offers to go
@@ -372,6 +375,9 @@ class App:
             if event.key == pygame.K_ESCAPE:
                 # a scene may have something smaller for Esc to close first (a held part, a card)
                 self.press_escape()
+                return
+            if event.key in (pygame.K_F3, pygame.K_F12) and getattr(self.scene, "capturing", False):
+                self.scene.handle_event(event)        # the Controls page is asking for a key: it refuses these
                 return
             if event.key == pygame.K_F3:
                 self.show_stats = not self.show_stats

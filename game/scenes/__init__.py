@@ -14,6 +14,10 @@
     presets.py         the --preset situations
     story.py           story mode's talking scenes ("story"): dialogue over a backdrop, the clock, the story card
     story_stage.py     the world a story scene plays over (a place at a time of day) and the boarding demo
+    build_pad.py       the workshop on a pad: the stick's pointer and the buttons that stand in for the mouse
+    key_text.py        key words ({key:ACTION}) in the words of the device in use, after the run's bindings
+    controls.py        the Controls page ("controls"): every control in three tabs, and changing them
+    controls_rows.py   which rows each Controls tab lists, in which group, and which are fixed
     tuning.py          the scenes' numbers
 
 The App finds scenes by name in `game.app.SCENES` and imports them on first
