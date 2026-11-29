@@ -1,4 +1,4 @@
-"""Far Lantern (working title): entry point.
+"""Far Lantern: entry point.
 
     .venv/bin/python main.py                                   play: the menu (FREE FLIGHT: the first time onto the
                                                                pad, ready to go; after that the workshop with your
@@ -62,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The command-line flags (docs/ARCHITECTURE.md section 4.6, plus --size and --seed)."""
     from game import app, config
 
-    p = argparse.ArgumentParser(description="Far Lantern (working title): a cozy rocket sandbox.")
+    p = argparse.ArgumentParser(description="Far Lantern: a cozy rocket sandbox.")
     p.add_argument("--scene", choices=app.SCENE_NAMES, default=None,
                    help="which screen to open (default: the menu; --preset and --story skip it)")
     p.add_argument("--story", choices=story_ids(), default=None, metavar="NAME",
