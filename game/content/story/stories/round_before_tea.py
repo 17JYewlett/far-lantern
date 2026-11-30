@@ -1,7 +1,18 @@
 """Round Before Tea: your first flight, taught over the radio. About three minutes (the tutorial, kit 0).
 
     morning -> first_up (flight) -> first_home (flight) -> ending_home -> card
+    with Gauge's dare (twice):  ... first_up -> second_round (flight) -> first_home -> ending_twice -> card
     the tea (the clock) first, at any point: ending_tea -> card
+
+Gauge's dare. The morning ends on one choice that carries: "Just once round."
+or "Twice round. Why not?" (the script's `twice` variable). Taken, the climb
+is followed by the dare's own flight, second_round: once more round Earth
+(one "lap" step, no key), starting fresh in the home flight's orbit, so the
+lap ends where first_home starts. It counts the clock in real seconds too,
+so faster time is how the dare beats the tea (a lap is 96 s at 1x). Then
+first_home as always, its first line saying "Twice round", and down before
+the tea is ending_twice (Twice Round), the best ending. Declined, the
+tutorial is exactly the lesson it was; only a few lines are new.
 
 A gentle prequel to Frost Morning, in its world: Earth, the booster shop, the
 lantern-folk, Tallow and Gauge, some while before the Long Lantern flies.
@@ -11,7 +22,8 @@ count it in real seconds
 (Flight.warp_spends_clock False), so the lesson in faster time never burns the
 tea. When it runs out mid-flight the director ends the flight (Beat.interrupt:
 radio_tea_poured plays first) and the story goes to ending_tea: Tallow calls
-you in, and you finish after. Both endings are kind.
+you in, and you finish after (after the dare, Gauge owns his hopeful chart).
+Every ending is kind.
 
 Each flight's objectives are the lesson, one key a step, in order, and each
 step names its own call-out (Objective.callout). The call-out shows its key
@@ -29,6 +41,8 @@ means "press it now". Every step is ticked on the real event or state:
                 C (the canopy opens; the steering help goes to HOLD then: CHUTE_STEERING), W below
                 EASE_ALT_M until the throttle reaches EASE_THROTTLE ("ease"), land under
                 TEA_MAX_TOUCHDOWN (its call-out: S if it climbs, W if it falls too fast)
+    second_round    the dare only: once more round ("lap"; its plate reads "Once more round", no key).
+                Halfway round (TEA_LAP_HALF_S sim seconds, so at any speed of time) Gauge says so
 
 The home flight has no map step (M), though the plan had one: the home
 world's map is framed to fit its moons' orbits, so the world and the line
@@ -141,11 +155,32 @@ FIRST_HOME = Quest("first_home", Flight(
     warp_spends_clock=False,
 ))
 
+# Gauge's dare (the script's `twice`): once more round, from the home flight's own orbit and fill, so the lap
+# ends where first_home starts. Nothing to press; a burn that lands it, or leaves Earth, is flown again (R).
+SECOND_ROUND = Quest("second_round", Flight(
+    SYSTEM, Start("orbit", HOME, altitude=T.TEA_HOME_ORBIT_M), "day", design=DESIGN,
+    objectives=(
+        Objective("second_round", "lap", "lap", HOME, callout="lap"),
+    ),
+    triggers=(
+        Trigger("start", "radio_again"),
+        Trigger("after_start", "radio_halfway", delay=T.TEA_LAP_HALF_S, unless="lap"),
+        Trigger("objective:lap", "radio_twice_round"),
+        Trigger("off_target", "radio_landed_back"),
+    ) + TEA,
+    fail_on=("crashed", "off_target", "adrift"),
+    fuel=T.TEA_HOME_FUEL,
+    warp_spends_clock=False,
+))
+
 BEATS = (
     Beat("morning", "scene", knot="morning", next="up", on_out="ending_tea"),
-    Beat("up", "flight", quest="first_up", next="home", on_out="ending_tea", interrupt=True),
-    Beat("home", "flight", quest="first_home", next="ending_home", on_out="ending_tea", interrupt=True,
-         stops_clock=True),
+    Beat("up", "flight", quest="first_up", next="home", branch=(("twice", "second_round"),), on_out="ending_tea",
+         interrupt=True),
+    Beat("second_round", "flight", quest="second_round", next="home", on_out="ending_tea", interrupt=True),
+    Beat("home", "flight", quest="first_home", next="ending_home", branch=(("twice", "ending_twice"),),
+         on_out="ending_tea", interrupt=True, stops_clock=True),
+    Beat("ending_twice", "scene", knot="ending_twice", next="card", ending="twice", stops_clock=True),
     Beat("ending_home", "scene", knot="ending_home", next="card", ending="home", stops_clock=True),
     Beat("ending_tea", "scene", knot="ending_tea", next="card", ending="tea", stops_clock=True),
     Beat("card", "card"),
@@ -155,12 +190,14 @@ STORY = Story(
     ID,
     cast=frozen({m.key: m for m in CAST}),
     beats=BEATS,
-    quests=frozen({q.id: q for q in (FIRST_UP, FIRST_HOME)}),
+    quests=frozen({q.id: q for q in (FIRST_UP, SECOND_ROUND, FIRST_HOME)}),
     sites=frozen(T.TEA_SITES),
-    endings=("home", "tea"),
+    endings=("twice", "home", "tea"),        # best first: the picker shows the best one reached
     radio_knots=("radio_light_stall", "radio_liftoff", "radio_lean_stall", "radio_leaning", "radio_off_stall",
                  "radio_coasting_up", "radio_prograde_stall", "radio_prograde", "radio_warp_stall", "radio_warp",
-                 "radio_orbit_stall", "radio_orbit", "radio_landed_back", "radio_home", "radio_retro_stall", "radio_retro", "radio_burn_stall", "radio_burn",
+                 "radio_orbit_stall", "radio_orbit", "radio_landed_back",
+                 "radio_again", "radio_halfway", "radio_twice_round",
+                 "radio_home", "radio_retro_stall", "radio_retro", "radio_burn_stall", "radio_burn",
                  "radio_cut_stall", "radio_coasting_down", "radio_chute_stall", "radio_chute_open",
                  "radio_ease_stall", "radio_eased", "radio_down",
                  "radio_too_fast", "radio_tea_warning", "radio_tea_poured", "radio_crashed"),

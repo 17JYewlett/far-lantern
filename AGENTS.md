@@ -41,12 +41,17 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   The pilot is a lantern flame in a jar that doubles as an instrument and is
   now a candle burning down. Landing on a sleeping world wakes it. A crash
   or a landing brings a kind report card.
-- **Story mode.** Three stories of at most about 5 minutes each, against a
-  clock. *Round Before Tea* is the tutorial: a first flight taught over the
-  radio, once round Earth and home before the tea is poured (kit 0). *Frost
-  Morning* is a fictional story that carries the real lessons of the 1986
-  Challenger loss. *Red Dust* is a rescue on Mars in an invented 2042.
-  Dialogue lives in `.story` scripts.
+- **Story mode.** Four stories of at most about 5 minutes each, against a
+  clock, by any route. *Round Before Tea* is the tutorial: a first flight
+  taught over the radio, once round Earth (or twice, on Gauge's dare) and
+  home before the tea is poured (kit 0). *Frost Morning* is a fictional
+  story that carries the real lessons of the 1986 Challenger loss. *Red
+  Dust* is a rescue on Mars in an invented 2042. *Warm Ground* is a rescue
+  from a camp on Io, beside a waking volcano, in an invented 2071. Each has
+  a best ending and kinder ones; Frost Morning, Red Dust and Warm Ground
+  also have a lost ending (*Remembered*, *Still Calling*, *A Light Left
+  On*), never shown and told afterwards (rule 14). Choices carry into later
+  scenes. Dialogue lives in `.story` scripts.
 - **Controls.** The keyboard and mouse, or a PlayStation or Xbox
   controller. The last device used decides which key or button every hint
   shows. Every key goes through one table of controls (`game/input/`), which
@@ -61,7 +66,7 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   no other machine has been tried.
 - **Status.** The whole game runs and is checked by scripts and hidden
   screenshots: about 1289 tests (the count grows), an end-to-end smoke, a
-  story smoke that plays all three stories to every ending, and a pad smoke
+  story smoke that plays all four stories to every ending, and a pad smoke
   that plays with a synthetic controller. No person has played it, listened
   to it or tried a real controller.
 - **Version control.** The project is a git repository (branch `main`, first
@@ -128,7 +133,7 @@ also running, so treat them as rough.
 ```bash
 .venv/bin/python main.py                      # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY, C CONTROLS, Esc quits
 .venv/bin/python main.py --fresh              # play as a first-time player; saves are neither read nor written
-.venv/bin/python main.py --story red_dust     # start a story at once: frost_morning, red_dust or round_before_tea
+.venv/bin/python main.py --story red_dust     # start a story at once: frost_morning, red_dust, io_eruption or round_before_tea
 .venv/bin/python main.py --scene build        # open the workshop
 .venv/bin/python main.py --preset orbit       # jump to a flight situation
 ```
@@ -139,7 +144,7 @@ runs them like this; add `--hidden --frames N` (below).
 | Flag | Does |
 |---|---|
 | `--scene NAME` | Open a scene: `flight`, `build` (the workshop), `menu`, `stories` (the menu on its story picker), `story`, `controls` (the Controls page). Default: the menu |
-| `--story NAME` | Start a story: `frost_morning`, `red_dust` or `round_before_tea` (the tutorial; it starts with `TUTORIAL` off too). Cannot be combined with `--scene` or `--preset` |
+| `--story NAME` | Start a story: `frost_morning`, `red_dust`, `io_eruption` (Warm Ground) or `round_before_tea` (the tutorial; it starts with `TUTORIAL` off too). Cannot be combined with `--scene` or `--preset` |
 | `--preset NAME` | A flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
 | `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper` |
 | `--seed N` | Solar-system seed (default `config.DEFAULT_SEED`, 7) |
@@ -156,10 +161,10 @@ runs them like this; add `--hidden --frames N` (below).
 |---|---|---|---|
 | `.venv/bin/python -m pytest tests -q` | Every headless test (59 test files) | `1289 passed in 44.49s` (the count grows) | 30 to 60 s |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
-| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All three stories to every ending with scripted players: `frost_held`, `frost_pulled`, `frost_too_late`, `red_rescued`, `red_snug`, `tea_home`, `tea_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | 2 to 5 min |
+| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All four stories to every ending with scripted players: 26 runs, one module per story in `tools/story_runs/` (`RUNS`; a new story adds its own `<story id>.py` and nothing else). Frost Morning: `frost_held`, `frost_records`, `frost_pulled`, `frost_too_late`, `frost_lost`, `frost_lost_moss`. Red Dust: `red_rescued`, `red_heavy`, `red_hop`, `red_walk`, `red_apart`, `red_hop_storm`, `red_snug`, `red_silence`. Warm Ground: `io_data`, `io_lifted`, `io_tight`, `io_sheltered`, `io_late`, `io_ash`. The tutorial: `tea_home`, `tea_twice`, `tea_out`, `tea_twice_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | about 8 to 15 min (estimated from each story's runs on 2026-11-30, not timed in one go); `--only NAME` for one run |
 | `.venv/bin/python tools/pad_smoke.py --out $OUT/pad` | The game played with a synthetic PlayStation pad from posted controller events only, in one hidden window at 1280x720: the menu, lighting the engine and steering, the crash card, placing a part in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 11 PNGs with the pad's pictures. `--style xbox` plugs in an Xbox pad, `--size WxH` changes the window | A line per stage, `N frames` (994 by default), `PAD SMOKE OK`. On failure: `PAD SMOKE FAILED in stage '...'` and exit 1 | 7 s |
 | `.venv/bin/python tools/controls_table.py --markdown` | The controls tables, read from the default bindings (`game/input/defaults.py`): every action's keys and its PlayStation and Xbox buttons. Without `--markdown`, plain text | The tables, ready to paste into README.md's "Controls" | instant |
-| `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script (or the files given) | `story lint: 3 script(s), no problems`. Problems print as `file:line: message`, exit 1 | instant |
+| `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script (or the files given) | `story lint: 4 script(s), no problems`. Problems print as `file:line: message`, exit 1 | instant |
 | `.venv/bin/python tools/shots.py --out $OUT/shots` | One PNG per preset plus the workshop, the menu and the story picker, each through the real `main.py` in its own hidden process, and `sheet.png` | One `ok NAME ...` line per shot, `contact sheet: ...`, `average CPU per frame across presets: N ms (target: under 8 ms)` | 35 s |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot $OUT/shot.png` | One situation, one frame saved | `saved PATH`, then `frames 110 (after 10 warm-up)  update ... ms  draw ... ms ...` | 3 s |
 | `.venv/bin/python tools/ui_sheet.py --out $OUT/ui` | The kit pages, HUD, workshop and card sheets at 1600x900, 1280x720, 1024x576 and 1920x1080 (files for sizes other than 1600x900 get the size as a suffix) | `saved PATH` lines; `--bench` adds `HUD update+draw at WxH: N ms per frame (budget 1.5 ms)` | 5 s |
@@ -171,7 +176,8 @@ runs them like this; add `--hidden --frames N` (below).
 Useful options: `tools/shots.py --only menu,build,pad --size 1920x1080
 --prefix fhd_` (names: `build`, `menu`, `stories`, and every preset),
 `tools/story_smoke.py --only red_rescued --size 1024x576 --no-shots`,
-`tools/smoke.py --no-shots`. Each tool's docstring has the full list.
+`tools/smoke.py --no-shots`. Each tool's docstring has the full list
+(`tools/story_runs/__init__.py` says how to write a story's runs).
 
 When `--out` is left off, the tools write under the system temp folder
 (`<tmp>/far_lantern/build/...`, `tools/pad_smoke.py` in
@@ -315,13 +321,17 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     `game/content/story/`, run `tools/story_lint.py` and
     `tools/story_smoke.py`. Numbers said aloud must agree with
     `game/content/story/tuning.py` (the clocks are `CLOCK_S`: DAWN IN 02:30,
-    STORM IN 03:45, TEA IN 03:30; they run only in flight and hold while
-    people talk, DECISIONS entry 48). Time warp spends a clock, except in
+    STORM IN 03:45, ERUPTION IN 03:00, TEA IN 03:30; they run only in flight
+    and hold while people talk, DECISIONS entry 48, except where a scene
+    says `@spend SECONDS`). Time warp spends a clock, except in
     Round Before Tea's flights (`Flight.warp_spends_clock` False: real
     seconds). Frost Morning's dawn clock bounds only the flying before the
     meeting; the meeting stops it. Every story, played start to finish by
     someone new to it, takes at most 5 minutes (`RUN_TIME_MAX_S`, DECISIONS
-    entry 33). Every key a line names is a key word, `{key:ACTION}` (rule
+    entry 33), by every route: a story grows by routes, not by length, and
+    every route's reading budgets fit in 300 s (DECISIONS entry 64,
+    `tests/test_story_stories.py`). A new route or ending wants a run in
+    `tools/story_runs/<story id>.py`. Every key a line names is a key word, `{key:ACTION}` (rule
     3); the lint fails on an unknown action and on a bare key name.
 13. **The line we hold** ([game/content/story/README.md](game/content/story/README.md#the-line-we-hold)).
     Frost Morning names no real people, places, missions, dates, agencies or
@@ -333,9 +343,22 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     that names or explains the real event (that dedication, or an About page) needs a
     person to approve the wording before it ships. Nobody dies on screen;
     there is no villain; the lantern-folk have no faces or hands. Red Dust
-    invents everything but Mars.
+    invents everything but Mars; Warm Ground everything but Io and Jupiter.
+    The three lost endings (rule 14) were approved by the person on
+    2026-11-30: every knot of one is marked `# LOST ENDING: wording approved
+    by a person (2026-11-30); never change without one`, and so are their
+    `ENDING_TITLES` and `ENDING_LINES` in `text.py`; never reword one, or
+    remove the mark, without a person. Frost Morning's, the crew not coming
+    home, is the nearest the game comes to the real event.
 14. **Tone.** Cozy and wondrous. Warm, gentle, a little funny. Failure is a
-    puff of smoke and a kind hint, never grim. Short sentences, British
+    puff of smoke and a kind hint, never grim. The one exception is the
+    three lost endings, where a crew does not come home (the person's
+    choice, 2026-11-30, DECISIONS entry 63): each is reached only by a
+    routed failure (`Beat.on_fail`), so the game cuts away before anything
+    is seen; it is told afterwards, quietly, with no detail of what
+    happened, no blame on the player and one small thing left behind, to
+    the failure track. Nobody dies on screen still holds. Every other
+    failure keeps its puff of smoke and `R`. Short sentences, British
     spelling. Deep indigo space, never pure black.
 15. **Size of files.** The build aimed to keep modules under about 400
     lines; twenty-three modules in `game/` were over it on 2026-11-29 (for
@@ -489,7 +512,8 @@ app.step(1 / 60)
 - The menu: `0` LEARN TO FLY (the tutorial story, started at once), `1`
   FREE FLIGHT, `2` STORY, `C` CONTROLS (the Controls page, at once),
   Up/Down and Enter, the mouse. On the story picker
-  the tutorial is `0` too, and the other stories keep `1` and `2`. The
+  the tutorial is `0` too, and the other stories are `1`, `2` and `3`
+  (Frost Morning, Red Dust, Warm Ground, in `stories.STORY_ORDER`). The
   Controls page opens directly with `app.switch("controls")`, or
   `app.switch("controls", tab="xbox")`.
 - A controller's names for its buttons are `game/input/pad.py` `BUTTONS`
@@ -717,8 +741,20 @@ most:
 - **Tests pin some lists.** Adding a part means editing the `frozen` dict
   in `test_frozen_part_fields_are_untouched` (`tests/test_sim_design.py`);
   adding any world (a planet or a moon) means editing
-  `test_tree_shape_and_lookup` (`tests/test_sim_system.py`). The full
+  `test_tree_shape_and_lookup` (`tests/test_sim_system.py`); adding a
+  mission rocket means editing the id set in
+  `test_the_mission_designs_and_their_parts` (`tests/test_sim_missions.py`).
+  A story's cast, scene knots, radio knots and endings are pinned in
+  `tests/test_story_stories.py` (`SPEC_CAST`, `SPEC_ENTRIES`, `SPEC_RADIO`,
+  `SPEC_ENDINGS`), and so is the picker's list of stories. `Story.radio_knots`
+  lists only the knots a flight's triggers play; a radio knot reached by an
+  `@if` jump from one (Red Dust's `radio_liftoff_heavy`) is not listed. The full
   recipes are in the README's "Changing direction" table.
+- **A routed failure leaves at once.** A flight beat with `Beat.on_fail`
+  sends that failure to its target with no hint card: in a script, crashing
+  Red Dust's or Warm Ground's climb on purpose (the smoke's `Run(crash=...)`)
+  ends the story at its lost ending, and Frost Morning's second missed abort
+  does too. The count is `StoryState.failures`, saved with the run.
 - **Number keys follow the screen.** The workshop's `1`-`9`, `0` pick parts
   on the first sprue and `Shift` with a digit the second, in the order the
   categories and `PALETTE_ORDER` give; a new part moves later keys. They

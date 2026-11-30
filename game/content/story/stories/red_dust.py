@@ -1,39 +1,55 @@
 """Red Dust: a rescue on Mars in an invented 2042. About four minutes (docs/STORY.md, story 2).
 
     call -> down (flight) -> boarding -> up (flight) -> ending_rescued -> card
-    the storm (the clock) first, at any point: ending_snug -> card
+    down, soft but far from the base: far -> hop (flight) or walk -> boarding
+    the storm (the clock) first: before you land, ending_snug; once you are down
+        far, ending_apart (the walk, the hop, or the far scene); on the climb, ending_snug
+    the climb crashes: ending_silence (a lost ending, told gently; Beat.on_fail)
 
 STORM IN 03:45 (tuning.CLOCK_S) is set in the call and runs while the lander
-flies (a scene holds the clock), until it is back in orbit. When it runs out
-mid-flight the director ends the flight
-(Beat.interrupt: radio_storm_hits plays first) and the story goes to
-ending_snug: the lander rides it out on the ground and the rescue flies when it
-clears. Landing far from the base or a little too hard is a radio line, not a
-failure: hop over, or lift off and set down again (or R). A bump that knocks
-the engine off is a failure (keep_parts): the hint card offers R. The climb
-starts with the tanks topped up to tuning.CLIMB_FUEL and the steering help on
-"hold" (story_director.START_STEERING), however the landing went.
+flies (a scene holds the clock, but the walk spends it with @spend), until it
+is back in orbit. When it runs out mid-flight the director ends the flight
+(Beat.interrupt: radio_storm_hits plays first) and the story goes to that
+beat's on_out. A soft landing more than 100 m from the base ends the descent
+(Beat.on_off_target) and the far scene offers the choice that carries: hop
+over (a short flight from where the lander stands, Start(where="last"); its
+crashes retry) or wait while the crew walk (two @spend of the storm clock: a
+pilot down early makes it, a slow one does not, and the walkers turn back:
+ending_apart). A hard landing away from the base, or a little too hard by it,
+is a radio line, not a failure: hop over, or set down again (or R). A bump
+that knocks the engine off is a failure (keep_parts): the hint card offers R.
+
+At boarding the lander lifts the three crew and one thing more (cargo): Juno's
+engine (heavy), Pip's year of samples, or the base's spare tank (more fuel).
+The climb (Flight.loadouts) carries it, on "hold" with the tanks at
+tuning.CLIMB_FUEL (TANK_FUEL with the tank), however the landing went. The
+climb is final: a crash on it goes to ending_silence, cut away before the impact
+once it is certain (story_director.impact_certain), never shown (a tip on the
+ground that only knocks the engine off still retries).
 
 An invented crew, an invented base and an invented year, not based on any real
 mission or person. The crew are people in helmets whose tinted visors hide
 their faces, so the narration never describes one.
 
 The rocket is game.sim.mission_designs()["red_dust_lander"]: game.sim.mission_world
-("red_dust_lander") starts it in a low orbit of Mars. The climb home starts
-where the descent landed, with the three crew aboard (Vessel.set_cargo, three
-times game.sim.missions.CREW_MASS_KG). The base is the system's "base" site.
+("red_dust_lander") starts it in a low orbit of Mars, its tanks at
+tuning.DESCENT_FUEL. The hop and the climb start where the last flight came to
+rest, the climb with the three crew aboard (story_director.CREW_BOARDING, three
+times game.sim.missions.CREW_MASS_KG; the rock is EXTRA_CARGO_KG). The base is
+the system's "base" site.
 """
 from __future__ import annotations
 
 from game.content.story import tuning as T
 from game.content.story.cast import CastMember, HelmetStyle, Voice, narrator
 from game.content.story.model import FACE_WORDS, Beat, FaceRule, Story, frozen
-from game.content.story.quests import Flight, Objective, Quest, Start, Trigger
+from game.content.story.quests import Flight, Loadout, Objective, Quest, Start, Trigger
 
 ID = "red_dust"
 SYSTEM = "red_dust"                 # game.sim.SYSTEMS: a sun, a toy Mars, Phobos, Deimos, a distant Earth
 MARS = "mars"                       # the toy Mars's body id
 ENGINE = "engine_s"                 # the lander's one engine: a bump that knocks it off fails the flight (R)
+CARGO_ENGINE, CARGO_SAMPLES, CARGO_TANK = 1, 2, 3     # the script's `cargo` (boarding): the one thing more
 
 CAST = (
     # The pilot of the rescue lander: the player.
@@ -56,10 +72,16 @@ CAST = (
 
 STORM = (Trigger("clock:warning", "radio_storm_warning"), Trigger("clock:out", "radio_storm_hits"))
 
+
+def _land(quest: str) -> Objective:
+    """Land by the base: within BASE_RADIUS_M along the ground, no faster than BASE_MAX_TOUCHDOWN."""
+    return Objective(quest, "land", "land_near", MARS, site="base", radius=T.BASE_RADIUS_M,
+                     max_speed=T.BASE_MAX_TOUCHDOWN)
+
+
 DOWN = Quest("down", Flight(
     SYSTEM, Start("orbit", MARS, altitude=T.DESCENT_ORBIT_ALT_M), "day", design="red_dust_lander",
-    objectives=(Objective("down", "land", "land_near", MARS, site="base", radius=T.BASE_RADIUS_M,
-                          max_speed=T.BASE_MAX_TOUCHDOWN),),
+    objectives=(_land("down"),),
     triggers=(
         Trigger("deorbit", "radio_deorbit"), Trigger("event:chute_open", "radio_chute_open"),
         Trigger("near:base", "radio_near_base"), Trigger("objective:land", "radio_landed_ok"),
@@ -69,10 +91,27 @@ DOWN = Quest("down", Flight(
     ) + STORM,
     fail_on=("crashed", "part_lost"),
     keep_parts=(ENGINE,),
+    fuel=T.DESCENT_FUEL,
+))
+
+# Down softly but far: one short hop over, from where the lander stands (R starts it there again).
+HOP = Quest("hop", Flight(
+    SYSTEM, Start("landed", MARS, site="base", where="last"), "day", design="red_dust_lander",
+    objectives=(_land("hop"),),
+    triggers=(
+        Trigger("start", "radio_hop_lift"), Trigger("event:liftoff", "radio_hop_lean"),
+        Trigger("event:engine_off", "radio_hop_cut"), Trigger("objective:land", "radio_landed_ok"),
+        Trigger("off_target", "radio_hop_far", once=False), Trigger("too_fast", "radio_too_fast", once=False),
+        Trigger("event:crash", "radio_crashed"),
+    ) + STORM,
+    fail_on=("crashed", "part_lost"),
+    keep_parts=(ENGINE,),
+    fuel=T.HOP_FUEL,
+    steering="hold",
 ))
 
 UP = Quest("up", Flight(
-    SYSTEM, Start("landed", MARS, site="base"), "afternoon", design="red_dust_lander",
+    SYSTEM, Start("landed", MARS, site="base", where="last"), "afternoon", design="red_dust_lander",
     objectives=(Objective("up", "orbit", "reach_orbit", MARS),),
     triggers=(
         Trigger("event:liftoff", "radio_liftoff"), Trigger("objective:orbit", "radio_orbit"),
@@ -82,15 +121,27 @@ UP = Quest("up", Flight(
     fail_on=("crashed", "part_lost"),
     keep_parts=(ENGINE,),
     fuel=T.CLIMB_FUEL,
+    loadouts=(
+        Loadout("cargo", CARGO_ENGINE, cargo_kg=T.ENGINE_KG),       # Juno's broken ascent engine: heavy
+        Loadout("cargo", CARGO_SAMPLES, cargo_kg=T.SAMPLES_KG),     # Pip's year of samples
+        Loadout("cargo", CARGO_TANK, fuel=T.TANK_FUEL),             # the base's spare tank: the careful choice
+    ),
 ))
 
 BEATS = (
     Beat("call", "scene", knot="call", next="down", on_out="ending_snug"),
-    Beat("down", "flight", quest="down", next="boarding", on_out="ending_snug", interrupt=True),
+    Beat("down", "flight", quest="down", next="boarding", on_out="ending_snug", interrupt=True,
+         on_off_target="far"),
+    Beat("far", "scene", knot="far", next="hop", branch=(("walked", "walk"),), on_out="ending_apart"),
+    Beat("hop", "flight", quest="hop", next="boarding", on_out="ending_apart", interrupt=True),
+    Beat("walk", "scene", knot="walk", next="boarding", on_out="ending_apart"),
     Beat("boarding", "scene", knot="boarding", next="up", on_out="ending_snug"),
-    Beat("up", "flight", quest="up", next="ending_rescued", on_out="ending_snug", interrupt=True, stops_clock=True),
+    Beat("up", "flight", quest="up", next="ending_rescued", on_out="ending_snug", interrupt=True, stops_clock=True,
+         on_fail=(("crashed", 1, "ending_silence"),)),
     Beat("ending_rescued", "scene", knot="ending_rescued", next="card", ending="rescued", stops_clock=True),
+    Beat("ending_apart", "scene", knot="ending_apart", next="card", ending="apart", stops_clock=True),
     Beat("ending_snug", "scene", knot="ending_snug", next="card", ending="snug", stops_clock=True),
+    Beat("ending_silence", "scene", knot="ending_silence", next="card", ending="silence", stops_clock=True),
     Beat("card", "card"),
 )
 
@@ -98,13 +149,15 @@ STORY = Story(
     ID,
     cast=frozen({m.key: m for m in CAST}),
     beats=BEATS,
-    quests=frozen({q.id: q for q in (DOWN, UP)}),
+    quests=frozen({q.id: q for q in (DOWN, HOP, UP)}),
     sites=frozen(T.RED_SITES),
-    endings=("rescued", "snug"),
+    endings=("rescued", "apart", "snug", "silence"),      # best first: the picker shows the best one reached
+    lost_endings=("silence",),
     radio_knots=("radio_deorbit", "radio_chute_open", "radio_near_base", "radio_landed_ok", "radio_landed_far",
-                 "radio_too_fast", "radio_crashed", "radio_liftoff", "radio_orbit", "radio_storm_warning",
-                 "radio_storm_hits", "radio_earth_late"),
-    places=("base", "orbit"),
+                 "radio_too_fast", "radio_crashed", "radio_hop_lift", "radio_hop_lean", "radio_hop_cut",
+                 "radio_hop_far", "radio_liftoff", "radio_orbit", "radio_storm_warning", "radio_storm_hits",
+                 "radio_earth_late"),
+    places=("base", "far", "orbit"),                      # far: the lander alone past the ridge
     demos=("boarding",),
     faces=FaceRule(FACE_WORDS, narration_only=True,
                    why="the visors hide every face: show it in the helmet or the body (a tilt, a wave, a hop)"),

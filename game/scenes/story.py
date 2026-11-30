@@ -22,8 +22,10 @@ text.CLOCK_SPENT). If it runs the clock out, the scene still plays its knot
 (`@if clock_out -> knot` can turn it) and the flow then takes the beat's on_out.
 
 Keys: Space or Enter (or a click) shows the whole line, then goes on; 1-9 (or
-a click) pick a choice; Esc saves the run and goes to the menu. On the card,
-Enter goes to the menu and R plays the story again. They are the "story" and
+a click) pick a choice; Esc saves the run as this scene began (it resumes
+from the scene's start, so no @spend or @set in it counts twice) and goes to
+the menu. On the card (no BEST for a lost ending, Story.lost_endings), Enter
+goes to the menu and R plays the story again. They are the "story" and
 "story_end" actions of game/input, looked up in the run's bindings (`act`).
 On a pad the D-pad moves the highlighted choice (`hover`, which the mouse
 moves too) and the south button picks it; the choices then show no digits,
@@ -50,6 +52,7 @@ from game.content.story.clock import format_seconds
 from game.content.story.records import StoryProgress
 from game.content.story.runner import DEMO_OFF, End, MenuBeat, Runner
 from game.content.story.script import Line, load
+from game.content.story.state import StoryState
 from game.input import bindings as input_bindings
 from game.input import device as input_device
 from game.input import pad as input_pad
@@ -238,6 +241,7 @@ class StoryScene(BaseScene):
         self._spent_seen = 0                           # the scene's @spends already noted at the top
         self.card: dialogue.Card | None = None
         self.player: ScenePlayer | None = None
+        self._entry: dict | None = None                 # the run as the scene beat began (StoryState.to_dict)
         self._note, self._note_age = "", 0.0
         # the words on screen, their key words said for the device in use as each line starts (key_text.py)
         self.line_text, self.caption_text = "", ""
@@ -258,6 +262,7 @@ class StoryScene(BaseScene):
     # ------------------------------------------------------------- beats
     def _begin(self, beat) -> None:
         self.player = None
+        self._entry = None
         if beat.kind == "flight":
             self.handoff = True                         # switched in update: never from inside enter()
             return
@@ -272,11 +277,15 @@ class StoryScene(BaseScene):
             # NEW BEST is a celebration: only for the story's best ending, never for the second-best one
             top = bool(self.story.endings) and ending == self.story.endings[0]
             new_best = top and (before is None or self.state.elapsed < before)
+            shown = format_seconds(best) if best is not None else "--:--"
+            if ending in self.story.lost_endings:       # a crew lost has no best time to it: no BEST on the card
+                shown, new_best = "", False
             self.card = dialogue.Card(self.story.title, story_text.ENDING_TITLES.get(ending, ""),
                                       story_text.ENDING_LINES.get(ending, ""), format_seconds(self.state.elapsed),
-                                      format_seconds(best) if best is not None else "--:--", new_best)
+                                      shown, new_best)
             input_pad.latch(self.app)                   # a button held as the card opens does not press it
             return
+        self._entry = self.state.to_dict()              # the run as this scene began: what Esc saves (on_escape)
         self.player = ScenePlayer(self.story, self.state, self.script, beat.knot)
         self._spent_seen = 0
         self._next()
@@ -337,9 +346,15 @@ class StoryScene(BaseScene):
         return True
 
     def on_escape(self) -> bool:
-        """Esc: keep the run and go to the menu (with no menu scene, the App's own Esc applies)."""
+        """Esc: keep the run and go to the menu (with no menu scene, the App's own Esc applies). A scene
+        resumes from its beginning, so what is kept is the run as the scene began (its @spend, @set and
+        evidence not yet applied), with the time it has run since; then nothing in it happens twice."""
         if self.card is None:
-            save(self.app, self.state, self.progress)
+            kept = self.state
+            if self._entry is not None:
+                kept = StoryState.from_dict(self._entry)
+                kept.elapsed = max(kept.elapsed, self.state.elapsed)
+            save(self.app, kept, self.progress)
         return self._to_menu()
 
     # ------------------------------------------------------------- input

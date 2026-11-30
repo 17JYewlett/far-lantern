@@ -40,7 +40,10 @@ The story's own turns (all opt-in, in the story module):
                           (StoryFlow.fail); when a route takes it (the n-th such failure), there is no hint
                           card and no retry: the radio stops and the flight is left at once, the same
                           "leaving" path the clock running out takes, held only ROUTED_HOLD_S, so a loss
-                          is never seen lingering (the abort's own auto-retry defers to it too)
+                          is never seen lingering (the abort's own auto-retry defers to it too). A crash
+                          route is taken before the impact, once nothing can stop it (impact_certain,
+                          ROUTED_IMPACT_LOOKAHEAD_S ahead); a crash it could not foresee leaves the scene in
+                          the impact frame itself, so the wreck is never drawn
     Beat.on_off_target    a soft landing away from the site ends the flight (quest_off_target): the
                           engine off, the rocket kept where it stands for the next flight
     Start(where="last")   the next landed flight starts where this one came to rest (StoryFlow.kept_world;
@@ -57,6 +60,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
+from game import config
 from game.content import strings
 from game.content.story import flow as story_flow
 from game.content.story import text
@@ -96,6 +100,9 @@ AUTO_RETRY_REASONS = ("missed",)          # failures that restart by themselves 
 ROUTED_HOLD_S = 0.3           # a failure a route takes (Beat.on_fail): the flight is left this soon. Under the half
                               # second between a missed abort (3 s after the leak) and the break-up (3.5 s), so the
                               # loss is told in the next scene, never seen
+ROUTED_IMPACT_LOOKAHEAD_S = 0.6   # a crash a route takes ("crashed"): it is taken this many sim seconds before the
+                              # impact, once nothing can stop it (impact_certain), so the flight is left (ROUTED_HOLD_S)
+                              # before the rocket hits; a crash it could not see coming is left in the impact frame
 CREW_BOARDING: dict[str, int] = {"up": 3}  # people who board before a flight (quest id), CREW_MASS_KG each
 EXTRA_CARGO_KG: dict[str, tuple[str, float]] = {
     "up": ("took_rock", story_tuning.ROCK_MASS_KG),   # extra cargo (state var, kg) carried when var > 0
@@ -112,6 +119,9 @@ HIGH_POINT_SLOW_S = story_tuning.TOP_KEY_S     # ... this many sim seconds befor
 CHUTE_STEERING = frozenset({"first_home"})     # quests (id) whose path-following steering help becomes HOLD when the
                               # canopy opens: HOLD lets the canopy hang the rocket nose up, while RETRO turns it nose down
                               # the moment a touch of throttle makes it climb (a scripted pilot flipped and hit at 16 m/s)
+BASE_SITES: dict[str, tuple[str, ...]] = {    # a story's sites (Story.sites names) where the flight scene draws the
+    "io_eruption": ("camp",),                  # base sprite (domes, airlock, landing plate): Io's survey camp. The
+}                                              # home world's base (Red Dust's Mars) is drawn by draw_pad already
 GROUND_STEERING = "hold"      # coming to rest, a steering help that follows the path ...
 PATH_STEERING = ("prograde", "retrograde")   # ... becomes this, so a hop does not flip the rocket over
 # The countdown's label until text.py has one (story engine owner: please add text.COUNTDOWN_LABEL).
@@ -188,6 +198,24 @@ def line_seconds(line_text: str) -> float:
     return RADIO_HOLD_S + len(line_text) / RADIO_CHARS_PER_S
 
 
+def impact_certain(world: "World", lookahead_s: float) -> bool:
+    """Will the rocket hit the ground within `lookahead_s` sim seconds (at its speed now), faster than
+    config.CRASH_SPEED (an impact that destroys it at once) even at full power from now on? Falling straight
+    down only counts; an open or armed parachute (its drag) never does, so it is never called too soon."""
+    v = world.vessel
+    if v.landed or v.destroyed or v.in_contact:
+        return False
+    fall, height = -v.vertical_speed(), v.altitude()
+    if fall <= 0.0 or height <= 0.0 or height / fall >= lookahead_s:
+        return False
+    if world.chute_state() in ("open", "armed"):
+        return False
+    r2 = v.x * v.x + v.y * v.y
+    gravity = v.body.mu / r2 if r2 > 0.0 else 0.0
+    power = v.max_thrust / v.mass if v.mass > 0.0 and v.stage_fuel > 0.0 else 0.0
+    return fall * fall - 2.0 * (power - gravity) * height > config.CRASH_SPEED ** 2
+
+
 class StoryDirector:
     """One story flight beat, from the scene opening until the story moves on."""
 
@@ -222,6 +250,7 @@ class StoryDirector:
         self.storm = None             # story_overlay.Storm on Red Dust
         self._overlay = None
         self._cut_radio = False       # a step with its own call-out just ticked: its next line replaces the strip
+        self._cut_now = False         # a route took a crash in its impact frame: the next scene is drawn this frame
 
     # ------------------------------------------------------------------ set-up
     def build_world(self) -> "World":
@@ -358,8 +387,15 @@ class StoryDirector:
                   and world.vessel.sas_mode in PATH_STEERING):
                 world.vessel.sas_mode = GROUND_STEERING        # hanging: the canopy keeps it nose up
         self._cut_radio = False
+        if self._crash_route_due(world, dt):
+            self.run.fail("crashed")                  # counted: the route takes it, before the rocket hits
+            self._routed("crashed")
+            return False
         for se in self.tracker.observe(events, world, map_view=self.map_view, real_dt=dt):
             self._on_story_event(se)
+        if self._cut_now:
+            self.run.go()                             # it has hit: the next scene is drawn this frame, not the wreck
+            return True
         if self.quest.id in WARP_TO_HIGH_POINT:
             self._slow_at_high_point(world, dt)
         self.radio.update(dt)
@@ -426,7 +462,7 @@ class StoryDirector:
             self._leave("off_target", DONE_HOLD_S)
         elif se.kind == "quest_failed" and self.phase != "leaving":
             if self.run.fail(se.reason) is not None:  # counted; a route (Beat.on_fail) takes this one
-                self._routed(se.reason)
+                self._routed(se.reason, hit=scene.world.vessel.destroyed)
                 return
             self.phase = "failed"
             self.timer = 0.0
@@ -442,16 +478,30 @@ class StoryDirector:
                 hint = text.FAIL_HINT_AGAIN
             self.fail_hint = hint
 
-    def _routed(self, reason: str) -> None:
+    def _routed(self, reason: str, hit: bool = False) -> None:
         """A failure a route takes (Beat.on_fail): no hint card, no retry, no line left on the radio, and the
-        flight left at once by the leaving path (the pilot's hands stay off: flight_controls._story_locked)."""
+        flight left at once by the leaving path (the pilot's hands stay off: flight_controls._story_locked).
+        `hit`: the rocket is already wrecked (a crash nobody saw coming): the scene is left this frame."""
         scene = self.scene
         input_pad.latch(getattr(self.run, "app", None))
         scene.hud.clear_toasts()
         scene.world.set_warp(0)
         self.radio.clear()
         self.fail_reason = reason
-        self._leave("failed", ROUTED_HOLD_S, reason=reason)
+        self._leave("failed", 0.0 if hit else ROUTED_HOLD_S, reason=reason)
+        self._cut_now = hit
+
+    def _crash_route_due(self, world: "World", dt: float) -> bool:
+        """Is a crash this flight's route takes (a ("crashed", n, beat) in Beat.on_fail, for the next crash)
+        now certain (impact_certain)? Then it is taken before the impact, never seen. The clock decides first."""
+        beat = self.beat
+        if self.phase != "flying" or not any(r == "crashed" for r, _, _ in beat.on_fail):
+            return False
+        if self.state.clock.out and beat.on_out is not None:
+            return False
+        if beat.route("crashed", self.state.failures_of(beat.id, "crashed") + 1) is None:
+            return False
+        return impact_certain(world, ROUTED_IMPACT_LOOKAHEAD_S + world.warp * max(dt, 0.0))
 
     def radio_lines(self, knot: str) -> list[RadioLine]:
         """Play a radio knot to its end on the run's state (its @set and @add apply now) and return its lines,
@@ -622,6 +672,19 @@ class StoryDirector:
         state.clock_seconds = seconds
         state.clock_countdown = self.phase == "countdown"
         state.clock_running = True
+
+    def base_sites(self) -> list[tuple[str, float]]:
+        """(body id, world angle) of each of this story's sites the flight scene draws a base at (BASE_SITES),
+        on a world of this flight's system."""
+        if self.scene is None:
+            return []
+        system = self.scene.world.system
+        out = []
+        for name in BASE_SITES.get(self.story.id, ()):
+            site = self.story.sites.get(name)
+            if site is not None and any(b.id == site.body for b in system.bodies):
+                out.append((site.body, site.angle))
+        return out
 
     def draw_world(self, renderer: Any) -> None:
         if self.storm is not None and self.scene is not None:

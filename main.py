@@ -2,9 +2,11 @@
 
     .venv/bin/python main.py                                   play: the menu (FREE FLIGHT: the first time onto the
                                                                pad, ready to go; after that the workshop with your
-                                                               last rocket. STORY: two short stories)
+                                                               last rocket. STORY: four short stories, the
+                                                               tutorial among them)
     .venv/bin/python main.py --fresh                           play as if for the first time; saves are left alone
-    .venv/bin/python main.py --story red_dust                  start a story at once (frost_morning, red_dust)
+    .venv/bin/python main.py --story red_dust                  start a story at once (frost_morning, red_dust,
+                                                               io_eruption or round_before_tea)
     .venv/bin/python main.py --scene build                     open the workshop
     .venv/bin/python main.py --preset orbit                    jump straight to a flight situation
     .venv/bin/python main.py --preset ascent --hidden --frames 300 --screenshot /tmp/shot.png

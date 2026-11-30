@@ -62,6 +62,7 @@ Trigger moments (`Trigger.on`):
                                  seconds spent waiting on the world do not count); once per attempt, or every
                                  `delay` seconds with once=False
     "near:<site>"                within tuning.NEAR_BASE_M of a site (along the ground), below NEAR_BASE_ALT_M
+                                 (on a small world, its own pair: tuning.NEAR_BY_WORLD, Io's camp)
     "clock:warning|danger|out"   the story clock is at or past that moment; once per run (Clock.announced)
 A landing that breaks the rocket is a crash, not "too_fast". A flight fails
 for "adrift" only when its fail_on names it.
@@ -519,7 +520,9 @@ class QuestTracker:
         if site is None or v.body.id != site.body:
             return False
         ground = abs(wrap_angle(v.up_angle() - site.angle)) * v.body.radius
-        return ground <= tuning.NEAR_BASE_M and v.altitude() <= tuning.NEAR_BASE_ALT_M
+        near_m, near_alt_m = getattr(tuning, "NEAR_BY_WORLD", {}).get(site.body,
+                                                                      (tuning.NEAR_BASE_M, tuning.NEAR_BASE_ALT_M))
+        return ground <= near_m and v.altitude() <= near_alt_m
 
     def _stalls(self, world, t: float, out: list[StoryEvent]) -> None:
         """"stalled:<id>": a step in hand with its key due for `delay` seconds (again every `delay` with

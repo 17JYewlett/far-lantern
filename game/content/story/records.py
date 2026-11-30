@@ -64,17 +64,19 @@ class StoryProgress:
         return self.records.setdefault(story_id, StoryRecord())
 
     def finish(self, state: StoryState) -> bool:
-        """Count a finished run (its ending and elapsed time). True when it is the story's new best time."""
+        """Count a finished run (its ending and elapsed time). True when it is the story's new best time.
+        A lost ending (Story.lost_endings) is counted as reached, but its time is never a best."""
         rec = self.record(state.story)
         rec.runs += 1
+        lost = state.ending in getattr(stories.find(state.story), "lost_endings", ())
         if state.ending is not None:
             if state.ending not in rec.endings:
                 rec.endings.append(state.ending)
             rec.last_ending = state.ending
             prev = rec.best_by_ending.get(state.ending)
-            if prev is None or state.elapsed < prev:
+            if not lost and (prev is None or state.elapsed < prev):
                 rec.best_by_ending[state.ending] = state.elapsed
-        new_best = rec.best is None or state.elapsed < rec.best
+        new_best = not lost and (rec.best is None or state.elapsed < rec.best)
         if new_best:
             rec.best = state.elapsed
         if self.current is state:

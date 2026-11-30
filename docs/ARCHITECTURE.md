@@ -340,7 +340,12 @@ planets: `plan_departure(world, target_id)`, `PlanetTransferAutopilot`,
 `start_time(system, time_of_day, after=0.0)`, `day_length`,
 `sun_elevation`, ...); and `game/sim/missions.py` (`mission_designs()`,
 `MISSION_STARTS`, `mission_world(mission_id, seed, time_of_day=None,
-start_time=None)`, `start_mission`, `fly_site_landing`, `CREW_MASS_KG`).
+start_time=None)`, `start_mission`, `fly_site_landing(world, burn_lead_deg,
+timeout=300.0, chute=True, site_angle=None, burn_throttle=1.0)`,
+`site_start_time(system, body_id, angle, time_of_day, after=0.0)`,
+`CREW_MASS_KG`; `MissionStart` gained the optional `body`, `altitude`,
+`site_angle`, `burn_throttle` and `awake`, all defaulting to the old
+behaviour).
 
 ### 4.2 `game/render`
 
@@ -705,12 +710,20 @@ Written after integration; not frozen, but other modules code against these:
 
 ```python
 # game/content/story (pure: no pygame)
-stories.STORY_ORDER                   # ("frost_morning", "red_dust", "round_before_tea")
+stories.STORY_ORDER                   # ("frost_morning", "red_dust", "io_eruption", "round_before_tea")
 stories.get(story_id) -> Story        # cast, beats, quests, sites, endings, radio knots (model.py)
 stories.listing() -> list[StoryInfo]  # what the picker shows (the tutorial only with config.TUTORIAL on)
 flow.start(story_id) -> StoryState    # a new run
 flow.current(state) -> Beat
-flow.advance(state, outcome="done") -> Beat | None     # "done" | "failed" | "skipped" | "interrupted"
+flow.advance(state, outcome="done", reason=None) -> Beat | None
+                                      # flow.OUTCOMES: "done" | "failed" | "skipped" | "interrupted" |
+                                      # "off_target" (a soft landing away from the site: Beat.on_off_target);
+                                      # reason: with "failed", the fail reason, so a route fail() counted is taken
+flow.next_beat(state, outcome="done", reason=None) -> Beat | None   # the same answer, changing nothing
+flow.fail(state, reason) -> Beat | None   # count a failed attempt (StoryState.failures); the beat its
+                                      # route goes to (Beat.on_fail), or None: flown again
+flow.route(state, reason) -> Beat | None  # that answer without counting (None once the clock's on_out decides)
+Beat.targets() -> tuple[str, ...]     # every beat a beat can go to: next, branches, on_out, on_off_target, on_fail
 flow.tracker(state) -> QuestTracker   # watches one flight attempt
 QuestTracker.observe(events, world, *, map_view=None, real_dt=None) -> list[StoryEvent]
                                       # map_view: the map is open; real_dt: real seconds (the stalled moments)

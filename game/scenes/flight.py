@@ -454,6 +454,9 @@ class FlightScene(BaseScene):
         occluders = [(b.position_at(t), b.radius) for b in system.bodies if not b.is_star]
         view.draw_pad(renderer, self.sprites, system, t, cam.zoom,
                       shade=self._shade(view.pad_position(system, t, 4.0), sun, occluders))
+        for body_id, angle in getattr(self.director, "base_sites", tuple)():
+            view.draw_site_base(renderer, self.sprites, system, t, cam.zoom, body_id, angle,    # Io's camp
+                                self._shade(view.site_position(system, t, body_id, angle), sun, occluders))
         self._draw_debris(renderer, sun, occluders)
         if not v.destroyed:
             sprite = self.sprites.design(v.design)

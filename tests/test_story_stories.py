@@ -17,15 +17,24 @@ from game.sim.events import EVENT_KINDS
 from game.sim.parts import CATALOG
 
 SPEC_CAST = {
-    "frost_morning": ("YOU", "TALLOW", "SCONCE", "VOTIVE", "GAUGE", "NARRATOR"),
+    "frost_morning": ("YOU", "TALLOW", "SCONCE", "VOTIVE", "GAUGE", "EMBER", "MOSS", "NARRATOR"),
     "red_dust": ("YOU", "RHEE", "JUNO", "PIP", "MISSION", "NARRATOR"),
+    "io_eruption": ("YOU", "HALE", "FENN", "WREN", "LARK", "NARRATOR"),
     "round_before_tea": ("YOU", "TALLOW", "GAUGE", "NARRATOR"),
 }
 SPEC_ENTRIES = {
-    "frost_morning": ("shop", "meeting", "too_late", "held", "launched", "ending_held", "ending_pulled_away",
-                      "credits"),
-    "red_dust": ("call", "boarding", "ending_rescued", "ending_snug"),
-    "round_before_tea": ("morning", "ending_home", "ending_tea"),
+    "frost_morning": ("shop", "records", "meeting", "too_late", "held", "launched", "ending_held",
+                      "ending_pulled_away", "ending_lost", "credits"),
+    "red_dust": ("call", "far", "walk", "boarding", "ending_rescued", "ending_apart", "ending_snug",
+                 "ending_silence"),
+    "io_eruption": ("call", "camp", "ending_lifted_data", "ending_lifted", "ending_sheltered", "ending_ash"),
+    "round_before_tea": ("morning", "ending_twice", "ending_home", "ending_tea"),
+}
+SPEC_ENDINGS = {                       # best first (the picker shows the best reached); the lost ones last
+    "frost_morning": (("held", "pulled_away", "lost"), ("lost",)),
+    "red_dust": (("rescued", "apart", "snug", "silence"), ("silence",)),
+    "io_eruption": (("lifted_data", "lifted", "sheltered", "ash"), ("ash",)),
+    "round_before_tea": (("twice", "home", "tea"), ()),
 }
 SPEC_RADIO = {
     "frost_morning": {"radio_light_stall", "radio_liftoff", "radio_above_air", "radio_pressure_pulse",
@@ -34,28 +43,34 @@ SPEC_RADIO = {
                       "radio_orbit_held", "radio_liftoff_dawn", "radio_seal_leak", "radio_abort_fired",
                       "radio_abort_chute", "radio_pod_down", "radio_abort_missed"},
     "red_dust": {"radio_deorbit", "radio_chute_open", "radio_near_base", "radio_landed_ok", "radio_landed_far",
-                 "radio_too_fast", "radio_crashed", "radio_liftoff", "radio_orbit", "radio_storm_warning",
-                 "radio_storm_hits", "radio_earth_late"},
+                 "radio_too_fast", "radio_crashed", "radio_hop_lift", "radio_hop_lean", "radio_hop_cut",
+                 "radio_hop_far", "radio_liftoff", "radio_orbit", "radio_storm_warning", "radio_storm_hits",
+                 "radio_earth_late"},
+    "io_eruption": {"radio_near_camp", "radio_burn", "radio_landed_ok", "radio_landed_far", "radio_too_fast",
+                    "radio_crashed", "radio_adrift", "radio_erupts", "radio_up_start", "radio_liftoff",
+                    "radio_orbit", "radio_landed_back", "radio_adrift_up", "radio_erupts_below", "radio_warning"},
     "round_before_tea": {"radio_light_stall", "radio_liftoff", "radio_lean_stall", "radio_leaning", "radio_off_stall",
                          "radio_coasting_up", "radio_prograde_stall", "radio_prograde", "radio_warp_stall",
                          "radio_warp", "radio_orbit_stall", "radio_orbit", "radio_landed_back", "radio_home",
                          "radio_retro_stall", "radio_retro", "radio_burn_stall", "radio_burn", "radio_cut_stall",
                          "radio_coasting_down", "radio_chute_stall", "radio_chute_open", "radio_ease_stall",
-                         "radio_eased", "radio_down", "radio_too_fast", "radio_tea_warning", "radio_tea_poured", "radio_crashed"},
+                         "radio_eased", "radio_down", "radio_too_fast", "radio_tea_warning", "radio_tea_poured", "radio_crashed",
+                         "radio_again", "radio_halfway", "radio_twice_round"},   # radio_home jumps on to
+                         # radio_home_twice, as Red Dust's radio_liftoff does to radio_liftoff_heavy: not a trigger's
 }
 ALL = [stories.get(s) for s in stories.STORY_ORDER]
 
 
 # ================================================================== registry
-def test_three_stories_for_the_picker(monkeypatch):
+def test_four_stories_for_the_picker(monkeypatch):
     from game import config
     monkeypatch.setattr(config, "TUTORIAL", True)
-    assert stories.STORY_ORDER == ("frost_morning", "red_dust", "round_before_tea")
+    assert stories.STORY_ORDER == ("frost_morning", "red_dust", "io_eruption", "round_before_tea")
     listing = stories.listing()
     assert [i.id for i in listing] == list(stories.STORY_ORDER)
-    assert [i.title for i in listing] == ["Frost Morning", "Red Dust", "Round Before Tea"]
-    assert [i.run_time_label for i in listing] == ["About 5 min", "About 4 min", "About 3 min"]
-    assert [i.clock_label for i in listing] == ["DAWN IN", "STORM IN", "TEA IN"]
+    assert [i.title for i in listing] == ["Frost Morning", "Red Dust", "Warm Ground", "Round Before Tea"]
+    assert [i.run_time_label for i in listing] == ["About 5 min", "About 4 min", "About 4 min", "About 3 min"]
+    assert [i.clock_label for i in listing] == ["DAWN IN", "STORM IN", "ERUPTION IN", "TEA IN"]
     assert all(i.blurb and i.run_time <= tuning.RUN_TIME_MAX_S for i in listing)
     assert stories.find("nope") is None and stories.find(None) is None
     with pytest.raises(KeyError):
@@ -93,11 +108,12 @@ def test_the_cast_has_names_voices_and_existing_theme_roles(story):
 
 
 def test_lantern_folk_have_flames_and_the_crew_have_helmets():
-    frost, red, tea = ALL
+    frost, red, io, tea = ALL
     for lantern_folk in (frost, tea):
         assert all(m.flame is not None and m.helmet is None for k, m in lantern_folk.cast.items() if k != cast.NARRATOR)
-    assert all(m.helmet is not None for k, m in red.cast.items() if k not in (cast.NARRATOR, "MISSION"))
-    assert red.cast["MISSION"].voice.radio and red.cast["MISSION"].helmet is None
+    for crew, radio in ((red, "MISSION"), (io, "LARK")):           # people in helmets, and a voice on the radio
+        assert all(m.helmet is not None for k, m in crew.cast.items() if k not in (cast.NARRATOR, radio))
+        assert crew.cast[radio].voice.radio and crew.cast[radio].helmet is None
     assert frost.cast["TALLOW"].voice.base_hz < frost.cast["GAUGE"].voice.base_hz       # low and slow
     assert red.cast["RHEE"].voice.syllables_per_s < red.cast["PIP"].voice.syllables_per_s
 
@@ -115,19 +131,25 @@ def test_beats_are_well_formed(story):
         assert b.kind in BEAT_KINDS
         assert (b.kind == "scene") == (b.knot is not None)
         assert (b.kind == "flight") == (b.quest is not None) and (b.quest is None or b.quest in story.quests)
-        for target in [b.next, b.on_out] + [t for _, t in b.branch]:
-            assert target is None or target in ids, (b.id, target)
+        for target in b.targets():                         # next, branches, on_out, on_fail, on_off_target
+            assert target in ids, (b.id, target)
         assert b.kind == "card" or b.next is not None
+        assert b.kind == "flight" or not (b.on_fail or b.on_off_target), b.id
+        if b.on_fail:
+            fail_on = story.quests[b.quest].flight.fail_on
+            assert all(reason in fail_on and n >= 1 for reason, n, _ in b.on_fail), b.on_fail
         b.conditions()                                         # the branch conditions parse
         assert set(b.rewards) <= set(story.evidence) and (not b.rewards or b.kind == "flight")
         assert not b.interrupt or b.on_out is not None
         assert story.budget(b.id) > 0
     assert set(story.endings) == set(story.ending_knots())
     assert all(ending in text.ENDING_TITLES and ending in text.ENDING_LINES for ending in story.endings)
+    assert (story.endings, story.lost_endings) == SPEC_ENDINGS[story.id]
 
 
 def _routes(story):
-    """Every route through the beats (branches, clock-outs), as lists of beat ids, retries left out."""
+    """Every route through the beats (branches, clock-outs, far landings, routed failures), as lists of beat
+    ids, retries left out."""
     out, todo = [], [[story.first_beat.id]]
     while todo:
         route = todo.pop()
@@ -135,8 +157,7 @@ def _routes(story):
         if b.kind == "card":
             out.append(route)
             continue
-        nexts = {b.next, b.on_out} | {t for _, t in b.branch}
-        todo.extend(route + [n] for n in nexts if n is not None and n not in route)
+        todo.extend(route + [n] for n in b.targets() if n not in route)
     return out
 
 
@@ -152,6 +173,21 @@ def test_every_route_fits_the_run_time_rule(story):
     assert reached == {b.id for b in story.beats}             # every beat is on some route
     endings = {story.beat(b).ending for r in routes for b in r} - {None}
     assert endings == set(story.endings)
+
+
+@pytest.mark.parametrize("story", ALL, ids=lambda s: s.id)
+def test_a_lost_ending_is_only_ever_a_routed_failure(story):
+    """docs/DECISIONS.md: three endings lose a crew. They are never shown: only a flight's routed failure
+    (Beat.on_fail) reaches one, the director cuts away before the loss, and the scene tells it afterwards."""
+    lost = {b.id for b in story.beats if b.ending in story.lost_endings}
+    assert len(lost) == len(story.lost_endings)
+    for b in story.beats:
+        routed = {t for _, _, t in b.on_fail}
+        others = set(b.targets()) - routed
+        assert not (others & lost), (b.id, others & lost)             # no plain next, branch or clock-out
+    reached = {t for b in story.beats for _, _, t in b.on_fail}
+    assert lost <= reached
+    assert all(story.beat(b).kind == "scene" for b in lost)            # told in a scene, never flown
 
 
 # ================================================================== quests
@@ -212,10 +248,17 @@ def test_the_abort_timing_comes_from_one_place():
 
 
 def test_the_story_sites_are_the_sims_sites():
+    from game.sim.missions import IO_CAMP_ANGLE
     for s in ALL:
+        system = generate_system(system=s.quests[next(iter(s.quests))].flight.system)
+        bodies = {b.id for b in system.bodies}
         for name, site in s.sites.items():
-            system = generate_system(system=s.quests[next(iter(s.quests))].flight.system)
-            assert system.sites[name] == (site.body, site.angle), (s.id, name)
+            if name in system.sites:                          # a place the sim names: the same place
+                assert system.sites[name] == (site.body, site.angle), (s.id, name)
+            else:                                             # the story's own place, on one of the system's worlds
+                assert site.body in bodies and site.body != system.home.id, (s.id, name)
+    io = stories.get("io_eruption").sites
+    assert io["camp"].angle == IO_CAMP_ANGLE                  # where the Io lander's start orbit counts from
 
 
 def test_red_dust_lands_near_the_base_and_climbs_to_orbit_on_mars():
@@ -235,12 +278,16 @@ def test_frost_mornings_evidence_sources():
     assert set(frost.evidence) == set(evidence.EVIDENCE_IDS)
     assert frost.evidence_source("stiff_seal") == ("flight", "cold_soak")
     assert frost.evidence_source("chart_all") == frost.evidence_source("chart_damaged") == ("scene", "meeting")
+    assert frost.evidence_source("memo") == ("scene", "records")       # the records room, instead of the test
     assert frost.beat("cold_soak").rewards == ("stiff_seal",)
-    assert frost.meeting.must_show == ("stiff_seal", "chart_all") and frost.meeting.opener == "chart_damaged"
+    assert frost.beat("shop").branch == (("searched", "records"),) and frost.beat("records").next == "meeting"
+    assert frost.meeting.must_show == (("stiff_seal", "memo"), "chart_all")     # the seal or the memo, and the chart
+    assert frost.meeting.opener == "chart_damaged"
     assert frost.meeting.must_hear == ("ask_tallow",)                      # "It worked last time" 
     assert frost.demo_shows == {"seal_cup": "stiff_seal"}
     assert all(e.story == "frost_morning" and e.title and e.line for e in evidence.EVIDENCE.values())
-    assert stories.get("red_dust").evidence == {} and stories.get("red_dust").meeting is None
+    assert all(stories.get(s).evidence == {} and stories.get(s).meeting is None
+               for s in ("red_dust", "io_eruption", "round_before_tea"))
 
 
 def test_the_cold_joint_test_is_four_taught_steps_with_their_numbers_from_one_place():
@@ -270,7 +317,7 @@ def test_the_cold_joint_test_is_four_taught_steps_with_their_numbers_from_one_pl
     assert triggers["objective:soak"].radio == "radio_pressure_pulse"
     assert triggers["stalled:chute"].delay == tuning.SOAK_CHUTE_STALL_S
     assert frost.beat("cold_soak").rewards == ("stiff_seal",) and frost.beat("cold_soak").skippable
-    shop = " ".join(line.text for line in _knot_lines(frost, "shop"))           # numbers said aloud
+    shop = " ".join(line.text for line in _scene_lines(frost, "shop"))          # numbers said aloud (fly_test)
     assert "140 metres" in shop and "Ten per cent" in shop
     assert {3.0: "Three seconds"}[tuning.SOAK_S] in shop
     dawn = frost.quests["dawn_launch"].flight
@@ -282,6 +329,28 @@ def _knot_lines(story, knot):
     return [n for n in load(story.script_path).knots[knot].nodes if isinstance(n, Line)]
 
 
+def _scene_knots(story, entry):
+    """The knots a scene can play from its entry knot (jumps and choices, END left out), in the order reached."""
+    from game.content.story.script import load
+    knots = load(story.script_path).knots
+    out, todo = [], [entry]
+    while todo:
+        name = todo.pop(0)
+        if name in out or name not in knots:
+            continue
+        out.append(name)
+        todo.extend(t for t, _ in knots[name].targets())
+    return out
+
+
+def _scene_lines(story, entry):
+    return [line for knot in _scene_knots(story, entry) for line in _knot_lines(story, knot)]
+
+
+def _scene_commands(story, entry):
+    return [step for knot in _scene_knots(story, entry) for step in _knot_commands(story, knot)]
+
+
 def _knot_commands(story, knot):
     from game.content.story.script import Command, Line, load
     return [(n.verb, n.args) if isinstance(n, Command) else ("line", n.speaker)
@@ -290,17 +359,24 @@ def _knot_commands(story, knot):
 
 def test_frost_mornings_shop_says_who_is_aboard_what_a_seal_does_and_cuts_to_the_test_rig():
     """A new player (2026-11-28 playtest): the Long Lantern first, her crew and her job, the seal and what the
-    cold does to it, then the Sample Kettle on its own pad for the test."""
+    cold does to it, a word of luck to one of the crew, then the fork: the Sample Kettle on its own pad for the
+    test, or the records room for Tallow's memo. The shop's lines run on through the knots it reaches."""
     frost = stories.get("frost_morning")
-    shop = " ".join(line.text for line in _knot_lines(frost, "shop"))
+    assert _scene_knots(frost, "shop") == ["shop", "luck_ember", "luck_moss", "fork", "fly_test", "search"]
+    shop = " ".join(line.text for line in _scene_lines(frost, "shop"))
     for words in ("Long Lantern", "Votive", "Ember", "Moss", "Europa", "rubber seal", "joint", "sideways",
-                  "Sconce", "Sample Kettle"):
+                  "Sconce", "Sample Kettle", "memo"):
         assert words in shop, words
-    steps = _knot_commands(frost, "shop")
+    steps = _scene_commands(frost, "shop")
     assert steps[0] == ("backdrop", ("shop", "night"))                   # the Long Lantern (story_stage.PLACES)
     demo, off, test_pad = (steps.index(s) for s in (("demo", ("seal_squeeze",)), ("demo", ("off",)),
                                                      ("backdrop", ("test_pad", "night"))))
     assert demo < off < test_pad                                         # the diagram goes before the test rig
+    assert ("backdrop", ("test_pad", "night")) in _knot_commands(frost, "fly_test")   # only on the test's way
+    assert ("set", ("searched", "1")) in _knot_commands(frost, "search")
+    records = _knot_commands(frost, "records")
+    assert ("evidence", ("add", "memo")) in records and ("show", ("memo",)) in records
+    assert any(verb == "spend" for verb, _ in records)                  # the search costs dawn, as a flight would
     assert "Sample Kettle" not in " ".join(line.text for line in _knot_lines(frost, "shop")[:4])
     assert "new hands" not in shop.lower()                               # Tallow has flown with you before
     meeting = " ".join(line.text for line in _knot_lines(frost, "meeting"))

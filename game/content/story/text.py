@@ -25,11 +25,13 @@ STORY_TITLES: dict[str, str] = {
     "frost_morning": "Frost Morning",
     "red_dust": "Red Dust",
     "round_before_tea": "Round Before Tea",
+    "io_eruption": "Warm Ground",
 }
 STORY_BLURBS: dict[str, str] = {
     "frost_morning": "Race a frozen dawn to stop a launch that is in too much of a hurry.",
     "red_dust": "Mars, 2042. Bring three people home before the dust storm.",
     "round_before_tea": "Your first flight, by radio. Once round Earth and home before tea.",
+    "io_eruption": "Io, 2071. A volcano is waking. Lift three people out before it does.",
 }
 RUN_TIME_LABEL = "About {minutes} min"
 BEST_TIME_LABEL = "Best {time}"
@@ -43,11 +45,13 @@ CLOCK_LABELS: dict[str, str] = {
     "frost_morning": "DAWN IN",
     "red_dust": "STORM IN",
     "round_before_tea": "TEA IN",
+    "io_eruption": "ERUPTION IN",
 }
 CLOCK_OUT_LABELS: dict[str, str] = {          # once it has run out
     "frost_morning": "DAWN",
     "red_dust": "STORM",
     "round_before_tea": "TEA",
+    "io_eruption": "ERUPTION",
 }
 CLOCK_READOUT = "{m:02d}:{s:02d}"             # minutes and seconds left, rounded up
 CLOCK_SPENT = "{label} -{time}"               # a scene's @spend, a moment at the top: "STORM IN -00:30"
@@ -72,6 +76,14 @@ CAST_NAMES: dict[str, dict[str, str]] = {
         "JUNO": "Juno",
         "PIP": "Pip",
         "MISSION": "Mission",
+        "NARRATOR": "",
+    },
+    "io_eruption": {
+        "YOU": "You",
+        "HALE": "Chief Hale",
+        "FENN": "Fenn",
+        "WREN": "Wren",
+        "LARK": "Lark",
         "NARRATOR": "",
     },
     "round_before_tea": {
@@ -100,6 +112,14 @@ CAST_ROLES: dict[str, dict[str, str]] = {
         "MISSION": "Earth, twenty minutes behind",
         "NARRATOR": "",
     },
+    "io_eruption": {
+        "YOU": "Pilot, the Tinderbox",
+        "HALE": "Camp chief, last week on Io",
+        "FENN": "Volcanologist",
+        "WREN": "Surveyor, first posting",
+        "LARK": "The ship, high above Io",
+        "NARRATOR": "",
+    },
     "round_before_tea": {
         "YOU": "Apprentice, first flight",
         "TALLOW": "Seal engineer, your teacher",
@@ -116,18 +136,26 @@ QUEST_TITLES: dict[str, str] = {
     "afternoon_launch": "The Afternoon Launch",
     "dawn_launch": "The Dawn Launch",
     "down": "Down",
+    "hop": "Hop Over",                      # Red Dust: down far from the base, a short hop over
     "up": "Up",
     "first_up": "Up and Round",
     "first_home": "Down for Tea",
+    "io_down": "Down to the Camp",          # Warm Ground
+    "io_up": "Up Before She Wakes",
+    "second_round": "Round Again",          # Round Before Tea: Gauge's dare, once more round
 }
 QUEST_TEACHES: dict[str, str] = {
     "cold_soak": "Fly a test joint above the air, where it's colder than dawn, and bring it home.",
     "afternoon_launch": "They waited. Watch the Long Lantern climb in the sun.",
     "dawn_launch": "Watch the boosters. If one leaks, fire the escape tower and pull the crew clear.",
     "down": "Leave orbit and land beside the base.",
+    "hop": "Lift gently, lean towards the beacon, and land beside the base.",
     "up": "Everyone aboard. Back to orbit before the storm.",
     "first_up": "Lift off, lean over, and go once round Earth.",
     "first_home": "Leave orbit, open the parachute, and land.",
+    "io_down": "A gentle burn, never full power, and down beside the camp.",
+    "io_up": "Three aboard. A soft, steady climb back to orbit.",
+    "second_round": "Gauge's dare: once more round Earth, and still home for tea.",
 }
 
 # Objective labels, keyed "<quest>.<objective>" (stories/). Numbers come from tuning.py.
@@ -144,6 +172,7 @@ OBJECTIVES: dict[str, str] = {
     "dawn_launch.chute": "Open the parachute",
     "dawn_launch.pod_down": "Land the crew pod slower than {speed:.0f} m/s",
     "down.land": "Land within {radius:.0f} m of the base, slower than {speed:.0f} m/s",
+    "hop.land": "Land within {radius:.0f} m of the base, slower than {speed:.0f} m/s",
     "up.orbit": "Climb back to orbit",
     # Round Before Tea: one step a key, in order (each shows its own call-out, CALLOUTS below). Each label
     # fits one row of the objectives decal (a test checks), so six steps stay small at 1024x576.
@@ -159,6 +188,10 @@ OBJECTIVES: dict[str, str] = {
     "first_home.chute": "Open the parachute",
     "first_home.ease": "Below 40 m: {{key:throttle_up}} to 20%",     # tuning.EASE_ALT_M, EASE_THROTTLE (a test checks)
     "first_home.land": "Land slower than {speed:.0f} m/s",
+    # Warm Ground (Io): the descent's one step (its call-out is the landing's own), the climb's two
+    "io_down.land": "Within {radius:.0f} m of the camp, under {speed:.0f} m/s",
+    "io_up.lift": "Lift off gently",
+    "io_up.orbit": "Climb back to orbit",
 }
 # An objective's label by kind, when OBJECTIVES has none for it (story engine: quests.Objective.label).
 OBJECTIVE_DEFAULTS: dict[str, str] = {
@@ -183,7 +216,23 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         "crashed:chute": "A puff of smoke, and nobody hurt. {key:parachute} for the chute before it falls back into the air.",
         "landed_early:soak": "Back down before the cold soak was done. Fly straight up: it needs time above the air.",
     },
+    "dawn_launch": {      # the first missed abort; the second is the beat's route to ending_lost (no card)
+        "missed": "Ten seconds back. This is the last chance: when the plume shows, press {key:escape_tower} at once.",
+    },
+    "io_down": {          # Warm Ground's descent: numbers as the script says them (30 m out, 25%)
+        "crashed": "A puff of smoke, and nobody hurt. At 30 metres out, {key:throttle_up} to 25%. Never full power.",
+        "part_lost": "That bump knocked the engine off. Near the ground, a touch of {key:throttle_up} lands it softly.",
+        "off_target": "A lovely landing, just too far to walk. Wait until the camp is 30 metres off.",
+        "too_fast": "Down, but a little hard. Near the ground, {key:throttle_up} when the call-out asks for it.",
+        "adrift": "Off past Io's pull, and Lark fetched you. Gently on {key:throttle_up}: never full power here.",
+    },
+    "io_up": {            # Warm Ground's climb (a crash is the route to ending_ash: no card)
+        "off_target": "Back on the ground, and safe. Lean over sooner, and burn sideways.",
+        "part_lost": "She tipped and lost her engine. Lift off on {key:throttle_up}, gently, and lean a little at a time.",
+        "adrift": "Off past Io's pull, and Lark fetched you all. Lift off on {key:throttle_up}, gently: never full power.",
+    },
     "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: {key:full_throttle} is full power."},
+    "hop": {"part_lost": "That bump knocked the engine off. Brake sooner: {key:sas} to RETRO, then {key:throttle_up}."},
     "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap {key:steer_left} or {key:steer_right}, a little at a time."},
     "first_up": {         # numbers: tuning.TEA_HIGH_POINT_M (a test checks)
         "crashed": "A puff of smoke, and nobody hurt. After {key:cut_engine}: {key:sas}, {key:warp_faster}, then {key:full_throttle} at the very top.",
@@ -202,6 +251,11 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         "too_fast:land": "Down, but a little hard. Let go of {key:throttle_up} as box 5 ticks, then keep that touch on to the ground.",
         "adrift": "Round and round, and the tank is dry. {key:sas} until RETRO, let the nose come round, then {key:full_throttle}.",
     },
+    "second_round": {     # Gauge's dare, once more round: no engine needed, only time
+        "crashed": "A puff of smoke, and nobody hurt. Round again needs no engine: just {key:warp_faster}, and wait.",
+        "off_target": "Back on the ground, safe. Round again needs no engine: leave it off, and {key:warp_faster}.",
+        "adrift": "Off she drifts, with no way home. Round again needs no engine: just {key:warp_faster}, and wait.",
+    },
 }
 FAIL_HINT_AGAIN = "When the plume shows, press {key:escape_tower} straight away. You have about three seconds."
 COUNTDOWN_LABEL = "T-"             # the launch countdown on the clock decal before a story liftoff
@@ -214,18 +268,37 @@ RETRY_LABEL = "Fly it again"
 ENDING_TITLES: dict[str, str] = {
     "held": "Held",
     "pulled_away": "Pulled Away",
+    "lost": "Remembered",                   # Frost Morning: the crew lost off-screen. LOST ENDING: approved by a person, 2026-11-30
     "rescued": "Rescued",
+    "apart": "A Week Apart",                # Red Dust: the storm came between you; nobody lost
     "snug": "Snug",
+    "silence": "Still Calling",             # Red Dust: the climb crashed, off-screen. LOST ENDING: approved by a person, 2026-11-30
+    "twice": "Twice Round",                 # Round Before Tea with Gauge's dare done
     "home": "Home for Tea",
     "tea": "Tea First",
+    "lifted_data": "Every Tremble",         # Warm Ground, best first
+    "lifted": "Lifted Clear",
+    "sheltered": "Sheltered",
+    "ash": "A Light Left On",               # Warm Ground: the crew lost off-screen. LOST ENDING: approved by a person, 2026-11-30
 }
 ENDING_LINES: dict[str, str] = {
     "held": "They waited for the afternoon. The Long Lantern flew in the sun.",
     "pulled_away": "They flew at dawn. You pulled them clear, and everyone came home.",
+    # LOST ENDING: wording approved by a person (2026-11-30); never change without one
+    "lost": "They flew in the cold and did not come home. Now every chart shows every flight.",
     "rescued": "Up and away before the storm. All four of you going home.",    # Rhee: "Still four"
+    "apart": "The storm came between you. A week of radio across the dust, then home together.",
     "snug": "The storm came first. You rode it out together, snug, and flew when it cleared.",
+    # LOST ENDING: wording approved by a person (2026-11-30); never change without one
+    "silence": "The lander never reached orbit, and nobody came home. Earth is still calling, twenty minutes late.",
+    "twice": "Twice round Earth on Gauge's dare, and still home before the tea was poured.",
     "home": "Once round Earth and down again before the tea was poured. A proper first flight.",
     "tea": "The tea was poured first, so Tallow called you in. You will finish after.",
+    "lifted_data": "Up before she woke, all three aboard, and every tremble she made on the way.",
+    "lifted": "Up before she woke, all three aboard. Her readings stayed behind in the ash.",
+    "sheltered": "She woke first. Everyone waited it out in the old lava tube. The camp is under the ash.",
+    # LOST ENDING: wording approved by a person (2026-11-30); never change without one
+    "ash": "The Tinderbox did not come back up. Lark keeps four bunks made up, and a light on.",
 }
 ENDING_CARD = "Your ending: {title}"
 CARD_TIME_LABEL = "Time {time}"
@@ -238,7 +311,7 @@ DESIGN_NAMES: dict[str, str] = {
     "long_lantern": "Long Lantern",
     "red_dust_lander": "Second Wind",
     "first_flight": "Teaspoon",
-    "io_lander": "Tinderbox",          # the Io story's crew lander (a first name: the writer may rename it)
+    "io_lander": "Tinderbox",          # Warm Ground's rescue lander, from the ship Lark
 }
 
 # --------------------------------------------------------------------------
@@ -247,6 +320,7 @@ DESIGN_NAMES: dict[str, str] = {
 SITE_NAMES: dict[str, str] = {
     "pad": "The pad",
     "base": "The base",
+    "camp": "Saffron Camp",           # Warm Ground's survey camp on Io
 }
 
 # --------------------------------------------------------------------------

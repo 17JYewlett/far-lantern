@@ -1,19 +1,30 @@
 # round_before_tea.story: the tutorial, Round Before Tea. About three minutes, against TEA IN 03:30.
 #
 # Your first flight, taught over the radio, in Frost Morning's world: Earth, the booster
-# shop, Tallow and Gauge, some while before the Long Lantern flies. Both endings are kind.
+# shop, Tallow and Gauge, some while before the Long Lantern flies. Every ending is kind.
 #
 # The beats (game/content/story/stories/round_before_tea.py) and where the game starts each one:
-#   1. morning              the job; the clock is set (it runs only in flight)
+#   1. morning              the job; the clock is set (it runs only in flight). "What if I crash?"
+#                           (crash) tells of Tallow's first flight, the duck pond. Then Gauge's
+#                           dare (ready): "Just once round." (once) or "Twice round. Why not?"
+#                           (twice: @set twice; morning sets it to 0 first). The dare carries: the
+#                           radio_home line, the ending, and Tea First's lines (tea_dare) all follow it
 #   2. (first_up)           one step a key: Space, A or D, X, T to PROGRADE, the full stop, Z.
 #                           radio_liftoff, radio_leaning, radio_coasting_up, radio_prograde,
 #                           radio_warp, radio_orbit; a stall helper for each step (radio_*_stall);
 #                           radio_landed_back (an early X lands it back: R)
+#  2b. (second_round)       only with the dare: once more round Earth, in the home flight's own
+#                           orbit (the lap ends where first_home starts). Nothing to press; faster
+#                           time gets it done sooner, and the clock counts real seconds.
+#                           radio_again, radio_halfway (Gauge counting), radio_twice_round;
+#                           radio_landed_back (came down: R)
 #   3. (first_home)         T to RETRO, Z until the line dips, X, C, W to 20% below 40 m, land.
-#                           radio_home, radio_retro, radio_burn, radio_coasting_down,
-#                           radio_chute_open, radio_eased, radio_down, radio_too_fast; the stall helpers
-#      either flight        radio_crashed, radio_tea_warning, radio_tea_poured (then ending_tea)
-#   4. ending_home (down before the tea is poured) or ending_tea (the tea came first)
+#                           radio_home (radio_home_twice after the dare), radio_retro, radio_burn,
+#                           radio_coasting_down, radio_chute_open, radio_eased, radio_down,
+#                           radio_too_fast; the stall helpers
+#      any flight           radio_crashed, radio_tea_warning, radio_tea_poured (then ending_tea)
+#   4. ending_twice (the dare done, down before the tea is poured), ending_home (once round,
+#      down before the tea) or ending_tea (the tea came first; with the dare, tea_dare's lines)
 #
 # Every radio line helps you fly: it names the key for the next step, when it matters.
 # The call-out for the step in hand shows the same key once it is due (before that, a plate
@@ -28,6 +39,10 @@
 #   metres (atmo_height in SYSTEM, game/sim/system_gen.py), and above it nothing slows you
 #   (Tallow says so in the morning); X when HIGH passes 240 (TEA_HIGH_POINT_M: the air's top
 #   plus HIGH_POINT_CLEAR_M, so "well above the air"); the low point above 140 is an orbit;
+#   "Halfway round" plays TEA_LAP_HALF_S sim seconds into the dare's lap (half the 280 m
+#   orbit's 96 s, so halfway at any speed of time); Gauge's "you could go round twice and
+#   still be home for tea" holds at 1x for a pilot as quick as the smoke's (47 s of flying
+#   once round, 96 s more for the lap, inside 210 s), and easily with faster time;
 #   W below 40 metres (EASE_ALT_M) until the box ticks at a throttle of 20 per cent
 #   (EASE_THROTTLE); land under six metres a second (TEA_MAX_TOUCHDOWN).
 #   The endings never name the run's time: the card shows it.
@@ -47,6 +62,7 @@
 === morning
 @backdrop pad day
 @title Round Before Tea
+@set twice 0
 NARRATOR: One ordinary morning on Earth. In the booster shop, the kettle goes on.
 TALLOW (warm): Your first flight. Once round Earth and home before the tea is poured.
 GAUGE (bright): Tea in three and a half minutes. I timed the kettle. Twice.
@@ -57,10 +73,22 @@ TALLOW: I'll be on the radio, one key at a time.
 
 === crash
 TALLOW (calm): Then it's a puff of smoke. {key:story_retry} strikes a match, and up you go.
+TALLOW (warm): Mine came down in the duck pond. The ducks were very understanding.
 -> ready
 
+# Gauge's dare: the one choice that carries. Once round is the lesson as it always was.
 === ready
-TALLOW: Off you go, then.
+GAUGE (bright): By my chart, you could go round twice and still be home for tea.
+* Just once round. -> once
+* Twice round. Why not? -> twice
+
+=== once
+TALLOW: Once is plenty. Off you go, then.
+-> END
+
+=== twice
+@set twice
+GAUGE (glad): Splendid. I'll count you round.
 -> END
 
 
@@ -124,10 +152,35 @@ TALLOW (calm): Back on the ground. That's all right. {key:story_retry} strikes a
 -> END
 
 
+# ---------------------------------------------------------------- 2b. radio: the dare, once more round
+# Only with the dare (twice). It starts in the home flight's orbit, engine off: nothing to press.
+# The clock counts real seconds here too, so faster time is how the dare beats the tea.
+
+=== radio_again
+TALLOW: Round again, then. She goes round by herself.
+GAUGE (bright): {key:warp_faster} for faster time. The tea won't wait.
+-> END
+
+# TEA_LAP_HALF_S sim seconds in: half the orbit's period, so halfway round at any speed of time.
+=== radio_halfway
+GAUGE: Halfway round. I'm counting. So is the kettle.
+-> END
+
+# One line: the flight moves on 2.5 s after the tick, and radio_home_twice follows.
+=== radio_twice_round
+GAUGE (glad): And that's two. I've written it down.
+-> END
+
+
 # ---------------------------------------------------------------- 3. radio: home for tea
 
 === radio_home
+@if twice -> radio_home_twice
 TALLOW: Round once. Now home. {key:sas} until it says RETRO, for braking.
+-> END
+
+=== radio_home_twice
+TALLOW: Twice round. Now home. {key:sas} until it says RETRO, for braking.
 -> END
 
 === radio_retro_stall
@@ -184,7 +237,7 @@ TALLOW (worried): Bit of a thump. {key:throttle_up} below 40 metres next time. {
 -> END
 
 
-# ---------------------------------------------------------------- radio: either flight
+# ---------------------------------------------------------------- radio: any flight
 
 === radio_crashed
 TALLOW (calm): Puff of smoke. That's all right. {key:story_retry} strikes a match.
@@ -199,7 +252,17 @@ TALLOW (warm): That's the tea poured. Leave her there and come in.
 -> END
 
 
-# ---------------------------------------------------------------- 4. endings
+# ---------------------------------------------------------------- 4. endings, best first
+
+# The dare done, and down before the tea is poured.
+=== ending_twice
+@backdrop shop day
+@ending twice
+NARRATOR: Back in the booster shop, Tallow pours the tea. Gauge pins up a new chart.
+GAUGE (glad): Twice round, and home before the pot. Exactly as my chart said.
+TALLOW (warm): Showing off, on a first flight. Very good showing off, mind.
+TALLOW: Quick is good. Quick and careful is better. That was both.
+-> END
 
 === ending_home
 @backdrop shop day
@@ -207,6 +270,7 @@ TALLOW (warm): That's the tea poured. Leave her there and come in.
 NARRATOR: Back in the booster shop, Tallow pours the tea.
 TALLOW (warm): Once round and home again. That's a proper first flight.
 GAUGE (glad): And the tea is exactly the right colour. I have a chart.
+TALLOW: Drier than my first, too. The ducks still talk about it.
 TALLOW: There's a big launch coming. We'll want steady flyers.
 -> END
 
@@ -215,6 +279,13 @@ TALLOW: There's a big launch coming. We'll want steady flyers.
 @ending tea
 NARRATOR: The kettle clicks off. Tallow pours, and leaves one cup on the side.
 TALLOW (warm): Come in and have a cup. We'll finish after.
+@if twice -> tea_dare
 GAUGE: I'm keeping yours warm. I'll check it every minute.
 TALLOW: Nobody flies well on an empty cup.
+-> END
+
+# Tea First after the dare: Gauge owns the hopeful chart, and nobody minds.
+=== tea_dare
+GAUGE (small): My chart was a little hopeful. I'm keeping yours warm.
+TALLOW: Twice round can wait. Nobody flies well on an empty cup.
 -> END
