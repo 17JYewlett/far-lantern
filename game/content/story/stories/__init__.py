@@ -1,7 +1,7 @@
 """The stories, as data: one module each, listed here for the menu's story picker.
 
     from game.content.story import stories
-    stories.STORY_ORDER                   ("frost_morning", "red_dust", "round_before_tea")
+    stories.STORY_ORDER                   ("frost_morning", "red_dust", "io_eruption", "round_before_tea")
     stories.get("red_dust")               the Story (model.py): cast, beats, quests, sites, endings, rules
     stories.listing()                     [StoryInfo(id, title, blurb, run_time, run_time_label, clock_label)]
 
@@ -25,9 +25,9 @@ from game import config
 from game.content.story import text
 from game.content.story.model import Story
 from game.content.story.quests import Quest
-from game.content.story.stories import frost_morning, red_dust, round_before_tea
+from game.content.story.stories import frost_morning, io_eruption, red_dust, round_before_tea
 
-_MODULES = (frost_morning, red_dust, round_before_tea)
+_MODULES = (frost_morning, red_dust, io_eruption, round_before_tea)     # the picker's 1, 2, 3 (the tutorial is 0)
 TUTORIAL = round_before_tea.ID          # behind config.TUTORIAL on the picker (listing())
 STORIES: dict[str, Story] = {m.STORY.id: m.STORY for m in _MODULES}
 STORY_ORDER: tuple[str, ...] = tuple(STORIES)

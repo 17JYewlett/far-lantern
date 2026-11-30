@@ -1,11 +1,19 @@
-"""Frost Morning: one flight before dawn, the meeting, the launch. About five minutes (docs/STORY.md, story 1).
+"""Frost Morning: a test flight (or the records) before dawn, the meeting, the launch (docs/STORY.md, story 1).
 
     shop -> cold_soak (flight) -> meeting -> held -> afternoon_launch (flight) -> ending_held -> credits -> card
-                                          `-> launched -> dawn_launch (flight) -> ending_pulled_away -^
+       `-> records (scene) ---^         `-> launched -> dawn_launch (flight) -> ending_pulled_away -^
+                                                                 `-> (second missed abort) ending_lost -^
     dawn (the clock) before the meeting: too_late -> launched -> ...
 
+The shop asks for a word of luck to one of the crew (the script's crew_friend:
+1 Ember, 2 Moss), who speaks again on the pad and in every ending; then the
+fork: fly the cold test, or search the records (searched 1, the shop beat's
+branch). The records room finds Tallow's memo from last winter (evidence
+"memo"), and its search spends the dawn clock with @spend, as a flight would.
+
 DAWN IN 02:30 (tuning.CLOCK_S) is set in the shop and runs only
-while the cold soak is flown (a scene holds the clock); the meeting stops it.
+while the cold soak is flown (a scene holds the clock; the records room
+spends it with @spend); the meeting stops it.
 
 The cold soak is the Cold Booster Joint Test, taught a step at a time like
 Round Before Tea's flights: each objective names its own call-out
@@ -27,11 +35,12 @@ The meeting (Story.meeting, checked path by path by lint_meeting.py): Sconce
 opens it himself with the chart of damaged flights only (MeetingRule.opener:
 flight 4, scorched at plus 24, "so it's not the cold"); it is no choice of the
 player's and never raises the score. The player answers with Gauge's chart of
-every flight, the seal in meltwater (only when earned) and Tallow, in any
-order. The launch is held only on a path that showed the seal and the full
-chart, and every such path hears Tallow's "it worked last time"
+every flight, the seal in meltwater (only when earned) or Tallow's memo (only
+when found), and Tallow, in any order. The launch is held only on a path that
+showed the seal or the memo and the full chart (MeetingRule.must_show's
+alternatives), and every such path hears Tallow's "it worked last time"
 (MeetingRule.must_hear): asked, or speaking up on his own before Sconce
-decides. Without the seal the kettle boils once the rest is shown, and Sconce
+decides. Without the seal or the memo the kettle boils once the rest is shown, and Sconce
 says what he was missing. If the clock is already out when the meeting reaches
 a choice, the kettle boils there (Beat.out_knot; in play the cold soak's own
 clock-out goes to too_late first).
@@ -42,7 +51,10 @@ dawn launch: the director injects the leak (World.inject_failure("booster",
 "joint_leak", liftoff + tuning.SEAL_LEAK_AFTER_LIFTOFF_S)); the sim's "failure"
 event plays radio_seal_leak and opens the abort window (tuning.ABORT_WINDOW_S);
 after World.fire_escape() world.vessel is the crew pod, and its canopy has its
-own urgent line (radio_abort_chute), not the cold soak's.
+own urgent line (radio_abort_chute), not the cold soak's. The first missed
+abort goes back ten seconds (Flight.retry_rewind); the second is the beat's
+route (Beat.on_fail) to ending_lost, which the game cuts away to before
+anything is seen (Story.lost_endings: the failure track plays from there).
 """
 from __future__ import annotations
 
@@ -133,18 +145,21 @@ DAWN_LAUNCH = Quest("dawn_launch", Flight(
 ))
 
 BEATS = (
-    Beat("shop", "scene", knot="shop", next="cold_soak", on_out="too_late"),
+    Beat("shop", "scene", knot="shop", next="cold_soak", branch=(("searched", "records"),), on_out="too_late"),
     Beat("cold_soak", "flight", quest="cold_soak", next="meeting", on_out="too_late", interrupt=True,
          rewards=("stiff_seal",), skippable=True),
+    Beat("records", "scene", knot="records", next="meeting", on_out="too_late"),     # @spend: the search costs dawn
     Beat("meeting", "scene", knot="meeting", next="launched", branch=(("held", "held"),), stops_clock=True,
          out_knot="kettle_boils"),
     Beat("too_late", "scene", knot="too_late", next="launched", stops_clock=True),
     Beat("held", "scene", knot="held", next="afternoon_launch"),
     Beat("afternoon_launch", "flight", quest="afternoon_launch", next="ending_held"),
     Beat("launched", "scene", knot="launched", next="dawn_launch"),
-    Beat("dawn_launch", "flight", quest="dawn_launch", next="ending_pulled_away"),
+    Beat("dawn_launch", "flight", quest="dawn_launch", next="ending_pulled_away",
+         on_fail=(("missed", 2, "ending_lost"),)),          # the first miss rewinds ten seconds; the second is lost
     Beat("ending_held", "scene", knot="ending_held", next="credits", ending="held"),
     Beat("ending_pulled_away", "scene", knot="ending_pulled_away", next="credits", ending="pulled_away"),
+    Beat("ending_lost", "scene", knot="ending_lost", next="credits", ending="lost"),
     Beat("credits", "scene", knot="credits", next="card"),
     Beat("card", "card"),
 )
@@ -155,7 +170,8 @@ STORY = Story(
     beats=BEATS,
     quests=frozen({q.id: q for q in (COLD_SOAK, AFTERNOON_LAUNCH, DAWN_LAUNCH)}),
     sites=frozen(T.FROST_SITES),
-    endings=("held", "pulled_away"),
+    endings=("held", "pulled_away", "lost"),                  # best first: the picker shows the best reached
+    lost_endings=("lost",),                                   # told off-screen; the failure track plays
     radio_knots=("radio_light_stall", "radio_liftoff", "radio_above_air", "radio_pressure_pulse",
                  "radio_chute_stall", "radio_chute_open", "radio_landed_ok", "radio_landed_far",
                  "radio_too_fast", "radio_crashed", "radio_dawn_warning", "radio_liftoff_held", "radio_orbit_held",
@@ -165,8 +181,8 @@ STORY = Story(
     demos=("seal_squeeze", "seal_cup", "seal_stiff"),
     demo_shows=frozen({"seal_cup": "stiff_seal"}),            # the meltwater cup shows the stiff seal
     evidence=frozen({"stiff_seal": "flight:cold_soak", "chart_damaged": "scene:meeting",
-                     "chart_all": "scene:meeting"}),
-    meeting=MeetingRule("meeting", score="heard", decision="held", must_show=("stiff_seal", "chart_all"),
+                     "chart_all": "scene:meeting", "memo": "scene:records"}),
+    meeting=MeetingRule("meeting", score="heard", decision="held", must_show=(("stiff_seal", "memo"), "chart_all"),
                         opener="chart_damaged", must_hear=("ask_tallow",)),
     faces=FaceRule(FACE_WORDS + HAND_WORDS + NOD_WORDS, narration_only=False,
                    why="the lantern-folk have no faces and no hands: show it in the flame "

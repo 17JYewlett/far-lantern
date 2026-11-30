@@ -38,7 +38,7 @@ rewrite history. Dates are when the decision was made.
 | 30 | 2026-11-27 | A scene change collects garbage | Active |
 | 31 | 2026-11-27 | The jam theme is Be Fast: story plus timed flights; the lantern is a candle | Active |
 | 32 | 2026-11-27 | A menu first: free flight or story; supersedes the boot rule of 18 | Active |
-| 33 | 2026-11-27 | Every run-through fits in 4 to 5 minutes; story mode is two short stories | Active; amended by 46 (three stories) |
+| 33 | 2026-11-27 | Every run-through fits in 4 to 5 minutes; story mode is two short stories | Active; amended by 46 (three stories), 64 (routes, the cap kept) and 67 (four stories) |
 | 34 | 2026-11-27 | The interface is redrawn as Sprue and Decals, pixel art on one grid, with a bundled open-licence font; supersedes 9 for fonts | Active |
 | 35 | 2026-11-27 | Story dialogue lives in `.story` scripts under `game/content/story/` | Active |
 | 36 | 2026-11-28 | Story flights speak through the story: toasts by topic, filtered by `STORY_TOASTS` | Active |
@@ -68,6 +68,12 @@ rewrite history. Dates are when the decision was made.
 | 60 | 2026-11-28 | Controllers sit behind a switch, `config.CONTROLLER` | Active |
 | 61 | 2026-11-29 | Red Dust's call says which key and when, pointing at the landing marks; Pip's rock pays off in both endings; the tutorial's radio lines fit with every device's words | Active, playtest it |
 | 62 | 2026-11-29 | Frost Morning's dedication is approved word for word; Pip's rock adds 5 kg to the climb home; amends 53 and 61 | Active |
+| 63 | 2026-11-30 | Failure can be serious, handled gently: three endings lose a crew, reached only by a routed failure, never shown, told afterwards to the failure track | Active; the endings' words await a person's approval |
+| 64 | 2026-11-30 | Routes instead of length: new choices and ways through, every route inside the five-minute cap; amends 33 | Active, playtest it |
+| 65 | 2026-11-30 | The story smoke's runs live in `tools/story_runs/`, one module per story | Active |
+| 66 | 2026-11-30 | Frost Morning's records room and Tallow's memo; Ember and Moss speak | Active, playtest it |
+| 67 | 2026-11-30 | A fourth story, Warm Ground, on Io; the picker packs to names only at 1024x576 | Active, playtest it |
+| 68 | 2026-11-30 | A mission at another world starts it awake (`MissionStart.awake`, io_lander only) | Active |
 
 ---
 
@@ -1520,3 +1526,246 @@ Second Wind's ascent margin (`CLIMB_FUEL = 0.7`).
 `frost_morning.story`, or remove `EXTRA_CARGO_KG` in
 `game/scenes/story_director.py` (and `ROCK_MASS_KG` in
 `game/content/story/tuning.py`).
+
+---
+
+## 63. Failure can be serious, handled gently: three endings lose a crew
+
+**Decision.** On 2026-11-30 the person chose to let a story's failure be
+serious. Three endings now lose a crew:
+
+| Story | Ending (id, title) | Reached by |
+|---|---|---|
+| Frost Morning | `lost`, *Remembered* | the dawn launch's second missed abort: `on_fail=(("missed", 2, "ending_lost"),)` (the first still rewinds ten seconds) |
+| Red Dust | `silence`, *Still Calling* | a crash on the climb home: `on_fail=(("crashed", 1, "ending_silence"),)` (a tip that only knocks the engine off still retries) |
+| Warm Ground | `ash`, *A Light Left On* | a crash, or the engine knocked off, on the climb: `on_fail=(("crashed", 1, "ending_ash"), ("part_lost", 1, "ending_ash"))` |
+
+They are handled gently, and the rest of the game's tone is unchanged:
+
+- **Never shown.** Only a routed failure reaches one (`Beat.on_fail`,
+  `flow.fail` counting each beat's failures by reason in
+  `StoryState.failures`, saved with the run). On a routed failure the story
+  director shows no hint card and offers no retry, clears the radio's lines
+  (the radio knot still runs, so its `@add` counts), drops time warp to 1x,
+  latches input and leaves the flight after `ROUTED_HOLD_S`, 0.3 s
+  (`game/scenes/story_director.py`): under the half second between a missed
+  abort and the break-up, so the loss is never seen. A test pins that no
+  plain `next`, branch or clock-out reaches a lost ending
+  (`test_a_lost_ending_is_only_ever_a_routed_failure`).
+- **Told afterwards**, in a scene: quietly, with no detail of what happened,
+  no blame on the player, and one small thing left behind (Ember's spare tag
+  or Moss's bean seeds; Pip's rock, samples or Juno's engine; the camp
+  mast's light). Nobody dies on screen still holds.
+- **Drift Toward Stillness.** `Story.lost_endings` names them; `game/music.py`
+  plays the failure track from that ending to the end of the run (the
+  credits and the card).
+- **Drafts until a person approves them.** Every knot of a lost ending
+  carries `# LOST ENDING: draft for the person's approval`, and so do their
+  `ENDING_TITLES` and `ENDING_LINES` entries in `game/content/story/text.py`.
+  Frost Morning's is the nearest the game comes to the real event, so it
+  falls under the line in [STORY.md](STORY.md) and entry 53 like the
+  dedication.
+- The tutorial has none. A lost ending is listed last in `Story.endings` and
+  never stamps NEW BEST (only the first ending does).
+
+**Why.** The person's choice: a story where nothing can go badly wrong
+asks nothing of the player, and Frost Morning's lesson is the cost of
+hurrying. Cutting away and telling it afterwards keeps the cozy promise
+(failure on screen is a puff of smoke) while letting the stakes be real.
+The engine supports it as an opt-in: with `on_fail` empty a story behaves as
+before.
+
+**Consequence.** Frost Morning's first missed abort now says plainly that
+it is the last chance (`radio_abort_missed`, and its own hint card in
+`text.QUEST_FAIL_HINTS["dawn_launch"]["missed"]`); `radio_abort_hint` was
+removed, and `text.FAIL_HINT_AGAIN` and `tuning.HINT_AFTER_MISSES` can no
+longer be reached there. Red Dust's climb is final, so its fills were made
+to matter (entry 64). The story smoke runs `frost_lost`, `frost_lost_moss`,
+`red_silence` and `io_ash`. Nobody has played one.
+
+**To reverse.** Empty `Beat.on_fail` on `dawn_launch` (Frost Morning) and on
+`up` (Red Dust and Warm Ground): the failures are retried as before. Then
+remove `ending_lost`, `ending_silence` and `ending_ash` from `BEATS`,
+`Story.endings` and `Story.lost_endings`, delete their knots and their
+`text.py` entries, drop the four smoke runs, and restore Frost Morning's
+plainer second-miss hint (`radio_abort_hint`; `git show f9b275f:game/content/story/scripts/frost_morning.story`).
+
+## 64. Routes instead of length: the five-minute cap is kept
+
+**Decision.** The stories grew on 2026-11-30 by more ways through, not by
+longer runs. `RUN_TIME_MAX_S` stays 300 s, and every route through a
+story's beats, played the intended way, must fit in it by its reading
+budgets (`BEAT_BUDGET_S`). The new routes:
+
+- **Frost Morning**: a word of luck to Ember or Moss (`crew_friend`, which
+  every later scene reads), then a fork: the joint test, or the records room
+  for Tallow's memo (entry 66).
+- **Red Dust**: a soft landing more than 100 m from the base ends the
+  descent (`Beat.on_off_target`, the new flow outcome `"off_target"`) and
+  offers a hop (a short flight from where the lander stands,
+  `Start(where="last")`) or a walk (`@spend 45` twice); the storm catching
+  them is a new ending, *A Week Apart*. At boarding a cargo choice (Juno's
+  engine, Pip's samples, the spare tank) rides on the climb as a
+  `Flight.loadouts` entry; the climb's fill went from 0.7 to 0.4
+  (`CLIMB_FUEL`) and the descent's from 1.0 to 0.75 (`DESCENT_FUEL`) so the
+  cargo matters.
+- **Round Before Tea**: Gauge's dare, once more round Earth (a `lap`
+  objective) for a new best ending, *Twice Round*. Declined, the lesson is
+  exactly as before.
+- **Warm Ground**, the new story (entry 67): two choices at the camp that
+  spend the clock and set the climb's fill and cargo.
+
+The engine pieces, all opt-in (a story that uses none behaves as before):
+`Beat.on_fail` and `Beat.on_off_target` (with `Beat.targets()`), `flow.fail`,
+`flow.route` and `flow.advance(state, outcome, reason=None)`;
+`Start(..., where="last")` and `StoryState.rest`; `@spend SECONDS` and the
+built-in condition `clock_out`; `Loadout`, `Flight.crew` and
+`Flight.steering`; the `lap` objective; `MeetingRule` alternatives
+(`("stiff_seal", "memo")`); `Story.lost_endings`. The lint checks them in a
+new module, `game/content/story/lint_beats.py`.
+
+**Why.** Entry 33's rule is the jam's ("each runthrough ... at most like
+4-5 minutes"), and judges play many entries. Replay value and choices that
+matter can grow without breaking it.
+
+**Consequence.** The longest routes by budget: Red Dust's far landing and
+hop, and its lost ending, exactly 300 s; Frost Morning's lost ending 298 s;
+Warm Ground 245 s; the dare 215 s. `tests/test_story_stories.py` walks
+every route with `Beat.targets()`. The scripted intended runs grew:
+`frost_held` 3:34 to 4:00, `red_rescued` 2:40 to 2:55, `tea_home` 1:41 to
+1:53 (the full table is in [STORY.md](STORY.md#measured-run-times)).
+Frost Morning's shop reads 68.5 s of its 70 s lint limit, so it has no room
+for more lines. Nobody has flown the hop, the heavy climb or the dare by
+hand.
+
+**To reverse.** Per route: remove the branch or `on_off_target` from the
+beat, the new beats and knots, their budgets and their smoke runs. For Red
+Dust's fills, set `CLIMB_FUEL` back to 0.7, drop `loadouts` from `up` and
+`fuel=T.DESCENT_FUEL` from `down`. The engine pieces can stay: unused, they
+change nothing.
+
+## 65. The story smoke's runs live in `tools/story_runs/`, one module per story
+
+**Decision.** The scripted runs of `tools/story_smoke.py` moved out of the
+tool into a package, `tools/story_runs/`: one module per story, named for
+its id (`frost_morning.py`, `red_dust.py`, `io_eruption.py`,
+`round_before_tea.py`), each exporting `RUNS` (run name to a `spec.Run`:
+the choices, what goes wrong on purpose, the ending it must reach, whether
+it is timed), `CHOICES` (choice preferences) and `FLYING` (quest id to the
+scripted pilot). The smoke finds the modules by itself, in
+`stories.STORY_ORDER`; the generic `Player` in the tool does the rest
+(reading at a new player's pace, forcing the clock out, crashing on purpose,
+answering a hint card, landing off target on purpose, checking the ending
+and the time). `--only NAME` still plays one run.
+
+**Why.** Four writers were adding routes to four stories at once; one file
+of runs would have been a merge fight. A new story adds its own module and
+nothing else.
+
+**Consequence.** 26 runs (from 7), every ending of every story reached.
+Each writer measured their own story's runs; the whole smoke was not timed
+in one go (about 8 to 15 minutes is the estimate). The smoke's crash on
+purpose calls the sim's private `World._crash` (in the tool only).
+
+**To reverse.** Fold the modules' `RUNS`, `CHOICES` and `FLYING` back into
+`tools/story_smoke.py` and delete `tools/story_runs/`.
+
+## 66. Frost Morning's records room and memo; Ember and Moss speak
+
+**Decision.** Frost Morning gained a second way to the proof, and its crew
+gained voices.
+
+- **The memo** (evidence id `memo`, `Story.evidence["memo"] =
+  "scene:records"`): Tallow's memo from last winter ("The seals don't like
+  the cold. Please, no frosty launches."), initialled "Read: D.S." by
+  Sconce. Found in the new `records` scene instead of flying the joint test:
+  the search spends 30 s of the dawn clock (`@spend 30`, about what the test
+  costs a new pilot). At the meeting it counts as the seal does
+  (`MeetingRule.must_show=(("stiff_seal", "memo"), "chart_all")`); Sconce:
+  "I initialled this. I don't remember reading it." Drawn as a slip of paper
+  on the evidence board (`game/ui/evidence.py` `PAPERS`, `draw_memo`); its
+  words are `text.MEMO_*`.
+- **Ember** (navigator, first flight; a small new jar with a paper
+  first-flight tag, a quick bright yellow flame) and **Moss** (flight
+  engineer, last flight; a wide old mended preserving jar, a low amber
+  flame) are speaking cast, listed after the first five so the part numbers
+  keep (06 and 07). The player wishes one luck in the shop, and that one
+  speaks again on the pad and in every ending.
+
+**Why.** "Show the warning that was already given" is one of the real
+lessons (engineers had written it down), and it gives a player who cannot
+fly the test well a way to win the meeting. A named friend aboard makes the
+launch matter, and makes the lost ending (entry 63) land gently, through a
+small thing left behind rather than any detail.
+
+**Consequence.** The records route always holds the launch unless the clock
+is already out: the memo is a sure find, so `@if clock_out -> END` is only a
+guard. The records backdrop is the Long Lantern on the pad at night, not a
+room (a records-room look would suit it better). Nobody has heard the two
+new voices.
+
+**To reverse.** Remove the shop's `branch` and the `records` beat, the
+`fork`, `search` and `records` knots, `memo` from `Story.evidence` and the
+meeting's alternatives (back to `("stiff_seal", "chart_all")`), and the
+luck menu with its knots; Ember and Moss can stay in `CAST` silent.
+
+## 67. A fourth story, Warm Ground; the picker packs to names only at 1024x576
+
+**Decision.** A fourth story, *Warm Ground* (`io_eruption`), is kit 3 on the
+story picker: a rescue from Saffron Camp on Io before a volcano wakes,
+ERUPTION IN 03:00, two flights (down to the camp, up with three aboard), two
+choices that spend the clock and set the climb, four endings (one lost).
+To fit four kits and the lid's new Music row, the side panel's packing
+(`game/ui/menu_layout.py` `FITS`) gained a step of two lines of small print
+a card, and two last resorts that show only each card's key, note and name
+(`NAMES_ONLY`); the chosen kit's small print then goes on a sticker under the
+box's clock decal (`MenuUI.sticker`). At 1024x576 the lid itself uses it.
+
+Pieces it needed elsewhere, each opt-in:
+
+- the box art of a story whose last flight starts landed on another world
+  stands the rocket there (`game/scenes/menu.py` `_away_site`; `BoxArt` gained
+  `site` and `base`);
+- the camp's domes are drawn in story flights at the story's sites
+  (`story_director.BASE_SITES`, `flight_view.draw_site_base`); free flight
+  is unchanged;
+- "near:<site>" uses distances per world (`tuning.NEAR_BY_WORLD["io"]`: 80 m
+  and 60 m), since Red Dust's 600 m would fire at once on a world 942 m
+  round;
+- the lost ending's orbit is empty (`story_stage.EMPTY_AT` gained
+  `("io_eruption", "io_orbit", "night")`).
+
+**Why.** A short, different rescue on a real moon, with the clock literal
+(a volcano) and the choices about what to save. Names only is the last
+resort, so a roomy window keeps the full design.
+
+**Consequence.** The tutorial plus three stories, with full records and a
+Start over row, fit at all four sizes; a fifth kit would not fit at
+1024x576. At 1024x576 the free-flight card's line ("Straight onto the pad")
+is shown nowhere. `strings.MENU_STORY_LINE` no longer counts the stories.
+Warm Ground has no music of its own yet (it plays the background track).
+Nobody has flown it by hand.
+
+**To reverse.** Remove `io_eruption` from `_MODULES` in
+`game/content/story/stories/__init__.py` (the picker numbers the rest
+itself), with its module, script, `text.py` and `tuning.py` entries and
+`tools/story_runs/io_eruption.py`. The packing steps can stay: a panel that
+fits never reaches them; or delete the last three rows of `FITS`.
+
+## 68. A mission at another world starts it awake
+
+**Decision.** `MissionStart` gained optional fields (`body`, `altitude`,
+`site_angle`, `burn_throttle`, `awake`), defaulting to the old behaviour. A
+mission with `awake=True` and a `body` sets that world awake
+(`visual.awaken = 1`) in the world `mission_world` builds. Only `io_lander`
+(Warm Ground's Tinderbox, starting in a 40 m orbit of Io) sets it.
+
+**Why.** With `config.HOOK_AWAKEN` on, the Solar System's other worlds start
+asleep (grey). A story set on Io must show it as it is from the first
+frame: the story's stage, its flights and the picker's box art. Story
+flights fly in a sandbox with a copy of the awake list, so nothing leaks into
+free flight's.
+
+**To reverse.** Drop `awake=True` from `MISSION_STARTS["io_lander"]` (Io
+then starts grey with the hook on), or remove the field and the two lines in
+`mission_world` that read it.

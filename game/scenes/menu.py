@@ -60,6 +60,7 @@ from game.scenes.menu_kits import (TUTORIAL_KEY, TUTORIAL_STORY, first_launch, p
                                    story_mode_on, tutorial_on)
 from game.sim import RocketDesign, World, generate_system, mission_designs, starter_designs
 from game.sim import clock as sim_clock
+from game.sim import missions
 from game.sim import parts as parts_catalog
 from game.ui.menu import MenuItem, MenuUI, MenuView
 
@@ -120,6 +121,19 @@ class BoxArt:
     on_sky: bool                  # the sky is dark enough for sky ink (else navy ink)
     label: str                    # what the call-out says about the rocket
     target: tuple[int, int]       # screen point the call-out points at (with the box-art camera)
+    site: tuple[str, float] | None = None   # (body, angle) it stands at away from the home pad (Io's camp)
+    base: bool = False            # ... with the base sprite there (story_director.BASE_SITES)
+
+
+def _away_site(story, flight, system) -> tuple[tuple[str, float] | None, bool]:
+    """Where a story's box art stands its rocket when that is not the home pad: the site of a landed start
+    on another world, (body, angle), and whether the flight scene draws a base there; else (None, False)."""
+    start = flight.start
+    place = story.sites.get(start.site) if start.kind == "landed" and start.site else None
+    if place is None or place.body == system.home.id:
+        return None, False
+    from game.scenes.story_director import BASE_SITES     # the story's flight scene draws the same base
+    return (place.body, place.angle), start.site in BASE_SITES.get(story.id, ())
 
 
 def best_ending(story_id: str, rec) -> str | None:
@@ -289,6 +303,7 @@ class MenuScene(BaseScene):
 
     def _make_art(self, key: str) -> BoxArt:
         seed = config.DEFAULT_SEED if self.seed is None else int(self.seed)
+        site, base = None, False
         if key.startswith("story:"):
             story = story_list.get(key.split(":", 1)[1])
             flight = None
@@ -299,6 +314,12 @@ class MenuScene(BaseScene):
             design = mission_designs()[flight.design]
             t = sim_clock.start_time(system, flight.time)
             label = story_text.DESIGN_NAMES.get(flight.design, design.name)
+            site, base = _away_site(story, flight, system)
+            if site is not None:                            # a landed start on another world (Io's camp)
+                t = missions.site_start_time(system, site[0], site[1], flight.time)
+                spec = missions.MISSION_STARTS.get(flight.design)
+                if spec is not None and spec.awake and spec.body == site[0]:
+                    system.get(site[0]).visual.awaken = 1.0     # shown as its story shows it
         else:
             system = generate_system(seed)
             Discoveries(system).load(self.session.awake)    # the same sky the flight scene will show
@@ -306,6 +327,8 @@ class MenuScene(BaseScene):
             t = 0.0                                         # the pad as a new flight finds it
             label = self.session.name.full if self.design_arg is None else design.name
         world = World(system, design, start_time=t)
+        if site is not None:
+            world.place_landed(*site)
         for body in system.bodies:
             if not body.is_star and body.landable and body.id not in self._terrain:
                 self.renderer.set_terrain(body.id, body.terrain)
@@ -313,23 +336,27 @@ class MenuScene(BaseScene):
         cam = FlightCamera(self.size)
         cam.update(0.0, world)
         c = cam.camera
-        on_sky = math.degrees(sim_clock.sun_elevation(system, t)) < ART_PALE_SKY_DEG
-        frame = self._box_frame(world)
-        return BoxArt(world, t, frame, (c.x, c.y, c.zoom, c.rotation), on_sky, label, self._target(world, t, frame))
+        airless = site is not None and system.get(site[0]).atmosphere_height <= 0.0     # Io: always space-dark
+        on_sky = airless or math.degrees(sim_clock.sun_elevation(system, t)) < ART_PALE_SKY_DEG
+        frame = self._box_frame(world, site)
+        return BoxArt(world, t, frame, (c.x, c.y, c.zoom, c.rotation), on_sky, label, self._target(world, t, frame),
+                      site, base)
 
-    def _box_frame(self, world: World) -> Frame:
-        """A camera that stands the pad in the lid's window, the rocket filling ART_ROCKET_SHARE of it."""
+    def _box_frame(self, world: World, site: tuple[str, float] | None = None) -> Frame:
+        """A camera that stands the pad (or `site`, (body, angle)) in the lid's window, the rocket filling
+        ART_ROCKET_SHARE of it."""
         win = self.ui.window_screen
         x0, y0, x1, y1 = world.vessel.design.bounds()
         height = max((y1 - y0) * config.CELL_M, ART_MIN_HEIGHT_M)
         zoom = ART_ROCKET_SHARE * win.h / height
         system = world.system
-        rotation = system.pad_angle - math.pi * 0.5
+        rotation = (system.pad_angle if site is None else site[1]) - math.pi * 0.5
         sx, sy = win.x + ART_X_SHARE * win.w, win.bottom - ART_GROUND_SHARE * win.h
         w, h = self.size
         rx, ry = (sx - w * 0.5) / zoom, (h * 0.5 - sy) / zoom       # the pad point, in camera axes
         c, s = math.cos(rotation), math.sin(rotation)
-        px, py = view.pad_position(system, world.time)
+        px, py = (view.pad_position(system, world.time) if site is None
+                  else view.site_position(system, world.time, *site))
         return (px - (rx * c - ry * s), py - (rx * s + ry * c), zoom, rotation)
 
     def _target(self, world: World, t: float, frame: Frame) -> tuple[int, int]:
@@ -552,8 +579,11 @@ class MenuScene(BaseScene):
         renderer.draw_background()
         view.draw_bodies(renderer, self.cam, system, t)
         occluders = [(b.position_at(t), b.radius) for b in system.bodies if not b.is_star]
-        shade = max(tuning.SHADE_MIN, sun_shade(view.pad_position(system, t, 4.0), sun, occluders))
+        ground = view.pad_position(system, t, 4.0) if art.site is None else view.site_position(system, t, *art.site)
+        shade = max(tuning.SHADE_MIN, sun_shade(ground, sun, occluders))
         view.draw_pad(renderer, self.sprites, system, t, self.cam.zoom, shade)     # as the flight scene draws it
+        if art.base and art.site is not None:
+            view.draw_site_base(renderer, self.sprites, system, t, self.cam.zoom, *art.site, shade=shade)
         v = art.world.vessel
         sprite = self.sprites.design(v.design)
         if sprite is not None:

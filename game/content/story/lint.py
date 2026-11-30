@@ -9,7 +9,9 @@ What it checks (the parser has already rejected anything not well formed):
 
 - speakers are the story's cast, moods are known, NARRATOR takes no mood
 - spoken lines, radio lines and choices fit (tuning.LINE_MAX_CHARS, RADIO_LINE_MAX_CHARS, CHOICE_MAX_CHARS),
-  measured with the keyboard's words for their key words (key_words.keyboard), as paths.line_cost reads them
+  measured with the longest of the words their key words can be said in (SAID_BY: the keyboard's, and each
+  pad's default buttons once tools/story_lint.py adds them with say_with; "R on the keyboard" for an action a
+  pad has no button for). paths.line_cost reads them with the keyboard's
 - keys are key words, `{key:ACTION}` (game/content/key_words.py): every key word names a known action (or
   `esc`), no other braces appear, and no key is named bare where a key word belongs (lint_keys.py: Space, the
   full stop or comma key, a lone capital letter such as "C for the chute" or "R to fly again")
@@ -155,6 +157,22 @@ def commands_in(script: Script, knots, verb: str) -> list[Command]:
     return [n for k in knots for n in script.knots[k].nodes if isinstance(n, Command) and n.verb == verb]
 
 
+# The word functions a line's length is measured with (key_words.fill); the longest saying counts. The
+# keyboard's defaults always; tools/story_lint.py adds each pad's (from game/input/defaults.py, which the
+# content layer does not import: game/input/__init__.py) with say_with.
+SAID_BY: list[key_words.Word] = [key_words.KEYBOARD]
+
+
+def say_with(*words: key_words.Word) -> None:
+    """Measure lines with these word functions too (a pad's default buttons)."""
+    SAID_BY.extend(w for w in words if w not in SAID_BY)
+
+
+def said_length(text: str) -> int:
+    """The text's length as its longest saying (SAID_BY)."""
+    return max(len(key_words.fill(text, w)) for w in SAID_BY)
+
+
 # ============================================================================ per node
 def _check_nodes(rep: Report, story: Story | None) -> None:
     cast = story.cast if story is not None else {k: None for s in stories.STORIES.values() for k in s.cast}
@@ -175,13 +193,13 @@ def _check_nodes(rep: Report, story: Story | None) -> None:
                         rep.add(node.source_line, "NARRATOR takes no mood")
                     elif node.mood not in MOODS:
                         rep.add(node.source_line, f"unknown mood '{node.mood}' (moods: {', '.join(MOODS)})")
-                said = len(key_words.keyboard(node.text))        # as the keyboard says its key words
+                said = said_length(node.text)                    # as its longest saying of its key words
                 if said > limit:
                     what = "radio line" if radio else "line"
                     rep.add(node.source_line, f"{what} is {said} characters; the most is {limit}")
             elif isinstance(node, Menu):
                 for c in node.choices:
-                    said = len(key_words.keyboard(c.text))
+                    said = said_length(c.text)
                     if said > tuning.CHOICE_MAX_CHARS:
                         rep.add(c.source_line, f"choice is {said} characters; "
                                                f"the most is {tuning.CHOICE_MAX_CHARS}")

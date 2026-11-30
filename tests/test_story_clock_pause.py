@@ -118,6 +118,9 @@ def test_demo_off_hides_the_seal_diagram_before_gauge_speaks_and_the_test_pad_fo
     seen = []
     p.next()
     while not p.done:
+        if p.menu is not None:                  # the word of luck (Ember), then the fork (the test flight)
+            p.choose(0)
+            continue
         if p.line is not None:
             seen.append((p.line.speaker, p.demo, p.board, p.backdrop))
         p.next()

@@ -734,17 +734,29 @@ Targets and what the tests prove (`tests/test_sim_tuning.py`):
 | long_lantern | 10 | 4305 | 1095 | 3210 | 65000 | 1.68 | 339 | 339 | 19.8 | 4.70 | 4.53 | 6x13 | none |
 | red_dust_lander | 6 | 2065 | 615 | 1450 | 15000 | 2.42 | 363 | 363 | 29.0 | 4.31 | 4.40 | 4x9 | none |
 | first_flight | 8 | 1295 | 575 | 720 | 15000 | 1.29 | 244 | 244 | 14.4 | 3.35 | 3.20 | 4x7 | none |
+| io_lander | 6 | 1265 | 545 | 720 | 15000 | 1.32 | 253 | 253 | 14.4 | 4.15 | 3.43 | 4x7 | none |
 
-The last four rows are the story rockets (`game/sim/missions.py`), never
+The last five rows are the story rockets (`game/sim/missions.py`), never
 built in the workshop: `cold_soak` (the Sample Kettle; no pod, so
 `validate()` refuses it), `long_lantern` (the Long Lantern),
-`red_dust_lander` (the Second Wind; its TWR is on Mars) and `first_flight`
-(Round Before Tea's rocket). The table shows
+`red_dust_lander` (the Second Wind; its TWR is on Mars), `first_flight`
+(Round Before Tea's rocket) and `io_lander` (the Tinderbox, Warm Ground's
+crew lander: legs, Wick engine, a girder, short tank and pod, and no
+parachute, since Io has no air). Its TWR in the table is at Earth, where it
+never flies; on Io (radius 150 m, gravity 1.0 m/s^2) it is 11.9 with a full
+tank and about 24 at its story fill. The table shows
 full tanks; a story flight starts with the fill in `MISSION_STARTS` or the
-quest's own `Flight.fuel`: the cold soak flies on 10 % (72 kg, about 1.4 s
+quest's own `Flight.fuel` (or a `Loadout`'s fill): the cold soak flies on 10 % (72 kg, about 1.4 s
 of burn; it was 15 % until the scripted playtest of 2026-11-28, when the
-flight climbed to about 500 m and took 38 s), and Red Dust's climb starts at
-`CLIMB_FUEL`, 70 % (`game/content/story/tuning.py`).
+flight climbed to about 500 m and took 38 s). Red Dust's descent starts at
+`DESCENT_FUEL`, 75 %, and its climb at `CLIMB_FUEL`, 40 % (70 % until
+2026-11-30; `TANK_FUEL`, 70 %, when the spare tank is the cargo); Juno's
+engine adds 400 kg to the climb (`ENGINE_KG`) and Pip's samples 120 kg
+(`SAMPLES_KG`) (`game/content/story/tuning.py`). The Io lander flies on 12 %
+(`IO_FUEL`, 86 kg): the tank is far bigger than Io needs. With three crew it
+weighs 871 kg, 991 kg with the 120 kg data case (`IO_CASE_KG`); its vacuum
+delta-v with the crew is 31 m/s at the full fill and 24 m/s at the "through
+the ash" fill (`IO_PLUME_FUEL`, 9 %), where the climb needs about 19.
 
 | flight to 200 m orbit | result | time s | Ap x Pe m | tank fuel left | stage dv left m/s | max q Pa | max g | sim us/step |
 |---|---|---|---|---|---|---|---|---|
@@ -786,6 +798,26 @@ along the ground):
 | long_lantern | leak T+2, tower fired never | crash | 5.5 |  | - | 0 m |
 | red_dust_lander | orbit 90 deg before the base -> base | landed | 53.9 | fuel 62 % | 1.2 m/s safe | 9 m |
 | red_dust_lander | base -> low orbit, three crew | orbit | 20.7 | dv left 139 m/s | - | - |
+
+`tools/sim_report.py --fly` does not fly the Io lander yet;
+`tests/test_sim_missions.py` does, and these are its numbers (seed 7; "fuel"
+is the share of the flight's own fill left):
+
+| mission | flight | result | time s | note | touchdown | from camp |
+|---|---|---|---|---|---|---|
+| io_lander | 40 m orbit, 90 deg before the camp: a 0.3 throttle burn 7 deg out, then `LandingAutopilot` | landed | 38.1 | fuel 62 % | 1.2 m/s safe | 0 m |
+| io_lander | camp -> 40 m orbit, three crew, fill 12 % | orbit | 11.5 | fuel 41 % | - | - |
+| io_lander | camp -> 40 m orbit, three crew, fill 9 % (through the ash) | orbit | 11.4 | fuel 23 % | - | - |
+| io_lander | camp -> 40 m orbit, three crew and the 120 kg case, fill 12 % | orbit | 11.5 | fuel 33 % | - | - |
+| io_lander | camp -> 40 m orbit, three crew and the case, fill 9 % | orbit | 11.5 | fuel 12 % (tight) | - | - |
+
+A full-power stop instead of the gentle burn lands 18 to 39 m short of the
+camp (still inside its 100 m); a hard landing straight down at 7.9 m/s or
+more knocks the Wick engine off. Thrust to weight is so high on Io that a
+second of full power from the camp throws the lander out of Io's pull, so the
+story's radio asks for a gentle `W` and never `Z`. The 40 m orbit (a lap of
+110 s at 10.9 m/s) stays put at every warp level: Jupiter's pull never
+reaches inside Io's sphere of influence, 1071 m from its centre.
 
 Frost Morning's dawn launch leaks at T+2 and gives the player 3 s to fire
 the tower (`game/content/story/tuning.py`); every tower fired inside that

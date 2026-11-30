@@ -183,6 +183,27 @@ def draw_pad(renderer: Renderer, cache: SpriteCache, system: SolarSystem, t: flo
     renderer.draw_sprite(cache.pad(base), pos, ang, (cells_w * config.CELL_M, cells_h * config.CELL_M), pivot, shade)
 
 
+def site_position(system: SolarSystem, t: float, body_id: str, angle: float) -> tuple[float, float]:
+    """Absolute position of the ground point at a world angle on any world (a story's site: Io's camp)."""
+    body = system.get(body_id)
+    bx, by = body.position_at(t)
+    reach = body.surface_radius(angle)
+    return (bx + reach * math.cos(angle), by + reach * math.sin(angle))
+
+
+def draw_site_base(renderer: Renderer, cache: SpriteCache, system: SolarSystem, t: float, zoom: float,
+                   body_id: str, angle: float, shade: float = 1.0) -> None:
+    """The base sprite (domes, an airlock and a landing plate) standing on the ground at a story's site
+    away from the home pad (Io's survey camp: game/scenes/story_director.py BASE_SITES), as draw_pad
+    stands it at a base on the home world."""
+    cells_w, cells_h = mars_base.CELLS
+    if cells_w * config.CELL_M * zoom < tuning.PAD_MIN_PX:
+        return
+    pos = site_position(system, t, body_id, angle)
+    renderer.draw_sprite(cache.pad(True), pos, angle, (cells_w * config.CELL_M, cells_h * config.CELL_M),
+                         (0.5, 0.0), shade)
+
+
 def draw_canopies(renderer: Renderer, cache: SpriteCache, world: World, anchor_local: tuple[float, float],
                   scale: float = 1.0, shade: float = 1.0) -> None:
     """Open parachute canopies, behind the vessel. When the vessel is drawn as an enlarged

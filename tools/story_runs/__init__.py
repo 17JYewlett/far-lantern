@@ -44,7 +44,7 @@ existing ones:
 
     RUNS = {
         "frost_pulled": Run(ending="pulled_away", choices="lost", misses=1, leave=("cold_soak",)),
-        "frost_lost": Run(ending="crew_lost", choices="lost", misses=2, leave=("cold_soak",)),
+        "frost_lost": Run(ending="lost", choices="lost", misses=2, leave=("cold_soak",)),
     }
     CHOICES = {"held": ("show_seal", "show_chart_all"), "lost": ("ask_tallow", "show_chart_all")}
     FLYING = {"cold_soak": fly_cold_soak, "dawn_launch": fly_dawn_launch}   # dawn: lets p.spec.misses pass
@@ -55,7 +55,7 @@ the climb on purpose, and one forced out by the storm:
 
     RUNS = {
         "red_far": Run(ending="rescued", choices=("walk", "rock_yes"), off_target=("down",)),
-        "red_crash": Run(ending="lost", choices="held", crash={"up": 1}),
+        "red_crash": Run(ending="silence", choices="held", crash={"up": 1}),
         "red_snug": Run(ending="snug", choices="held", clock_out="down"),
     }
     CHOICES = {"held": ("rock_yes",)}

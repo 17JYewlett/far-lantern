@@ -29,8 +29,12 @@ class Site:
 RUN_TIME_MAX_S = 300.0             # every story, played start to finish by someone new, in at most 5 minutes
 RUN_TIME_S: dict[str, float] = {   # the run time the story picker shows
     "frost_morning": 270.0,        # typical first run about 4:00 to 4:30
-    "red_dust": 240.0,             # typical first run about 3:45
-    "round_before_tea": 180.0,     # the tutorial: a first run about 3:00 (the scripted smoke pilot, quick, takes 1:41)
+    "red_dust": 240.0,             # the picker's "About 4 min". 2026-11-30 review: the smoke's hop route takes 3:48, so
+                                   # a first run is more like 4:00 to 4:30; 270 would say "About 5 min" (a pinned test
+                                   # in tests/test_story_stories.py reads "About 4 min": the person's call)
+    "round_before_tea": 180.0,     # the tutorial: a first run about 3:00 (the scripted smoke pilot, quick, takes 1:53;
+                                   # with Gauge's dare, once more round at 10x, 2:07)
+    "io_eruption": 240.0,          # Warm Ground: a first run about 3:30 to 4:00 (the smoke's pilot, quick, about 3:00)
 }
 
 # ==========================================================================
@@ -50,16 +54,22 @@ CLOCK_S: dict[str, float] = {      # DAWN IN 02:30, STORM IN 03:45, TEA IN 03:30
                                    # 120 + 24.1 = 144 -> 150, so 02:06 is left at the meeting (Gauge's "two and a half minutes")
     "red_dust": 225.0,             # leaves room for one missed landing before the snug ending (the scripted descent is 54 s)
     "round_before_tea": 210.0,     # flying only: a crash and a second go still make it (the scripted pilot flies 47 s)
+    "io_eruption": 180.0,          # ERUPTION IN 03:00, held in the call. The descent (a 25 s coast, then the burn and the
+                                   # fall: the smoke's pilot lands in about 40 s) and the camp's two spends (Fenn's case,
+                                   # @spend 40; the full tank, @spend 30) share it: a clean descent leaves room for both
+                                   # (about 70 s left at liftoff), one retry for one of them, two retries for neither
 }
 CLOCK_WARN_S: dict[str, float] = {     # seconds left when the clock decal turns to its warning state
     "frost_morning": 60.0,             # a round minute, so the radio can say it
     "red_dust": 60.0,
     "round_before_tea": 60.0,
+    "io_eruption": 60.0,
 }
 CLOCK_DANGER_S: dict[str, float] = {   # seconds left when it turns to danger (the hot red)
     "frost_morning": 30.0,
     "red_dust": 30.0,
     "round_before_tea": 30.0,
+    "io_eruption": 30.0,
 }
 
 # ==========================================================================
@@ -111,8 +121,20 @@ BASE_RADIUS_M = 100.0              # land this close to the base (along the grou
 BASE_MAX_TOUCHDOWN = 5.0           # m/s
 NEAR_BASE_M = 600.0                # "near:base" fires within this ground distance ...
 NEAR_BASE_ALT_M = 400.0            # ... and below this height above the ground
-CLIMB_FUEL = 0.7                   # the climb home starts with the tanks this full (the base tops them up; R too).
-                                   # The autopilot reaches orbit in 22 s with 0.41 left; full tanks made it 39 s
+DESCENT_FUEL = 0.75                # the descent's tanks (six months to get here): the scripted landing uses 0.31,
+                                   # so it lands with about 0.44, about what the hop starts with (HOP_FUEL)
+CLIMB_FUEL = 0.5                   # the climb home starts with the tanks this full, the base topping them up (R too).
+                                   # Flown by the gravity-turn autopilot (seed 7) with the crew and the rock, orbit
+                                   # with left: the engine 0.19 (26 s), the samples 0.23 (20 s), nothing 0.25 (18 s).
+                                   # 2026-11-30, review: 0.4 -> 0.5. The climb is final (a crash: ending_silence), and
+                                   # at 0.4 the engine climb left 0.11 (sloppier climbs, steep or to 250-400 m, left
+                                   # 0.03-0.08): no margin for a first pilot. The heavy climb is still the tightest
+ENGINE_KG = 400.0                  # cargo 1: Juno's broken ascent engine, heavy (the tight climb)
+SAMPLES_KG = 120.0                 # cargo 2: Pip's year of samples (a little tight)
+TANK_FUEL = 0.7                    # cargo 3: the base's spare tank tops the climb up to this: 0.41 left, comfortable
+HOP_FUEL = 0.4                     # the hop over from a far landing (R too): a hop of 100-950 m, cut when the path
+                                   # meets the base and braked on RETRO, uses 0.14-0.28 and takes 20-60 s
+WALK_S = 90.0                      # the walk's storm clock: its two "@spend 45" (Rhee: "a minute and a half")
 ROCK_MASS_KG = 5.0                 # Pip's Mars rock ("Four Minutes"), carried on the climb when took_rock is 1
 EARTH_LATE_AFTER_START_S = 25.0    # Mission's first late message, seconds into the descent
 EARTH_LATE_AFTER_LIFTOFF_S = 10.0  # and its second, seconds after the climb home lifts off
@@ -138,7 +160,9 @@ IO_MAX_TOUCHDOWN = 5.0             # m/s, as Red Dust's base. The legs take 6; p
 IO_NEAR_CAMP_M = 80.0              # a "near:camp" for Io wants these: within 80 m (30 degrees) and below 60 m, it
 IO_NEAR_CAMP_ALT_M = 60.0          # fires 7 s before the burn point, as Red Dust's "near:base" does before its burn.
                                    # NEAR_BASE_M (600 m) is most of the way round Io: it would fire at once.
-                                   # Not read by the engine yet (quests.py reads NEAR_BASE_M for every site)
+NEAR_BY_WORLD: dict[str, tuple[float, float]] = {  # "near:<site>" on a small world (quests.py): (ground m, height m);
+    "io": (IO_NEAR_CAMP_M, IO_NEAR_CAMP_ALT_M),    # a world not listed uses NEAR_BASE_M, NEAR_BASE_ALT_M
+}
 IO_CLIMB_FUEL = _missions.IO_FUEL  # the climb from the camp, the tank topped up again (0.12 of 720 kg)
 IO_PLUME_FUEL = 0.09               # the "through the plume" shortcut's climb: three quarters of the full fill
 IO_CASE_KG = 120.0                 # the crew's heavy data case, carried on the climb as cargo (on top of the crew)
@@ -148,17 +172,26 @@ IO_CASE_KG = 120.0                 # the crew's heavy data case, carried on the 
 # ==========================================================================
 BEAT_BUDGET_S: dict[str, dict[str, float]] = {
     "frost_morning": {
-        "shop": 40.0, "cold_soak": 90.0, "too_late": 15.0, "meeting": 60.0,
+        # 2026-11-30 (routes): the shop has the crew's word of luck and the fork (40 -> 56); the cold soak
+        # gives 5 s of its allowance for it (the smoke's call-out pilot flies it in 24 s), so every route's
+        # budgets still sum under RUN_TIME_MAX_S (the longest, the dawn launch to ending_lost, 298 s)
+        "shop": 56.0, "cold_soak": 85.0, "too_late": 15.0, "meeting": 60.0,
         "held": 15.0, "afternoon_launch": 30.0, "launched": 15.0, "dawn_launch": 30.0,
         "ending_held": 20.0, "ending_pulled_away": 20.0, "credits": 20.0, "card": 10.0,
+        "records": 25.0, "ending_lost": 22.0,
     },
     "red_dust": {
-        "call": 30.0, "down": 90.0, "boarding": 15.0, "up": 60.0,
-        "ending_rescued": 20.0, "ending_snug": 20.0, "card": 10.0,
+        "call": 30.0, "down": 90.0, "far": 20.0, "hop": 40.0, "walk": 20.0, "boarding": 30.0, "up": 60.0,
+        "ending_rescued": 20.0, "ending_apart": 20.0, "ending_snug": 20.0, "ending_silence": 20.0, "card": 10.0,
+    },
+    "io_eruption": {         # Warm Ground: every route's budgets sum to at most 245 s
+        "call": 35.0, "down": 90.0, "camp": 45.0, "up": 45.0,          # the camp has two choices and the demo
+        "ending_lifted_data": 20.0, "ending_lifted": 20.0, "ending_sheltered": 22.0, "ending_ash": 20.0,
+        "card": 10.0,
     },
     "round_before_tea": {
-        "morning": 25.0, "up": 60.0, "home": 60.0,
-        "ending_home": 20.0, "ending_tea": 20.0, "card": 10.0,
+        "morning": 35.0, "up": 60.0, "second_round": 30.0, "home": 60.0,     # morning: + Gauge's dare (was 25)
+        "ending_twice": 20.0, "ending_home": 20.0, "ending_tea": 20.0, "card": 10.0,
     },
 }
 
@@ -237,3 +270,6 @@ TEA_QUICK_STALL_S = 3.0            # the climb's T, faster time and Z (from the 
 TEA_HOME_STALL_S = 8.0             # the way home's T and Z: in orbit, nothing hurries but the tea
 TEA_CHUTE_STALL_S = 6.0            # the chute's C (not once it is armed: it opens by itself in the air)
 TEA_EASE_STALL_S = 2.0             # the W under the canopy: the ground is about 6 s below 40 m
+TEA_LAP_HALF_S = 48.0              # Gauge's dare (second_round): "Halfway round" this many sim seconds in, half the
+                                   # TEA_HOME_ORBIT_M orbit's period (2 pi sqrt(1280^3 / 9e6) = 95.9 s), so it is
+                                   # halfway at any speed of time; at 1x the lap takes the 96 s

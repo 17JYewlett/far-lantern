@@ -13,11 +13,14 @@ rocket its story picker shows); its test pad is the Sample Kettle, the stubby
 cold-soak rig, cut to when Tallow sends the apprentice up. Its pad at night,
 and the shop in the afternoon of the pulled-away ending, are empty: the Long
 Lantern has gone (EMPTY_AT). Red Dust's base is the lander standing at Mars's
-base; its orbit is the lander sailing round Mars. The Io story's camp is its
+base (at dawn, the lost ending's, it is empty); its far is the lander alone on
+bare ground past the ridge, where a far landing comes down (RED_FAR_ANGLE); its
+orbit is the lander sailing round Mars. The Io story's camp is its
 lander standing at the survey camp on Io (Look.site), with the Mars base's
-domes drawn there (Look.base: the flight scene does not draw them yet); its
+domes drawn there (Look.base; in flight, story_director.BASE_SITES); its
 io_orbit is the lander sailing round Io, which swings round below it (a lap
-is 110 s). Jupiter, 40 km off, is never in these frames. The table is PLACES.
+is 110 s; at night, the lost ending's, the orbit is empty). Jupiter, 40 km
+off, is never in these frames. The table is PLACES.
 """
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ from game.scenes import mars_base
 from game.scenes import tuning as scene_tuning
 from game.scenes.flight_camera import FlightCamera
 from game.sim.missions import IO_CAMP_ANGLE, mission_world
+from game.sim.system_gen import MARS_BASE_ANGLE
 from game.ui import kit, portraits
 
 RUN_PX_S = 26.0                   # boarding: logical px a second the crew run
@@ -42,6 +46,8 @@ BOARDING_CREW: dict[str, tuple[str, ...]] = {    # who runs aboard in a story's 
     "red_dust": CREW,                             # (a story not listed: its helmeted cast but the pilot)
 }
 PILOT = "YOU"                                     # the player's cast key: already aboard
+RED_FAR_ANGLE = MARS_BASE_ANGLE - 0.44            # Red Dust's far place: 530 m short of the base (Mars's radius
+                                                  # is 1200 m), the way the descent comes in: where far landings land
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,7 @@ PLACES: dict[tuple[str, str], Look] = {
     ("frost_morning", "records"): Look("long_lantern", zoom=1.2, lift=0.18, exposure=0.8),
     ("frost_morning", "pad"): Look("long_lantern", zoom=1.0, lift=0.14),
     ("red_dust", "base"): Look("red_dust_lander", zoom=1.4, lift=0.18),
+    ("red_dust", "far"): Look("red_dust_lander", zoom=1.4, lift=0.18, site=("mars", RED_FAR_ANGLE)),   # alone
     ("red_dust", "orbit"): Look("red_dust_lander", zoom=1.0, lift=0.10, landed=False),
     # Round Before Tea, the tutorial: the Teaspoon the player flies, on the pad (its mission starts in orbit)
     ("round_before_tea", "pad"): Look("first_flight", zoom=1.6, lift=0.16),
@@ -75,7 +82,9 @@ PLACES: dict[tuple[str, str], Look] = {
 }
 EMPTY_AT: set[tuple[str, str, str]] = {          # (story, place, time) with no rocket: the Long Lantern has gone
     ("frost_morning", "pad", "night"),            # flown, by the night scenes on the pad (the ending, the credits)
+    ("io_eruption", "io_orbit", "night"),         # Warm Ground's lost ending: Io below, and no lander in its orbit
     ("frost_morning", "shop", "afternoon"),       # lost, in the pulled-away ending (the crew are back in the shop)
+    ("red_dust", "base", "dawn"),                 # Red Dust's lost ending: the lander never came back
 }
 DEFAULT_BACKDROP = {"frost_morning": ("pad", "dawn"), "red_dust": ("base", "day"), "round_before_tea": ("pad", "day"),
                     "io_eruption": ("camp", "day")}

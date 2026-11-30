@@ -309,7 +309,7 @@ class Card:
     ending_title: str
     ending_line: str
     time: str
-    best: str
+    best: str                     # "": no BEST readout (a lost ending's card)
     new_best: bool
 
 
@@ -322,8 +322,9 @@ def card_rect(w: int, h: int, content_h: int = CARD_H) -> pygame.Rect:
 def draw_card(pen: kit.Pen, card: Card, keys: list[tuple[str, str]] | None = None) -> pygame.Rect:
     """The end of a run, as a page of the instruction sheet: the ending as the heading, the story's
     name with its roundel on the number line (as the flight card names its world), a rule; the
-    ending's line; TIME and BEST (a NEW BEST decal beside them); the keys right under them. ``keys``:
-    (cap, words) to draw, default LABELS' (Enter, back to the menu; R, play it again)."""
+    ending's line; TIME and BEST (a NEW BEST decal beside them; no BEST when ``best`` is ""); the keys
+    right under them. ``keys``: (cap, words) to draw, default LABELS' (Enter, back to the menu; R, play
+    it again)."""
     ink, soft = kit.role("ink"), kit.role("ink_soft")
     w = min(CARD_W, pen.w - 2 * EDGE)
     inner = w - 2 * (CARD_IN + 4)
@@ -353,8 +354,8 @@ def draw_card(pen: kit.Pen, card: Card, keys: list[tuple[str, str]] | None = Non
         y += PITCH
     y += 4
     tr = pen.readout(x, y, "", label("time"), card.time, "")
-    b = pen.readout(tr.right + 24, y, "", label("best"), card.best, "")
-    if card.new_best:
+    b = pen.readout(tr.right + 24, y, "", label("best"), card.best, "") if card.best else tr   # "": no BEST
+    if card.new_best and card.best:
         stamp = text.CARD_NEW_BEST.upper()
         sw = stencil.width(stamp, kit.SMALL) + 2 * kit.CLOCK_PAD + 2
         sy = y + kit.readout_height() - (kit.SMALL + 2 * kit.CLOCK_PAD + 2)      # on the readouts' baseline
