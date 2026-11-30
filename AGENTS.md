@@ -344,12 +344,12 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     person to approve the wording before it ships. Nobody dies on screen;
     there is no villain; the lantern-folk have no faces or hands. Red Dust
     invents everything but Mars; Warm Ground everything but Io and Jupiter.
-    The three lost endings (rule 14) are drafts: every knot of one is marked
-    `# LOST ENDING: draft for the person's approval`, and their words (and
-    their `ENDING_TITLES` and `ENDING_LINES` in `text.py`) need a person's
-    approval before they ship; never reword one, or remove the mark, without
-    a person. Frost Morning's, the crew not coming home, is the nearest the
-    game comes to the real event.
+    The three lost endings (rule 14) were approved by the person on
+    2026-11-30: every knot of one is marked `# LOST ENDING: wording approved
+    by a person (2026-11-30); never change without one`, and so are their
+    `ENDING_TITLES` and `ENDING_LINES` in `text.py`; never reword one, or
+    remove the mark, without a person. Frost Morning's, the crew not coming
+    home, is the nearest the game comes to the real event.
 14. **Tone.** Cozy and wondrous. Warm, gentle, a little funny. Failure is a
     puff of smoke and a kind hint, never grim. The one exception is the
     three lost endings, where a crew does not come home (the person's

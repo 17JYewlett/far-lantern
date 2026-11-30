@@ -1510,7 +1510,7 @@ three aboard. Up in time, with the readings or without: **Every Tremble** or
 **Lifted Clear**. If she wakes before the crew are aboard, everyone shelters
 in the old lava tube: **Sheltered**, the camp lost. A crash on the climb is
 final: the game cuts away, and **A Light Left On** tells it afterwards from
-orbit (a draft for a person's approval).
+orbit (approved by the person on 2026-11-30).
 
 | Speaker | Who | Voice (base pitch, syllables a second) |
 |---|---|---|
@@ -1530,7 +1530,7 @@ orbit (a draft for a person's approval).
 | `ending_lifted_data` | scene | From orbit: Marmalade wakes at last, fire and gold where the camp was; Fenn has every tremble in her lap; Hale's last week, all three flying home; Wren's last line by the way up ("Mum will love this bit", or "Let's not tell Mum"). **Every Tremble** |
 | `ending_lifted` | scene | The same, but Fenn's readings stayed under the ash: "Nobody will know what she said first." Hale: "Then we come back and listen again." **Lifted Clear** |
 | `ending_sheltered` | scene | From the air, or from inside the old lava tube with all four (Wren brought the biscuits; with the case, Fenn has her readings). By morning the camp is under the ash and everyone is safe. **Sheltered** |
-| `ending_ash` | scene | Later, from orbit at night, the orbit empty: the Lark goes round; on the camp's mast a little light blinks on its battery; Lark keeps four bunks made up and the kettle on; each pass, she blinks her own light back. **A Light Left On**, a lost ending (`Story.lost_endings`: the failure track plays); marked `# LOST ENDING: draft for the person's approval` |
+| `ending_ash` | scene | Later, from orbit at night, the orbit empty: the Lark goes round; on the camp's mast a little light blinks on its battery; Lark keeps four bunks made up and the kettle on; each pass, she blinks her own light back. **A Light Left On**, a lost ending (`Story.lost_endings`: the failure track plays); marked `# LOST ENDING` (approved by the person on 2026-11-30) |
 | `card` | card | The ending, the time, the best (NEW BEST only for Every Tremble) |
 
 **How long it takes.** Measured on 2026-11-30: 2:34 to Every Tremble round
@@ -1567,8 +1567,7 @@ the abort switch: two seconds after liftoff a plume shows at the side of a
 booster, and you have three seconds to fire the escape tower and pull the
 crew clear (ending **Pulled Away**: the rocket is lost, nobody is). Miss it
 twice and the crew is lost: the game cuts away before anything is seen, and
-the ending **Remembered** tells it afterwards, quietly, in the shop (a draft
-for a person's approval; [DECISIONS.md](../DECISIONS.md) entry 63). Every
+the ending **Remembered** tells it afterwards, quietly, in the shop (approved by the person on 2026-11-30; [DECISIONS.md](../DECISIONS.md) entry 63). Every
 way, the credits carry a short dedication to the real crew and engineers.
 
 The theme is the twist: **you are fast so that the people in charge can afford
@@ -1636,7 +1635,7 @@ From `BEATS` in `game/content/story/stories/frost_morning.py`:
 | `dawn_launch` | flight | 30 | The leak and the abort (12.6) | `ending_pulled_away`; `ending_lost` on the second missed abort (`Beat.on_fail`) |
 | `ending_held` | scene | 20 | Night, a few nights later: "Europa lights up. The crew landed, and the sleeping moon woke." Votive: "Long Lantern, all well. Thank you for the afternoon." Sconce: "Next time that shop is worried, I'll put the kettle on sooner." Tallow: "Good flying, apprentice. You hurried, so they didn't have to." The friend's line (Ember keeps her tag on for good; Moss: "Somebody water my beans."); after the records, Sconce will read the next memo before he initials it, and Tallow says you found it in time. Records ending `held` | `credits` |
 | `ending_pulled_away` | scene | 20 | The shop that afternoon: the crew in blankets, being given a lot of tea. Votive: "The Long Lantern is gone. None of us is. That's the right way round." Sconce: "You told me for years, Tallow. I heard the words, but I was in a hurry." and "From now on, every chart shows every flight." Tallow: "The next one flies warm." The friend's line in between. Records ending `pulled_away` | `credits` |
-| `ending_lost` | scene | 22 | Later, the quiet shop, on the afternoon backdrop: "The Long Lantern and her crew are not coming home." One small thing left behind (Ember's spare first-flight tag on the bench, "She brought two, in case", or Moss's tin of bean seeds on the windowsill). Gauge: "Plus thirteen now. I keep writing it down." Tallow: "This was never yours to carry, apprentice. It was decided before dawn." Sconce: "By me. I said go, and I will carry it." and every chart shows every flight, and the next one flies warm. Records ending `lost` (**Remembered**). Every knot of it is marked `# LOST ENDING: draft for the person's approval` | `credits` |
+| `ending_lost` | scene | 22 | Later, the quiet shop, on the afternoon backdrop: "The Long Lantern and her crew are not coming home." One small thing left behind (Ember's spare first-flight tag on the bench, "She brought two, in case", or Moss's tin of bean seeds on the windowsill). Gauge: "Plus thirteen now. I keep writing it down." Tallow: "This was never yours to carry, apprentice. It was decided before dawn." Sconce: "By me. I said go, and I will carry it." and every chart shows every flight, and the next one flies warm. Records ending `lost` (**Remembered**). Every knot of it is marked `# LOST ENDING` (approved by the person on 2026-11-30) | `credits` |
 | `credits` | scene | 20 | The dedication alone, under its `# DEDICATION` comment (section 14.3, approved 2026-11-29). Stage 7 took out Tallow's "Thank you for playing" before it | `card` |
 | `card` | card | 10 | The story card: Held, Pulled Away or Remembered, the time, the best to that ending (NEW BEST only for Held) | the picker |
 
@@ -1800,8 +1799,7 @@ first while you are down far away, it comes between you: **A Week Apart**,
 then home together. If it comes before you land, or at boarding, the lander
 rides it out with everyone inside for a week, **Snug**. A crash on the climb
 is final: the game cuts away at once, and **Still Calling** tells it
-afterwards, with Earth's late messages and the base's light still on (a
-draft for a person's approval). Meanwhile Earth keeps calling,
+afterwards, with Earth's late messages and the base's light still on (approved by the person on 2026-11-30). Meanwhile Earth keeps calling,
 twenty minutes behind, answering things that are already over. That is the
 joke and the point: nobody can help you be fast.
 
@@ -1858,7 +1856,7 @@ flowchart TD
 | `ending_rescued` | scene | 20 | From orbit: "Below you, the storm tucks the base in like a red blanket. Up here, the sun is out." Mission finally warns of a storm; Rhee: "Counted again, to be sure. Still four. Thank you, pilot." What came and what stayed (`rescued_engine`, `rescued_samples`, `rescued_tank`), then Pip's rock if it came ("And Four Minutes. The first rock ever rescued from Mars."). Records ending `rescued` | `card` |
 | `ending_apart` | scene | 20 | The base at night: "For a week the world outside is orange and dark. Your lander waits alone in it." If they walked, Pip: "I counted every step. Both ways." Juno's radio check on day four; Mission: "A storm is coming! Please stay indoors."; Rhee: "A few hundred metres, and a week. Then we fly together. Thank you, pilot." Nobody is lost. Records ending `apart` (**A Week Apart**) | `card` |
 | `ending_snug` | scene | 20 | The base at night: "The storm gets there first. A week of orange dark outside." Mission says to stay indoors; Juno: "Now that, Earth, we can do."; Pip: "Snowed in by dust. It's quite snug." A line for what was aboard (`snug_engine`, `snug_samples`, `snug_tank`), Rhee's "Everyone's safe. When it clears, we fly.", and the rock's line if it came. Records ending `snug` | `card` |
-| `ending_silence` | scene | 20 | Only the narrator and Mission speak. "The lander never reaches orbit, and nobody comes home from the climb." Mission, late: "We saw you lift off. Lovely flying!" "In the empty base, the light is still on." One small thing waits: the rock by the airlock (if it stayed), Pip's samples on the shelf (if the engine went), or Juno's engine in tidy pieces. Mission: "Tell us when you're all aboard. We're listening." Records ending `silence` (**Still Calling**). Every knot is marked `# LOST ENDING: draft for the person's approval` | `card` |
+| `ending_silence` | scene | 20 | Only the narrator and Mission speak. "The lander never reaches orbit, and nobody comes home from the climb." Mission, late: "We saw you lift off. Lovely flying!" "In the empty base, the light is still on." One small thing waits: the rock by the airlock (if it stayed), Pip's samples on the shelf (if the engine went), or Juno's engine in tidy pieces. Mission: "Tell us when you're all aboard. We're listening." Records ending `silence` (**Still Calling**). Every knot is marked `# LOST ENDING` (approved by the person on 2026-11-30) | `card` |
 | `card` | card | 10 | Rescued, A Week Apart, Snug or Still Calling, the time, the best to that ending (NEW BEST only for Rescued) | the picker |
 
 ### 13.4 Down (quest `down`)

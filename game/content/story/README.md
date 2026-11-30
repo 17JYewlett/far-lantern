@@ -9,8 +9,8 @@ on Io, beside a waking volcano, in an invented 2071. **Round Before Tea**
 (TEA IN 03:30): the tutorial, your first flight taught over the radio, about
 three minutes; the menu offers it as kit 0 (`config.TUTORIAL`). Three
 endings lose a crew (Frost Morning's, Red Dust's and Warm Ground's lost
-endings): never shown, told afterwards, and drafts until a person approves
-their words (docs/DECISIONS.md entry 63). The plan, the beats
+endings): never shown, told afterwards, their words approved by the person on
+2026-11-30 (docs/DECISIONS.md entry 63). The plan, the beats
 and the line we hold are in [docs/STORY.md](../../../docs/STORY.md). Read that
 first. The clock lengths are `tuning.CLOCK_S`; if they change, search the
 scripts for what is said aloud (below, "Numbers said aloud").
@@ -311,9 +311,9 @@ Gauge, Tallow and Sconce, the friend remembered by a small thing left behind
 happened and no blame on the apprentice ("This was never yours to carry");
 Sconce carries it and resolves that every chart shows every flight and the
 next one flies warm. Every knot that tells the loss has the comment
-`# LOST ENDING: draft for the person's approval` directly above it, and so do
-`text.ENDING_TITLES["lost"]` and `ENDING_LINES["lost"]`: a person approves
-those words before they ship. It never names or describes the real event.
+`# LOST ENDING: wording approved by a person (2026-11-30); never change
+without one` directly above it, and so do `text.ENDING_TITLES["lost"]` and
+`ENDING_LINES["lost"]`: the person approved those words on 2026-11-30. It never names or describes the real event.
 
 **The dedication** in `credits` is the only place the real event is named. It
 sits directly under `# DEDICATION: wording approved by a person (2026-11-29);
@@ -441,9 +441,9 @@ story's own device: Earth, twenty minutes behind, keeps sending cheerful
 messages to a radio nobody answers; the base's light is still on; and one
 small thing waits (Pip's rock by the airlock if it stayed, `silence_rock`;
 else Pip's samples if the engine came, `silence_samples`; else Juno's engine
-in tidy pieces, `silence_engine`). Every knot of it carries `# LOST ENDING:
-draft for the person's approval`, as do its card title and line in
-`text.py` ("Still Calling"): a person approves the words before they ship.
+in tidy pieces, `silence_engine`). Every knot of it carries the `# LOST ENDING` mark (wording approved by
+a person, 2026-11-30), as do its card title and line in `text.py`
+("Still Calling").
 It plays at `@backdrop base dawn`, which no other scene uses, so the base is
 shown empty (`game/scenes/story_stage.py`'s `EMPTY_AT` lists
 `("red_dust", "base", "dawn")`).
@@ -691,8 +691,8 @@ high point", "the low point", "prograde", "retrograde".
   seen, and `ending_lost` tells it afterwards, quietly, kindly and honestly.
   No detail of what happened, no blame on the apprentice, grief in small
   things (a spare tag on the bench, a tin of seeds on the windowsill). Every
-  knot that tells it carries `# LOST ENDING: draft for the person's approval`,
-  and a person approves those words before they ship.
+  knot that tells it carries the `# LOST ENDING` mark: the person approved
+  those words on 2026-11-30, and they never change without a person.
 - No villain. The antagonist is pressure: the schedule, a whole planet
   watching, "it worked last time". Sconce is a good person carrying a heavy
   load, and the script never mocks anyone.
@@ -713,8 +713,8 @@ high point", "the low point", "prograde", "retrograde".
   serious failure is a crash on the climb (`ending_silence`): the crew are
   lost, cut away before the impact and never shown, and told afterwards, quietly, by
   Earth's unanswered late messages, the base's light and one small thing
-  left behind. No grim detail, no blame on the pilot. Its words are a draft
-  for the person's approval (`# LOST ENDING` above each of its knots).
+  left behind. No grim detail, no blame on the pilot. Its words were approved by the person on 2026-11-30
+  (`# LOST ENDING` above each of its knots).
 
 **Round Before Tea:**
 
@@ -990,9 +990,9 @@ reads nearly empty. On Io, nearly empty is plenty." in `call`, and Hale's
 `radio_landed_back`, `radio_adrift_up`, `radio_erupts_below`. Either:
 `radio_warning`.
 
-**The lost ending.** `ending_ash` sits under `# LOST ENDING: draft for the
-person's approval` (so do its `text.ENDING_TITLES` and `ENDING_LINES`
-entries): the words are a draft until a person approves them. It is told
+**The lost ending.** `ending_ash` sits under the `# LOST ENDING` mark
+(so do its `text.ENDING_TITLES` and `ENDING_LINES` entries): the person
+approved the words on 2026-11-30. It is told
 from orbit, afterwards: the mast light blinking on its battery, four bunks
 made up, and the Lark blinking her own light back each time she passes over.
 Nothing is shown and nothing is explained; nobody is blamed. Its backdrop is `io_orbit` at `night`, the one

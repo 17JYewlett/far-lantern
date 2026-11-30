@@ -374,7 +374,7 @@ PIP (glad): Four Minutes came in out of the dust too. Snug as a rock.
 # The climb crashed (Beat.on_fail on up): the director cut away before the impact (or in its frame, for
 # a crash it could not see coming), so nothing was seen. Told afterwards, quietly: Earth's late messages,
 # the base's light, one small thing left. The base at dawn is drawn empty (story_stage.EMPTY_AT).
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === ending_silence
 @backdrop base dawn
 @ending silence
@@ -385,22 +385,22 @@ NARRATOR: In the empty base, the light is still on.
 @if cargo == 1 -> silence_samples
 -> silence_engine
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === silence_rock
 NARRATOR: By the airlock, a small rock waits where Pip set it down.
 -> silence_end
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === silence_samples
 NARRATOR: On the shelf, a year of Pip's samples wait, every one labelled.
 -> silence_end
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === silence_engine
 NARRATOR: On the bench, Juno's engine waits in tidy pieces. Lovely inside.
 -> silence_end
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === silence_end
 MISSION: Lander, this is Earth. Tell us when you're all aboard. We're listening.
 -> END

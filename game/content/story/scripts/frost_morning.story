@@ -484,7 +484,7 @@ TALLOW (warm): The next one flies warm.
 # The crew is lost: the dawn launch's second missed abort (Beat.on_fail) cut away before anything
 # was seen. Told afterwards, quietly: no detail of what happened, no blame on the apprentice, and
 # the friend remembered by a small thing left behind. Sconce carries it.
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === ending_lost
 @backdrop shop afternoon
 NARRATOR: Later the shop is quiet. The Long Lantern and her crew are not coming home.
@@ -492,17 +492,17 @@ NARRATOR: Later the shop is quiet. The Long Lantern and her crew are not coming 
 @if crew_friend == 2 -> lost_moss
 -> lost_end
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === lost_ember
 NARRATOR: Ember's spare first-flight tag is still on the bench. She brought two, in case.
 -> lost_end
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === lost_moss
 NARRATOR: Moss's tin of bean seeds is still on the windowsill, waiting for the garden.
 -> lost_end
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === lost_end
 GAUGE (small): Plus thirteen now. I keep writing it down.
 TALLOW (small): This was never yours to carry, apprentice. It was decided before dawn.

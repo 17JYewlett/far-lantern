@@ -28,7 +28,7 @@
 #   5. ending_lifted_data (case 1) or ending_lifted (case 0), each with Wren's line by plume
 #      (wren_round, wren_ash); ending_sheltered (at_camp picks the start and the backdrop: the
 #      lander in orbit, or the camp at night; case gives Fenn a line in the tube); ending_ash,
-#      the lost ending (a draft for the person's approval)
+#      the lost ending (wording approved by a person, 2026-11-30)
 #
 # Lark is the ship in high orbit, and her keeper: she sees the volcano from above, says the
 # time, and fetches a lander that drifts off. In the lost ending she is the one who waits.
@@ -272,7 +272,7 @@ NARRATOR: By morning she is quiet, and the camp is under the ash. Everyone is sa
 HALE (warm): Camps can be built again. Thank you, pilot.
 -> END
 
-# LOST ENDING: draft for the person's approval
+# LOST ENDING: wording approved by a person (2026-11-30); never change without one
 === ending_ash
 @backdrop io_orbit night
 @ending ash

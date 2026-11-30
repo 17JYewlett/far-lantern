@@ -268,28 +268,28 @@ RETRY_LABEL = "Fly it again"
 ENDING_TITLES: dict[str, str] = {
     "held": "Held",
     "pulled_away": "Pulled Away",
-    "lost": "Remembered",                   # Frost Morning: the crew lost off-screen. LOST ENDING: draft for the person's approval
+    "lost": "Remembered",                   # Frost Morning: the crew lost off-screen. LOST ENDING: approved by a person, 2026-11-30
     "rescued": "Rescued",
     "apart": "A Week Apart",                # Red Dust: the storm came between you; nobody lost
     "snug": "Snug",
-    "silence": "Still Calling",             # Red Dust: the climb crashed, off-screen. LOST ENDING: draft for the person's approval
+    "silence": "Still Calling",             # Red Dust: the climb crashed, off-screen. LOST ENDING: approved by a person, 2026-11-30
     "twice": "Twice Round",                 # Round Before Tea with Gauge's dare done
     "home": "Home for Tea",
     "tea": "Tea First",
     "lifted_data": "Every Tremble",         # Warm Ground, best first
     "lifted": "Lifted Clear",
     "sheltered": "Sheltered",
-    "ash": "A Light Left On",               # Warm Ground: the crew lost off-screen. LOST ENDING: draft for the person's approval
+    "ash": "A Light Left On",               # Warm Ground: the crew lost off-screen. LOST ENDING: approved by a person, 2026-11-30
 }
 ENDING_LINES: dict[str, str] = {
     "held": "They waited for the afternoon. The Long Lantern flew in the sun.",
     "pulled_away": "They flew at dawn. You pulled them clear, and everyone came home.",
-    # LOST ENDING: draft for the person's approval
+    # LOST ENDING: wording approved by a person (2026-11-30); never change without one
     "lost": "They flew in the cold and did not come home. Now every chart shows every flight.",
     "rescued": "Up and away before the storm. All four of you going home.",    # Rhee: "Still four"
     "apart": "The storm came between you. A week of radio across the dust, then home together.",
     "snug": "The storm came first. You rode it out together, snug, and flew when it cleared.",
-    # LOST ENDING: draft for the person's approval
+    # LOST ENDING: wording approved by a person (2026-11-30); never change without one
     "silence": "The lander never reached orbit, and nobody came home. Earth is still calling, twenty minutes late.",
     "twice": "Twice round Earth on Gauge's dare, and still home before the tea was poured.",
     "home": "Once round Earth and down again before the tea was poured. A proper first flight.",
@@ -297,7 +297,7 @@ ENDING_LINES: dict[str, str] = {
     "lifted_data": "Up before she woke, all three aboard, and every tremble she made on the way.",
     "lifted": "Up before she woke, all three aboard. Her readings stayed behind in the ash.",
     "sheltered": "She woke first. Everyone waited it out in the old lava tube. The camp is under the ash.",
-    # LOST ENDING: draft for the person's approval
+    # LOST ENDING: wording approved by a person (2026-11-30); never change without one
     "ash": "The Tinderbox did not come back up. Lark keeps four bunks made up, and a light on.",
 }
 ENDING_CARD = "Your ending: {title}"

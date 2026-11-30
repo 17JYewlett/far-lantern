@@ -54,7 +54,7 @@ script format, the voice guides and the line we hold).
 | The worlds | The real Solar System at toy scale: the lantern-folk live on Earth, the Long Lantern flies to wake Europa ([DECISIONS.md](DECISIONS.md), entries 50 and 53), and Warm Ground's camp is on Io. Red Dust has its own little system round Mars |
 | The clocks | **DAWN IN 02:30** (Frost Morning, 150 s), **STORM IN 03:45** (Red Dust, 225 s), **ERUPTION IN 03:00** (Warm Ground, 180 s) and **TEA IN 03:30** (Round Before Tea, 210 s): `CLOCK_S`. They run **only in flight**: a scene holds the clock while it is read ([DECISIONS.md](DECISIONS.md), entry 48), except where a scene spends it on purpose with `@spend` (a search, a walk, a detour). All four turn to their warning state at 60 s left and to danger (the hot red) at 30 s (`CLOCK_WARN_S`, `CLOCK_DANGER_S`) |
 | Routes | **More routes, not more length** ([DECISIONS.md](DECISIONS.md), entry 64): choices that carry into later scenes, other ways to the same goal (Frost Morning's records room, Red Dust's hop or walk, the tutorial's dare), and every route still inside the five minutes |
-| Serious failure | **Three endings lose a crew** ([DECISIONS.md](DECISIONS.md), entry 63, the person's choice on 2026-11-30): Frost Morning's *Remembered*, Red Dust's *Still Calling* and Warm Ground's *A Light Left On*. Each is reached only by a routed failure (`Beat.on_fail`), cut away from before anything is seen and told afterwards, gently, to the failure track. Their words are drafts until a person approves them. The tutorial has none |
+| Serious failure | **Three endings lose a crew** ([DECISIONS.md](DECISIONS.md), entry 63, the person's choice on 2026-11-30): Frost Morning's *Remembered*, Red Dust's *Still Calling* and Warm Ground's *A Light Left On*. Each is reached only by a routed failure (`Beat.on_fail`), cut away from before anything is seen and told afterwards, gently, to the failure track. Their words are approved by the person on 2026-11-30. The tutorial has none |
 | Keys in lines | A line names a key as a key word, `{key:ACTION}`, so it says the player's own key or button ([DECISIONS.md](DECISIONS.md), entry 58) |
 | The tutorial | **A third short story**, not the sheet-based tutorial first planned: the story engine already had objectives with tick boxes, key call-outs, radio lines, a hint card and `R`, a clock, endings, a card and saved progress ([DECISIONS.md](DECISIONS.md), entry 46) |
 | Frost Morning's afternoon launch | **Watched**, not flown: a T-5 countdown, then the crew's autopilot flies it to orbit (`Quest.autopilot`) |
@@ -159,9 +159,8 @@ Earth, and the Long Lantern flies to wake Europa (the person's decision,
 does not come home), is reached only when the second abort is missed too; the
 game cuts away before anything is seen, and the ending is told afterwards in
 the quiet shop, with no detail of what happened and no blame on the
-apprentice: Sconce carries it. Like the dedication, its words need a person's
-approval before it ships (each of its knots is marked `# LOST ENDING: draft
-for the person's approval`). No villain: the antagonist is pressure. No
+apprentice: Sconce carries it. Like the dedication, its words were approved by a person (2026-11-30;
+each of its knots is marked `# LOST ENDING`). No villain: the antagonist is pressure. No
 imitated real voices. The script lint (`game/content/story/lint.py`,
 `BANNED_TERMS`) enforces the names part: real-world names and dates fail
 anywhere in a script, comments included, except in the block under the
@@ -208,7 +207,7 @@ budgets are `BEAT_BUDGET_S` in `game/content/story/tuning.py`.
 | `dawn_launch` | flight | 30 | Two seconds after liftoff a joint leaks at a booster (the sim's injected `joint_leak`). Fire the escape tower within 3 s, open the parachute (`C`), land the pod under 6 m/s. The pod's canopy has its own urgent line (`radio_abort_chute`: nothing more to press). The first miss restarts ten seconds before liftoff, and Tallow says plainly it is the last chance (its hint card too). **The second miss is the beat's route** (`on_fail=(("missed", 2, "ending_lost"),)`): no card, the game cuts away | `ending_pulled_away`; `ending_lost` on the second miss |
 | `ending_held` | scene | 20 | A few nights later Europa lights up: the crew landed, and the sleeping moon woke. The friend's line; on the records route Sconce will read the next memo before he initials it, and Tallow says you found it in time. Records the ending **Held** | `credits` |
 | `ending_pulled_away` | scene | 20 | The crew in blankets, being given a lot of tea. The Long Lantern is gone; none of them is. The friend's line. Records the ending **Pulled Away** | `credits` |
-| `ending_lost` | scene | 22 | Later, the quiet shop: the Long Lantern and her crew are not coming home. One small thing left behind (Ember's spare first-flight tag on the bench, or Moss's tin of bean seeds on the windowsill). Gauge: "Plus thirteen now. I keep writing it down." (the afternoon's warmth); Tallow: this was never yours to carry; Sconce: "I said go, and I will carry it", and from now on every chart shows every flight. Records the ending **Remembered**. A draft for a person's approval | `credits` |
+| `ending_lost` | scene | 22 | Later, the quiet shop: the Long Lantern and her crew are not coming home. One small thing left behind (Ember's spare first-flight tag on the bench, or Moss's tin of bean seeds on the windowsill). Gauge: "Plus thirteen now. I keep writing it down." (the afternoon's warmth); Tallow: this was never yours to carry; Sconce: "I said go, and I will carry it", and from now on every chart shows every flight. Records the ending **Remembered**. A approved by the person on 2026-11-30 | `credits` |
 | `credits` | scene | 20 | The dedication, alone, under `# DEDICATION` (Tallow's "Thank you for playing" before it is gone) | `card` |
 | `card` | card | 10 | Held, Pulled Away or Remembered, the time, the best | the picker |
 
@@ -248,8 +247,8 @@ lander. No real missions, agencies, companies, people or named places on
 Mars. Nobody dies on screen: the lost ending, *Still Calling*, follows a
 crash on the climb home, which the game cuts away from at once; it is told
 afterwards by the narrator and Earth's late, cheerful messages, and one
-small thing left behind in the empty base. Its words are a draft for a
-person's approval (`# LOST ENDING` above each of its knots).
+small thing left behind in the empty base. Its words were approved by the person on 2026-11-30 (`# LOST ENDING` above
+each of its knots).
 
 ### Setting
 
@@ -295,7 +294,7 @@ is down far from the base (the far scene, the hop or the walk), to
 | `ending_rescued` | scene | 20 | From orbit, the storm tucks the base in below. Earth's message finally warns of a storm. Rhee: "Still four". A line for what came (`rescued_engine`, `rescued_samples` or `rescued_tank`) and, if the rock came, Pip's "And Four Minutes". Records **Rescued** | `card` |
 | `ending_apart` | scene | 20 | The storm came between you. A week of orange dark with the lander alone in it; if they walked, Pip counted every step, both ways. Juno's radio check on day four; Earth, late: "A storm is coming!"; Rhee: "A few hundred metres, and a week. Then we fly together." Nobody is lost. Records **A Week Apart** | `card` |
 | `ending_snug` | scene | 20 | A week of orange dark inside the lander; everyone is safe and flies when it clears. A line for what was aboard, and the rock's if it came. Records **Snug** | `card` |
-| `ending_silence` | scene | 20 | The lander never reaches orbit, and nobody comes home from the climb, said once, plainly, by the narrator. Earth, twenty minutes late: "We saw you lift off. Lovely flying!" In the empty base the light is still on, and one small thing waits: the rock by the airlock if it stayed, else Pip's samples on the shelf if the engine went, else Juno's engine in tidy pieces. Last, Earth: "Tell us when you're all aboard. We're listening." Only the narrator and Earth speak. Records **Still Calling**. A draft for a person's approval | `card` |
+| `ending_silence` | scene | 20 | The lander never reaches orbit, and nobody comes home from the climb, said once, plainly, by the narrator. Earth, twenty minutes late: "We saw you lift off. Lovely flying!" In the empty base the light is still on, and one small thing waits: the rock by the airlock if it stayed, else Pip's samples on the shelf if the engine went, else Juno's engine in tidy pieces. Last, Earth: "Tell us when you're all aboard. We're listening." Only the narrator and Earth speak. Records **Still Calling**. A approved by the person on 2026-11-30 | `card` |
 | `card` | card | 10 | Rescued, A Week Apart, Snug or Still Calling, the time, the best | the picker |
 
 Be Fast here is literal: the storm. Its front is drawn on Mars and on the
@@ -506,8 +505,7 @@ camp, the crew, the year, the ship). The crew are people in helmets whose
 tinted visors hide their faces, as in Red Dust (the same `FaceRule`).
 Nobody dies on screen: the lost ending, *A Light Left On*, follows a crash
 on the climb (or the engine knocked off), which the game cuts away from at
-once; it is told afterwards from orbit (`# LOST ENDING` marks it as a draft
-for a person's approval).
+once; it is told afterwards from orbit (`# LOST ENDING` marks it: approved by the person on 2026-11-30).
 
 ### Setting
 
@@ -552,7 +550,7 @@ the clock ends nothing.
 | `ending_lifted_data` | scene | 20 | Up before she woke, all three aboard, and every tremble she made on the way. Wren's last line follows the way up (`wren_round` or `wren_ash`). Records **Every Tremble** | `card` |
 | `ending_lifted` | scene | 20 | All three aboard; Fenn's readings stayed behind in the ash, gently ("Then we come back and listen again"). Records **Lifted Clear** | `card` |
 | `ending_sheltered` | scene | 22 | She woke first. From the air (still flying down) or from inside the old lava tube (at the camp, `at_camp`): dark, loud and somehow cosy, all four; Wren brought the biscuits; with the case, Fenn has her readings. By morning the camp is under the ash, and everyone is safe. Records **Sheltered** | `card` |
-| `ending_ash` | scene | 20 | Told afterwards, from orbit at night (an empty orbit: `story_stage.EMPTY_AT`): the Lark goes round; on the camp's mast a little light blinks on its battery; Lark keeps four bunks made up and the kettle on; each time she passes over, she blinks her own light back. Records **A Light Left On**. A draft for a person's approval | `card` |
+| `ending_ash` | scene | 20 | Told afterwards, from orbit at night (an empty orbit: `story_stage.EMPTY_AT`): the Lark goes round; on the camp's mast a little light blinks on its battery; Lark keeps four bunks made up and the kettle on; each time she passes over, she blinks her own light back. Records **A Light Left On**. A approved by the person on 2026-11-30 | `card` |
 | `card` | card | 10 | Every Tremble, Lifted Clear, Sheltered or A Light Left On, the time, the best | the picker |
 
 The call's teaching was flown in the pure sim before it was written: a burn
@@ -786,7 +784,7 @@ Never cut: the clocks, the meeting's choices, the abort, the dedication.
 | Risk | Mitigation | Status |
 |---|---|---|
 | A real tragedy in a cozy game reads as tasteless | Lantern-folk, nobody dies on screen, no villain, the dedication reviewed by a person | Dedication wording approved 2026-11-29 |
-| A lost ending (a crew that does not come home) reads as grim, or, in Frost Morning, too close to the real event | Reached only by a routed failure, cut away from before anything is seen; told afterwards, quietly, with one small thing left behind; no blame on the player; the failure track | All three are drafts (`# LOST ENDING` in the scripts, and their `ENDING_TITLES` and `ENDING_LINES`): a person must approve every word before they ship |
+| A lost ending (a crew that does not come home) reads as grim, or, in Frost Morning, too close to the real event | Reached only by a routed failure, cut away from before anything is seen; told afterwards, quietly, with one small thing left behind; no blame on the player; the failure track | All three were approved by the person on 2026-11-30 (`# LOST ENDING` in the scripts, and their `ENDING_TITLES` and `ENDING_LINES`): no word changes without a person |
 | A run takes longer than 5 minutes | Every beat has a reading budget; the story smoke fails a timed run over 5 minutes; the clock bounds the flying before the meeting | Scripted runs pass; no human timing yet; a scene holds the clock, so a slow reader's time is not capped, and Frost Morning's dawn launch has no cap |
 | Generated dialogue reads generic | A voice guide per character, a reviewer cutting AI habits, a human edit pass | A writing pass was under way on 2026-11-28; no human has edited a line |
 | The abort or the Mars landing is too hard | Generous windows, restarts close to the hard moment; on Mars, a beacon, the landing zone, a touchdown mark and a purple guide, and a call that says which key and when; a soft landing far from the base is a hop or a walk, not a failure | Nobody has flown either by hand. Frost Morning's second miss is now the lost ending, so its first miss's line and card say plainly it is the last chance |

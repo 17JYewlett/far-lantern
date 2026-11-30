@@ -1559,8 +1559,9 @@ They are handled gently, and the rest of the game's tone is unchanged:
 - **Drift Toward Stillness.** `Story.lost_endings` names them; `game/music.py`
   plays the failure track from that ending to the end of the run (the
   credits and the card).
-- **Drafts until a person approves them.** Every knot of a lost ending
-  carries `# LOST ENDING: draft for the person's approval`, and so do their
+- **Approved by the person on 2026-11-30.** Every knot of a lost ending
+  carries `# LOST ENDING: wording approved by a person (2026-11-30); never
+  change without one`, and so do their
   `ENDING_TITLES` and `ENDING_LINES` entries in `game/content/story/text.py`.
   Frost Morning's is the nearest the game comes to the real event, so it
   falls under the line in [STORY.md](STORY.md) and entry 53 like the
