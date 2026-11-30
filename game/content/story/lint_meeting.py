@@ -6,10 +6,14 @@ seal; the charts are the meeting's own). On every path:
 
 - the decision variable ends 0 or 1, and nothing breaks at run time
 - the decision only ends 1 when every must-show item was shown (with @show, or a demo in
-  Story.demo_shows): weak moves, the opener or a hunch can never hold the launch
+  Story.demo_shows; an entry of MeetingRule.must_show that is a tuple is met by any one of its items):
+  weak moves, the opener or a hunch can never hold the launch
 - the decision only ends 1 when every must-hear knot spoke a line on that path (Frost Morning:
   Tallow's "it worked last time", whether the player asks him or he speaks up on his own)
-- with all the earned evidence in hand, some path does end 1
+- with all the earned evidence in hand, some path does end 1; and when must_show has alternatives, with
+  each smallest hand that meets it too (Frost Morning: the stiff seal alone, and the records-room memo
+  alone). The meeting is played from a bare state with only that evidence, so a meeting that should know
+  what the player found earlier reads its `ev_` variable
 - the opener is the director's: the scene shows it before its first choice on every path, and a
   segment that shows it never raises the score
 - nothing is shown before it has been found
@@ -19,7 +23,7 @@ Returns the longest read, so the budget check can use it.
 """
 from __future__ import annotations
 
-from itertools import combinations
+from itertools import combinations, product
 
 from game.content.story import tuning
 from game.content.story.lint import Report, commands_in, reachable
@@ -28,8 +32,28 @@ from game.content.story.paths import explore
 from game.content.story.state import StoryState
 
 
+def _entry(entry) -> str:
+    """A must_show entry as a writer reads it: 'chart_all', or ('stiff_seal' or 'memo') for alternatives."""
+    if isinstance(entry, str):
+        return f"'{entry}'"
+    return "(" + " or ".join(f"'{i}'" for i in entry) + ")"
+
+
 def _names(items) -> str:
-    return " or ".join(f"'{i}'" for i in items)
+    return " or ".join(_entry(i) for i in items)
+
+
+def _hands(must, earned) -> set[frozenset[str]]:
+    """The smallest sets of earned evidence that meet every must_show entry (the meeting's own items need
+    nothing earned)."""
+    picks = []
+    for entry in must:
+        items = (entry,) if isinstance(entry, str) else tuple(entry)
+        if any(i not in earned for i in items):
+            continue                                  # one of the meeting's own will do
+        picks.append(items)
+    hands = {frozenset(p) for p in product(*picks)}
+    return {h for h in hands if not any(o < h for o in hands)}
 
 
 def check_meeting(rep: Report, story: Story) -> float | None:
@@ -49,15 +73,18 @@ def check_meeting(rep: Report, story: Story) -> float | None:
     earned = [e for e, src in story.evidence.items() if src != f"scene:{rule.knot}"]
     must = tuple(rule.must_show)
     hear = tuple(rule.must_hear)
+    needed = {frozenset(earned)}                      # the hands some path must be able to hold with
+    if any(not isinstance(e, str) for e in must):
+        needed |= _hands(must, earned)
     for name in hear:
         if name not in script.knots:
             rep.add(line, f"the meeting's must-hear knot '{name}' is not in the script")
         elif name not in reached:
             rep.add(script.knots[name].source_line, f"the meeting must hear '{name}', but it is not part of "
                                                     "the meeting")
-    held_without: set[tuple[str, ...]] = set()
+    held_without: set[tuple] = set()
     unheard: set[tuple[str, ...]] = set()
-    holdable = False
+    holdable: set[frozenset[str]] = set()
     longest = 0.0
     for n in range(len(earned) + 1):
         for subset in combinations(earned, n):
@@ -89,26 +116,28 @@ def check_meeting(rep: Report, story: Story) -> float | None:
                 value = seg.after.get(rule.decision, 0)
                 outcomes.add(value)
                 if value == 1:
-                    missing = tuple(m for m in must if m not in shown)
+                    missing = rule.unshown(shown)
                     deaf = tuple(h for h in hear if h not in heard)
                     if missing:
                         held_without.add(missing)
                     if deaf:
                         unheard.add(deaf)
-                    if not missing and not deaf and len(subset) == len(earned):
-                        holdable = True
+                    if not missing and not deaf:
+                        holdable.add(frozenset(subset))
             if outcomes - {0, 1}:
                 rep.add(line, f"the meeting can end with {rule.decision} = {sorted(outcomes - {0, 1})}; "
                               "it must end 0 or 1")
     for missing in sorted(held_without, key=lambda m: (len(m), [must.index(x) for x in m])):
         rep.add(line, f"the player can end the meeting with {rule.decision} = 1 without showing {_names(missing)}; "
-                      f"that must be impossible (it needs {' and '.join(repr(m) for m in must)} shown)")
+                      f"that must be impossible (it needs {' and '.join(_entry(m) for m in must)} shown)")
     for deaf in sorted(unheard, key=lambda m: (len(m), [hear.index(x) for x in m])):
         rep.add(line, f"the player can end the meeting with {rule.decision} = 1 without hearing {_names(deaf)}; "
                       "every path that holds must hear it")
-    if not holdable:
-        label = " and ".join(f"'{e}'" for e in earned) if earned else "everything"
+    for hand in sorted(needed - holdable, key=lambda h: (-len(h), sorted(earned.index(e) for e in h))):
+        items = [e for e in earned if e in hand]
+        label = " and ".join(f"'{e}'" for e in items) if items else "everything" if not earned else \
+            "no earned evidence"
         heard_too = f" and hearing {' and '.join(repr(h) for h in hear)}" if hear else ""
         rep.add(line, f"with {label} in hand, the player can never end the meeting with {rule.decision} = 1 "
-                      f"while showing {' and '.join(repr(m) for m in must)}{heard_too}")
+                      f"while showing {' and '.join(_entry(m) for m in must)}{heard_too}")
     return longest

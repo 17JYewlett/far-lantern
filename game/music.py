@@ -7,7 +7,12 @@ The plan (the person's, 2026-11-29):
     Red Dust                           Crossing the Far Frontier
     a failed flight (crash, adrift),   Drift Toward Stillness
     and Frost Morning's endings and
-    its dedication (the credits)
+    its dedication (the credits), and
+    an ending that loses a crew
+    (Story.lost_endings) to the end
+    of that run
+    a story with no track of its own   Lanterns in the Drift (STORY_TRACKS has no entry, or its file is
+                                       missing: the new Io story until its track is supplied)
 
 `MusicPlayer` streams one track at a time with pygame.mixer.music (the synthesised
 sound bank keeps its own channels). Every call is safe without a mixer: a scripted
@@ -80,19 +85,67 @@ def _failed(scene: Any) -> bool:
     return card.get("kind") in FAILED_KINDS
 
 
+_FOUND: dict[str, bool] = {}     # track -> its file is there (looked at once)
+
+
+def _have(track: str) -> bool:
+    if track not in _FOUND:
+        try:
+            _FOUND[track] = (MUSIC_DIR / f"{track}.mp3").is_file()
+        except OSError:
+            _FOUND[track] = False
+    return _FOUND[track]
+
+
+def _playable(track: str | None) -> str:
+    """The track, or BACKGROUND when there is none or its file is missing (never an error)."""
+    return track if track is not None and _have(track) else BACKGROUND
+
+
+def _run_state(app: Any) -> Any:
+    """The story run's StoryState: the story scene's, the director's, or the session's run's."""
+    scene = getattr(app, "scene", None)
+    state = getattr(scene, "state", None)
+    if state is None:
+        state = getattr(getattr(scene, "director", None), "state", None)
+    if state is None:
+        state = getattr(getattr(getattr(app, "session", None), "story", None), "state", None)
+    return state
+
+
+def _lost(app: Any, sid: str | None) -> bool:
+    """Is a lost ending (Story.lost_endings) playing, or behind us in this run (the credits, the card)?"""
+    try:
+        from game.content.story import stories
+        story = stories.find(sid)
+        lost = getattr(story, "lost_endings", ()) if story is not None else ()
+        if not lost:
+            return False
+        state = _run_state(app)
+        if state is None or getattr(state, "story", None) != sid:
+            return False
+        if state.ending in lost:
+            return True
+        return story.beat(state.beat).ending in lost
+    except Exception:
+        return False
+
+
 def pick_track(app: Any) -> str:
     """The track the game should be playing now."""
     scene = getattr(app, "scene", None)
     name = getattr(app, "scene_name", "")
     if _failed(scene):
-        return FAILURE
+        return _playable(FAILURE)
     if name in ("story", "story_flight"):
         sid = _story_id(app)
+        if _lost(app, sid):
+            return _playable(FAILURE)              # a crew lost: from its ending to the end of the run
         if sid == "frost_morning" and name == "story":
             knot = _knot(scene)
             if knot.startswith("ending") or knot == "credits":
-                return FAILURE                     # the endings and the dedication: Drift Toward Stillness
-        return STORY_TRACKS.get(sid or "", BACKGROUND)
+                return _playable(FAILURE)          # the endings and the dedication: Drift Toward Stillness
+        return _playable(STORY_TRACKS.get(sid or ""))
     return BACKGROUND
 
 

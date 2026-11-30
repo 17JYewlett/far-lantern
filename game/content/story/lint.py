@@ -14,7 +14,8 @@ What it checks (the parser has already rejected anything not well formed):
   `esc`), no other braces appear, and no key is named bare where a key word belongs (lint_keys.py: Space, the
   full stop or comma key, a lone capital letter such as "C for the chute" or "R to fly again")
 - game commands have known names and good arguments, with the story's own places, quests, evidence,
-  demos and endings; conditions only name evidence variables (ev_*) the story has
+  demos and endings (and @spend's seconds); conditions only name evidence variables (ev_*) the story has;
+  the game's own condition names (state.CONDITION_BUILTINS: clock_out) are never @set or @add
 - nothing sits after a jump where it can never run
 - the story's scene (entry) and radio knots exist, every other knot is reached, and no scene runs on
   into another scene (the game starts each scene itself)
@@ -29,9 +30,14 @@ What it checks (the parser has already rejected anything not well formed):
 - the story's FaceRule: no face words (and for the lantern-folk, no hands) in what the player reads
 - each scene reads within its run-time budget (tuning.BEAT_BUDGET_S, BUDGET_SLACK) on its longest path
 - the meeting (Story.meeting; lint_meeting.py): every path is played; the decision ends 0 or 1, only
-  ends 1 when every must-show item was shown and every must-hear knot was heard, can end 1 when the
-  flight-earned evidence is in hand; the opener is shown before the first choice and never raises the
-  score; nothing is shown before it is found; no path gets stuck
+  ends 1 when every must-show item (one of each alternative) was shown and every must-hear knot was heard,
+  can end 1 when the flight-earned evidence is in hand (and with each alternative alone); the opener is
+  shown before the first choice and never raises the score; nothing is shown before it is found; no path
+  gets stuck
+- the beats and flights (lint_beats.py): routes (Beat.on_fail: known reasons the flight can fail for,
+  n >= 1, beats that exist), far landings (Beat.on_off_target only on a flight whose landing step has a
+  site), where flights start (Start.where), loadouts (their variables set somewhere in the script, fuel
+  0..1), the crew and steering, a "lap" step's world, the lost endings, the meeting rule's items
 """
 from __future__ import annotations
 
@@ -47,7 +53,7 @@ from game.content.story.paths import static_longest
 from game.content.story.runner import check_command
 from game.content.story.script import (END, Command, ConditionalJump, Jump, Line, Menu, Script, ScriptError,
                                        load)
-from game.content.story.state import EVIDENCE_VAR_PREFIX
+from game.content.story.state import CONDITION_BUILTINS, EVIDENCE_VAR_PREFIX
 
 BANNED_TERMS: tuple[str, ...] = (
     # Frost Morning's real event: names, places, vehicles, mission names
@@ -101,6 +107,7 @@ class Report:
 
 def lint(script: Script, story_id: str) -> list[Problem]:
     """Every problem in a parsed script, in line order."""
+    from game.content.story.lint_beats import check_beats
     from game.content.story.lint_keys import check_key_words
     from game.content.story.lint_meeting import check_meeting
     rep = Report(script)
@@ -116,6 +123,7 @@ def lint(script: Script, story_id: str) -> list[Problem]:
         _check_knots(rep, story)
         _check_evidence(rep, story)
         _check_endings(rep, story)
+        check_beats(rep, story)
         meeting_read = check_meeting(rep, story) if story.meeting is not None else None
         _check_budgets(rep, story, meeting_read)
     return sorted(rep.items, key=lambda p: (p.line, p.message))
@@ -201,6 +209,10 @@ def _check_condition_vars(rep: Report, variables, line: int, story: Story | None
 
 
 def _check_hand_set(rep: Report, cmd: Command, story: Story | None) -> None:
+    if cmd.verb in ("set", "add") and cmd.args[0] in CONDITION_BUILTINS:
+        rep.add(cmd.source_line, f"'{cmd.args[0]}' is the game's own (1 once the clock has run out): "
+                                 "a script reads it with @if, never sets it")
+        return
     if cmd.verb not in ("set", "add") or not cmd.args[0].startswith(EVIDENCE_VAR_PREFIX):
         return
     var = cmd.args[0]

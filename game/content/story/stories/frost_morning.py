@@ -71,6 +71,13 @@ CAST = (
     # Thin jar with a thermometer on the side. Quick and precise.
     CastMember(ID, "GAUGE", "thin_thermometer", Voice(base_hz=290.0, syllables_per_s=12.0, spread=0.06),
                flame=FlameStyle("flame_core", "marker_pe", "trim_alt", "hull_alt"), steadiness=0.6),
+    # Aboard the Long Lantern with Votive (listed after the first five, so their part numbers keep).
+    # Ember: small new jar with a first-flight tag, clear glass, a quick bright yellow flame. High and quick.
+    CastMember(ID, "EMBER", "new_tagged", Voice(base_hz=265.0, syllables_per_s=12.5, spread=0.16),
+               flame=FlameStyle("flame_core", "hazard", "flame_mid", "sky_ink"), steadiness=0.35),
+    # Moss: wide old preserving jar, mossy foot, taped crack, a low amber flame that hardly moves. Low, slow, dry.
+    CastMember(ID, "MOSS", "old_mended", Voice(base_hz=140.0, syllables_per_s=6.5, spread=0.05),
+               flame=FlameStyle("window_glow", "flame_mid", "trim", "sprue_light"), steadiness=0.95),
     narrator(ID),
 )
 

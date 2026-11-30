@@ -11,6 +11,16 @@ and first on the story picker, where the other stories keep keys 1, 2, ... in
 the listing's order whatever place the tutorial has in that listing. The menu
 codes against it by id only, so it works before and after the story exists.
 
+A new story takes the next number by being listed: its module in
+game/content/story/stories/__init__.py `_MODULES` after the others (so after
+Red Dust it is kit 3). The picker shows its title, blurb and clock label
+(text.STORY_TITLES, STORY_BLURBS, CLOCK_LABELS), its run time (tuning.RUN_TIME_S),
+a full clock (tuning.CLOCK_S), and as box art its last flight's rocket on the
+home pad of that flight's system at that flight's time of day; the call-out
+names it with text.DESIGN_NAMES. game/ui/menu_layout.py packs the cards tighter
+as they grow: the tutorial and three other stories fit at every window size,
+with full records and a Start over row; a fifth kit would not fit at 1024x576.
+
 No pygame here (game/scenes/menu.py lays the kits out); tested headless in
 tests/test_menu_tutorial.py.
 """

@@ -22,11 +22,15 @@ pygame.
     "ease"         under an open canopy and below tuning.EASE_ALT_M, the throttle at least
                    tuning.EASE_THROTTLE: a touch of W, so the landing is soft
 
+`sweep(vessel, last, now)` is the "lap" step's measure (quests.py): the angle
+swept round the world since the last frame, the way the rocket is going round.
+
 `callout_now(obj, world)` says which call-out a step that names its own
 (Objective.callout) shows now: the key, once it is due (a text.CALLOUTS key), or
 None while the step waits on the world (the plate then reads
 text.CALLOUT_WAITS[obj.callout], with no key). A step of a kind in NO_KEY_KINDS
-("above_air", "soak": Frost Morning's climb and cold soak) never has a key due:
+("above_air", "soak": Frost Morning's climb and cold soak; "lap", the tutorial's once more round)
+never has a key due:
 its own call-out is only a CALLOUT_WAITS label. One rule throughout: a key on a
 plate means press it now; drawn pressed (`key_pressed`: Z at full power for a
 burn, A or D held, W opening the throttle), it means it is at work. `key_due(obj,
@@ -50,7 +54,7 @@ from game.sim.flight import PROGRADE_MIN_SPEED
 from game.sim.vessel import SAS_MODES
 
 STATE_KINDS = ("lean", "steering", "engine_off", "cut", "warp", "map", "deorbit", "ease")
-NO_KEY_KINDS = ("above_air", "soak")            # steps that wait on the world alone: no key is ever due
+NO_KEY_KINDS = ("above_air", "soak", "lap")     # steps that wait on the world alone: no key is ever due
 PATH_MODES = ("prograde", "retrograde")         # steering help modes that follow the path: the nose must come round
 BURN_KINDS = ("reach_orbit", "deorbit")         # the burns a steering step lines the nose up for
 LANDING_CALLOUT = "land"                        # a landing step's own call-out: the throttle while it comes down
@@ -255,6 +259,18 @@ def steering_lost(objectives, active, vessel):
         if o.kind == "steering":
             return o if vessel.sas_mode != o.sas else None
     return None
+
+
+def sweep(v, last: float, now: float) -> float:
+    """Radians swept round the vessel's world from world angle `last` to `now` (counter-clockwise positive),
+    taken the way it is going round (its angular momentum), so a long frame at high warp counts in full."""
+    step = math.remainder(now - last, math.tau)
+    turning = v.x * v.vy - v.y * v.vx             # > 0: going round counter-clockwise
+    if turning > 0.0 and step < -math.pi / 2.0:
+        step += math.tau
+    elif turning < 0.0 and step > math.pi / 2.0:
+        step -= math.tau
+    return step
 
 
 def adrift(world) -> bool:

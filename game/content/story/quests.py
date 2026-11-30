@@ -7,7 +7,9 @@ that maps moments to radio knots.
 
 `QuestTracker(quest, clock=state.clock).observe(events, world)` takes a frame's
 `SimEvent`s and the `World` (read, never changed) and returns `StoryEvent`s:
-objective_done, quest_done, quest_failed (a FAIL_REASONS reason) and radio.
+objective_done, quest_done, quest_failed (a FAIL_REASONS reason), radio, and
+quest_off_target (a soft landing away from the site, when the tracker is told
+`off_target_ends=True`: flow.tracker does so for a beat with Beat.on_off_target).
 Two optional keywords carry what the world cannot say: `map_view` (True while
 the map is open; the director reads it off the camera) and `real_dt` (real
 seconds since the last call, for the "stalled" moments; without it they count
@@ -31,6 +33,9 @@ Objective kinds (`Objective.kind`, OBJECTIVE_KINDS), each on the world it names:
     "map"                        the map open (`map_view`)
     "deorbit"                    flying with the low point dipped into the air (the "deorbit" moment's rule)
     "ease"                       under an open canopy, low, the throttle at least tuning.EASE_THROTTLE
+    "lap"                        once in hand, a full 360 degrees swept round `body` from where the step came
+                                 into hand, not counting while landed (Round Before Tea's "once more round";
+                                 no key: steps.NO_KEY_KINDS; text.OBJECTIVE_DEFAULTS has its label)
 A "chute_open" step in hand also ticks while a canopy is already open (it may have
 opened while the step before was still in hand).
 An objective may name its own key call-out (`callout`, a text.CALLOUTS key, or
@@ -61,6 +66,19 @@ Trigger moments (`Trigger.on`):
 A landing that breaks the rocket is a crash, not "too_fast". A flight fails
 for "adrift" only when its fail_on names it.
 
+Where a flight starts (`Start`): "pad", "orbit" (at `altitude`), or "landed":
+standing at `site`. A "landed" start with `where="last"` (START_WHERE) starts
+where the previous flight of this run came to rest instead (the rocket it left,
+or after a resume the place StoryState.rest saved), and at `site` only when no
+flight has come to rest yet. A plain "landed" start keeps the rocket the
+previous flight left at rest on that world, if there is one (Red Dust's climb).
+
+What the rocket carries (`Flight.loadouts`, `Loadout`): at the start and on
+each retry, every loadout whose run variable has its value applies: its fuel
+replaces the tank fill (the last one given wins) and its cargo_kg is added to
+the pod (Vessel.set_cargo). `Flight.crew` people board too (CREW_MASS_KG each)
+and `Flight.steering` is the steering help already on.
+
 STORY_PARTS and STORY_EVENTS are what the stories need from game.sim;
 PENDING_PARTS and PENDING_EVENTS are the ones it does not have yet (worked
 out, so they empty themselves as the sim catches up). Until a part exists the
@@ -81,11 +99,12 @@ STORY_EVENTS = frozenset({"chute_open", "chute_torn", "escape_fired"})   # expec
 PENDING_PARTS = frozenset(STORY_PARTS - set(CATALOG))
 PENDING_EVENTS = frozenset(STORY_EVENTS - set(EVENT_KINDS))
 OBJECTIVE_KINDS = ("above_air", "soak", "reach_orbit", "land_near", "land_anywhere", "chute_open", "escape_fired",
-                   "liftoff") + steps.STATE_KINDS
+                   "liftoff", "lap") + steps.STATE_KINDS
 EVENT_OBJECTIVES = ("chute_open", "escape_fired", "liftoff")       # ticked by the sim event of the same name
 LANDING_KINDS = ("land_near", "land_anywhere")
 FAIL_REASONS = ("crashed", "part_lost", "off_target", "too_fast", "landed_early", "missed", "adrift")
 START_KINDS = ("pad", "orbit", "landed")
+START_WHERE = ("last",)                     # Start.where: "last", where the run's previous flight came to rest
 MOMENT_NAMES = ("start", "after_start", "after_liftoff", "deorbit", "too_fast", "off_target", "landed_early",
                 "part_lost", "adrift")            # Trigger.on without an argument; the rest are "<kind>:<argument>"
 DELAY_MOMENTS = ("after_start", "after_liftoff")    # with "stalled:<id>", the moments that read Trigger.delay
@@ -110,8 +129,11 @@ class Objective:
 
     @property
     def label(self) -> str:
-        return text.OBJECTIVES[f"{self.quest}.{self.id}"].format(radius=self.radius, speed=self.max_speed,
-                                                                  angle=steps.lean_deg(self), soak=tuning.SOAK_S)
+        """text.OBJECTIVES["<quest>.<id>"], else the kind's own (text.OBJECTIVE_DEFAULTS), its numbers filled in."""
+        key = f"{self.quest}.{self.id}"
+        defaults = getattr(text, "OBJECTIVE_DEFAULTS", {})
+        words = text.OBJECTIVES[key] if key in text.OBJECTIVES or self.kind not in defaults else defaults[self.kind]
+        return words.format(radius=self.radius, speed=self.max_speed, angle=steps.lean_deg(self), soak=tuning.SOAK_S)
 
 
 @dataclass(frozen=True)
@@ -139,8 +161,23 @@ class Start:
 
     kind: str                                 # START_KINDS
     body: str
-    site: str | None = None                   # "landed": a Story.sites name
+    site: str | None = None                   # "landed": a Story.sites name (with where="last": the fallback)
     altitude: float | None = None             # "orbit": metres above the base radius (None: the body's low orbit)
+    where: str | None = None                  # "landed": "last" starts where the run's previous flight came to rest
+
+
+@dataclass(frozen=True)
+class Loadout:
+    """What the rocket carries when a run variable has a value (Flight.loadouts): Red Dust's cargo choice.
+
+    At the flight's start and on each retry, a loadout applies when the run's `var` equals `value`: `fuel`
+    (0..1, if given) replaces every tank's fill (the last such loadout wins) and `cargo_kg` is added to the
+    pod's cargo."""
+
+    var: str                                  # a script variable (@set somewhere in the story's script)
+    value: int
+    fuel: float | None = None                 # every tank's fill, 0..1 (None: leave the fill alone)
+    cargo_kg: float = 0.0                     # extra mass in the pod, kg
 
 
 @dataclass(frozen=True)
@@ -160,10 +197,26 @@ class Flight:
     fuel: float | None = None                 # every tank's fill at the start, and on a retry (None: the mission's)
     warp_spends_clock: bool = True            # the story clock counts sim seconds, so time warp spends it;
                                               # False: real seconds (a flight that teaches warp)
+    loadouts: tuple[Loadout, ...] = ()        # what it carries by the run's variables (fuel, cargo)
+    crew: int = 0                             # people aboard from the start, game.sim.missions.CREW_MASS_KG each
+    steering: str | None = None               # the steering help already on (a game.sim.vessel.SAS_MODES mode)
 
     @property
     def design_name(self) -> str:
         return text.DESIGN_NAMES[self.design]
+
+    def loadouts_for(self, values) -> tuple[Loadout, ...]:
+        """The loadouts that apply for these run variables (a mapping; unset is 0), in order."""
+        return tuple(lo for lo in self.loadouts if values.get(lo.var, 0) == lo.value)
+
+    def fill_for(self, values) -> float | None:
+        """Every tank's fill at the start for these run variables: the last applying loadout's fuel, else
+        Flight.fuel (None: the mission's own)."""
+        fill = self.fuel
+        for lo in self.loadouts_for(values):
+            if lo.fuel is not None:
+                fill = lo.fuel
+        return fill
 
     def required_parts(self) -> set[str]:
         """Part ids the rocket must carry for this flight."""
@@ -210,7 +263,7 @@ def _real(parts: tuple[str, ...]) -> tuple[str, ...]:
 # ============================================================================ the tracker
 @dataclass(frozen=True)
 class StoryEvent:
-    kind: str                       # "objective_done" | "quest_done" | "quest_failed" | "radio"
+    kind: str                       # "objective_done" | "quest_done" | "quest_failed" | "radio" | "quest_off_target"
     time: float
     objective: str | None = None    # objective_done, and quest_failed for "missed"
     reason: str | None = None       # quest_failed: FAIL_REASONS
@@ -218,16 +271,23 @@ class StoryEvent:
 
 
 class QuestTracker:
-    """Watches one flight. Call observe() once per frame with that frame's events, after spending the clock."""
+    """Watches one flight. Call observe() once per frame with that frame's events, after spending the clock.
 
-    def __init__(self, quest: Quest, *, sites=None, clock=None):
+    `off_target_ends`: a soft landing away from the landing step's site ends the flight (quest_off_target)
+    instead of being a radio line or a failure (flow.tracker passes Beat.on_off_target is not None)."""
+
+    def __init__(self, quest: Quest, *, sites=None, clock=None, off_target_ends: bool = False):
         self.quest = quest
         self.flight = quest.flight
         self.sites = {} if sites is None else sites
         self.clock = clock                    # the run's Clock (clock.py), or None for no clock moments
+        self.off_target_ends = bool(off_target_ends)
         self.done: list[str] = []
         self.finished = False
         self.failed_reason: str | None = None
+        self.landed_away = False              # it ended with a soft landing away from the site (quest_off_target)
+        self._lap_angle: dict[str, float] = {}    # "lap" objective id -> the world angle at the last frame
+        self._swept: dict[str, float] = {}    # ... and radians swept round its world so far (signed)
         self._start: float | None = None
         self._liftoff: float | None = None
         self._seen: dict[str, float] = {}     # sim event kind -> the time of its first one
@@ -247,7 +307,7 @@ class QuestTracker:
 
     @property
     def succeeded(self) -> bool:
-        return self.finished and self.failed_reason is None
+        return self.finished and self.failed_reason is None and not self.landed_away
 
     def is_active(self, obj: Objective) -> bool:
         return obj.id not in self.done and all(p in self.done for p in self.flight.prerequisites(obj))
@@ -324,7 +384,21 @@ class QuestTracker:
             else:
                 reason = "off_target"
         self._moment(reason, e.time, out)
+        if reason == "off_target" and self.off_target_ends and self._soft_away(e.data, world):
+            self.finished = self.landed_away = True    # down safely, somewhere else: the story goes on from here
+            out.append(StoryEvent("quest_off_target", e.time))
+            return
         self._fail(reason, e.time, out)
+
+    def _soft_away(self, data: dict, world) -> bool:
+        """Came to rest softly (no faster than it allows, every kept part aboard) on the world of a landing
+        step in hand that has a site, away from that site: what Beat.on_off_target is for."""
+        present = {p.part_id for p in world.vessel.design.parts}
+        if any(p not in present for p in _real(self.flight.keep_parts)):
+            return False
+        return any(o.kind == "land_near" and o.site and self.is_active(o) and data.get("body") == o.body
+                   and self._touchdown <= o.max_speed and self._parts_ok(o, world)
+                   for o in self.flight.objectives)
 
     # ------------------------------------------------------------- state
     def _on_state(self, world, out: list[StoryEvent]) -> None:
@@ -341,6 +415,10 @@ class QuestTracker:
         for obj in [o for o in self.flight.objectives if self.is_active(o)]:
             if self.finished:
                 return
+            if obj.kind == "lap":
+                if self._lapped(obj, world):
+                    self._complete(obj, t, out)
+                continue
             if v.destroyed or v.body.id != obj.body or not self._parts_ok(obj, world):
                 continue
             if obj.kind == "above_air":
@@ -400,6 +478,26 @@ class QuestTracker:
     def soaked(self, objective_id: str) -> float:
         """Sim seconds a "soak" step has had above the air so far (0 until it is in hand)."""
         return self._soaked.get(objective_id, 0.0)
+
+    def lapped(self, objective_id: str) -> float:
+        """How much of its full turn a "lap" step has swept so far, 0..1 (0 until it is in hand)."""
+        return min(1.0, abs(self._swept.get(objective_id, 0.0)) / math.tau)
+
+    def _lapped(self, obj: Objective, world) -> bool:
+        """A "lap" step in hand: add this frame's sweep round its world (steps.sweep); True at a full turn.
+        Landed, gone or on another world, nothing counts (and the next sweep starts from there)."""
+        v = world.vessel
+        if v.destroyed or v.body.id != obj.body or not self._parts_ok(obj, world):
+            self._lap_angle.pop(obj.id, None)
+            return False
+        angle = v.up_angle()
+        last = self._lap_angle.get(obj.id)
+        self._lap_angle[obj.id] = angle
+        self._swept.setdefault(obj.id, 0.0)
+        if last is None or v.landed or v.in_contact:
+            return False
+        self._swept[obj.id] += steps.sweep(v, last, angle)
+        return abs(self._swept[obj.id]) >= math.tau
 
     def _at_place(self, obj: Objective, data: dict, world) -> bool:
         if data.get("body") != obj.body:

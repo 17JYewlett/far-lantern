@@ -24,10 +24,13 @@ below; words: strings.py ("Menu") and game/content/story/text.py.
 
 Kit 0 is the tutorial, a short story (TUTORIAL_STORY) that teaches a first
 flight over the radio: one number means "learn to fly" on the lid and on the
-picker, where the other stories keep keys 1 and 2. The lid highlights it for
-a first-time player (no launch yet, the tutorial not played) and FREE FLIGHT
-for everyone else. It shows only with config.TUTORIAL on, story mode on and
-the story in the listing (`tutorial_on()`); otherwise the menu is as it was.
+picker, where the other stories keep keys 1, 2, 3, ... in the listing's order
+(stories.listing(): Frost Morning 1, Red Dust 2, then any story added after
+them; kit_0 .. kit_9 are actions, so up to nine besides the tutorial). The
+lid highlights it for a first-time player (no launch yet, the tutorial not
+played) and FREE FLIGHT for everyone else. It shows only with config.TUTORIAL
+on, story mode on and the story in the listing (`tutorial_on()`); otherwise
+the menu is as it was.
 Which kits there are, their keys and who counts as new: game/scenes/menu_kits.py.
 """
 from __future__ import annotations

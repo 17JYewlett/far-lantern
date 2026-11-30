@@ -3,15 +3,19 @@
     plan = menu_layout.plan(view, side)     # PanelPlan: the packing used, title and tagline rows, item rects
     menu_layout.floor(side)                 # the lowest row an item may reach (above the hazard tape)
     menu_layout.card_height(item, w, name_height, fit), menu_layout.small_print(item, w, fit)
+    menu_layout.print_cut(item, fit)        # some of the card's small print is not on it
     menu_layout.balanced_wrap(text, max_width)
 
 The panel is laid out as designed when the kits fit. When they do not (three
 kits on the lid at 1024x576, or a story picker full of records), it is packed
 tighter one step at a time (``FITS``) until they do: the tagline goes, the
 title drops a size, then the cards go compact (the keycap beside the kit's
-name, the note only if it fits there), and as a last resort each card keeps
-its first line of small print. The first packing that fits is used, so a
-roomy window looks exactly as designed.
+name, the note only if it fits there), then each card keeps its first line of
+small print, and as a last resort (four stories on the picker at 1024x576)
+the cards show their keys, notes and names only. The first packing that fits
+is used, so a roomy window looks exactly as designed. A card whose small
+print is cut (``print_cut``) has all of it printed on the box's sticker while
+it is the chosen kit (game/ui/menu.py), so nothing is lost.
 
 Pure measurement in logical pixels: nothing is drawn here. ``view`` is a
 ``game.ui.menu.MenuView`` (its title, tagline and items are read). The
@@ -41,8 +45,10 @@ ROW_GAP = 7                   # before a plain row (Quit, Back)
 FLOOR_GAP = 3                 # the last item: clear of the ink line over the hazard tape at the panel's foot
 NOTE_GAP = 6                  # compact card: the kit's name to its note
 TIGHT_GAP = 3                 # between items in the last resorts below (CARD_GAP otherwise)
+NAMES_ONLY = -1               # small print lines per card: none (the chosen kit's goes on the box instead)
 # Packing the side panel when the kits do not fit, tried in order until they do: (tagline shown, the
-# title's largest stencil height, compact cards, small print lines per card or 0 for all, gap between items)
+# title's largest stencil height, compact cards, small print lines per card (0 for all, NAMES_ONLY for
+# none), gap between items)
 FITS = (
     (True, kit.LARGE, False, 0, CARD_GAP),      # as designed
     (False, kit.LARGE, False, 0, CARD_GAP),     # no tagline
@@ -51,8 +57,11 @@ FITS = (
     (True, kit.LARGE, True, 0, CARD_GAP),       # compact cards: keycap and name share a row
     (False, kit.LARGE, True, 0, CARD_GAP),
     (False, kit.MEDIUM, True, 0, CARD_GAP),
+    (False, kit.MEDIUM, True, 2, CARD_GAP),     # a picker of four full of records: two lines a card
     (False, kit.MEDIUM, True, 1, TIGHT_GAP),    # last resorts: each card's first line of small print only
     (False, kit.MEDIUM, False, 1, TIGHT_GAP),   # ... with the names on their own rows (too long for compact)
+    (False, kit.MEDIUM, True, NAMES_ONLY, TIGHT_GAP),    # more kits than that (four stories at 1024x576):
+    (False, kit.MEDIUM, False, NAMES_ONLY, TIGHT_GAP),   # names only, the chosen kit's print on the box
 )
 
 
@@ -109,9 +118,17 @@ def key_width(key: str) -> int:
 
 
 def small_print(item: Any, w: int, fit: Fit) -> list[str]:
-    """A card's small print wrapped to a card ``w`` wide: its first ``fit.rows`` lines, if set, else all."""
+    """A card's small print wrapped to a card ``w`` wide: its first ``fit.rows`` lines, if set, else all
+    (none with NAMES_ONLY)."""
+    if fit.rows < 0:
+        return []
     kept = item.lines[:fit.rows] if fit.rows else item.lines
     return [ln for line in kept for ln in balanced_wrap(line, w - 2 * CARD_PAD - 2)]
+
+
+def print_cut(item: Any, fit: Fit) -> bool:
+    """Does this packing leave some of a kit card's small print off the card?"""
+    return not item.small and bool(item.lines) and fit.rows != 0 and len(item.lines) > max(fit.rows, 0)
 
 
 def card_height(item: Any, w: int, name_height: int, fit: Fit) -> int:

@@ -1,6 +1,6 @@
 """Story mode's numbers: clocks, places, objective limits, the abort's timing, run-time budgets, the format.
 
-Everything a designer might nudge while tuning the three stories lives here, not
+Everything a designer might nudge while tuning the stories lives here, not
 inside the logic or the story modules (stories/). Values marked "first guess"
 have not been flown by a person yet.
 
@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from game.sim.system_gen import MARS_BASE_ANGLE, PAD_ANGLE
+from game.sim import missions as _missions
+from game.sim.system_gen import MARS_BASE_ANGLE, PAD_ANGLE, SYSTEM as _SOL
 
 
 @dataclass(frozen=True)
@@ -117,6 +118,32 @@ EARTH_LATE_AFTER_START_S = 25.0    # Mission's first late message, seconds into 
 EARTH_LATE_AFTER_LIFTOFF_S = 10.0  # and its second, seconds after the climb home lifts off
 
 # ==========================================================================
+# Io (the "io_eruption" story, in the sim's "sol" system: Io is radius 150 m, gravity 1.0, airless, a moon
+# of Jupiter). The rocket is game.sim.mission_designs()["io_lander"]; its start is MISSION_STARTS["io_lander"]
+# (a 40 m orbit, 90 degrees short of the camp, the tank IO_FUEL full). Flown headless 2026-11-30, seed 7.
+# ==========================================================================
+_IO_RADIUS_M = next(b.radius for b in _SOL if b.id == "io")
+IO_VENT_FROM_CAMP_M = 190.0        # the vent is this far from the camp along the ground, counter-clockwise: the way
+                                   # the descent's orbit and the climb both go: the climb reaches orbit 9 m past the
+                                   # camp in 11.5 s and passes 36 m over the vent 32 s after liftoff. The vent sits
+                                   # at the bottom of a basin (6 m below the base radius; seed 7's ground)
+IO_SITES: dict[str, Site] = {
+    "camp": Site("io", _missions.IO_CAMP_ANGLE),           # the survey camp: land here, climb from here
+    "vent": Site("io", _missions.IO_CAMP_ANGLE + IO_VENT_FROM_CAMP_M / _IO_RADIUS_M),   # the volcano
+}
+IO_ORBIT_ALT_M = _missions.IO_ORBIT_ALT_M          # the descent's start orbit and the climb's target (40 m)
+IO_CAMP_RADIUS_M = 100.0           # land this close to the camp (along the ground: a ninth of the way round Io)
+IO_MAX_TOUCHDOWN = 5.0             # m/s, as Red Dust's base. The legs take 6; past that the Wick engine (2.5 m/s
+                                   # without legs) hits the ground and comes off: "part_lost" with keep_parts
+IO_NEAR_CAMP_M = 80.0              # a "near:camp" for Io wants these: within 80 m (30 degrees) and below 60 m, it
+IO_NEAR_CAMP_ALT_M = 60.0          # fires 7 s before the burn point, as Red Dust's "near:base" does before its burn.
+                                   # NEAR_BASE_M (600 m) is most of the way round Io: it would fire at once.
+                                   # Not read by the engine yet (quests.py reads NEAR_BASE_M for every site)
+IO_CLIMB_FUEL = _missions.IO_FUEL  # the climb from the camp, the tank topped up again (0.12 of 720 kg)
+IO_PLUME_FUEL = 0.09               # the "through the plume" shortcut's climb: three quarters of the full fill
+IO_CASE_KG = 120.0                 # the crew's heavy data case, carried on the climb as cargo (on top of the crew)
+
+# ==========================================================================
 # Run-time budgets per beat, seconds (docs/STORY.md, the beat tables)
 # ==========================================================================
 BEAT_BUDGET_S: dict[str, dict[str, float]] = {
@@ -151,6 +178,7 @@ LINE_MAX_CHARS = 140               # a spoken line's text
 RADIO_LINE_MAX_CHARS = 72          # a radio line ("under about 60": the pilot is flying)
 CHOICE_MAX_CHARS = 60              # a choice's text
 WAIT_MAX_S = 10.0                  # the longest @wait
+SPEND_MAX_S = 120.0                # the most one @spend takes off the story clock (story time, not reading time)
 RUNNER_MAX_JUMPS = 1000            # jumps in a row with no line or menu before the runner calls it a loop
 LINT_MAX_STATES = 20000            # how many meeting paths the lint explores before it gives up
 

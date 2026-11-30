@@ -135,6 +135,7 @@ TALLOW (warm): Off you go, then.
 | `-> knot`, `-> END` | Jump to a knot, or end the scene |
 | `@set var`, `@set var 3`, `@add var -1` | Variables. Whole numbers; unset is 0 |
 | `@if condition -> knot` | Jump only if the condition is true; otherwise carry on |
+| `@if clock_out -> knot` | `clock_out` is the game's own name: 1 once the story clock has run out (after an `@spend`, say). It works in any condition, a beat's `branch` too; a script never sets it |
 | `# text` | A comment |
 | `{key:ACTION}` | Inside a line or a choice: a **key word**, the key or button for that action on the device in use (below, "Keys in dialogue") |
 
@@ -149,6 +150,7 @@ is terms joined by `and`: `var`, `not var`, or `var >= 2` (also `<=`, `>`,
 | `@backdrop PLACE TIME` | Frost Morning: `pad`, `shop` (the Long Lantern on the pad, close), `records`, `meeting`, `test_pad` (the Sample Kettle, the cold-soak rig). Red Dust: `base`, `orbit`. Round Before Tea: `pad`, `shop`. TIME is `night`, `dawn`, `day` or `afternoon` |
 | `@title Some words` | A big title card (about 2 s) |
 | `@wait 2` | A pause, more than 0 and at most 10 seconds. It counts as reading time (the clock holds) |
+| `@spend 30` | Story time passing while people talk: takes that many seconds off the story clock at once, more than 0 and at most 120 (`tuning.SPEND_MAX_S`). It is not reading time (the run's time on the card does not count it). The clock decal shows the drop. If it runs the clock out, the scene still plays its knot (turn it with `@if clock_out -> knot`), then the beat's `on_out` follows. Nothing once the clock has stopped. Not in radio knots |
 | `@evidence add ID` | Frost Morning only: records the item and sets `ev_ID` to 1 |
 | `@show ID` | Puts an evidence item on screen |
 | `@demo NAME` | A small animation. Frost Morning: `seal_squeeze`, `seal_cup` (shows the stiff seal), `seal_stiff`. Red Dust: `boarding` |
