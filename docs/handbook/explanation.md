@@ -1496,7 +1496,7 @@ the dare about 3:35. Nobody has flown it by hand.
 `game/content/story/stories/io_eruption.py` (story id `io_eruption`), its
 script `scripts/io_eruption.story`; the plan and the numbers are in
 [docs/STORY.md](../STORY.md#story-4-warm-ground-about-4-minutes). Kit 3 on
-the picker; it plays the background music (no track of its own yet).
+the picker; its music is *Seven Stars and You*.
 
 **Synopsis.** Io, 2071, all invented but Io and Jupiter. Below your lander, a
 survey camp; beside it, a volcano that has slept for years, which Fenn the

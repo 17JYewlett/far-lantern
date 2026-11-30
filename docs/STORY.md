@@ -559,8 +559,8 @@ the camp, lands 8 to 30 m short of it at about 2 m/s; with the `X` a second
 late it lands 60 m short, still inside the zone. On the autopilot the climb
 makes orbit in about 11.5 s at every fill: the ash route with the case is
 the tight one (about 0.12 of its fill left). Nobody has flown it by hand.
-Warm Ground has no music of its own yet (`game/music.py` `STORY_TRACKS`),
-so it plays the background track; its lost ending plays the failure track.
+Warm Ground's music is *Seven Stars and You* (`game/music.py` `STORY_TRACKS`,
+added 2026-11-30); its lost ending plays the failure track.
 
 ## Measured run times
 

@@ -1,10 +1,11 @@
-"""Music: the five tracks in assets/music, which one plays where, and the now-playing notice.
+"""Music: the six tracks in assets/music, which one plays where, and the now-playing notice.
 
-The plan (the person's, 2026-11-29):
+The plan (the person's, 2026-11-29; Warm Ground's track added 2026-11-30):
     menu, workshop, free flight        Lanterns in the Drift
     Round Before Tea (the tutorial)    Coming Home Through Sunlight
     Frost Morning                      A Vessel Left Behind
     Red Dust                           Crossing the Far Frontier
+    Warm Ground (io_eruption)          Seven Stars and You
     a failed flight (crash, adrift),   Drift Toward Stillness
     and Frost Morning's endings and
     its dedication (the credits), and
@@ -12,7 +13,7 @@ The plan (the person's, 2026-11-29):
     (Story.lost_endings) to the end
     of that run
     a story with no track of its own   Lanterns in the Drift (STORY_TRACKS has no entry, or its file is
-                                       missing: the new Io story until its track is supplied)
+                                       missing)
 
 `MusicPlayer` streams one track at a time with pygame.mixer.music (the synthesised
 sound bank keeps its own channels). Every call is safe without a mixer: a scripted
@@ -39,12 +40,14 @@ STORY_TRACKS = {
     "round_before_tea": "Coming_Home_Through_Sunlight",
     "frost_morning": "A_Vessel_Left_Behind",
     "red_dust": "Crossing_the_Far_Frontier",
+    "io_eruption": "Seven_Stars_and_You",
 }
 TITLES = {
     "Lanterns_in_the_Drift": "Lanterns in the Drift",
     "Coming_Home_Through_Sunlight": "Coming Home Through Sunlight",
     "A_Vessel_Left_Behind": "A Vessel Left Behind",
     "Crossing_the_Far_Frontier": "Crossing the Far Frontier",
+    "Seven_Stars_and_You": "Seven Stars and You",
     "Drift_Toward_Stillness": "Drift Toward Stillness",
 }
 ALBUM = "Far Lantern"
