@@ -51,6 +51,10 @@ class Jar:
     handle: str = ""          # a travel strap over the lid, in this role
     thermometer: str = ""     # a thermometer on the right side, liquid in this role
     shine: int = 1            # highlight stripes inside the glass
+    tag: str = ""             # a paper tag on a string from the neck, in this role (Ember's first flight)
+    bail: str = ""            # an old preserving jar's wire clamp over the lid, in this role (Moss)
+    moss: str = ""            # dithered moss creeping up the glass from the band, in this role (Moss)
+    mend: str = ""            # a strip of tape over an old crack in the glass, in this role (Moss)
 
 
 JARS: dict[str, Jar] = {
@@ -59,7 +63,18 @@ JARS: dict[str, Jar] = {
     "tall_polished": Jar(20, 44, 14, 6, "metal", "hull_alt", knob=True, shine=2),
     "squat_travel": Jar(34, 25, 26, 4, "metal_dark", "metal", handle="trim_alt"),
     "thin_thermometer": Jar(16, 40, 12, 4, "metal", "metal", thermometer="trim"),
+    # Ember: a small new jar, bright glass, a fresh painted lid and a first-flight tag on its neck.
+    "new_tagged": Jar(20, 30, 14, 4, "trim_alt", "trim", shine=2, tag="paper"),
+    # Moss: a wide old preserving jar, wire bail over the lid, moss up its foot, a crack taped long ago.
+    "old_mended": Jar(32, 29, 24, 5, "metal_dark", "sprue_dark", shine=0, bail="metal", moss="sprue",
+                      mend="paper_rule"),
 }
+TAG = (7, 5)                         # the tag's width and height
+TAG_DROP = 6                         # how far below the neck the tag hangs
+TAG_SWAY_HZ = 1.3                    # the tag sways this often (a quick young flame), more while talking
+TAG_STRING = "sky_ink_soft"         # the tag's string
+# Moss's old crack, pixel by pixel from just inside the glass's top-left corner (the tape goes over it)
+MEND_CRACK = ((0, 0), (1, 1), (2, 1), (3, 2), (3, 3), (4, 4), (5, 4), (6, 5), (6, 6), (7, 7))
 LID_SHINE = {"metal_dark": "metal", "metal": "hull_alt", "trim": "flame_mid"}   # the lit top row of a lid
 GLASS_FILL = "ink"                   # the inside of the glass, a shade lighter than the backing
 FLAME_W = 0.45                       # flame width as a share of the jar's width (capped below)
@@ -157,6 +172,13 @@ def _jar(s: pygame.Surface, jar: Jar, glass: str, mood, t: float, talk: float, f
         for x in range(x0 + 1 + (row % 2), body.right - 1, 2):
             s.set_at((x, y0 + 1 + row), kit.role(glass))
     s.fill(kit.role(jar.band), (x0 + 1, body.bottom - 4, jar.w - 2, 3))
+    if jar.moss:                                            # moss up the foot, thicker on the left
+        mc = kit.role(jar.moss)
+        for x in range(x0 + 1, body.right - 1):
+            reach = max(0, 4 - (x - x0) // 4) + (1 if (x * 7) % 5 == 0 else 0)
+            for dy in range(reach):
+                if (x + dy) % 2 == 0 or dy == 0:
+                    s.set_at((x, body.bottom - 5 - dy), mc)
     # neck and lid
     nx = cx - jar.neck // 2
     s.fill(glass_c, (nx, y0 - 3, jar.neck, 3))
@@ -172,6 +194,23 @@ def _jar(s: pygame.Surface, jar: Jar, glass: str, mood, t: float, talk: float, f
         s.fill(hc, (lid.x + 2, lid.y - 6, lid.w - 4, 1))
         s.fill(hc, (lid.x + 2, lid.y - 6, 1, 6))
         s.fill(hc, (lid.right - 3, lid.y - 6, 1, 6))
+    if jar.bail:                                            # the wire clamp: hinged at the neck, over the lid
+        bc = kit.role(jar.bail)
+        top = lid.y - 2
+        pygame.draw.line(s, bc, (nx - 2, y0 - 1), (cx - 3, top))
+        pygame.draw.line(s, bc, (nx + jar.neck + 1, y0 - 1), (cx + 2, top))
+        s.fill(bc, (cx - 3, top, 6, 1))
+    if jar.tag:                                             # the first-flight tag, swaying on its string
+        sway = 1 if math.sin(t * math.tau * TAG_SWAY_HZ * (1.0 + talk)) > 0.3 else 0
+        tw, th = TAG
+        knot = (nx + jar.neck - 1, y0 - 2)
+        tx, ty = nx + jar.neck + 1 + sway, y0 - 2 + TAG_DROP
+        pygame.draw.line(s, kit.role(TAG_STRING), knot, (tx, ty))
+        s.fill(kit.role(jar.tag), (tx, ty, tw, th))
+        s.set_at((tx + tw - 1, ty), kit.role(BACKING))      # a clipped corner
+        s.set_at((tx + tw - 1, ty + th - 1), kit.role(BACKING))
+        s.set_at((tx + 1, ty + 1), kit.role(jar.band))       # its eyelet
+        s.fill(kit.role(jar.lid), (tx + 3, ty + 2, 3, 1))    # a word too small to read
     if jar.thermometer:                                     # Gauge's thermometer: low, it is cold
         tx = body.right + 2
         s.fill(kit.role(glass), (tx, y0 + 2, 3, jar.h - 8))
@@ -191,6 +230,11 @@ def _jar(s: pygame.Surface, jar: Jar, glass: str, mood, t: float, talk: float, f
     fw = min(jar.w * FLAME_W, FLAME_W_MAX) * (0.9 + 0.1 * mood.brightness)
     lean = mood.lean * LEAN_PX + 1.2 * wob * mood.flicker
     draw_flame(s, cx, base, fw, fh, lean, style, mood.brightness, frame)
+    if jar.mend:                                            # an old crack in the glass, taped over long ago
+        gc = kit.role(glass)
+        for dx, dy in MEND_CRACK:
+            s.set_at((x0 + 2 + dx, y0 + 3 + dy), gc)
+        s.fill(kit.role(jar.mend), (x0 + 3, y0 + 5, 5, 3))
 
 
 # --------------------------------------------------------------------------

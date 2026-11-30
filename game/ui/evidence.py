@@ -9,6 +9,9 @@ filled arrowhead), and under it a one-ink diagram of that item:
 
     a chart      temperature across, seal damage up, one square per flight, a
                  dashed line at tomorrow's dawn (dashed is predicted)
+    the memo     a clipped, dog-eared slip of paper: MEMO and when, To and From
+                 (dropped when the sheet is short), the warning, and "Read:"
+                 with the director's initials in his pen (text.MEMO_*)
     a seal demo  three numbered panels that appear one by one, each with a short
                  caption (text.DEMO_CAPTIONS) under a heading (text.DEMO_HEADING):
                  squeeze the seal in a clamp, let go (seal_squeeze: it springs
@@ -16,6 +19,8 @@ filled arrowhead), and under it a one-ink diagram of that item:
 
     draw_board(pen, rect, story_evidence, held, shown, demo, demo_t)
     board_rect(w, h, top, bottom)     where it goes on a logical canvas
+    CHARTS                            the items shown full height (board_rect's "chart"): PLOTS and PAPERS
+    diagram_for(shown, demo)          board_rect's diagram for what is on the table ("paper" fits the memo)
 
 Words come from game/content/story/text.py and the chart's data from
 evidence.py; numbers are the table below. Logical pixels throughout.
@@ -43,7 +48,11 @@ FIRST_PART = 21               # the parts list's numbers start here (instruction
 DOT = 5                       # a flight on the chart: a DOT x DOT square
 DEGREES = "°C"                # after the last temperature tick
 CHART_FULL_H = 96             # a chart this tall also gets its axis label
-CHARTS = ("chart_all", "chart_damaged")
+PLOTS = ("chart_all", "chart_damaged")      # drawn by draw_chart
+PAPERS = ("memo",)                          # drawn by draw_memo
+# Every item shown full height under the parts list: a scene asks board_rect for the "chart" diagram when
+# the item on the table is one of these (game/scenes/story.py). The name is older than the memo.
+CHARTS = PLOTS + PAPERS
 LIST_FULL_H = 170             # a shorter sheet showing a chart lists only the chart
 CLEAR = kit.SHEET_INSET + kit.SHEET_MARK + 1   # keep clear of the sheet's bottom registration marks
 X_TICKS = (0, 10, 20, 30)     # degrees C labelled along the bottom
@@ -65,20 +74,46 @@ DEFAULT_DEMO_CAPTIONS: dict[str, tuple[str, str, str]] = {
 DEMO_HEAD_H = kit.SMALL + 8   # standalone diagram heading + rule when no evidence list is shown yet
 DEMO_CAP_H = kit.CAP + 2      # caption row beneath the three numbered seal panels
 DEMO_AREA_H = 64              # the height of a demo's three panels and their captions
+MEMO_W = 210                  # the memo slip's width (centred in the diagram area; wider only on a short sheet)
+MEMO_MIN_W = 100              # narrower than this, the memo is not drawn
+MEMO_TOP_GAP = 4              # at most this far under the parts list's rule (it hangs at the top of a tall sheet)
+MEMO_PAD = 5                  # text inset inside the slip
+MEMO_ROW = kit.CAP + 3        # the memo's row pitch
+MEMO_RULE = 3                 # space either side of a rule across the slip
+MEMO_EAR = 7                  # the dog-eared top-right corner
+MEMO_SHADOW = 2               # the slip's hard edge on the sheet (no soft shadows)
+MEMO_CLIP = (5, 13)           # the paper clip over the slip's top edge: width, height
+MEMO_CLIP_OVER = 4            # ... how far it reaches above the slip
+MEMO_SQUIGGLE = (0, 1, 1, 0, -1, -1)   # the pen stroke under the initials, a row offset per pixel
 
 
 def board_rect(w: int, h: int, top: int, bottom: int, items: int = 0, diagram: str | None = None) -> pygame.Rect:
     """The board's rect on a w x h canvas, on the right, between `top` and `bottom`, sized to what it holds.
 
     items    how many parts the list shows (0: standalone demo heading when diagram == 'demo', else none)
-    diagram  "chart" (it takes the rest of the height), "demo" (DEMO_AREA_H of panels) or None"""
+    diagram  "chart" (it takes the rest of the height), "paper" (the memo's height), "demo" (DEMO_AREA_H
+             of panels) or None; diagram_for(shown, demo) picks it"""
     bw = min(BOARD_W, int(w * BOARD_SHARE))
     head = (kit.SMALL + 5 + items * ROW + 8) if items else (DEMO_HEAD_H if diagram == "demo" else 0)
     if diagram == "chart":
         bh = bottom - top
+    elif diagram == "paper":
+        aw = bw - 2 * INSET - MEMO_SHADOW
+        bh = INSET + head + MEMO_CLIP_OVER + memo_height(min(MEMO_W, aw), True) + MEMO_SHADOW + MEMO_TOP_GAP + CLEAR
     else:
         bh = INSET + head + (DEMO_AREA_H if diagram == "demo" else 0) + CLEAR
     return pygame.Rect(w - bw - EDGE, top, bw, max(40, min(bh, bottom - top)))
+
+
+def diagram_for(shown: str | None, demo: str | None) -> str | None:
+    """The board_rect diagram for what is on the table: "demo", "chart", "paper" (the memo) or None.
+    (A scene that still asks for "chart" for every CHARTS item gets a full-height board with the memo
+    at its top: that works too.)"""
+    if demo in DEMO_PANELS:
+        return "demo"
+    if shown in PAPERS:
+        return "paper"
+    return "chart" if shown in PLOTS else None
 
 
 # --------------------------------------------------------------------------
@@ -128,6 +163,93 @@ def draw_chart(pen: kit.Pen, r: pygame.Rect, chart_id: str) -> None:
     for f in ev.chart_points(chart_id):
         x, y = sx(f.temp_c), sy(f.damage)
         pen.dest.fill(ink, ((x - DOT // 2) * pen.k, (y - DOT // 2) * pen.k, DOT * pen.k, DOT * pen.k))
+
+
+# --------------------------------------------------------------------------
+# The memo
+# --------------------------------------------------------------------------
+def _memo_slip(w: int, h: int) -> pygame.Surface:
+    """The memo's paper at logical size: edge, hard shadow, header band, dog-eared corner and paper clip.
+    The slip's top-left is at (0, MEMO_CLIP_OVER) on the returned surface (the clip reaches above it)."""
+    over, sh, ear = MEMO_CLIP_OVER, MEMO_SHADOW, MEMO_EAR
+    s = blank(w + sh, h + sh + over)
+    paper, rule, edge = kit.role("paper"), kit.role("paper_rule"), kit.role("ink_soft")
+    s.fill(rule, (sh, over + sh, w, h))                              # the hard edge, down and to the right
+    s.fill(paper, (0, over, w, h))
+    pygame.draw.rect(s, edge, (0, over, w, h), 1)
+    band = kit.SMALL + 2 * MEMO_RULE
+    s.fill(rule, (1, over + 1, w - 2, band))                         # the header band
+    s.fill(edge, (1, over + 1 + band, w - 2, 1))
+    clear = (0, 0, 0, 0)
+    s.fill(clear, (w, over, sh, ear + sh))                           # no hard edge beside the folded corner
+    for i in range(ear):                                             # the top-right corner, folded down:
+        for j in range(i, ear):
+            s.set_at((w - ear + j, over + i), clear)                 # cut away above the fold ...
+        for j in range(i + 1):
+            s.set_at((w - ear + j, over + i), paper)                 # ... and the flap below it (its back)
+    for i in range(ear):                                             # the fold and the flap's two edges
+        for p in ((w - ear + i, over + i), (w - ear, over + i), (w - ear + i, over + ear - 1)):
+            s.set_at(p, edge)
+    cw, ch = MEMO_CLIP                                               # the paper clip, top left
+    cx = MEMO_PAD + 2
+    s.fill(edge, (cx + 1, 0, cw - 2, 1))
+    s.fill(edge, (cx + 1, ch - 1, cw - 2, 1))
+    s.fill(edge, (cx, 1, 1, ch - 2))
+    s.fill(edge, (cx + cw - 1, 1, 1, ch - 2))
+    s.fill(edge, (cx + cw // 2, 3, 1, ch - 6))                       # its inner loop
+    return s
+
+
+def memo_height(w: int, header: bool = True) -> int:
+    """The memo slip's height at width w (logical px), with or without its To and From rows."""
+    body = fonts.pixel_face(1).wrap(text.MEMO_BODY, w - 2 * MEMO_PAD - 2)
+    h = 1 + kit.SMALL + 2 * MEMO_RULE + 1 + MEMO_RULE                 # the header band and the space under it
+    if header:
+        h += 2 * MEMO_ROW + MEMO_RULE + 1
+    return h + len(body) * MEMO_ROW + MEMO_RULE + MEMO_ROW + 2 + MEMO_PAD
+
+
+def draw_memo(pen: kit.Pen, r: pygame.Rect) -> None:
+    """Tallow's memo from last winter inside r: who it is to and from, the warning, and the director's
+    initials where he signed it as read. When r is short the slip widens first (the warning takes fewer
+    rows), then the To and From rows go; nothing is drawn when even the warning and the initials do not
+    fit. The slip is centred across r, at its top (MEMO_TOP_GAP)."""
+    ink, soft, pen_ink = kit.role("ink"), kit.role("ink_soft"), kit.role("roundel")
+    room = r.h - MEMO_CLIP_OVER - MEMO_SHADOW
+    widest = r.w - MEMO_SHADOW
+    tries = [(min(MEMO_W, widest), True), (widest, True), (min(MEMO_W, widest), False), (widest, False)]
+    fits = [(w, header) for w, header in tries if w >= MEMO_MIN_W and memo_height(w, header) <= room]
+    if not fits:
+        return
+    w, header = fits[0]
+    h = memo_height(w, header)
+    x, top = r.x + (widest - w) // 2, r.y + min((room - h) // 2, MEMO_TOP_GAP)
+    pen.blit(upscale(_memo_slip(w, h), pen.k), x, top)
+    y0 = top + MEMO_CLIP_OVER
+    tx, right = x + MEMO_PAD + 1, x + w - MEMO_PAD - 1
+    band = kit.SMALL + 2 * MEMO_RULE
+    clip_right = x + MEMO_PAD + 2 + MEMO_CLIP[0] + 3
+    hr = pen.stencil(clip_right, y0 + 1 + MEMO_RULE, text.MEMO_HEADING.upper(), kit.SMALL, ink)
+    when_x = right - MEMO_EAR + 2
+    if when_x - kit.text_width(text.MEMO_WHEN) > hr.right + MEMO_PAD:     # when it was written, if it clears
+        pen.text(when_x, y0 + 1 + (band - kit.CAP) // 2 + 1, text.MEMO_WHEN, soft, align="right")
+    y = y0 + 1 + band + 1 + MEMO_RULE
+    if header:
+        pen.text(tx, y, text.MEMO_TO, soft)
+        pen.text(tx, y + MEMO_ROW, text.MEMO_FROM, soft)
+        y += 2 * MEMO_ROW
+        pen.line(tx, y, right, y, kit.role("paper_rule"))
+        y += MEMO_RULE + 1
+    for row in fonts.pixel_face(1).wrap(text.MEMO_BODY, w - 2 * MEMO_PAD - 2):
+        pen.text(tx, y, row, ink)
+        y += MEMO_ROW
+    y += MEMO_RULE
+    rr = pen.text(tx, y, text.MEMO_READ, soft)
+    ir = pen.text(rr.right + 4, y, text.MEMO_INITIALS, pen_ink)
+    sy = ir.bottom + 2                                               # his pen stroke under the initials
+    for i in range(ir.w + 4):
+        dy = MEMO_SQUIGGLE[i % len(MEMO_SQUIGGLE)]
+        pen.dest.fill(pen_ink, ((ir.x - 1 + i) * pen.k, (sy + dy) * pen.k, pen.k, pen.k))
 
 
 # --------------------------------------------------------------------------
@@ -214,7 +336,7 @@ def draw_board(pen: kit.Pen, r: pygame.Rect, story_evidence, held, shown: str | 
 
     story_evidence  the story's evidence ids in order (they set the part numbers)
     held            the ids the run holds (state.evidence)
-    shown           the id on the table now (a chart), or None
+    shown           the id on the table now (a chart or the memo: CHARTS), or None
     demo            a seal demo playing now, or None"""
     ink = kit.role("ink")
     pen.sheet(r.x, r.y, r.w, r.h)
@@ -246,5 +368,7 @@ def draw_board(pen: kit.Pen, r: pygame.Rect, story_evidence, held, shown: str | 
     area = pygame.Rect(r.x + INSET, y, r.w - 2 * INSET, r.bottom - CLEAR - y)
     if demo in DEMO_PANELS:
         draw_demo(pen, pygame.Rect(area.x, area.y, area.w, min(area.h, DEMO_AREA_H)), demo, demo_t)
-    elif shown in CHARTS:
+    elif shown in PAPERS:
+        draw_memo(pen, area)
+    elif shown in PLOTS:
         draw_chart(pen, area, shown)

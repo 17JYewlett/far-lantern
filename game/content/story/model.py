@@ -18,6 +18,15 @@ walks the beats; the run's progress is a StoryState (state.py).
     Beat.ending     this scene is an ending; leaving it records that ending
     Beat.out_knot   a scene the clock can run out in: at its next menu once the clock is out, the scene
                     goes on from this knot instead (Frost Morning's meeting: the kettle boils at dawn)
+    Beat.on_fail    (reason, n, beat id): the n-th failure of this flight for that reason (quests.FAIL_REASONS)
+                    in this run goes to that beat instead of being flown again (flow.fail counts them)
+    Beat.on_off_target  a flight whose landing step has a site: coming to rest softly away from it ends the
+                    flight and goes to this beat (flow outcome "off_target"), instead of carrying on
+
+The clock decides first: once it is out, a beat with `on_out` goes there whatever
+the outcome, routes included. Story.lost_endings names the endings that lose a
+crew (told off-screen, never shown); the music plays the failure track from
+there to the end of the run (game/music.py).
 """
 from __future__ import annotations
 
@@ -65,9 +74,24 @@ class Beat:
     skippable: bool = False
     ending: str | None = None
     out_knot: str | None = None
+    on_fail: tuple[tuple[str, int, str], ...] = ()    # flight: (fail reason, n, beat id), the n-th such failure
+    on_off_target: str | None = None              # flight: a soft landing away from the site goes to this beat
 
     def conditions(self) -> tuple[tuple[Condition, str], ...]:
         return tuple((parse_condition(c, f"beat '{self.id}'"), target) for c, target in self.branch)
+
+    def route(self, reason: str, n: int) -> str | None:
+        """The beat the n-th failure for this reason goes to (Beat.on_fail), or None: flown again."""
+        for r, count, target in self.on_fail:
+            if r == reason and count == n:
+                return target
+        return None
+
+    def targets(self) -> tuple[str, ...]:
+        """Every beat id this beat can go to: next, the branches, on_out, the routes, on_off_target."""
+        out = [self.next, self.on_out, self.on_off_target] + [t for _, t in self.branch] + \
+            [t for _, _, t in self.on_fail]
+        return tuple(dict.fromkeys(t for t in out if t is not None))
 
 
 @dataclass(frozen=True)
@@ -76,7 +100,8 @@ class MeetingRule:
 
     The scene keeps a score in `score` and decides with `decision` (1 or 0).
     `decision` may only end 1 on a path where the player showed every item in
-    `must_show` (with @show, or a demo listed in Story.demo_shows), and every
+    `must_show` (with @show, or a demo listed in Story.demo_shows; an entry
+    that is itself a tuple is "any one of these": ("stiff_seal", "memo")), and every
     knot in `must_hear` spoke a line, and it must be able to end 1 when the
     flight-earned evidence is in hand. `opener` is the director's own item: the
     scene shows it before its first choice on every path (it is never the
@@ -87,9 +112,21 @@ class MeetingRule:
     knot: str
     score: str
     decision: str
-    must_show: tuple[str, ...]
+    must_show: tuple[str | tuple[str, ...], ...]  # an item, or a tuple of items any one of which will do
     opener: str | None = None
     must_hear: tuple[str, ...] = ()
+
+    def must_items(self) -> tuple[str, ...]:
+        """Every item named in must_show, alternatives included, in order."""
+        out: list[str] = []
+        for entry in self.must_show:
+            out.extend((entry,) if isinstance(entry, str) else entry)
+        return tuple(dict.fromkeys(out))
+
+    def unshown(self, shown) -> tuple[str | tuple[str, ...], ...]:
+        """The must_show entries a path that showed `shown` has not met (an alternative: none of it shown)."""
+        return tuple(e for e in self.must_show
+                     if (e not in shown if isinstance(e, str) else not any(x in shown for x in e)))
 
 
 @dataclass(frozen=True)
@@ -117,6 +154,7 @@ class Story:
     meeting: MeetingRule | None = None
     faces: FaceRule | None = None
     dedication: str | None = None                 # the knot whose "# DEDICATION" (or "# DRAFT") block may name the real event
+    lost_endings: tuple[str, ...] = ()            # endings that lose a crew: the failure track plays (game/music.py)
 
     # ------------------------------------------------------------- words and numbers
     @property

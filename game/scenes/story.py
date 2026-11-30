@@ -15,7 +15,11 @@ alone, StoryState.pass_time; put away once an ending plays), the evidence
 board when something is on the table (`@demo off` puts it away), and the
 dialogue strip (game/ui/dialogue.py). When a scene whose beat has an
 `out_knot` (Frost Morning's meeting) finds the clock already out, its next
-menu goes there instead.
+menu goes there instead. A script's `@spend 30` takes the seconds off the clock
+at once (the runner applies it: story time, not reading time); the clock decal
+shows the new time and a note at the top says what went ("STORM IN -00:30",
+text.CLOCK_SPENT). If it runs the clock out, the scene still plays its knot
+(`@if clock_out -> knot` can turn it) and the flow then takes the beat's on_out.
 
 Keys: Space or Enter (or a click) shows the whole line, then goes on; 1-9 (or
 a click) pick a choice; Esc saves the run and goes to the menu. On the card,
@@ -93,6 +97,7 @@ class ScenePlayer:
         self.board = False
         self.handled: list[str] = []        # every game command seen, by verb (tests and tools read it)
         self.commands: list = []            # ... and the commands themselves, in the same order
+        self.spent: list[float] = []        # seconds each @spend took off the clock (the runner took them)
         self.serial = 0
 
     def next(self) -> None:
@@ -167,7 +172,9 @@ class ScenePlayer:
                 self.board = True
         elif verb == "evidence":
             self.board = True
-        # quest and ending were applied to the state by the runner; the card shows the ending
+        elif verb == "spend":
+            self.spent.append(float(args[0]))
+        # quest, ending and spend were applied to the state by the runner; the card shows the ending
 
 
 # ==========================================================================
@@ -228,6 +235,7 @@ class StoryScene(BaseScene):
         self.choice_rects: list[pygame.Rect] = []
         self.handoff = False
         self._cut_beat: str | None = None              # the beat whose clock-out jump has been made
+        self._spent_seen = 0                           # the scene's @spends already noted at the top
         self.card: dialogue.Card | None = None
         self.player: ScenePlayer | None = None
         self._note, self._note_age = "", 0.0
@@ -270,6 +278,7 @@ class StoryScene(BaseScene):
             input_pad.latch(self.app)                   # a button held as the card opens does not press it
             return
         self.player = ScenePlayer(self.story, self.state, self.script, beat.knot)
+        self._spent_seen = 0
         self._next()
 
     def _next(self) -> None:
@@ -280,6 +289,11 @@ class StoryScene(BaseScene):
     def _sync(self) -> None:
         """React to what the player now holds: a new backdrop, a new line to type, or the end."""
         p = self.player
+        while self._spent_seen < len(p.spent):           # an @spend: say what went, at the top, for a moment
+            label = self.story.clock_out_label if self.state.clock.out else self.story.clock_label
+            spent = format_seconds(p.spent[self._spent_seen], round_up=True)
+            self.notify(getattr(story_text, "CLOCK_SPENT", "{label} -{time}").format(label=label, time=spent))
+            self._spent_seen += 1
         if p.backdrop is not None:
             self.backdrop.set(self.story.id, *p.backdrop)
         self._seen = p.serial

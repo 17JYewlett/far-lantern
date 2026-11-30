@@ -9,7 +9,7 @@ game/audio.
 
     stories/      one module per story (its cast, beats, quests, sites, endings, rules) and the registry
     model.py      what a story is: Story, Beat, MeetingRule, FaceRule
-    flow.py       what comes next: the beats, the branches, the clock running out, retries
+    flow.py       what comes next: the beats, the branches, the clock running out, retries, routes on failure
     clock.py      the countdown (TEA IN 04:00, DAWN IN 03:45, STORM IN 04:30): spent by scenes and flights
     state.py      one run: the beat, the clock, variables, evidence, quests, the ending; saved as JSON
     records.py    across runs: endings reached, best times, the run in progress
@@ -18,7 +18,8 @@ game/audio.
     runner.py     steps through a script: the next line, a menu, a game command, the end
     evidence.py   Frost Morning's evidence and the chart of past flights
     cast.py       portraits, colours (theme roles), murmur voices, moods
-    lint.py       the writer's checker (tools/story_lint.py runs it on every script); paths.py explores scenes
+    lint.py       the writer's checker (tools/story_lint.py runs it on every script); paths.py explores scenes;
+                  lint_meeting.py, lint_keys.py and lint_beats.py (routes, far landings, loadouts) are its parts
     text.py       every short label story mode shows (the dialogue itself is in scripts/)
     tuning.py     the numbers: clocks, sites, objective limits, the abort's timing, run-time budgets
 

@@ -84,7 +84,7 @@ See it without running the game:
 | `controls.py` | `ControlsUI`: the Controls page as a decal sheet (tabs, rows, the side panel, a note, the key strip) from a `ControlsView` the scene fills; `tab_at`, `row_at`, `fit_scroll`, `list_rows`; measures `style.CTL_*` |
 | `dialogue.py` | Story dialogue on the bottom strip, choices as call-outs, the chapter and clock decals, `Typewriter`, the story `Card` |
 | `portraits.py` | Story portraits in sprue frames: lantern-folk flames in jars, Red Dust's helmets |
-| `evidence.py` | The evidence board: the seal and the charts, as an instruction sheet's parts list |
+| `evidence.py` | The evidence board: the seal, the charts and the memo, as an instruction sheet's parts list |
 | `widgets.py` | Shared pieces restyled onto the kit: number formatting, panels, key caps, bars, buttons; `clear_caches` |
 
 ## Ground rules
@@ -356,9 +356,14 @@ edges (`Hud.aside`), so the page has the whole window.
   mood leans, sinks or gutters the flame; helmets with tinted visors whose
   mood tilts and bobs the helmet. Colours are the theme role names in the
   story's cast rows.
-- **The evidence board** (`evidence.py`): the stiff seal and the two charts
-  (`chart_damaged`, `chart_all`), drawn from `game.content.story.evidence`
-  (`EVIDENCE`, `chart_points`).
+- **The evidence board** (`evidence.py`): the stiff seal, the two charts
+  (`chart_damaged`, `chart_all`, drawn from `game.content.story.evidence`:
+  `EVIDENCE`, `chart_points`) and Tallow's memo (`memo`, `draw_memo`: a
+  clipped, dog-eared slip in `text.MEMO_*` words with the director's initials).
+  `CHARTS` is every item shown full height under the parts list.
+- **Story picker room** (`menu_layout.py`): when the kits do not fit, the
+  last packings show names only; the chosen kit's small print then goes on a
+  sticker under the window's clock (`MenuUI.sticker`).
 
 ## Performance
 

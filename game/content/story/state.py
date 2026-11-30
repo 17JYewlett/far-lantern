@@ -4,8 +4,20 @@
 full clock. The dialogue runner reads and writes the variables; flow.py moves
 the beat on; the director spends the clock in flight (`spend`, which also
 counts the run's `elapsed` time for the story card), and talking scenes only
-count the time (`pass_time`: the clock holds). A bare `StoryState()` has no story
-and no clock: a plain variable bag, which the lint and the tests use.
+count the time (`pass_time`: the clock holds). A scene's `@spend` takes story
+time off the clock at once (`spend_clock`), which is not run time. A bare
+`StoryState()` has no story and no clock: a plain variable bag, which the lint
+and the tests use.
+
+Conditions (a script's @if and choices, a beat's branch) read `values()`: the
+variables, plus the game's own names (CONDITION_BUILTINS): `clock_out`, 1 once
+the clock has run out. A script never sets those.
+
+The run also keeps how many times each flight has failed and why
+(`failures`, "beat:reason" -> count; flow.fail counts, Beat.on_fail reads) and
+where its last flight came to rest (`rest`: body id and world angle, or None),
+so a resumed run still routes and starts a `where="last"` flight in the right
+place.
 
 `to_dict()` gives plain JSON; `from_dict()` never raises: anything missing,
 the wrong type or no longer known falls back to the default, so an old or
@@ -24,9 +36,11 @@ from dataclasses import dataclass, field
 from game.content.story import stories
 from game.content.story.clock import Clock
 from game.content.story.evidence import EVIDENCE_IDS
+from game.content.story.quests import FAIL_REASONS
 from game.content.story.script import VAR_NAME
 
 QUEST_STATUSES: tuple[str, ...] = ("todo", "active", "done")
+CONDITION_BUILTINS: tuple[str, ...] = ("clock_out",)     # condition names the game sets, never a script
 EVIDENCE_VAR_PREFIX = "ev_"          # @evidence add X also sets the variable ev_X to 1
 SAVE_VERSION = 2
 
@@ -47,6 +61,8 @@ class StoryState:
     clock: Clock = field(default_factory=Clock)
     elapsed: float = 0.0                                       # seconds spent on this run, scenes and flights
     finished: bool = False                                     # the run reached its card
+    failures: dict[str, int] = field(default_factory=dict)     # "beat:reason" -> failed flights (flow.fail)
+    rest: tuple[str, float] | None = None                      # (body id, world angle) the last flight stopped at
 
     @classmethod
     def new(cls, story_id: str) -> "StoryState":
@@ -66,6 +82,12 @@ class StoryState:
     def add(self, name: str, amount: int) -> None:
         self.vars[name] = self.get(name) + int(amount)
 
+    def values(self) -> dict[str, int]:
+        """What conditions read: the variables and the game's own names (CONDITION_BUILTINS)."""
+        out = dict(self.vars)
+        out["clock_out"] = int(self.clock.out)
+        return out
+
     # ---------------------------------------------------------------- time
     def spend(self, seconds: float) -> tuple[str, ...]:
         """Spend real seconds (a scene) or sim seconds (a flight, so warp spends faster; real seconds when
@@ -75,6 +97,13 @@ class StoryState:
         if not self.pass_time(seconds):
             return ()
         return self.clock.spend(seconds)
+
+    def spend_clock(self, seconds: float) -> tuple[str, ...]:
+        """Story time passing at once while people talk (a scene's @spend): the clock only, never the run's
+        time (nobody waited for it). Nothing once the clock has stopped. Returns the moments crossed."""
+        if self.finished or not isinstance(seconds, (int, float)) or not math.isfinite(seconds):
+            return ()
+        return self.clock.spend(float(seconds))
 
     def pass_time(self, seconds: float) -> bool:
         """Talking time (a scene, the hold after a flight): counts the run's elapsed time, the clock holds.
@@ -114,10 +143,25 @@ class StoryState:
     def set_ending(self, name: str) -> None:
         self.ending = name
 
+    # ------------------------------------------------------------ failures
+    def failures_of(self, beat_id: str, reason: str) -> int:
+        """How many times the flight beat has failed for this reason in this run."""
+        return self.failures.get(f"{beat_id}:{reason}", 0)
+
+    def count_failure(self, beat_id: str, reason: str) -> int:
+        """Count one more failure of the flight beat for this reason; returns the new count."""
+        key = f"{beat_id}:{reason}"
+        self.failures[key] = self.failures.get(key, 0) + 1
+        return self.failures[key]
+
+    def set_rest(self, body: str | None, angle: float = 0.0) -> None:
+        """Where the last flight came to rest (None: it did not: in orbit, crashed, flying)."""
+        self.rest = (str(body), float(angle)) if body is not None and math.isfinite(angle) else None
+
     # -------------------------------------------------------------- saving
     def copy(self) -> "StoryState":
         return StoryState(self.story, dict(self.vars), list(self.evidence), dict(self.quests), self.ending,
-                          self.beat, self.clock.copy(), self.elapsed, self.finished)
+                          self.beat, self.clock.copy(), self.elapsed, self.finished, dict(self.failures), self.rest)
 
     def to_dict(self) -> dict:
         return {
@@ -131,6 +175,8 @@ class StoryState:
             "evidence": list(self.evidence),
             "quests": dict(self.quests),
             "ending": self.ending,
+            "failures": dict(sorted(self.failures.items())),
+            "rest": None if self.rest is None else {"body": self.rest[0], "angle": self.rest[1]},
         }
 
     @classmethod
@@ -175,6 +221,19 @@ class StoryState:
             state.elapsed = max(0.0, float(elapsed))
         finished = data.get("finished")
         state.finished = finished if isinstance(finished, bool) else False
+        raw_failures = data.get("failures")
+        if isinstance(raw_failures, dict):
+            beats = {b.id for b in story.beats if b.kind == "flight"}
+            for key, count in raw_failures.items():
+                n = _as_int(count)
+                beat, _, reason = key.partition(":") if isinstance(key, str) else ("", "", "")
+                if beat in beats and reason in FAIL_REASONS and n is not None and n > 0:
+                    state.failures[key] = n
+        rest = data.get("rest")
+        if isinstance(rest, dict) and isinstance(rest.get("body"), str):
+            angle = rest.get("angle")
+            if isinstance(angle, (int, float)) and not isinstance(angle, bool) and math.isfinite(angle):
+                state.rest = (rest["body"], float(angle))
         return state
 
 

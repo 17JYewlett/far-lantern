@@ -4,9 +4,10 @@
     beat = runner.step()
     Line        show it (speaker, mood, text, line_id), then call step() again
     MenuBeat    show its choices (only the visible ones); call choose(choice.index)
-    Command     a game command (@backdrop, @title, @wait, @quest, @evidence, @show, @demo, @ending);
+    Command     a game command (@backdrop, @title, @wait, @quest, @evidence, @show, @demo, @ending, @spend);
                 the ones that change story progress have already been applied to `state`.
-                `@demo off` (DEMO_OFF) puts the evidence board away, diagram and all
+                `@demo off` (DEMO_OFF) puts the evidence board away, diagram and all; `@spend 30` has
+                already taken 30 s off the story clock (StoryState.spend_clock: story time, not run time)
     End         the scene is over; step() keeps returning End
 
 Game commands are checked against the story the script is named after
@@ -14,7 +15,9 @@ Game commands are checked against the story the script is named after
 or every story's when the stem names none.
 
 Built-ins (@set, @add, @if, jumps) are applied silently and never returned.
-`state` is the caller's StoryState and is changed in place. The runner is
+Conditions read StoryState.values(): the variables and `clock_out` (1 once the
+clock has run out, so "@if clock_out -> knot" follows an @spend that ran it
+out). `state` is the caller's StoryState and is changed in place. The runner is
 deterministic: no randomness, no clock. A run of jumps with no spoken line or
 menu between them raises RunError after tuning.RUNNER_MAX_JUMPS, so a loop in a
 script fails loudly instead of hanging the game.
@@ -36,7 +39,7 @@ DEMOS: tuple[str, ...] = stories.vocabulary("demos")
 DEMO_OFF = "off"                   # @demo off: the board is put away (any story; never a demo's name)
 ENDINGS: tuple[str, ...] = stories.vocabulary("endings")
 QUEST_IDS: tuple[str, ...] = tuple(stories.all_quests())
-GAME_VERBS: tuple[str, ...] = ("backdrop", "title", "wait", "quest", "evidence", "show", "demo", "ending")
+GAME_VERBS: tuple[str, ...] = ("backdrop", "title", "wait", "quest", "evidence", "show", "demo", "ending", "spend")
 
 
 # ============================================================================ the game's commands
@@ -93,6 +96,13 @@ def check_command(verb: str, args: tuple[str, ...], story: Story | None = None) 
     elif verb == "ending":
         if n != 1 or args[0] not in endings:
             return f"@ending takes one of: {', '.join(endings)}"
+    elif verb == "spend":
+        try:
+            seconds = float(args[0]) if n == 1 else None
+        except ValueError:
+            seconds = None
+        if seconds is None or not 0.0 < seconds <= tuning.SPEND_MAX_S:
+            return f"@spend takes one number of seconds, more than 0 and at most {tuning.SPEND_MAX_S:g}"
     return None
 
 
@@ -179,7 +189,7 @@ class Runner:
                 if self._jump(node.target, node.source_line):
                     return END_BEAT
             elif isinstance(node, ConditionalJump):
-                if node.condition.holds(self.state.vars) and self._jump(node.target, node.source_line):
+                if node.condition.holds(self.state.values()) and self._jump(node.target, node.source_line):
                     return END_BEAT
             elif isinstance(node, Command):
                 if node.builtin:
@@ -233,7 +243,7 @@ class Runner:
 
     # -------------------------------------------------------------- internals
     def _show(self, menu: Menu) -> MenuBeat:
-        values = self.state.vars
+        values = self.state.values()
         shown = tuple(ShownChoice(i, c.text, c.target, c.source_line)
                       for i, c in enumerate(menu.choices)
                       if c.condition is None or c.condition.holds(values))
@@ -276,3 +286,5 @@ class Runner:
             self.state.add_evidence(cmd.args[1])
         elif cmd.verb == "ending":
             self.state.set_ending(cmd.args[0])
+        elif cmd.verb == "spend":
+            self.state.spend_clock(float(cmd.args[0]))

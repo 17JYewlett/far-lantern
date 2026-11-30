@@ -1,36 +1,25 @@
 """Story smoke test: every story end to end, hidden, with scripted players. Prints STORY SMOKE OK.
 
-    .venv/bin/python tools/story_smoke.py --out DIR            every run below, a PNG per beat
-    .venv/bin/python tools/story_smoke.py --only red_rescued   one run
+    .venv/bin/python tools/story_smoke.py --out DIR            every run, a PNG per beat
+    .venv/bin/python tools/story_smoke.py --only red_rescued   one run (give --only again for more)
     .venv/bin/python tools/story_smoke.py --size 1920x1080     another window size
 
-The runs, at a fixed 1/60 s a frame, through the real scenes (the menu's
-start_story, the story scene, the flight scene with its StoryDirector):
+The runs live beside this file, one module per story (tools/story_runs/:
+frost_morning.py, red_dust.py, round_before_tea.py; a new story adds its own
+<id>.py and nothing else). Each module lists its runs (RUNS, a spec.Run each:
+the choices, what goes wrong on purpose, the ending), its choice preferences
+(CHOICES) and how its flights are flown (FLYING, quest id -> function);
+tools/story_runs/__init__.py says how to write one, with examples. Today's
+seven: frost_held, frost_pulled, frost_too_late, red_rescued, red_snug,
+tea_home, tea_out.
 
-    frost_held       Frost Morning the intended way: the Cold Booster Joint Test flown by its call-outs, as
-                     the tutorial is (follow_plates: Space, then nothing through the climb and the cold soak,
-                     C when its plate shows it), the meeting won (Sconce opens with his damaged-only chart;
-                     the seal in meltwater, then the chart of every flight, and Tallow speaks up on his own
-                     before Sconce decides), the afternoon launch watched, the ending, the credits, the
-                     card. Timed.
-    frost_pulled     the joint test left unfinished (Space, no C: a puff of smoke, then G on the hint card,
-                     "Go on without it"), so the meeting has no seal: Tallow, the full chart, the kettle
-                     boils, and Sconce says what was missing. The dawn launch: the first abort is missed on
-                     purpose (back to ten seconds before liftoff), the second fires E at the plume, then C:
-                     Pulled Away.
-    frost_too_late   dawn forced during the cold soak: too_late, then the dawn launch: Pulled Away.
-    red_rescued      Red Dust the intended way: the descent flown like the call says (steering help on
-                     retrograde, full power when the base is 10 degrees ahead, then the sim's landing
-                     autopilot standing in for the pilot's hands), boarding (the rock comes), the climb
-                     flown by the gravity-turn autopilot: Rescued. Timed.
-    red_snug         the storm forced during the descent: Snug.
-    tea_home         Round Before Tea (the tutorial) flown by its call-outs alone: the pilot presses the key
-                     on the step's plate TEA_REACT_S after it shows (a plate with no key: it waits), holds A
-                     and W while their plate shows and lets go TEA_LET_GO_S after it changes. So: Space,
-                     A until the lean ticks, X once HIGH passes 240 m, T to PROGRADE, the full stop, Z at
-                     the top; then T T to RETRO, Z until the line dips, X, C, W below 40 m until it ticks:
-                     Home for Tea. Timed, and under TEA_LIMIT_S (4 minutes).
-    tea_out          the tea forced during the home flight: Tea First.
+Every run is played at a fixed 1/60 s a frame, through the real scenes (the
+menu's start_story, the story scene, the flight scene with its StoryDirector),
+by the generic Player below: it reads every line, picks the run's choices,
+takes a picture per beat, forces the clock out where the run says, crashes a
+flight on purpose (the sim's own crash) where it says, answers a hint card
+with R (or G for a flight it leaves; the abort's own auto-retry needs no key),
+and hands each flight to its story's FLYING function.
 
 Dialogue goes as fast as the keys allow, and the time a new player would
 spend reading (the lint's estimate: game/content/story/paths.py) is counted
@@ -38,13 +27,13 @@ into the run's time as each line, menu, title or demo goes by, so the run time
 is that of a real first run. The story clock holds while people talk (it runs
 only in flight: StoryState.pass_time), so reading never spends it, and the
 forced runs run it out in flight. A timed run fails above
-tuning.RUN_TIME_MAX_S (5 minutes, the card's own 10 s included). Held keys (A, W) are
+tuning.RUN_TIME_MAX_S (5 minutes, the card's own 10 s included), and above
+its own limit_s when it has one (tea_home: 4 minutes). Held keys (A, W) are
 held through a pygame.key.get_pressed stand-in, as AGENTS.md section 7 shows.
 """
 from __future__ import annotations
 
 import argparse
-import math
 import os
 import sys
 import tempfile
@@ -53,53 +42,34 @@ from pathlib import Path
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (ROOT, ROOT / "tools"):             # the game, and the runs (tools/story_runs)
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 import pygame  # noqa: E402
 
+import story_runs  # noqa: E402
 from game import app as app_module  # noqa: E402
 from game.app import FIXED_DT, App, AppOptions  # noqa: E402
 from game.content.story import paths, tuning  # noqa: E402
 from game.scenes import story_flow  # noqa: E402
-from game.sim import missions  # noqa: E402
-from game.sim.autopilot import GravityTurnAutopilot, LandingAutopilot  # noqa: E402
-from game.sim.orbit import wrap_angle  # noqa: E402
+from game.scenes.story_director import AUTO_RETRY_REASONS  # noqa: E402
 from game.ui import kit  # noqa: E402
+from story_runs.spec import HELD, Held, key  # noqa: E402
 
 FRAME_LIMIT = 60 * 60 * 9        # frames one run may take (9 minutes of play)
 SHOT_AFTER = 45                  # frames into a beat before its picture
-REACT_S = 0.8                    # the scripted player's reaction to the plume (inside the 3 s window)
-CARD_S = tuning.BEAT_BUDGET_S["frost_morning"]["card"]     # time a player spends on the card
+CARD_S = tuning.BEAT_BUDGET_S["frost_morning"]["card"]     # time a player spends on the card (else its story's)
 COMMAND_S = {"title": tuning.READ_TITLE_S, "demo": tuning.READ_DEMO_S, "show": tuning.READ_SHOW_S}
-CHOICES = {                      # the targets the scripted reader picks in each menu, in order of preference
-    "held": ("show_seal", "show_chart_all", "rock_yes", "ready"),
-    "lost": ("ask_tallow", "show_chart_all", "rock_no", "crash"),
-}
-LEAVE_FLIGHT = {"frost_pulled": "cold_soak"}   # run -> the flight it fails on purpose and leaves (G on the card)
-RUNS = {                         # run -> (story, choices, abort misses, force the clock out in, timed, ending)
-    "frost_held": ("frost_morning", "held", 0, None, True, "held"),
-    "frost_pulled": ("frost_morning", "lost", 1, None, False, "pulled_away"),
-    "frost_too_late": ("frost_morning", "held", 0, "cold_soak", False, "pulled_away"),
-    "red_rescued": ("red_dust", "held", 0, None, True, "rescued"),
-    "red_snug": ("red_dust", "held", 0, "down", False, "snug"),
-    "tea_home": ("round_before_tea", "held", 0, None, True, "home"),
-    "tea_out": ("round_before_tea", "lost", 0, "first_home", False, "tea"),
-}
-TEA_LIMIT_S = {"tea_home": 240.0}    # the tutorial: a scripted first run well under the 5 minutes, under 4
-TEA_REACT_S = 0.9                # the tutorial's scripted pilot: seconds to react to a key on a call-out ...
+CLOCK_OUT_AFTER_S = 4.0          # Run.clock_out: this far into the flight ...
+CLOCK_OUT_LEFT_S = 2.0           # ... the clock is set to run out this much later
+CRASH_AFTER_S = 1.0              # Run.crash: seconds after liftoff (after the start, from orbit) it crashes
+TEA_REACT_S = 0.9                # the call-out pilot (follow_plates): seconds to react to a key on a call-out ...
 TEA_LET_GO_S = 0.3               # ... and to let go of a held key (A, W) once its plate changes
 TEA_KEYS = {"Space": pygame.K_SPACE, "X": pygame.K_x, "T": pygame.K_t, ".": pygame.K_PERIOD, "Z": pygame.K_z,
             "C": pygame.K_c, "M": pygame.K_m}            # a call-out's key cap -> the key pressed once
 TEA_HELD = {"A  D": pygame.K_a, "W": pygame.K_w, "S": pygame.K_s}    # ... -> the key held while it shows
-HELD: set[int] = set()           # keys held now (the get_pressed stand-in reads it)
-
-
-class Held:
-    """Stands in for pygame.key.get_pressed(): the controls read held keys (A, W) from it."""
-
-    def __getitem__(self, k: int) -> bool:
-        return k in HELD
+RUNS = story_runs.all_runs()     # run name -> (its story's StoryRuns, its spec.Run), in play order
 
 
 class SmokeFailure(AssertionError):
@@ -111,18 +81,16 @@ def check(ok: bool, message: str) -> None:
         raise SmokeFailure(message)
 
 
-def key(k: int) -> None:
-    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode="", scancode=0))
-    pygame.event.post(pygame.event.Event(pygame.KEYUP, key=k, mod=0, unicode="", scancode=0))
-
-
 class Player:
-    """Plays one run: reads, chooses, flies, and keeps the score."""
+    """Plays one run: reads, chooses, flies (the story's FLYING functions), and keeps the score."""
 
     def __init__(self, app: App, name: str, out: Path | None) -> None:
         self.app = app
         self.name = name
-        self.story_id, self.choices, self.misses, self.force_out, self.timed, self.ending = RUNS[name]
+        self.runs, self.spec = RUNS[name]          # its story's StoryRuns, and its spec.Run
+        self.story_id = self.runs.story
+        self.prefs = story_runs.preferences(self.runs, self.spec)
+        self.timed, self.ending = self.spec.timed, self.spec.ending
         self.out = out
         self.frames = 0
         self.beat = ""
@@ -136,6 +104,10 @@ class Player:
         self.handled = 0
         self.reader = None
         self.extra = 0.0                 # reading time spent on top of the frames
+
+    def off_target(self, quest: str) -> bool:
+        """Does this run land the flight away from its site on purpose (Run.off_target)?"""
+        return quest in self.spec.off_target
 
     # ------------------------------------------------------------------ frames
     def shot(self, label: str) -> None:
@@ -195,7 +167,7 @@ class Player:
         state = self.state()
         check(state.finished and state.ending == self.ending,
               f"{self.name}: ended {state.ending!r}, expected {self.ending!r} (beats {self.beats})")
-        run_time = state.elapsed + CARD_S
+        run_time = state.elapsed + tuning.BEAT_BUDGET_S.get(self.story_id, {}).get("card", CARD_S)
         key(pygame.K_RETURN)
         for _ in range(10):
             self.step()
@@ -203,7 +175,7 @@ class Player:
         if self.timed:
             check(run_time <= tuning.RUN_TIME_MAX_S,
                   f"{self.name}: {run_time:.0f} s is over the {tuning.RUN_TIME_MAX_S:.0f} s run-time rule")
-            limit = TEA_LIMIT_S.get(self.name)
+            limit = self.spec.limit_s
             check(limit is None or run_time <= limit, f"{self.name}: {run_time:.0f} s is over its {limit} s")
         return {"run": self.name, "ending": state.ending, "time": run_time, "beats": self.beats,
                 "frames": self.frames, "shots": self.shots, "clock": state.clock.readout()}
@@ -228,7 +200,7 @@ class Player:
             return
         if p.menu is not None:
             targets = [c.target for c in p.menu.choices]
-            pick = next((targets.index(t) for t in CHOICES[self.choices] if t in targets), 0)
+            pick = next((targets.index(t) for t in self.prefs if t in targets), 0)
             key(pygame.K_1 + pick)
         elif p.line is not None and (getattr(scene, "type", None) is None or scene.type.done):
             key(pygame.K_SPACE)                    # the line has typed out: on to the next
@@ -246,64 +218,64 @@ class Player:
 
     # ------------------------------------------------------------------- flying
     def fly(self, scene, d) -> None:
-        """A story flight: what a player who listens to the radio does."""
+        """A story flight: what every run does (the clock forced out, a hint card answered, a crash on
+        purpose), then the story's own pilot for this quest (FLYING)."""
         f = self.flight
-        world = scene.world
-        v = world.vessel
+        spec = self.spec
         quest = d.quest.id
         t = self.beat_frames * FIXED_DT
-        if self.force_out == quest and not f.get("forced") and t > 4.0:
+        if d.attempts != f.get("attempt"):         # a retry: this attempt's notes start afresh
+            if "attempt" in f:
+                HELD.clear()
+            f.clear()
+            f["attempt"] = d.attempts
+        if spec.clock_out in (quest, d.beat.id) and not f.get("forced") and t > CLOCK_OUT_AFTER_S:
             f["forced"] = True
-            d.state.clock.left = min(d.state.clock.left, 2.0)      # the clock runs out in two seconds
+            d.state.clock.left = min(d.state.clock.left, CLOCK_OUT_LEFT_S)     # the clock runs out soon
         if d.card_up and not f.get("card_shot"):
             f["card_shot"] = True
             self.shot(f"{quest}_hint")
-        leave = LEAVE_FLIGHT.get(self.name) == quest
+        leave = quest in spec.leave
         if leave and d.card_up and not f.get("left"):
             f["left"] = True
             key(pygame.K_g)                        # "Go on without it": on, with no rewards
+        elif not leave and d.card_up and d.fail_reason not in AUTO_RETRY_REASONS and not f.get("retried"):
+            f["retried"] = True
+            key(pygame.K_r)                        # strike a match: the same flight again
         if d.phase in ("leaving", "countdown") or d.phase == "failed":
             return
-        if quest == "cold_soak":
-            if not leave:
-                self.follow_plates(d, f, world)    # the joint test is taught by its call-outs, like the tutorial
-            elif v.landed and d.liftoff_time is None and t > 1.0 and not f.get("lit"):
-                f["lit"] = True
-                key(pygame.K_SPACE)                # ... and never C: it comes down in a puff of smoke
-        elif quest == "dawn_launch":
-            if d.attempts != f.get("attempt"):
-                f.clear()
-                f["attempt"] = d.attempts
-            if d.leak_time is not None and not f.get("seen_leak"):
-                f["seen_leak"] = True
-                self.shot("dawn_launch_leak")
-            missed = d.attempts <= self.misses
-            if d.leak_time is not None and not missed and not f.get("tower") \
-                    and world.time - d.leak_time >= REACT_S:
-                f["tower"] = True
-                key(pygame.K_e)
-            if f.get("tower") and not f.get("chute") and world.time - d.leak_time >= REACT_S + 1.0:
-                f["chute"] = True
-                key(pygame.K_c)
-        elif quest == "down":
-            self.fly_down(scene, d, f, world, v)
-        elif quest == "up":
-            if v.landed and not f.get("pilot") and t > 1.5:
-                f["pilot"] = True
-                scene.autopilot = GravityTurnAutopilot(world, v.body.low_orbit_altitude)
-        elif quest == "first_up":
-            self.fly_first_up(d, f, world, v)
-        elif quest == "first_home":
-            self.fly_first_home(scene, d, f, world, v)
+        if self.crash(scene, d, f, t):
+            return
+        fly = self.runs.flying.get(quest)
+        if fly is not None:
+            fly(self, scene, d, f, t)
 
-    # ------------------------------------------------------------------ the tutorial
+    def crash(self, scene, d, f, t) -> bool:
+        """Run.crash: crash this attempt on purpose, CRASH_AFTER_S after liftoff (after the start for a
+        flight that starts in orbit), by the sim's own crash (what an impact calls). True when it did."""
+        if d.attempts > self.spec.crash.get(d.quest.id, 0) or f.get("crashed"):
+            return False
+        world = scene.world
+        if d.liftoff_time is not None:
+            since = world.time - d.liftoff_time
+        elif d.flight.start.kind == "orbit":
+            since = t
+        else:
+            return False                           # the pilot lights the engine first
+        if since < CRASH_AFTER_S:
+            return False
+        f["crashed"] = True
+        world._crash("impact", max(world.vessel.speed(), 20.0))
+        return True
+
+    # ------------------------------------------------------------------ by the call-outs
     def wait(self, f: dict, name: str, seconds: float) -> bool:
         """True once `seconds` have passed since this was first asked (a pilot's pause)."""
         start = f.setdefault("_" + name, self.frames)
         return (self.frames - start) * FIXED_DT >= seconds
 
     def step_in_hand(self, d, f: dict, shot: bool = True) -> str | None:
-        """The tutorial step in hand (its id), with a picture of its call-out the first time (`shot`)."""
+        """The step in hand (its id), with a picture of its call-out the first time (`shot`)."""
         tr = d.tracker
         o = next((o for o in tr.flight.objectives if tr.is_active(o)), None) if tr is not None else None
         if o is None:
@@ -312,14 +284,6 @@ class Player:
             f["shot_" + o.id] = True
             self.shot(f"{d.quest.id}_{o.id}")
         return o.id
-
-    def fly_first_up(self, d, f, world, v) -> None:
-        """Up and round, by the call-outs (follow_plates)."""
-        self.follow_plates(d, f, world)
-
-    def fly_first_home(self, scene, d, f, world, v) -> None:
-        """Home for tea, by the call-outs (follow_plates)."""
-        self.follow_plates(d, f, world)
 
     def follow_plates(self, d, f, world) -> None:
         """A first pilot who does what the step's call-out says (story_overlay.step_callout): its key
@@ -353,27 +317,6 @@ class Player:
         elif cap in TEA_KEYS:
             key(TEA_KEYS[cap])
             f["plate_at"] = self.frames                  # still showing after another pause: press it again
-
-    def fly_down(self, scene, d, f, world, v) -> None:
-        """Burn when the base is MissionStart.burn_lead_deg ahead (the steering help is already on
-        retrograde), cut at no sideways speed, then the sim's landing autopilot brakes it down."""
-        lead = missions.MISSION_STARTS["red_dust_lander"].burn_lead_deg
-        ahead = math.degrees(wrap_angle(world.system.pad_angle - v.up_angle()))
-        if not f.get("chute"):
-            f["chute"] = True
-            key(pygame.K_c)
-        if not f.get("burn") and ahead <= lead:
-            f["burn"] = True
-            key(pygame.K_z)
-            self.shot("down_burn")
-        elif f.get("burn") and not f.get("cut") and v.horizontal_speed() < missions.LANDING_HANDOVER_SPEED:
-            f["cut"] = True                        # (no X: a pilot key would send the autopilot away)
-            pilot = LandingAutopilot(world)
-            pilot.phase = "fall"
-            scene.autopilot = pilot
-        if f.get("cut") and not f.get("map") and v.altitude() < 60.0:
-            f["map"] = True
-            self.shot("down_low")
 
 
 def main(argv: list[str] | None = None) -> int:

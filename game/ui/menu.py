@@ -20,8 +20,11 @@ logical pixels: the box is opened and the world underneath is the game.
 
 Where the side panel's pieces go is measured in ``game/ui/menu_layout.py``,
 which also packs the panel tighter, a step at a time, when the kits do not fit
-as designed (three kits on the lid at 1024x576, or a picker full of records):
-the kits always stay above the hazard tape.
+as designed (three kits on the lid at 1024x576, a picker full of records, or
+four stories): the kits always stay above the hazard tape. When the packing
+leaves some of the chosen kit's small print off its card (``MenuUI.sticker``),
+all of it is printed on a sticker under the window's clock decal instead, so
+a record is never lost (with no clock, on the sticker's usual place).
 
 The UI never imports the sim or the content layer: words arrive in the view.
 The numbers below are this module's tuning table (logical pixels): the
@@ -151,13 +154,14 @@ class MenuUI:
             self._baked.fill((0, 0, 0, 0))
             pen = kit.Pen(self._baked, self.k)
             pen.blit(kit.lid(self.w, self.h, self.k, view.scale), 0, 0)
+            plan = self.plan(view)
             win = self.window                           # the lid's bands round the window, then the print on it
             bands = [pygame.Rect(0, 0, win.x, self.h), pygame.Rect(win.x, 0, self.w - win.x, win.y),
                      pygame.Rect(win.x, win.bottom, self.w - win.x, self.h - win.bottom),
                      pygame.Rect(win.right, win.y, self.w - win.right, win.h)]
             self._areas = [kit.rect_to_screen(r.clip(pygame.Rect(0, 0, self.w, self.h)), self.k)
-                           for r in bands + self._window(pen, view)]
-            self._panel(pen, view)
+                           for r in bands + self._window(pen, view, self.sticker(view, plan))]
+            self._panel(pen, view, plan)
             self._baked_key = key
         for area in self._areas:                        # the window's empty middle is never blitted
             surface.blit(self._baked, (area.x - off * self.k, area.y), area)
@@ -170,8 +174,17 @@ class MenuUI:
         """The side panel's layout for this view: the first packing in ``layout.FITS`` whose items all fit."""
         return layout.plan(view, self.side)
 
-    def _panel(self, pen: kit.Pen, view: MenuView) -> None:
-        plan = self.plan(view)
+    @staticmethod
+    def sticker(view: MenuView, plan: PanelPlan) -> tuple[str, ...]:
+        """The small print on the window's sticker: the view's own, or else, when the panel was packed so
+        tight that the chosen kit's card lost some of its small print, all of that kit's small print."""
+        if view.sticker or not view.items:
+            return view.sticker
+        item = view.items[max(0, min(view.selected, len(view.items) - 1))]
+        return tuple(item.lines) if layout.print_cut(item, plan.fit) else ()
+
+    def _panel(self, pen: kit.Pen, view: MenuView, plan: PanelPlan | None = None) -> None:
+        plan = plan or self.plan(view)
         ink, soft = _role("ink"), _role("ink_soft")
         x = self.side.x + PANEL_PAD
         for word, height, y in plan.title:
@@ -261,11 +274,20 @@ class MenuUI:
                 return item.key
         return "1"
 
-    def _window(self, pen: kit.Pen, view: MenuView) -> list[pygame.Rect]:
-        """What is printed over the box art: clock, call-out, sticker, caption. Returns the rects it covered."""
+    def _window(self, pen: kit.Pen, view: MenuView, sticker: tuple[str, ...] | None = None) -> list[pygame.Rect]:
+        """What is printed over the box art: clock, call-out, sticker, caption. Returns the rects it covered.
+        ``sticker``: the small print to put on the sticker (``self.sticker``); None: the view's own. A kit's
+        small print moved off its card hangs under the clock decal, in the sky, clear of the model."""
         win, areas = self.window, []
+        moved = sticker is not None and sticker != view.sticker
+        sticker = view.sticker if sticker is None else sticker
+        clock = None
         if view.clock is not None:
-            areas.append(pen.clock(win.x + WINDOW_PAD, win.y + WINDOW_PAD, view.clock[0], view.clock[1]))
+            clock = pen.clock(win.x + WINDOW_PAD, win.y + WINDOW_PAD, view.clock[0], view.clock[1])
+            areas.append(clock)
+        if moved and sticker and clock is not None:
+            areas.append(self._sticker(pen, win.x + WINDOW_PAD, clock.bottom + WINDOW_PAD, sticker))
+            sticker = ()
         if view.callout is not None:
             cx, cy = self.callout_origin()
             target = None
@@ -287,14 +309,20 @@ class MenuUI:
                 pen.text(win.centerx, ty, line, _role("ink"), align="center")
                 ty += kit.CAP + LINE_GAP
             bottom = top - WINDOW_PAD
-        if view.sticker:
-            tw = max(kit.text_width(s) for s in view.sticker) - 1
-            h = 2 + 2 * STICKER_PAD + len(view.sticker) * kit.CAP + (len(view.sticker) - 1) * LINE_GAP
-            w = tw + 2 * STICKER_PAD + 2
-            top = bottom - h
-            areas.append(pen.decal(win.x + WINDOW_PAD, top, w, h, _role("paper"), _role("ink")))
-            ty = top + 1 + STICKER_PAD
-            for line in view.sticker:
-                pen.text(win.x + WINDOW_PAD + 1 + STICKER_PAD, ty, line, _role("ink"))
-                ty += kit.CAP + LINE_GAP
+        if sticker:
+            areas.append(self._sticker(pen, win.x + WINDOW_PAD, bottom - self._sticker_h(sticker), sticker))
         return areas
+
+    @staticmethod
+    def _sticker_h(lines: tuple[str, ...]) -> int:
+        return 2 + 2 * STICKER_PAD + len(lines) * kit.CAP + (len(lines) - 1) * LINE_GAP
+
+    def _sticker(self, pen: kit.Pen, x: int, top: int, lines: tuple[str, ...]) -> pygame.Rect:
+        """A paper sticker of small print, top-left at logical (x, top)."""
+        w = max(kit.text_width(s) for s in lines) - 1 + 2 * STICKER_PAD + 2
+        r = pen.decal(x, top, w, self._sticker_h(lines), _role("paper"), _role("ink"))
+        ty = top + 1 + STICKER_PAD
+        for line in lines:
+            pen.text(x + 1 + STICKER_PAD, ty, line, _role("ink"))
+            ty += kit.CAP + LINE_GAP
+        return r

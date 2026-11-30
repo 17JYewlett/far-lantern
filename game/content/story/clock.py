@@ -5,8 +5,10 @@ spends it faster), unless the flight sets `Flight.warp_spends_clock = False`
 (Round Before Tea's two flights), when it spends real seconds. While people
 talk (a story scene, the hold after a flight) the clock holds and its decal
 shows the time left; the scene counts its seconds into the run's time only
-(`StoryState.pass_time`). It never runs backwards and stops at 00:00; the
-story decides what that means (stories/, `Beat.on_out`, and flow.py).
+(`StoryState.pass_time`). A scene's `@spend SECONDS` is the one way a scene
+takes time off it: story time passing at once (`StoryState.spend_clock`). It
+never runs backwards and stops at 00:00; the story decides what that means
+(stories/, `Beat.on_out`, and flow.py; a script can ask with `@if clock_out`).
 
     clock = Clock.for_story("red_dust")
     moments = clock.spend(dt)       # the thresholds crossed this call: "warning", "danger", "out"

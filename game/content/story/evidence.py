@@ -17,6 +17,12 @@ flight (`chart_points("chart_all")`) makes the picture plain: every cold
 morning came back damaged, the two coldest (flown since the old chart was
 drawn) badly, and nearly every warm one came back clean. `trend()` gives the
 correlation so a test can hold the data to that shape.
+
+The memo (`memo`) is a paper, not a chart: Tallow's warning from last winter
+that the seals do not like the cold, with Director Sconce's initials at the
+foot (he signed it as read, and forgot). It is found in the records room, so
+Story.evidence gives it a scene source (for example "scene:records"); its
+words are text.MEMO_* and game/ui/evidence.py draws it (draw_memo).
 """
 from __future__ import annotations
 
@@ -48,6 +54,7 @@ EVIDENCE: dict[str, Evidence] = {
         Evidence("stiff_seal", "frost_morning"),      # earned in flight: the test joint came home safely
         Evidence("chart_damaged", "frost_morning"),   # the meeting: Sconce opens with it (MeetingRule.opener)
         Evidence("chart_all", "frost_morning"),       # the meeting: Gauge's answer (every flight)
+        Evidence("memo", "frost_morning"),            # the records room: Tallow's warning from last winter
     )
 }
 EVIDENCE_IDS: tuple[str, ...] = tuple(EVIDENCE)

@@ -5,7 +5,8 @@
 FlightScene (game/scenes/flight.py) calls these hooks; `director` is None in free flight:
 
     build_world()                 the story's system and time of day, the ready-made rocket at its start
-                                  (the pad, low orbit, or standing where the last flight landed)
+                                  (the pad, low orbit, standing at a site, or where the last flight came
+                                  to rest: Start(where="last"))
     attach(scene)                 the story clock and the candle, no report card; a crewed launch counts down
     handle_event(event) -> bool   R / Space / Enter and G on the hint card ("story_hint" actions); R retries;
                                   pilot keys while the crew fly; B (no workshop in a story)
@@ -32,6 +33,21 @@ off, the flight's fuel, the steering help on hold). Coming to rest, a steering
 help that follows the path (retrograde) becomes hold, so a hop never flips the
 rocket. Story flights fly in a sandbox session (StoryFlow.session): free
 flight's logbook, rocket, name, worlds and bests never see them.
+
+The story's own turns (all opt-in, in the story module):
+
+    Beat.on_fail          the moment a flight fails, the director hands the reason to the flow
+                          (StoryFlow.fail); when a route takes it (the n-th such failure), there is no hint
+                          card and no retry: the radio stops and the flight is left at once, the same
+                          "leaving" path the clock running out takes, held only ROUTED_HOLD_S, so a loss
+                          is never seen lingering (the abort's own auto-retry defers to it too)
+    Beat.on_off_target    a soft landing away from the site ends the flight (quest_off_target): the
+                          engine off, the rocket kept where it stands for the next flight
+    Start(where="last")   the next landed flight starts where this one came to rest (StoryFlow.kept_world;
+                          after a resume, StoryState.rest); every flight that ends notes where it stopped
+    Flight.loadouts       on each attempt, by the run's variables: the tank fill and extra cargo
+    Flight.crew, .steering    people aboard (CREW_MASS_KG each) and the steering help already on; the
+                          tables CREW_BOARDING and START_STEERING below win for the quests they name
 """
 from __future__ import annotations
 
@@ -76,7 +92,10 @@ AUTO_RETRY_AFTER_S = 3.5      # a missed abort: the card stays this long, then t
 DONE_HOLD_S = 2.5             # a flight done: the tick and the last radio line have this long
 OUT_HOLD_S = 3.5              # the clock ran out mid-flight: its radio line has this long
 COUNTDOWN_S = 5.0             # a crewed launch counts down from this (a retry from Flight.retry_rewind)
-AUTO_RETRY_REASONS = ("missed",)          # failures that restart by themselves (and on R)
+AUTO_RETRY_REASONS = ("missed",)          # failures that restart by themselves (and on R), unless a route takes them
+ROUTED_HOLD_S = 0.3           # a failure a route takes (Beat.on_fail): the flight is left this soon. Under the half
+                              # second between a missed abort (3 s after the leak) and the break-up (3.5 s), so the
+                              # loss is told in the next scene, never seen
 CREW_BOARDING: dict[str, int] = {"up": 3}  # people who board before a flight (quest id), CREW_MASS_KG each
 EXTRA_CARGO_KG: dict[str, tuple[str, float]] = {
     "up": ("took_rock", story_tuning.ROCK_MASS_KG),   # extra cargo (state var, kg) carried when var > 0
@@ -208,7 +227,7 @@ class StoryDirector:
     def build_world(self) -> "World":
         """The World this flight starts in (FlightScene.enter calls it)."""
         f = self.flight
-        world = self.run.kept_world if f.start.kind == "landed" else None
+        world = self._kept_world()
         if world is None:
             world = missions.mission_world(f.design, self.run.seed, time_of_day=f.time)
             self.place(world)
@@ -218,8 +237,32 @@ class StoryDirector:
         world.vessel.design.name = f.design_name
         return world
 
+    def _kept_world(self) -> "World | None":
+        """The rocket the previous flight left, for a landed start: standing on this flight's world (a
+        rocket still flying, gone, or on another world is not kept), else None."""
+        start = self.flight.start
+        kept = self.run.kept_world
+        if start.kind != "landed" or kept is None:
+            return None
+        v = kept.vessel
+        if v.destroyed or not v.landed or v.body.id != start.body:
+            return None
+        return kept
+
+    def landing_place(self, world: "World") -> tuple[str, float]:
+        """(body, world angle) a landed start stands at: with where="last", where the run's last flight came
+        to rest (StoryState.rest, on this flight's world); else, or before any has, its site."""
+        start = self.flight.start
+        rest = self.state.rest
+        if start.where == "last" and rest is not None and rest[0] == start.body:
+            return rest
+        site = self.story.sites.get(start.site) if start.site else None
+        if site is not None:
+            return site.body, site.angle
+        return start.body, world.vessel.up_angle()          # no site (the lint asks for one): straight below
+
     def place(self, world: "World") -> None:
-        """Put the rocket at this flight's start: the pad, the mission's orbit, or standing at a site."""
+        """Put the rocket at this flight's start: the pad, the mission's orbit, or standing at its place."""
         f = self.flight
         start = f.start
         missions.start_mission(world, f.design)              # pad or orbit, with the mission's fuel
@@ -228,10 +271,10 @@ class StoryDirector:
         elif start.kind == "orbit" and start.altitude is not None:
             world.place_in_orbit(start.body, start.altitude, angle=world.vessel.up_angle())
         elif start.kind == "landed":
-            site = self.story.sites[start.site]
-            world.place_landed(site.body, site.angle)
-        if f.fuel is not None:
-            world.vessel.set_fuel_fraction(f.fuel)
+            world.place_landed(*self.landing_place(world))
+        fill = f.fill_for(self.state.values())
+        if fill is not None:
+            world.vessel.set_fuel_fraction(fill)
 
     def refit(self, world: "World") -> None:
         """The rocket where the last flight left it, readied like a fresh start: the engine off and the
@@ -244,9 +287,11 @@ class StoryDirector:
 
     @property
     def start_fuel(self) -> float:
-        """Every tank's fill at this flight's start: the flight's own (Flight.fuel), else the mission's."""
+        """Every tank's fill at this flight's start: a loadout's (Flight.loadouts), the flight's own
+        (Flight.fuel), else the mission's."""
         f = self.flight
-        return f.fuel if f.fuel is not None else missions.MISSION_STARTS[f.design].fuel
+        fill = f.fill_for(self.state.values())
+        return fill if fill is not None else missions.MISSION_STARTS[f.design].fuel
 
     def attach(self, scene: "FlightScene") -> None:
         """The scene exists (FlightScene.enter calls this before the flight's record begins)."""
@@ -272,14 +317,15 @@ class StoryDirector:
         self.planted = False
         self.fail_reason = None
         self.fail_hint = ""
-        crew = CREW_BOARDING.get(self.quest.id, 0)
+        crew = CREW_BOARDING.get(self.quest.id, f.crew)
         cargo_kg = crew * missions.CREW_MASS_KG
         extra = EXTRA_CARGO_KG.get(self.quest.id)
         if extra is not None and self.state.get(extra[0]) > 0:
             cargo_kg += extra[1]
-        if cargo_kg > 0.0:
+        cargo_kg += sum(lo.cargo_kg for lo in f.loadouts_for(self.state.values()))
+        if cargo_kg > 0.0 or world.vessel.cargo_mass > 0.0:     # (a kept rocket may carry the last flight's)
             world.vessel.set_cargo(cargo_kg)
-        steering = START_STEERING.get(self.quest.id)
+        steering = START_STEERING.get(self.quest.id, f.steering)
         if steering is not None:
             world.vessel.sas_mode = steering
 
@@ -372,7 +418,16 @@ class StoryDirector:
         elif se.kind == "quest_done":
             self.run.kept_world = scene.world          # the climb home starts where this landed
             self._leave("done", DONE_HOLD_S)
+        elif se.kind == "quest_off_target" and self.phase != "leaving":
+            scene.throttle = 0.0                       # down somewhere else: it stays where it stands
+            scene.world.vessel.input_throttle = 0.0
+            scene.world.set_warp(0)
+            self.run.kept_world = scene.world          # the next flight (a hop, the climb) starts here
+            self._leave("off_target", DONE_HOLD_S)
         elif se.kind == "quest_failed" and self.phase != "leaving":
+            if self.run.fail(se.reason) is not None:  # counted; a route (Beat.on_fail) takes this one
+                self._routed(se.reason)
+                return
             self.phase = "failed"
             self.timer = 0.0
             input_pad.latch(getattr(self.run, "app", None))     # a button held as the hint card opens: not pressed
@@ -386,6 +441,17 @@ class StoryDirector:
             if se.reason == "missed" and self.state.get("abort_misses") >= story_tuning.HINT_AFTER_MISSES:
                 hint = text.FAIL_HINT_AGAIN
             self.fail_hint = hint
+
+    def _routed(self, reason: str) -> None:
+        """A failure a route takes (Beat.on_fail): no hint card, no retry, no line left on the radio, and the
+        flight left at once by the leaving path (the pilot's hands stay off: flight_controls._story_locked)."""
+        scene = self.scene
+        input_pad.latch(getattr(self.run, "app", None))
+        scene.hud.clear_toasts()
+        scene.world.set_warp(0)
+        self.radio.clear()
+        self.fail_reason = reason
+        self._leave("failed", ROUTED_HOLD_S, reason=reason)
 
     def radio_lines(self, knot: str) -> list[RadioLine]:
         """Play a radio knot to its end on the run's state (its @set and @add apply now) and return its lines,
@@ -404,20 +470,35 @@ class StoryDirector:
         return out
 
     # ------------------------------------------------------------- the story
-    def _leave(self, outcome: str, hold: float) -> None:
-        """This flight is over: move the story on now (and save it), switch scene after `hold` seconds."""
+    def _leave(self, outcome: str, hold: float, reason: str | None = None) -> None:
+        """This flight is over: move the story on now (and save it), switch scene after `hold` seconds.
+        `reason`: a failure's, for a route (flow.advance)."""
         self.phase = "leaving"
         self.timer = 0.0
         self.hold = hold
         self.outcome = outcome
-        self.next_beat = self.run.advance(outcome)
+        self._note_rest()
+        self.next_beat = self.run.advance(outcome, reason=reason)
+
+    def _note_rest(self) -> None:
+        """Where this flight stopped, for a later Start(where="last") (StoryState.rest): the place it stands,
+        or None when it is not standing on a world (flying, in orbit, gone)."""
+        world = self.scene.world if self.scene is not None else None
+        v = world.vessel if world is not None else None
+        if v is not None and v.landed and not v.destroyed:
+            self.state.set_rest(v.body.id, v.up_angle())
+        else:
+            self.state.set_rest(None)
 
     def retry(self) -> None:
         """Fly this flight again: the same rocket at its start, a new tracker (the clock keeps running)."""
         scene = self.scene
         if scene is None or self.phase == "leaving":
             return
-        nxt = self.run.advance("failed")             # the same beat, unless the clock ran out meanwhile
+        ahead = story_flow.next_beat(self.state, "failed", reason=self.fail_reason)
+        if ahead is None or ahead.id != self.beat.id:
+            self._note_rest()                         # leaving after all (the clock ran out meanwhile)
+        nxt = self.run.advance("failed", reason=self.fail_reason)   # the same beat, unless the clock ran out
         if nxt is None or nxt.id != self.beat.id:
             self.phase, self.timer, self.hold, self.outcome, self.next_beat = "leaving", 0.0, 0.0, "failed", nxt
             return

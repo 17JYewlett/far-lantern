@@ -20,9 +20,12 @@ meeting, ending_snug when the storm comes first), the clock and the rewards
 are the engine's. The clock runs only in flight: a scene counts its time into
 the run's (StoryState.pass_time) and the clock holds. This module keeps what a flight needs across the scenes
 between flights in a StoryFlow (app.session.story): the sandbox session the
-flights fly in, and the lander where 'down' left it for the climb home. It
-saves the run after every beat (session.save_story; screenshot runs keep an
-in-memory store). With no "story" scene, a scene beat is played with no
+flights fly in, and the rocket the last flight left standing (`kept_world`:
+the lander where 'down' left it for the climb home, or where a far landing
+stopped for a hop; a landed start takes it, StoryDirector.build_world). It
+saves the run after every beat and every failure (session.save_story;
+screenshot runs keep an in-memory store), so a route's count (Beat.on_fail)
+survives a trip to the menu. With no "story" scene, a scene beat is played with no
 screen (`play_scene`) so a story can always be finished.
 """
 from __future__ import annotations
@@ -101,7 +104,7 @@ class StoryFlow:
         self.progress = progress if progress is not None else app.session.story_progress()
         self.seed = config.DEFAULT_SEED if seed is None else int(seed)
         self.session = self._sandbox()
-        self.kept_world = None             # the lander where 'down' left it, for the climb home
+        self.kept_world = None             # the rocket the last flight left standing, for a landed start
         self.log: list[tuple[str, str, float]] = []    # (beat, outcome, run time then), for tools
 
     def _sandbox(self) -> Session:
@@ -125,14 +128,22 @@ class StoryFlow:
         return self.state.spend(seconds)
 
     # ------------------------------------------------------------------ moving on
-    def advance(self, outcome: str = "done") -> Beat | None:
+    def advance(self, outcome: str = "done", reason: str | None = None) -> Beat | None:
         """Finish the current beat with one of the engine's outcomes, save, and return the beat now
-        being played. The story card counts the run itself (records.StoryProgress.finish)."""
+        being played. `reason`: a failure's (a route counted by fail() is taken). The story card counts
+        the run itself (records.StoryProgress.finish)."""
         before = self.beat.id
-        nxt = engine.advance(self.state, outcome)
+        nxt = engine.advance(self.state, outcome, reason=reason)
         self.log.append((before, outcome, self.state.elapsed))
         self.save()
         return nxt
+
+    def fail(self, reason: str) -> Beat | None:
+        """A flight attempt failed for this reason: count it (flow.fail), save, and return the beat a route
+        sends the run to (Beat.on_fail), or None when the flight is flown again."""
+        target = engine.fail(self.state, reason)
+        self.save()
+        return target
 
     def save(self) -> None:
         """Keep the run (to resume at this beat) and the story records in the session's progress."""

@@ -50,6 +50,7 @@ CLOCK_OUT_LABELS: dict[str, str] = {          # once it has run out
     "round_before_tea": "TEA",
 }
 CLOCK_READOUT = "{m:02d}:{s:02d}"             # minutes and seconds left, rounded up
+CLOCK_SPENT = "{label} -{time}"               # a scene's @spend, a moment at the top: "STORM IN -00:30"
 
 # --------------------------------------------------------------------------
 # The cast (keys are the scripts' speaker names; see cast.py and stories/)
@@ -61,6 +62,8 @@ CAST_NAMES: dict[str, dict[str, str]] = {
         "SCONCE": "Director Sconce",
         "VOTIVE": "Captain Votive",
         "GAUGE": "Gauge",
+        "EMBER": "Ember",                     # aboard the Long Lantern with Votive: her first flight
+        "MOSS": "Moss",                       # ... and his last, before he retires
         "NARRATOR": "",                       # scene-setting text has no name plate
     },
     "red_dust": {
@@ -85,6 +88,8 @@ CAST_ROLES: dict[str, dict[str, str]] = {
         "SCONCE": "Launch director",
         "VOTIVE": "Captain of the Long Lantern",
         "GAUGE": "Keeper of the weather",
+        "EMBER": "Navigator, first flight",
+        "MOSS": "Flight engineer, last flight",
         "NARRATOR": "",
     },
     "red_dust": {
@@ -154,6 +159,10 @@ OBJECTIVES: dict[str, str] = {
     "first_home.chute": "Open the parachute",
     "first_home.ease": "Below 40 m: {{key:throttle_up}} to 20%",     # tuning.EASE_ALT_M, EASE_THROTTLE (a test checks)
     "first_home.land": "Land slower than {speed:.0f} m/s",
+}
+# An objective's label by kind, when OBJECTIVES has none for it (story engine: quests.Objective.label).
+OBJECTIVE_DEFAULTS: dict[str, str] = {
+    "lap": "Once more round",                       # "lap": a full turn round the world, engine off or on
 }
 
 # Kind hints when a flight does not work out, by failure reason (quests.FAIL_REASONS).
@@ -229,6 +238,7 @@ DESIGN_NAMES: dict[str, str] = {
     "long_lantern": "Long Lantern",
     "red_dust_lander": "Second Wind",
     "first_flight": "Teaspoon",
+    "io_lander": "Tinderbox",          # the Io story's crew lander (a first name: the writer may rename it)
 }
 
 # --------------------------------------------------------------------------
@@ -247,12 +257,23 @@ EVIDENCE_TITLES: dict[str, str] = {
     "stiff_seal": "The scorched test seal",         # the seal out of the joint that flew the cold soak
     "chart_damaged": "Chart of the damaged flights",    # Sconce's (the meeting's opener)
     "chart_all": "Chart of every flight",           # Gauge's, all twelve
+    "memo": "Tallow's memo, last winter",           # found in the records room; Sconce initialled it
 }
 EVIDENCE_LINES: dict[str, str] = {
     "stiff_seal": "From the joint that flew. Cold kept it slow, and hot gas got past it.",
     "chart_damaged": "Sconce's chart: only the flights that came back sooty. The dots wander about.",
     "chart_all": "Gauge's chart: all twelve flights. Every cold one came back damaged.",
+    "memo": "Tallow warned last winter: the seals don't like the cold. Sconce initialled it as read.",
 }
+# The memo (game/ui/evidence.py draw_memo): a picture, so few words and short ones. The words that must
+# read at 1024x576 are the heading, the body and the initials; the To and From rows go first when short.
+MEMO_HEADING = "Memo"
+MEMO_WHEN = "Last winter"
+MEMO_TO = "To: Director Sconce"
+MEMO_FROM = "From: Tallow, seals"
+MEMO_BODY = "The seals don't like the cold. Please, no frosty launches."
+MEMO_READ = "Read:"
+MEMO_INITIALS = "D.S."                              # Director Sconce, in his pen: he signed it and forgot
 # The seal diagram (game/ui/evidence.py draw_demo): its heading, and a caption under each numbered panel. Each
 # caption fits its panel at 1024x576 (about 68 logical pixels; a test checks).
 DEMO_HEADING = "Booster joint seal"
@@ -307,4 +328,5 @@ CALLOUT_WAITS: dict[str, str] = {
     "land": "Gently down",                          # steps.LANDING_CALLOUT: S or W only when one is due
     "climb": "Up past {air:.0f} m",                 # Frost Morning's climb above the air: no key (steps.NO_KEY_KINDS)
     "soak": "Soaking in the cold",                 # ... and its cold soak, while Gauge pulses the joint
+    "lap": "Once more round",                       # a "lap" step: no key (steps.NO_KEY_KINDS)
 }
