@@ -229,9 +229,24 @@ def test_a_whole_run_reaches_the_card_and_is_saved(size, sid):
     assert app.scene.card is None
 
 
+def _opens_on(script, knot: str) -> set[str]:
+    """The knots a scene entered at `knot` can open on: the knot itself, or, for a knot that only routes (no
+    line and no menu: Warm Ground's ending_sheltered is @ending and two jumps), the knots it jumps to."""
+    nodes = script.knots[knot].nodes
+    if any(isinstance(n, (Line, Menu)) for n in nodes):
+        return {knot}
+    out = {knot}
+    for n in nodes:
+        target = getattr(n, "target", None)
+        if target is not None and target in script.knots:
+            out |= _opens_on(script, target)
+    return out
+
+
 @pytest.mark.parametrize("sid", STORY_IDS)
 def test_every_entry_knot_plays_and_draws_at_every_size(sid):
     story = stories.get(sid)
+    script = load(story.script_path)
     for size in SIZES:
         for beat in (b for b in story.beats if b.kind == "scene"):
             app = _App(size)
@@ -241,9 +256,10 @@ def test_every_entry_knot_plays_and_draws_at_every_size(sid):
                 state.add_evidence("stiff_seal")
             app.switch("story", state=state)
             sc = app.scene
-            assert sc.player is not None and sc.player.runner.knot == beat.knot
+            assert sc.player is not None and sc.player.runner.knot in _opens_on(script, beat.knot)
+            opened = sc.player.runner.knot
             for _ in range(60):
-                if app.scene.player is None or app.scene.player.runner.knot != beat.knot:
+                if app.scene.player is None or app.scene.player.runner.knot != opened:
                     break
                 app.scene.update(0.25)
                 _draw(app)
@@ -278,7 +294,7 @@ def test_every_game_command_in_the_scripts_is_handled():
                 else:
                     p.next()
             assert p.done, knot
-    assert verbs <= {"backdrop", "title", "wait", "quest", "evidence", "show", "demo", "ending"}
+    assert verbs <= {"backdrop", "title", "wait", "quest", "evidence", "show", "demo", "ending", "spend"}
 
 
 def test_the_meltwater_cup_puts_the_stiff_seal_on_the_board():

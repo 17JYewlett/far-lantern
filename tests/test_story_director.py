@@ -393,10 +393,12 @@ def test_red_dust_down_starts_on_retrograde_and_a_landing_is_kept_for_the_climb_
     climb = FakeScene(up)
     assert climb.world is scene.world and run.kept_world is None and climb.world.vessel.landed
     v = climb.world.vessel
+    carried = run.story.quests["up"].flight.loadouts_for(run.state.values())
     expected_cargo = sd.CREW_BOARDING["up"] * missions.CREW_MASS_KG + (
         story_tuning.ROCK_MASS_KG if run.state.get("took_rock") > 0 else 0.0
-    )
+    ) + sum(lo.cargo_kg for lo in carried)
     assert run.state.get("took_rock") == 1              # boarding's default first choice takes Pip's rock
+    assert [lo.cargo_kg for lo in carried] == [story_tuning.ENGINE_KG]    # ... and its cargo, Juno's engine
     assert v.cargo_mass == pytest.approx(expected_cargo) and v.mass > dry
     # the base tops the tanks up and the engine is off, so the climb is the climb R would give
     assert v.fuel_fraction == pytest.approx(story_tuning.CLIMB_FUEL) == pytest.approx(up.start_fuel)
@@ -567,11 +569,13 @@ def test_coming_to_rest_on_retrograde_switches_the_steering_help_to_hold():
     d = sd.StoryDirector(run)
     scene = FakeScene(d)
     w = scene.world
-    w.place_landed("mars", run.story.sites["base"].angle + 1.0)      # far from the base: a radio line only
+    w.place_landed("mars", run.story.sites["base"].angle + 1.0)      # far from the base: off target
     w.vessel.sas_mode = "retrograde"
     from game.sim.events import SimEvent
     d.update(DT, DT, [SimEvent("landed", w.time, {"body": "mars", "angle": w.vessel.up_angle()})])
-    assert w.vessel.sas_mode == "hold" and d.phase == "flying"
+    assert w.vessel.sas_mode == "hold"
+    # a soft landing away from the base ends the descent (Beat.on_off_target): the lander is kept for the hop
+    assert d.phase == "leaving" and d.outcome == "off_target" and run.kept_world is w
 
 
 def _drop_on_the_base(scene, run, speed: float, tilt_deg: float) -> None:
