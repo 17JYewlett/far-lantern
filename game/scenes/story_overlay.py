@@ -40,6 +40,7 @@ from game.content import strings
 from game.content.story import steps, text
 from game.input import device as input_device
 from game.scenes import key_text
+from game.scenes import eruption_flight     # Marmalade's plate and edge tag (Warm Ground)
 from game.render.particles import SHAPE_PUFF, STORM_DUST, ParticleSystem
 from game.sim.orbit import wrap_angle
 from game.scenes.story_director import AUTO_RETRY_AFTER_S, AUTO_RETRY_REASONS, RETRY_KEY_CAP, SKIP_KEY_CAP
@@ -305,6 +306,7 @@ class Overlay:
         self._callouts(pen)
         if d.card_up:
             self._taken.append(self._card(pen))
+        eruption_flight.draw_marks(self, pen)         # Marmalade's plate or edge tag (Warm Ground), after the rest
         if hud is not None and hasattr(hud, "occupied") and hasattr(hud, "reserve"):
             hud.reserve(self._taken)                  # toasts and the labels on the world keep clear of them too
             self._reserved = [pygame.Rect(r) for r in self._taken if r.w > 0 and r.h > 0]
@@ -657,6 +659,8 @@ class Overlay:
         keys = [(RETRY_KEY_CAP, text.RETRY_LABEL)]
         if d.beat.skippable:
             keys.append((SKIP_KEY_CAP, text.SKIP_LABEL))
+        elif getattr(d, "climb", None) is not None and d.climb.offered():     # the crew fly it (story_climb.py)
+            keys.append((SKIP_KEY_CAP, d.climb.offer_label()))
         keys = input_device.swap_caps(self._app, keys, "story_hint")      # the device in use
         auto = d.fail_reason in AUTO_RETRY_REASONS
         caps = [kit.keycap(cap, pen.k).get_width() // pen.k for cap, _ in keys]

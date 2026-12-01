@@ -84,20 +84,24 @@ its own (it needs a run): use `--story`.
 | `controls_rows.py` | Which rows each Controls tab lists, in which group, and which are fixed: `page_rows(tab)`, `owner(...)` (no pygame use) |
 | `key_text.py` | Key words for the device in use: `word(app)` and `fill(app, text)` turn a sentence's `{key:ACTION}` into "Space", "Cross" or "RT" after the run's bindings (`game/content/key_words.py`) |
 | `flight.py` | `FlightScene`: owns the `World` and wires everything together |
-| `flight_controls.py` | Keyboard and mouse for flight: looks each press up as a "flight" action in the run's bindings (`game/input`) and carries it out (`act`); the old key tuples are the defaults, kept for tests and the smokes |
+| `flight_controls.py` | Keyboard and mouse for flight: looks each press up as a "flight" action in the run's bindings (`game/input`) and carries it out (`act`); the old key tuples are the defaults, kept for tests and the smokes. `throttle_cap(scene)` is the most the pilot's keys open the throttle: a story flight's `Flight.max_throttle`, else all of it |
 | `flight_camera.py` | `FlightCamera`: one continuous zoom from the rocket to the solar system |
-| `flight_view.py` | Sprite cache, worlds, orbit circles, trajectory, pad, canopies, the craft |
+| `flight_view.py` | Sprite cache, worlds, orbit circles, trajectory, pad, canopies, the craft. `SpriteCache.fixed(key, bake)` keeps any sprite that never changes, baked on first use; `SpriteCache.beside` lists what stands beside a site's base, drawn with it behind the rocket (Marmalade beside Io's camp) |
 | `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out |
-| `flight_effects.py` | `ScreenFeel` (shake, flash, the big title), `EventReactions` (one `on_<kind>` per sim event) and `say` (every flight toast) |
+| `flight_effects.py` | `ScreenFeel` (shake, a quake, flash, the big title), `EventReactions` (one `on_<kind>` per sim event) and `say` (every flight toast). `ScreenFeel.quake(amount)` shakes as the ground itself shakes: slow to die away, and as strong zoomed out as close up (`QUAKE_MAX_PX`, `QUAKE_DECAY`), where a knock's shake fades with the zoom |
 | `flight_report.py` | `FlightReport`: telemetry, slow motion, the report card, the goal clock |
 | `hud_feed.py` | `World` to `HudState`, `AudioState`, `LanternInput` and the report's telemetry `Sample`; a `ClockFace` to `HudState` |
 | `presets.py` | The `--preset` situations |
 | `mars_base.py` | The Mars base sprite, drawn where a system has a `base` site |
 | `story.py` | `StoryScene`: a script knot over a backdrop, against the story's clock; the story card |
-| `story_stage.py` | The backdrops story scenes play on, and the boarding animation |
+| `story_stage.py` | The backdrops story scenes play on (with Marmalade beside the Io camp, `Look.volcano`), and the boarding animation |
 | `story_flow.py` | `StoryFlow` (one run across scenes), `start_story`, `StoryFlightScene` |
 | `story_director.py` | `StoryDirector`: runs a story flight inside the flight scene |
+| `story_climb.py` | `Climb`, the director's helps for a taught climb (`StoryDirector.climb`): PROGRADE after the cut, the nose held level at the top, UP if it falls back, a dry tank's own card, the engine off in orbit, and the hand-over ("Let Hale fly it") |
 | `story_overlay.py` | What a story flight draws over the flight scene (radio strip, objectives, call-outs, hint card) and Red Dust's `Storm` |
+| `eruption.py` | `Marmalade`, Warm Ground's volcano: her stage and heat on the story clock (`stage_for`, `heat_for`, `follow`), her eruption (`wake`, `update`) and her particles (`draw`), and whether a place is on her cone (`on_her`). Pure but for drawing |
+| `eruption_flight.py` | Marmalade in a story flight: the director's hooks (`attach`, `update`, `draw`), what her waking does, the descent's pull-up in the hold (`clock_out`, `PullUp`), and her plate and edge tag on the overlay (`draw_marks`) and on the box art (`draw_box_plate`) |
+| `io_volcano.py` | Marmalade's cone as pixel art, like the rockets: three pictures (asleep, stirring, awake), baked once, stood on the ground (`draw_cone`) |
 | `tuning.py` | The free-flight scenes' numbers: camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop. The menu and story scenes keep theirs in a table at the top of their own file |
 
 ## Controls
@@ -245,7 +249,7 @@ keyboard they also work in the slow motion before the card. The card ignores key
 | Story flight | the flight keys | As in free flight, except `B` (swallowed: no workshop) |
 | Story flight | `R` | This flight again from its start; not in a watched flight |
 | Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again; a missed abort also restarts by itself after `AUTO_RETRY_AFTER_S` (3.5 s) |
-| Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight |
+| Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight. Where the crew can fly the flight instead (`Flight.hand_over`: Warm Ground's climb, after two failed climbs), the card shows `G` with "Let Hale fly it" beside `R` "Fly it again", and `G` hands it over (`story_climb.py`) |
 | Story flight, countdown or watched | the pilot keys | Swallowed (the crew fly) |
 
 ## One frame
@@ -354,7 +358,12 @@ The `--seed` given at start is carried across `B`, LAUNCH and the menu
 `MenuScene` draws the lid of a model-kit box (`game/ui/menu.py`) over live
 box art from the real renderer: the rocket FREE FLIGHT will fly, on its pad
 at `t = 0`; on the picker, the highlighted story's last flight with its
-clock decal. Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
+clock decal. Warm Ground's box art is framed wider (`ART_WIDE`), so
+Marmalade stands asleep beside the lander and the camp's domes, her puffs
+already rising (`ART_VOLCANO_SETTLE_S`), with her MARMALADE plate
+(`eruption_flight.draw_box_plate`: clear of the lid's print and the NOW
+PLAYING card's corner, and sliding off with the lid).
+Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
 Tea*, only when `menu_kits.tutorial_on()`: `config.TUTORIAL`, story mode and
 the story itself), FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
 and there is a story), Controls (a small row like Quit, key `C`, only when
@@ -585,13 +594,15 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   tutorial's are; the hold after a flight ends spends none), tells the tracker each frame whether the map is open
   (`map_view`, read off the camera) and how many real seconds passed (for
   the `stalled:<id>` helper lines), stops faster time just before the high
-  point in the tutorial's climb and whenever the engine is lit there
-  (`WARP_TO_HIGH_POINT`), puts the steering help on HOLD as the canopy
+  point in the tutorial's climb and Warm Ground's, and whenever the engine
+  is lit there (`WARP_TO_HIGH_POINT`), puts the steering help on HOLD as the canopy
   opens on the tutorial's way home (`CHUTE_STEERING`), plants the seal leak
   at liftoff, ticks objectives, plays radio lines without pausing (a step
   with its own call-out that ticks has its next line replace the strip at
   once), shows a kind hint card on a failure (worded for the step in hand
-  when `QUEST_FAIL_HINTS` has a `"<reason>:<step>"` line) and restarts the
+  when `QUEST_FAIL_HINTS` has a `"<reason>:<step>"` line; a dry tank on a
+  taught climb shows the quest's `"dry:<step>"` line instead, which only
+  `story_climb.DRY_HINT` picks) and restarts the
   attempt, counts down and
   flies crewed launches with the autopilot, and keeps the landed lander for
   the climb home, refitted as `R` would start it: the engine off, the tanks
@@ -620,6 +631,92 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   the HUD's pieces on the window's edges (the clock, HIGH/LOW and warp
   decals, the strip, the jar, the key strip) as well as the overlay's own
   decals, and prefer a spot whose leader crosses neither decal.
+- **`story_climb.py`** holds `Climb`, the director's helps for a taught
+  climb (`StoryDirector.climb`). Today only Warm Ground's climb from Io
+  (quest `io_up`) asks for them; it is taught in two burns, one plate at a
+  time, and the top's "W Burn sideways" plate shows just before the top,
+  with Hale's nudge in time to act on. The director calls `begin()` as each
+  attempt begins and `after_step(world, sim_dt)` each frame once the
+  tracker has seen it. When the X at HIGH 40 ticks, the steering help turns
+  to PROGRADE by itself (`PROGRADE_AFTER_CUT`), so the burn at the top is
+  sideways; if the lander then falls back past its top with no thrust,
+  short of orbit, it turns to UP (`FALL_GUARD_S`), so it comes down on its
+  legs (a retry), never nose first (on this climb a crash is the lost
+  ending). Neither turn happens while an autopilot flies. While the burn
+  at the top is the step in hand, the nose is held level once the path
+  bends below it (`LEVEL_AT_TOP`; the steering help still reads PROGRADE),
+  so a burn just past the top still goes sideways, never at the ground.
+  The engine stops
+  by itself the moment the orbit ticks (`ENGINE_STOPS_IN_ORBIT`), the
+  crew's autopilot with it. A missed burn at the top that tips the lander over has its own hint card,
+  and a dry tank short of orbit after the X, off the ground, ends the
+  attempt at once, as a retry (`DRY_REASON`) with its own card
+  (`DRY_HINT`: the quest's `"dry:<step>"` line in `text.QUEST_FAIL_HINTS`;
+  "dry:orbit" asks for the X right at HIGH 40 and `W` as its plate shows).
+  As that card comes, the steering help turns to UP, so the lander comes
+  down legs first behind it, never nose first. The throttle cap is the flight controls' own: `throttle_cap(scene)`
+  reads the director's `Flight.max_throttle` (25 % on this climb), so `W`
+  stops there and `Z` and `Space` give that much; an autopilot is not
+  capped. After `Flight.hand_over_after` (2) failed climbs
+  (`StoryState.failures_on`), the hint card offers the crew flying it
+  (`offered()`, `offer_label()`: `text.HAND_OVER_LABELS`), on the
+  `story_skip` action (`G`, Square / X on a pad). Taken (`StoryDirector.skip`
+  calls `hand_over()`), the director flies `Flight.hand_over` from the same
+  place: a watched flight, the pilot's keys quiet (`R` too), the crew's
+  `GravityTurnAutopilot` lifting off `HAND_OVER_COUNTDOWN_S` later, ERUPTION
+  IN still on the clock decal. The story goes on as if the pilot had flown
+  it.
+- **Marmalade**, Warm Ground's volcano, stands
+  `story_tuning.IO_VENT_FROM_CAMP_M` (18 m) past Io's camp. She is drawn
+  only, with no ground and no collision, and a climb never starts inside
+  her cone: if the descent came to rest there, the climb starts at the
+  camp (`eruption.on_her`: within half her width, `io_volcano.CONE_M`, and
+  `CONE_CLEAR_M` (2 m) more of her vent, 9 m either side; both
+  `StoryDirector._kept_world` and `landing_place` ask it, so a resumed run
+  starts at the camp too). `io_volcano.py` draws her cone (three pictures, baked once and kept
+  with `SpriteCache.fixed`). `eruption.py` is her logic:
+  `Marmalade.for_story(story_id, sites, system)` (None for a story without
+  her, `VOLCANO_SITES`), `stage_for` and `heat_for` ("asleep" with a lazy
+  puff, "stirring" in the clock's last minute, "awake" at 00:00),
+  `follow(clock)` (True on the call she wakes), `wake(forward_s, blast)`,
+  `update(dt, zoom)` and `draw` (her particles: the `MARMALADE_*` tables in
+  [game/render/README.md](../render/README.md#marmalades-tables)).
+  `eruption_flight.attach(director, scene)`, from `StoryDirector.attach`,
+  makes `director.eruption` and adds her cone to `scene.sprites.beside` at
+  the camp, so it is drawn with the base, behind the rocket. The director
+  calls its `update(dt)` every frame in every phase (she erupts on through
+  the hold) and its `draw` from `draw_world`; `Overlay.draw` calls
+  `draw_marks(overlay, pen)` after the hint card: her MARMALADE plate, its
+  letters in the hot red once she erupts, or off screen an edge tag (paper,
+  hot once she erupts).
+- **Her waking** is felt only in the descent (`eruption_flight.LOUD_QUESTS`):
+  a knock, `ScreenFeel.quake`, a warm flash, the big title MARMALADE / is
+  awake (it finds a clear spot at every window size, clear of the story's
+  objectives and radio strip: the title card's order is in
+  [game/ui/README.md](../ui/README.md)) and her rumble, and the
+  flight holds `story_tuning.OUT_HOLD_BY_STORY_S` (7 s) before the cut
+  instead of `OUT_HOLD_S`. If the lander is in the air then, on a path that
+  dips under the low orbit (`eruption_flight.needs_pull_up`),
+  `EruptionFlight.clock_out` sets time back to 1x and makes
+  `eruption_flight.PullUp` the scene's autopilot: it pulls up by itself
+  during the hold, as Lark asks, nose up at a steady 5 m/s climb
+  (`PULL_UP_CLIMB_MS`), then leaning the way it was going round, so it
+  never comes down in the hold. A lander too dry to climb clear
+  (`PullUp.can_climb`) gets the short hold, `OUT_HOLD_S` (3.5 s), instead;
+  it climbs while the tank lasts, and a nearly empty one may set down
+  inside it, softly and upright. One standing on the ground stays put,
+  with the 7 s hold. On the climb she erupts with no knock, shake, flash,
+  title or first blast (the pilot is flying), a quieter rumble, and her
+  plate hidden once the lander has lifted off; if the clock runs out while
+  Hale flies it, Fenn and Hale have their own lines
+  (`radio_erupts_below_crew`), which ask nothing of the pilot. On the stage,
+  `StoryScene.enter` calls `Backdrop.follow(clock_fn, audio)`, so in a place
+  whose `Look.volcano` is "follow" (the camp) she follows the story clock;
+  if it runs out in the scene (the camp's `erupts`) the world behind the
+  dialogue shakes (`SHAKE_PX`, never the dialogue strip) and she rumbles.
+  The Io story's `marmalade` place (`Look.volcano` "erupting", `Look.aim`,
+  `Look.sail` False) is her golden dome from orbit with the lander held
+  beside it: the escape endings and `sheltered_air`.
 
 ## Presets
 
@@ -707,6 +804,10 @@ app.shutdown()
   story picker.
 - To start a story: `from game.scenes.menu import start_story;
   start_story(app, "frost_morning")`.
+- In a story flight the director is `app.scene.director`. To see Marmalade
+  wake without waiting for Warm Ground's clock, set
+  `app.scene.director.state.clock.left = 0.1` and step on: the clock runs
+  out in flight and she erupts (`tests/test_scenes_eruption.py` does this).
 - In the workshop, `app.scene.builder.part_rect(part_id)` and
   `button_rect(button_id, name)` give click targets; post `MOUSEMOTION`,
   `MOUSEBUTTONDOWN` and `MOUSEBUTTONUP` with `pos=` their centre (`click` in
@@ -758,6 +859,8 @@ a longer example that also goes to the menu and starts a story.
 | Drop the lantern or the waking worlds | `HOOK_LANTERN`, `HOOK_AWAKEN` in `game/config.py` | scenes (they already cope with both off; pytest and `tools/smoke.py` stay green) |
 | Swap the hook | `game/content/`, then every call site listed by file and function in `game/content/README.md`, "Swapping the hook" | camera, controls |
 | Add a preset | see "Presets" above | the sim |
+| Move Marmalade, or take her out | `IO_VENT_FROM_CAMP_M` in `game/content/story/tuning.py` (190 puts her off screen); remove `"io_eruption"` from `eruption.VOLCANO_SITES` for no volcano anywhere (the flight, the backdrops and the box art all ask `Marmalade.for_story`). A quiet descent: take `"io_down"` out of `eruption_flight.LOUD_QUESTS` | the sim (she is drawn only) |
+| Stop a climb's helps | empty `story_climb.PROGRADE_AFTER_CUT` (`LEVEL_AT_TOP`, the fall guard and the dry tank's stop go with it: they wait for PROGRADE) and `ENGINE_STOPS_IN_ORBIT`; drop `max_throttle`, `hand_over` and `hand_over_after` from the climb's `Flight` (`game/content/story/stories/io_eruption.py`) | the director |
 | Add a second vessel | `World.vessel` becomes a list; give `FlightScene` a focus index and loop `draw_craft` | camera maths (it only needs a position) |
 
 ## Measured cost
@@ -777,6 +880,15 @@ during the slow motion or the pause after a landing; a story scene
 re-enters on every hand-back from a flight (a new backdrop, about 40 ms).
 The smoke's menu stage, which holds the run's very first frames, shows a
 worst frame of about 0.4 s.
+
+Marmalade (2026-12-01, 1600x900, measured while a story smoke ran
+alongside, so a little noisy): her eruption costs about 0.8 to 1.0 ms a
+frame (her `update` and three particle draws). The descent's 7 s hold
+after 00:00, with about 2400 particles, runs at a median 4.6 ms a frame.
+Her three pictures bake once, about 50 ms, when a Warm Ground flight or
+camp scene opens (and when the menu first shows Warm Ground's box art),
+and each sprite cache uploads all three on its first draw of her, so the
+moment she wakes never waits for one.
 
 ## Known limits
 

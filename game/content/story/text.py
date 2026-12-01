@@ -154,7 +154,7 @@ QUEST_TEACHES: dict[str, str] = {
     "first_up": "Lift off, lean over, and go once round Earth.",
     "first_home": "Leave orbit, open the parachute, and land.",
     "io_down": "A gentle burn, never full power, and down beside the camp.",
-    "io_up": "Three aboard. A soft, steady climb back to orbit.",
+    "io_up": "Three aboard. Up at 25%, engine off at HIGH 40, and burn sideways at the top.",
     "second_round": "Gauge's dare: once more round Earth, and still home for tea.",
 }
 
@@ -188,10 +188,15 @@ OBJECTIVES: dict[str, str] = {
     "first_home.chute": "Open the parachute",
     "first_home.ease": "Below 40 m: {{key:throttle_up}} to 20%",     # tuning.EASE_ALT_M, EASE_THROTTLE (a test checks)
     "first_home.land": "Land slower than {speed:.0f} m/s",
-    # Warm Ground (Io): the descent's one step (its call-out is the landing's own), the climb's two
+    # Warm Ground (Io): the descent's one step (its call-out is the landing's own); the climb's five, taught one
+    # plate at a time (numbers: tuning.IO_CLIMB_MAX_THROTTLE and IO_OFF_HIGH_M, a test checks); the crew's one
     "io_down.land": "Within {radius:.0f} m of the camp, under {speed:.0f} m/s",
     "io_up.lift": "Lift off gently",
-    "io_up.orbit": "Climb back to orbit",
+    "io_up.power": "{{key:throttle_up}} to 25%",
+    "io_up.lean": "Lean over a little",
+    "io_up.off": "Engine off at HIGH 40 m",
+    "io_up.orbit": "Burn sideways up top",
+    "io_up.crew": "Hale flies you up",                    # "Let Hale fly it" (Flight.hand_over): nothing to press
 }
 # An objective's label by kind, when OBJECTIVES has none for it (story engine: quests.Objective.label).
 OBJECTIVE_DEFAULTS: dict[str, str] = {
@@ -226,10 +231,20 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         "too_fast": "Down, but a little hard. Near the ground, {key:throttle_up} when the call-out asks for it.",
         "adrift": "Off past Io's pull, and Lark fetched you. Gently on {key:throttle_up}: never full power here.",
     },
-    "io_up": {            # Warm Ground's climb (a crash is the route to ending_ash: no card)
-        "off_target": "Back on the ground, and safe. Lean over sooner, and burn sideways.",
+    "io_up": {            # Warm Ground's climb (a crash is the route to ending_ash: no card). Numbers: tuning.IO_OFF_HIGH_M
+        "off_target": "Back on the ground, and safe. {key:cut_engine} at HIGH 40, coast up, then {key:throttle_up} at the top.",
+        "off_target:power": "Back on the ground, and safe. Keep {key:throttle_up} on to 25%, then lean a little.",
+        "off_target:lean": "Back on the ground, and safe. Keep the engine on, lean a little, then {key:cut_engine} at HIGH 40.",
+        "off_target:off": "Back on the ground, and safe. Keep the engine on until HIGH reads 40, then {key:cut_engine}.",
+        "off_target:orbit": "Short of orbit, and safe. Hold {key:throttle_up} as soon as its plate shows, just before the top.",
         "part_lost": "She tipped and lost her engine. Lift off on {key:throttle_up}, gently, and lean a little at a time.",
-        "adrift": "Off past Io's pull, and Lark fetched you all. Lift off on {key:throttle_up}, gently: never full power.",
+        "part_lost:orbit": "She came down sideways and lost her engine. Just before the top, hold {key:throttle_up} until it ticks.",
+        "adrift": "Off past Io's pull, and Lark fetched you all. Cut the engine sooner: {key:cut_engine} at HIGH 40.",
+        "adrift:lean": "Off past Io's pull, and Lark fetched you all. Lean a little first, then {key:cut_engine} at HIGH 40.",
+        "adrift:orbit": "Off past Io's pull, and Lark fetched you all. {key:throttle_up} as its plate shows, just before the top.",
+        # not a reason: story_climb.Climb's own card for a dry tank short of orbit (a late X spent the tank on the
+        # way up, or the burn at the top came too early or too late), "dry:<step in hand>"
+        "dry:orbit": "Out of fuel, short of orbit. Save fuel: {key:cut_engine} right at HIGH 40, then {key:throttle_up} as its plate shows.",
     },
     "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: {key:full_throttle} is full power."},
     "hop": {"part_lost": "That bump knocked the engine off. Brake sooner: {key:sas} to RETRO, then {key:throttle_up}."},
@@ -261,6 +276,9 @@ FAIL_HINT_AGAIN = "When the plume shows, press {key:escape_tower} straight away.
 COUNTDOWN_LABEL = "T-"             # the launch countdown on the clock decal before a story liftoff
 SKIP_LABEL = "Go on without it"               # leave a skippable flight unfinished (flow outcome "skipped")
 RETRY_LABEL = "Fly it again"
+HAND_OVER_LABELS: dict[str, str] = {          # the hint card's third line, once the crew can fly it (Flight.hand_over)
+    "io_up": "Let Hale fly it",
+}
 
 # --------------------------------------------------------------------------
 # Endings and the story card
@@ -380,6 +398,9 @@ CALLOUTS: dict[str, tuple[str, str]] = {
     "slower": ("S", "Less throttle"),               # a landing step: climbing on the engine
     "softer": ("W", "A touch more"),                # ... falling too fast near the ground
     "lean": ("A  D", "Lean over"),
+    "lean_little": ("A  D", "Lean a little"),        # Warm Ground's climb
+    "quarter": ("W", "To 25%"),                      # ... where its cap stops W (tuning.IO_CLIMB_MAX_THROTTLE)
+    "sideways": ("W", "Burn sideways"),              # ... at the top, the nose sideways by itself (PROGRADE)
     "prograde": ("T", "Until PROGRADE"),             # T steps the steering help: HOLD, PROGRADE, RETRO, UP, OFF
     "retrograde": ("T", "Until RETRO"),
     "engine_off": ("X", "Engine off"),
@@ -403,4 +424,13 @@ CALLOUT_WAITS: dict[str, str] = {
     "climb": "Up past {air:.0f} m",                 # Frost Morning's climb above the air: no key (steps.NO_KEY_KINDS)
     "soak": "Soaking in the cold",                 # ... and its cold soak, while Gauge pulses the joint
     "lap": "Once more round",                       # a "lap" step: no key (steps.NO_KEY_KINDS)
+    "sideways": "Coasting to the top",              # Warm Ground's climb, after the X: the nose turns by itself
+    "crew": "Hale is flying",                       # ... and when Hale flies it: a plate with no key ever
 }
+
+# --------------------------------------------------------------------------
+# Warm Ground: Marmalade (the volcano next door: game/scenes/eruption.py, eruption_flight.py, menu.py)
+# --------------------------------------------------------------------------
+MARMALADE_NAME = "Marmalade"                  # her plate beside her in flight and on the box art, and her edge tag
+MARMALADE_TITLE = "Marmalade"                 # the big title when she wakes in the descent ...
+MARMALADE_TITLE_SUB = "is awake"              # ... and the line under it

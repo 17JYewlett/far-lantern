@@ -5,6 +5,12 @@
 # visors, so nobody's face is ever described. The volcano beside the camp is the
 # one Fenn calls Marmalade.
 #
+# Marmalade stands next door, 18 m past the camp (tuning.IO_VENT_FROM_CAMP_M), drawn
+# in every camp backdrop and both flights, and she keeps to the clock: a lazy puff, a
+# glow in the last minute, and at 00:00 her eruption. `erupts` ("The ground jumps")
+# is that moment in the camp: the backdrop shakes. The escape endings and sheltered_air
+# see her fountain from orbit (@backdrop marmalade); ending_ash keeps io_orbit at night.
+#
 # The beats (game/content/story/stories/io_eruption.py) and where the game starts each one:
 #   1. call                 the rescue lander round Io; the clock is set (it runs only in flight)
 #   2. (io_down)            radio_near_camp, radio_burn (the burn has begun: X when the touchdown
@@ -18,12 +24,18 @@
 #                           @spend 30, a full tank). A spend that runs the clock out goes to
 #                           erupts, then ending_sheltered. The boarding demo; Hale's warning:
 #                           no second go
-#   4. (io_up)              radio_up_start (the camp's last fuel; plume picks the line),
-#                           radio_liftoff (case picks the line), radio_orbit; retries:
-#                           radio_landed_back, radio_adrift_up; radio_erupts_below (the clock
-#                           out on the climb: it does not stop it). A crash cuts away to
-#                           ending_ash before the impact (no radio line plays); the engine knocked
-#                           off (a tip, a hard set-down) is a retry, the hint card's
+#   4. (io_up)              the climb, taught one plate at a time, Hale talking it through:
+#                           radio_up_start (the camp's last fuel; plume picks the line; W until
+#                           it lifts), radio_liftoff (case picks the line; W on to 25%),
+#                           radio_up_power (lean a little), radio_up_leaning (X at HIGH 40),
+#                           radio_up_off_stall (X now), radio_up_coasting (the nose turns
+#                           sideways by itself; W at the top), radio_up_top_stall, radio_orbit;
+#                           retries: radio_landed_back, radio_adrift_up; radio_erupts_below (the
+#                           clock out on the climb: it does not stop it). After two missed climbs
+#                           the hint card offers "Let Hale fly it": radio_up_hale_flies, and the
+#                           crew fly it up (the same radio_orbit, the same ending). A crash cuts
+#                           away to ending_ash before the impact (no radio line plays); the engine
+#                           knocked off (a tip, a hard set-down) is a retry, the hint card's
 #      either flight        radio_warning
 #   5. ending_lifted_data (case 1) or ending_lifted (case 0), each with Wren's line by plume
 #      (wren_round, wren_ash); ending_sheltered (at_camp picks the start and the backdrop: the
@@ -42,15 +54,20 @@
 #   5 m/s (IO_MAX_TOUCHDOWN); Fenn's
 #   case is forty seconds (@spend 40, IO_CASE_KG of cargo on the climb) and the full tank
 #   thirty (@spend 30); through the ash the climb has three quarters of a tank
-#   (IO_PLUME_FUEL / IO_CLIMB_FUEL). Fenn's three years of readings, Hale's last week and the
-#   ride due on Thursday are story facts. The endings never name the run's time.
+#   (IO_PLUME_FUEL / IO_CLIMB_FUEL). The climb: the throttle stops at 25%
+#   (IO_CLIMB_MAX_THROTTLE), X when HIGH reads 40 (IO_OFF_HIGH_M). Fenn's three years of
+#   readings, Hale's last week and the ride due on Thursday are story facts. The endings never
+#   name the run's time.
 # Keys said aloud are key words ({key:ACTION}, game/input/actions.py). On the keyboard: W more
-# throttle, X cuts the engine, R strikes a match (story_retry, on the hint card). Never Z and
-# never Space on Io: thrust to weight is 24, and a second of full power throws the lander out
-# of Io's pull (adrift). The descent starts with the steering help on retrograde and the
-# climb on hold (Flight.steering). The descent's call-out is the landing's own
-# (steps.LANDING_CALLOUT: W near the ground when it falls too fast, S when it climbs); the
-# climb's first step is "W  Until it ticks" (the "ease" plate), so nobody reaches for Space.
+# throttle, A and D lean, X cuts the engine, R strikes a match (story_retry, on the hint card).
+# Never Z and never Space in the descent: thrust to weight is 24, and a second of full power
+# throws the lander out of Io's pull (adrift). On the climb the throttle stops at 25% (Flight.
+# max_throttle): W, Z and Space all give 25%, and W is the one the plates name. The descent
+# starts with the steering help on retrograde and the climb on hold (Flight.steering); after the
+# climb's X it turns to PROGRADE by itself (game/scenes/story_climb.py), so the burn at the top
+# goes sideways. The descent's call-out is the landing's own (steps.LANDING_CALLOUT: W near the
+# ground when it falls too fast, S when it climbs); the climb's first step is "W  Until it
+# ticks" (the "ease" plate), so nobody reaches for Space.
 # The fuel gauge shows its warning colour from the start (12% and 9% of a big tank): the
 # call and radio_up_start say it is enough ("nearly empty is plenty", "the camp's last fuel").
 # The format and the voice guide: game/content/story/README.md ("Io story").
@@ -161,7 +178,8 @@ WREN (glad): The long way round. I did promise Mum I'd be careful.
 
 === aboard
 @demo boarding
-HALE (calm): All aboard. Lift off on {key:throttle_up}, gently. There's no second go this time.
+HALE (calm): All aboard. I'll talk you up, one step at a time.
+HALE: Just never bring her down hard. With us aboard, there's no second go at that.
 -> END
 
 # A spend ran the clock out: the eruption comes first. The beat's on_out goes to ending_sheltered.
@@ -172,23 +190,50 @@ HALE (firm): Too late to lift. Everyone to the old lava tube. Now.
 
 
 # ---------------------------------------------------------------- 4. radio: up
+# The climb is taught the tutorial's way, in two burns, one plate at a time (stories/io_eruption.py):
+# W until it lifts, W on to 25% (the cap stops it), lean a little, X at HIGH 40, coast to the top
+# while the nose turns sideways by itself, then W just before the top (its plate shows then) until
+# the orbit ticks. Hale talks it through, one step a line; the pilot is flying, so each line is
+# short and says what to do next.
 
 === radio_up_start
 @if plume -> radio_up_start_ash
-HALE: A full tank, the camp's last fuel. It looks low. It's plenty.
+HALE: A full tank, the camp's last fuel. Hold {key:throttle_up} until we lift.
 -> END
 
 === radio_up_start_ash
-HALE: Three quarters of the camp's last fuel. Gently, and it's enough.
+HALE: Three quarters of the camp's last fuel. Hold {key:throttle_up} until we lift.
 -> END
 
 === radio_liftoff
 @if case -> radio_liftoff_case
-HALE: Lean over early and burn sideways. Soft and steady.
+HALE: We're up. Keep {key:throttle_up} on. She stops at 25% by herself.
 -> END
 
 === radio_liftoff_case
-HALE: Heavy with the case. Lean over early. Soft and steady.
+HALE: Heavy with the case. Keep {key:throttle_up} on. She stops at 25%.
+-> END
+
+=== radio_up_power
+HALE: That's 25%. Now lean a little, {key:steer_left} or {key:steer_right}.
+-> END
+
+=== radio_up_leaning
+HALE: Good. Watch HIGH. When it reads 40, {key:cut_engine}.
+-> END
+
+=== radio_up_off_stall
+HALE (firm): {key:cut_engine} now, pilot. HIGH is past 40.
+-> END
+
+=== radio_up_coasting
+HALE: Engine off. The nose turns sideways by itself. Coast up.
+HALE: Just before the top, {key:throttle_up}, and burn sideways.
+-> END
+
+# The nudge, if the top's W has not come IO_TOP_STALL_S after its plate: still before the top.
+=== radio_up_top_stall
+HALE (firm): Nearly at the top. {key:throttle_up} now, sideways.
 -> END
 
 === radio_orbit
@@ -196,17 +241,28 @@ LARK (glad): I have you all. Orbit. The kettle's on.
 -> END
 
 === radio_landed_back
-HALE (calm): Back down, and safe. {key:story_retry}, and lean over sooner.
+HALE (calm): Back down, and safe. Deep breath. {key:story_retry} to go again.
 -> END
 
 === radio_adrift_up
 LARK (calm): Off past Io's pull. I'll fetch you all. {key:story_retry} to try again.
 -> END
 
+# "Let Hale fly it" (the hint card, after two missed climbs): the crew fly it up, and the pilot watches.
+=== radio_up_hale_flies
+HALE (calm): I have her, pilot. Hands off, and watch. Up in three.
+-> END
+
 # The clock out once the crew are aboard (on the ground or climbing): she erupts, and the climb goes on.
 === radio_erupts_below
 FENN (bright): There she goes! Oh, look at her.
 HALE (calm): Up and away, pilot. Gently.
+-> END
+
+# ... and while Hale flies it ("Let Hale fly it"): the pilot's hands are off, so Hale asks nothing of them.
+=== radio_erupts_below_crew
+FENN (bright): There she goes! Oh, look at her.
+HALE (calm): Hold on, everyone. Up we go.
 -> END
 
 
@@ -220,7 +276,7 @@ LARK (calm): Under a minute till she goes. Keep going.
 # ---------------------------------------------------------------- 5. endings
 
 === ending_lifted_data
-@backdrop io_orbit afternoon
+@backdrop marmalade afternoon
 @ending lifted_data
 NARRATOR: Below you, Marmalade wakes at last. Fire and gold, where the camp was.
 FENN (glad): Look at her go. And every tremble that led up to it is here in my lap.
@@ -229,7 +285,7 @@ HALE (warm): My last week on Io, and all three of us flying home. Thank you, pil
 -> wren_round
 
 === ending_lifted
-@backdrop io_orbit afternoon
+@backdrop marmalade afternoon
 @ending lifted
 NARRATOR: Below you, Marmalade wakes at last. Fire and gold, where the camp was.
 FENN (small): Three years of her readings, under all that. Nobody will know what she said first.
@@ -251,7 +307,7 @@ WREN (shaken): We flew through a volcano. Let's not tell Mum.
 -> sheltered_air
 
 === sheltered_air
-@backdrop io_orbit dawn
+@backdrop marmalade dawn
 NARRATOR: Marmalade wakes before you are down. Fire and ash, all over the camp.
 HALE (calm): Into the old lava tube, everyone. Circle up there, pilot. We'll wait.
 -> sheltered_after

@@ -58,7 +58,7 @@ DOES = {
     "card_again": "Fly the same rocket again",
     "card_workshop": "Back to the workshop",
     "story_retry": "Try the flight again",
-    "story_skip": "Go on without it (only where a flight is skippable)",
+    "story_skip": "Go on without it (a skippable flight), or let the crew fly it (Warm Ground's climb, after two misses)",
     "story_end_menu": "Back to the story picker",
     "story_end_again": "Play the story again from the top",
     "part": "Pick a part on the first sprue (Shift with the number row: the second sprue)",

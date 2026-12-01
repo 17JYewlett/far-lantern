@@ -595,7 +595,7 @@ ACTION_LABELS: dict[str, str] = {
     "card_again": "Flight card: fly again",
     "card_workshop": "Flight card: workshop",
     "story_retry": "Hint card: try again",
-    "story_skip": "Hint card: skip it",
+    "story_skip": "Hint card: skip, or crew flies",
     "story_end_menu": "Story card: to the stories",
     "story_end_again": "Story card: play again",
     # the workshop

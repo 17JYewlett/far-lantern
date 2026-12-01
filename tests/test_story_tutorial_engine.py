@@ -375,6 +375,9 @@ CALLOUT_BINDINGS = {
     "burn": keys.FULL_THROTTLE,
     "map": keys.TOGGLE_MAP,
     "chute": keys.DEPLOY_CHUTE,
+    "lean_little": keys.STEER_LEFT + keys.STEER_RIGHT,     # Warm Ground's climb
+    "quarter": keys.THROTTLE_UP,
+    "sideways": keys.THROTTLE_UP,
 }
 CAP_KEYS = {"Space": pygame.K_SPACE, ".": pygame.K_PERIOD, ",": pygame.K_COMMA, "A": pygame.K_a,
             "D": pygame.K_d, "T": pygame.K_t, "X": pygame.K_x, "Z": pygame.K_z, "W": pygame.K_w, "S": pygame.K_s,

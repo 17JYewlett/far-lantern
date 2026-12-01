@@ -173,6 +173,7 @@ ONESHOT_PEAK: dict[str, float] = {
     # extras beyond the required list
     "snuff": 0.30,            # the flame going out: a small "pfft"
     "tick": 0.14,             # the landing tick
+    "rumble": 0.72,           # Warm Ground's volcano waking (game/scenes/eruption_flight.py, story_stage.py)
 }
 
 # A suggested default mapping from sim event kinds to one-shot names, used by

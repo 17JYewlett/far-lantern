@@ -1,0 +1,505 @@
+"""Marmalade, Warm Ground's volcano next door: her place, her stage on the clock, her eruption, her pictures.
+
+Headless: real worlds and the real story director with a stand-in flight scene (as tests/test_story_director.py
+drives it), no window and no GL.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from game import theme
+from game.content.story import flow as engine
+from game.content.story import stories, text
+from game.content.story import tuning as T
+from game.content.story.clock import Clock
+from game.content.story.script import load
+from game.render import particles as P
+from game.saves import SaveStore
+from game.scenes import eruption, eruption_flight, io_volcano, mars_base
+from game.scenes import story_director as sd
+from game.scenes import story_stage
+from game.scenes import tuning as scene_tuning
+from game.scenes.flight_effects import ScreenFeel
+from game.scenes.session import Session
+from game.scenes.story_flow import StoryFlow
+from game.sim import generate_system, missions
+
+DT = 1.0 / 60.0
+STORY = "io_eruption"
+
+
+def io_system():
+    return generate_system(7, system="sol")
+
+
+def marmalade(system=None) -> eruption.Marmalade:
+    story = stories.get(STORY)
+    return eruption.Marmalade.for_story(STORY, story.sites, system or io_system())
+
+
+# ----------------------------------------------------------------------------
+# where she stands
+# ----------------------------------------------------------------------------
+def test_she_stands_next_door_past_the_camp_on_the_far_side_from_where_descents_rest():
+    camp, vent = T.IO_SITES["camp"], T.IO_SITES["vent"]
+    io = io_system().get("io")
+    along = math.remainder(vent.angle - camp.angle, 2.0 * math.pi) * io.radius
+    assert along == pytest.approx(T.IO_VENT_FROM_CAMP_M) and 15.0 <= along <= 22.0     # counter-clockwise, close
+    half_cone = io_volcano.CONE_M[0] / 2.0
+    half_camp = mars_base.CELLS[0] / 2.0
+    assert along - half_cone > half_camp                     # her skirt clears the camp's domes
+    # a descent cut on the mark rests about 2 m short of the camp (clockwise): never on her cone ...
+    for short in (2.0, 8.0, 30.0):
+        assert abs(-short - along) > half_cone
+        assert not eruption.on_her(STORY, T.IO_SITES, "io", camp.angle - short / io.radius, io.radius)
+    # ... but an X cut early rests past the camp, and 14 to 24 m past it is on her (with CONE_CLEAR_M to spare)
+    for past in (14.0, 18.0, 24.0, along + half_cone + eruption.CONE_CLEAR_M - 0.1):
+        assert eruption.on_her(STORY, T.IO_SITES, "io", camp.angle + past / io.radius, io.radius), past
+    assert not eruption.on_her(STORY, T.IO_SITES, "io", camp.angle + (along + half_cone + 2.5) / io.radius, io.radius)
+    assert not eruption.on_her(STORY, T.IO_SITES, "mars", vent.angle, io.radius)     # another world
+    assert not eruption.on_her("red_dust", stories.get("red_dust").sites, "io", vent.angle, io.radius)
+    # the camp scene frames about 56 m: she stands inside it, beside the domes
+    assert along + half_cone < 28.0
+    # the ground under her is level with the camp's (drawn only: she has no ground of her own)
+    assert abs(io.surface_radius(vent.angle) - io.surface_radius(camp.angle)) < 1.0
+
+
+def test_she_is_drawn_only_the_world_and_its_ground_never_change():
+    world = missions.mission_world("io_lander")
+    io = world.system.get("io")
+    before = np.array(io.terrain, copy=True)
+    m = marmalade(world.system)
+    m.wake()
+    for _ in range(120):
+        m.update(DT, 2.0)
+    assert np.array_equal(np.asarray(io.terrain), before)
+    assert "vent" not in (getattr(world.system, "sites", None) or {})      # no site the sim lands on or hits
+    assert m.particle_count() > 0
+
+
+def test_only_warm_ground_has_her():
+    for sid in stories.STORY_ORDER:
+        story = stories.get(sid)
+        found = eruption.Marmalade.for_story(sid, story.sites, io_system())
+        assert (found is not None) == (sid == STORY), sid
+    assert marmalade().away > 0                               # she throws her bombs away from the camp
+
+
+# ----------------------------------------------------------------------------
+# her stage on the clock
+# ----------------------------------------------------------------------------
+@pytest.mark.parametrize("left, stage, heat", [
+    (180.0, "asleep", 0.0), (61.0, "asleep", 0.0), (60.0, "stirring", 0.0), (30.0, "stirring", 0.5),
+    (0.5, "stirring", pytest.approx(1.0 - 0.5 / 60.0)), (0.0, "awake", 1.0),
+])
+def test_the_clock_sets_her_stage(left, stage, heat):
+    total, warn = T.CLOCK_S[STORY], T.CLOCK_WARN_S[STORY]
+    assert eruption.stage_for(left, total, warn) == stage
+    assert eruption.heat_for(left, total, warn) == heat
+
+
+def test_no_clock_keeps_her_asleep():
+    assert eruption.stage_for(0.0, 0.0, 60.0) == "asleep" and eruption.heat_for(0.0, 0.0, 60.0) == 0.0
+
+
+def test_she_wakes_once_when_the_clock_runs_out_and_stays_awake():
+    m = marmalade()
+    clock = Clock.for_story(STORY)
+    assert not m.follow(clock) and m.stage == "asleep"
+    clock.spend(clock.left - 10.0)
+    assert not m.follow(clock) and m.stage == "stirring" and 0.8 < m.heat < 1.0
+    clock.spend(20.0)
+    assert m.follow(clock) and m.awake and m.stage == "awake"
+    assert not m.follow(clock) and m.stage == "awake"
+
+
+def test_her_stages_have_their_own_particles():
+    m = marmalade()
+    m.update(4.0, eruption.P.MARMALADE_REF_ZOOM)
+    for _ in range(240):
+        m.update(DT)
+    asleep = m.particle_count()
+    m.stage, m.heat = "stirring", 1.0
+    for _ in range(240):
+        m.update(DT)
+    assert 0 < asleep < m.particle_count()
+    m.wake()
+    for _ in range(240):
+        m.update(DT)
+    assert m.particle_count() > 1000
+
+
+# ----------------------------------------------------------------------------
+# her eruption
+# ----------------------------------------------------------------------------
+def test_the_eruption_stays_inside_its_pools_and_above_her_ground():
+    m = marmalade()
+    m.wake(forward_s=30.0)
+    for name, p in m.systems.items():
+        assert p.count <= P.MARMALADE_SYSTEMS[name]["capacity"]
+        pos = p.pos[:p.count]
+        r = np.hypot(pos[:, 0], pos[:, 1])
+        assert (r >= m.ground_r - eruption.GROUND_SINK_M - 1e-6).all(), name       # nothing sinks into Io
+        reach = np.hypot(pos[:, 0] - m.vent[0], pos[:, 1] - m.vent[1])
+        assert p.count == 0 or reach.max() < 200.0, name                            # Io pulls it all back
+    assert m.systems["fixed"].count == 0                                             # the rings are long gone
+
+
+def test_sizes_grow_as_the_view_widens_and_come_back():
+    m = marmalade()
+    m.wake(forward_s=5.0)
+    fine = m.systems["fine"]
+    n = fine.count
+    near = fine.size0[:n].copy()
+    m.update(0.0, 1.8)                     # the whole moon in view
+    grown = fine.size0[:n] / near
+    assert grown.min() == pytest.approx(grown.max()) and grown.min() > 5.0
+    m.update(0.0, P.MARMALADE_REF_ZOOM)
+    assert np.allclose(fine.size0[:n], near, rtol=1e-4)
+
+
+def test_the_first_blast_can_be_left_out():
+    loud, quiet = marmalade(), marmalade()
+    loud.wake()
+    quiet.wake(blast=False)
+    for _ in range(180):
+        loud.update(DT)
+        quiet.update(DT)
+    assert quiet.particle_count() < loud.particle_count()
+
+
+# ----------------------------------------------------------------------------
+# her pictures
+# ----------------------------------------------------------------------------
+def test_three_pictures_and_only_the_awake_one_burns_in_the_hot_red():
+    hot = np.clip(np.asarray(theme.ACTIVE.hot, np.float32) / 255.0 * 1.2, 0.0, 1.0)
+    for stage in io_volcano.STAGES:
+        g = io_volcano.cone_grid(stage, 150.0)
+        cx = int(g.cx)
+        assert g.opaque(cx, io_volcano.SINK - 1)                   # she stands on the ground line ...
+        assert not g.opaque(cx, io_volcano.TOP + 1)                # ... and is no taller than her rim
+        assert not g.opaque(0, io_volcano.SINK + 4)                # a cone, not a box
+        glow = g.glow[g.drawn]
+        burning = int(np.isclose(glow, hot, atol=1e-3).all(axis=1).sum())
+        assert (burning > 0) == (stage == "awake"), stage         # the hot red only while she erupts
+        assert glow.max() > 0.0                                    # the caldera always glows a little
+    s = io_volcano.cone_sprites("asleep", 150.0, ppm=32)
+    assert s.size == (int(io_volcano.CONE_M[0] * 32), int(io_volcano.CONE_M[1] * 32))
+
+
+def test_the_foot_follows_the_curve_of_the_world():
+    def foot(g):
+        cx = int(g.cx)
+        return [min(y for y in range(g.h) if g.opaque(x, y)) for x in (cx, cx - 100, cx + 100)]
+
+    middle, left, right = foot(io_volcano.cone_grid("asleep", 150.0))
+    assert middle == io_volcano.SINK - 1                  # one row under the ground line at her middle ...
+    assert left < middle and right < middle               # ... and lower toward her edges, where Io curves away
+    assert foot(io_volcano.cone_grid("asleep", 1e6)) == [middle] * 3     # on flat ground, a flat foot
+
+
+# ----------------------------------------------------------------------------
+# the stage: the camp follows the clock, the escape endings see her from orbit
+# ----------------------------------------------------------------------------
+def test_the_marmalade_place_and_the_endings_that_use_it():
+    look = story_stage.PLACES[(STORY, "marmalade")]
+    assert look.volcano == "erupting" and look.aim and not look.sail and not look.landed
+    assert story_stage.PLACES[(STORY, "camp")].volcano == "follow"
+    assert "marmalade" in stories.get(STORY).places
+    script = load(stories.get(STORY).script_path)
+    backdrops = {}
+    for name, knot in script.knots.items():
+        for step in knot.nodes:
+            if getattr(step, "verb", None) == "backdrop":
+                backdrops[name] = tuple(step.args)
+    assert backdrops["ending_lifted_data"][0] == backdrops["ending_lifted"][0] == "marmalade"
+    assert backdrops["sheltered_air"][0] == "marmalade"
+    assert backdrops["ending_ash"] == ("io_orbit", "night")          # the lost ending, as it was
+
+
+def test_io_orbit_is_as_it_was():
+    assert story_stage.PLACES[(STORY, "io_orbit")] == story_stage.Look("io_lander", zoom=1.6, lift=0.10,
+                                                                          landed=False)
+    assert (STORY, "io_orbit", "night") in story_stage.EMPTY_AT
+
+
+# ----------------------------------------------------------------------------
+# in flight: the descent feels her wake, the climb does not
+# ----------------------------------------------------------------------------
+class FakeAudio:
+    def __init__(self) -> None:
+        self.played: list[tuple[str, float]] = []
+
+    def play(self, name: str, volume: float = 1.0) -> None:
+        self.played.append((name, volume))
+
+
+class FakeFeel:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def kick(self, amount):
+        self.calls.append("kick")
+
+    def quake(self, amount):
+        self.calls.append("quake")
+
+    def flash_to(self, amount):
+        self.calls.append("flash")
+
+    def show_title(self, title, sub=""):
+        self.calls.append(f"title:{title}/{sub}")
+
+
+class FakeHud:
+    def toast(self, *a, **k):
+        pass
+
+    def clear_toasts(self):
+        pass
+
+
+class FakeReport:
+    enabled = True
+
+    def use_clock(self, clock, label=""):
+        pass
+
+
+class FakeApp:
+    def __init__(self) -> None:
+        self.session = Session.start(SaveStore(None), 7)
+
+    def has_scene(self, name):
+        return False
+
+    def switch(self, name, **kwargs):
+        pass
+
+
+class FakeScene:
+    def __init__(self, director) -> None:
+        self.world = director.build_world()
+        self.system = self.world.system
+        self.report, self.audio, self.hud, self.feel = FakeReport(), FakeAudio(), FakeHud(), FakeFeel()
+        self.hints_on, self.autopilot, self.throttle = True, None, 0.0
+        director.attach(self)
+
+
+def at(beat: str, rest=None, kept=None):
+    """A director (and its stand-in scene) at this beat; `rest`: StoryState.rest (a resumed run), `kept`: the world
+    the last flight left (StoryFlow.kept_world)."""
+    state = engine.start(STORY)
+    b = engine.story_of(state).beat(beat)
+    state.beat = b.id
+    state.start_quest(b.quest)
+    if rest is not None:
+        state.set_rest(*rest)
+    run = StoryFlow(FakeApp(), state)
+    run.kept_world = kept
+    d = sd.StoryDirector(run)
+    return d, FakeScene(d)
+
+
+def fly(d, scene, seconds: float, watch=None) -> bool:
+    """Step the flight as FlightScene.update does: an autopilot (the scene's) flies, else the scene's throttle.
+    `watch(world)` after every frame."""
+    world = scene.world
+    for _ in range(int(round(seconds / DT))):
+        v = world.vessel
+        if scene.autopilot is not None:
+            if scene.autopilot.done:
+                scene.autopilot = None
+            else:
+                scene.autopilot.update(DT * world.warp)
+            scene.throttle = v.input_throttle
+        else:
+            v.input_throttle = scene.throttle
+        before = world.time
+        world.step(DT)
+        left = d.update(DT, world.time - before, world.drain_events())
+        if watch is not None:
+            watch(world)
+        if left:
+            return True
+    return False
+
+
+def test_the_descent_feels_her_wake_and_holds_seven_seconds():
+    d, scene = at("down")
+    assert d.eruption is not None and d.eruption.volcano.stage == "asleep"
+    fly(d, scene, 0.5)
+    d.state.clock.left = 0.1
+    fly(d, scene, 0.2)
+    assert d.phase == "leaving" and d.outcome == "interrupted" and d.next_beat.id == "ending_sheltered"
+    fly(d, scene, 0.1)
+    assert d.eruption.volcano.awake
+    assert scene.feel.calls[:3] == ["kick", "quake", "flash"]
+    assert f"title:{text.MARMALADE_TITLE}/{text.MARMALADE_TITLE_SUB}" in scene.feel.calls
+    assert ("rumble", 1.0) in scene.audio.played
+    assert T.OUT_HOLD_BY_STORY_S[STORY] == pytest.approx(7.0) and T.OUT_HOLD_BY_STORY_S[STORY] > sd.OUT_HOLD_S
+    assert not fly(d, scene, 6.0)                  # still holding on her
+    assert fly(d, scene, 1.5)
+
+
+def test_the_climb_is_quiet_when_she_wakes_under_it():
+    d, scene = at("up")
+    fly(d, scene, 0.5)
+    d.state.clock.left = 0.1
+    fly(d, scene, 0.5)
+    assert d.eruption.volcano.awake and not d.eruption.volcano.blast
+    assert scene.feel.calls == []                  # no knock, no shake, no flash, no title
+    assert [name for name, _ in scene.audio.played].count("rumble") == 1
+    assert d.phase != "leaving"                    # the clock out does not stop the climb
+
+
+def test_a_quake_keeps_its_size_zoomed_out_and_a_knock_does_not():
+    class R:
+        shake, flash = (0.0, 0.0), 0.0
+
+    def size(feel, zoom):
+        r = R()
+        feel.apply(r, zoom)
+        return math.hypot(*r.shake)
+
+    quake, knock = ScreenFeel(seed=3), ScreenFeel(seed=3)
+    quake.quake(1.0)
+    knock.kick(1.0)
+    quake.update(DT)
+    knock.update(DT)
+    full = scene_tuning.SHAKE_FULL_ZOOM
+    assert size(quake, 1.8) == pytest.approx(size(quake, full))
+    assert size(knock, 1.8) < 0.5 * size(knock, full)
+    for _ in range(int(4.0 / DT)):
+        quake.update(DT)
+    assert quake.quaking == 0.0
+
+
+# ----------------------------------------------------------------------------
+# the clock out low in the descent: the lander pulls up through the hold, as Lark asks
+# ----------------------------------------------------------------------------
+def falling(world, alt: float, sink: float, side: float = 0.0, fuel: float | None = None) -> None:
+    """The lander `alt` metres over the ground (its base), 10 m short of the camp, sinking and sliding (m/s), its
+    nose along its retrograde as the descent flies it, the throttle shut."""
+    v = world.vessel
+    io = v.body
+    a = T.IO_SITES["camp"].angle - 10.0 / io.radius
+    world.place_in_orbit("io", 40.0, angle=a)          # (airborne, the velocity in step with the position)
+    if fuel is not None:
+        v.set_fuel_fraction(fuel)
+    r = io.surface_radius(a) + v._bottom_offset + alt
+    up, along = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    v.x, v.y = r * up[0], r * up[1]
+    v.vx, v.vy = -sink * up[0] + side * along[0], -sink * up[1] + side * along[1]
+    v.angle = v.hold_angle = math.atan2(-v.vy, -v.vx)
+    v.sas_mode = "retrograde"
+    v.input_throttle = 0.0
+
+
+class Watch:
+    """Every frame of the hold: did the lander touch the ground, lose a part or crash?"""
+
+    def __init__(self, world) -> None:
+        self.parts = len(world.vessel.design.parts)
+        self.touched = self.lost = self.crashed = False
+        self.lowest = math.inf
+
+    def __call__(self, world) -> None:
+        v = world.vessel
+        self.crashed |= v.destroyed
+        self.touched |= v.landed or v.in_contact
+        self.lost |= len(v.design.parts) < self.parts
+        if not v.destroyed:
+            self.lowest = min(self.lowest, v.altitude())
+
+
+@pytest.mark.parametrize("alt, sink, side", [(3.0, 6.0, 4.0), (8.0, 3.0, -4.0), (20.0, 4.1, 0.0), (40.0, 6.0, 4.0)])
+def test_a_lander_low_and_falling_when_she_wakes_pulls_up_and_climbs_away(alt, sink, side):
+    d, scene = at("down")
+    falling(scene.world, alt, sink, side)
+    d.state.clock.left = 0.01
+    watch = Watch(scene.world)
+    assert not fly(d, scene, 0.05, watch)
+    assert d.phase == "leaving" and d.outcome == "interrupted"
+    assert d.hold == pytest.approx(T.OUT_HOLD_BY_STORY_S[STORY])          # the whole hold: it can climb
+    assert isinstance(scene.autopilot, eruption_flight.PullUp)
+    assert not fly(d, scene, d.hold - 0.3, watch)
+    v = scene.world.vessel
+    assert not (watch.touched or watch.lost or watch.crashed), (watch.touched, watch.lost, watch.crashed)
+    assert v.vertical_speed() > 0.0 and v.altitude() > alt              # climbing away, as Lark asks
+    assert fly(d, scene, 1.0)                                            # and the cut comes after the hold
+
+
+def test_a_lander_too_dry_to_climb_clear_gets_the_short_hold():
+    d, scene = at("down")
+    falling(scene.world, 8.0, 3.0, 0.0, fuel=0.01)                       # about 4 m/s left in the tank
+    assert not eruption_flight.PullUp.can_climb(scene.world, T.OUT_HOLD_BY_STORY_S[STORY])
+    d.state.clock.left = 0.01
+    watch = Watch(scene.world)
+    fly(d, scene, 0.05, watch)
+    assert d.hold == pytest.approx(sd.OUT_HOLD_S)
+    assert isinstance(scene.autopilot, eruption_flight.PullUp)          # it still does what it can
+    fly(d, scene, d.hold, watch)
+    assert not (watch.touched or watch.lost or watch.crashed)            # (from 8 m it is still up when the cut comes)
+
+
+def test_a_lander_in_orbit_or_standing_when_she_wakes_is_left_as_it_is():
+    d, scene = at("down")                                # in its 40 m orbit
+    d.state.clock.left = 0.01
+    fly(d, scene, 0.05)
+    assert d.hold == pytest.approx(T.OUT_HOLD_BY_STORY_S[STORY]) and scene.autopilot is None
+    d, scene = at("down")
+    io = scene.world.vessel.body
+    scene.world.place_landed("io", T.IO_SITES["camp"].angle - 10.0 / io.radius)
+    fly(d, scene, 0.2)
+    d.state.clock.left = 0.01
+    watch = Watch(scene.world)
+    fly(d, scene, 0.05, watch)
+    assert d.phase == "leaving" and d.hold == pytest.approx(T.OUT_HOLD_BY_STORY_S[STORY])
+    assert scene.autopilot is None                       # standing: it stays where it stands, as before
+    fly(d, scene, 6.0, watch)
+    assert scene.world.vessel.landed and not (watch.lost or watch.crashed)
+
+
+def test_the_climb_is_not_pulled_up_when_she_wakes():
+    d, scene = at("up")
+    fly(d, scene, 0.2)
+    d.state.clock.left = 0.01
+    fly(d, scene, 0.2)
+    assert d.phase != "leaving" and not isinstance(scene.autopilot, eruption_flight.PullUp)
+
+
+# ----------------------------------------------------------------------------
+# a landed start is never made on her cone
+# ----------------------------------------------------------------------------
+def _from_camp_m(world) -> float:
+    io = world.vessel.body
+    return math.remainder(world.vessel.up_angle() - T.IO_SITES["camp"].angle, 2.0 * math.pi) * io.radius
+
+
+@pytest.mark.parametrize("past", [14.0, 18.0, 24.0])
+def test_a_descent_that_rests_on_her_cone_leaves_the_climb_at_the_camp(past):
+    io = io_system().get("io")
+    on_her = T.IO_SITES["camp"].angle + past / io.radius
+    kept = missions.mission_world("io_lander")
+    kept.place_landed("io", on_her)
+    d, scene = at("up", rest=("io", on_her), kept=kept)          # straight on from the descent
+    assert scene.world is not kept and scene.world.vessel.landed
+    assert abs(_from_camp_m(scene.world)) < 0.5
+    d, scene = at("up", rest=("io", on_her))                     # a resumed run: StoryState.rest only
+    assert abs(_from_camp_m(scene.world)) < 0.5
+    assert d.landing_place(scene.world) == ("io", T.IO_SITES["camp"].angle)
+
+
+def test_a_descent_that_rests_short_of_the_camp_is_kept_where_it_stands():
+    io = io_system().get("io")
+    short = T.IO_SITES["camp"].angle - 2.0 / io.radius           # an X on the mark
+    kept = missions.mission_world("io_lander")
+    kept.place_landed("io", short)
+    d, scene = at("up", rest=("io", short), kept=kept)
+    assert scene.world is kept
+    d, scene = at("up", rest=("io", short))
+    assert _from_camp_m(scene.world) == pytest.approx(-2.0, abs=0.3)

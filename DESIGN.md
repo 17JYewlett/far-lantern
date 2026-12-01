@@ -21,6 +21,10 @@ colors:
   sky-ink: "#ECF1F3"
   sky-ink-soft: "#ACBED6"
   space: "#090B1C"
+  marmalade: "#E07C36"
+  marmalade-band: "#A84C32"
+  sulphur: "#EED064"
+  lava: "#FF9C3C"
 typography:
   body:
     fontFamily: "Jersey 10, Avenir Next, Helvetica Neue, DejaVu Sans, Arial, sans-serif"
@@ -182,7 +186,7 @@ for state.
 
 ### Tertiary
 - **Hazard Yellow** (hazard): fuel, warnings and hurry. The fuel gauge is hazard yellow striped with ink every 4 px; low fuel gets a hazard chip; the clock turns hazard yellow near par; an active time-warp tag is hazard; NEW BEST is a hazard clock decal.
-- **Hot Red** (hot): only what is burning or acting now. The throttle bar while the engine burns, the LAUNCH button, the clock past par. **Pressed Hot** (hot-dark) is the hovered or pressed LAUNCH.
+- **Hot Red** (hot): only what is burning or acting now. The throttle bar while the engine burns, the LAUNCH button, the clock past par, and Marmalade once she erupts: the letters of her MARMALADE plate and the fill of her edge tag. **Pressed Hot** (hot-dark) is the hovered or pressed LAUNCH.
 - **Roundel Cobalt** (roundel): the ring of the world tag's roundel and of the attitude dial, the IN AIR chip, the steering mode word, the best seal on a card.
 
 ### Neutral
@@ -192,8 +196,15 @@ for state.
 - **Sky Ink** (sky-ink, the same value as paper) and **Sky Ink Soft** (sky-ink-soft): text and call-outs drawn straight onto a dark sky, such as map labels and a call-out over night.
 - **Deep Indigo Space** (space): the background of space. Never pure black.
 
+### World: Marmalade
+Four roles for Warm Ground's toy volcano, Marmalade, next door to Io's camp. They are the world's colours, not the interface's: `game/scenes/io_volcano.py` builds her pixel-art shade ramps from them, as the rockets' ramps come from their roles. Her particles keep their own colours in the `MARMALADE_*` tables of `game/render/particles.py`.
+- **Marmalade Orange** (marmalade): her cone.
+- **Rust Band** (marmalade-band): the rust stripes painted round her, like a toy's.
+- **Sulphur Crust** (sulphur): the crust on her rim, dripping down her flanks.
+- **Lava Glow** (lava): the glow in her caldera. Asleep it is an ember, in the last minute the caldera is bright and its walls lit, and awake the pool and two rills down her flanks glow.
+
 ### Named Rules
-**The One Hot Red Rule.** Hot red marks only what is burning or acting now. A failed flight's seal is ink on paper ("GOOD TRY"), and nearly-empty fuel is hazard tape, never red: nothing on a card is burning.
+**The One Hot Red Rule.** Hot red marks only what is burning or acting now. A failed flight's seal is ink on paper ("GOOD TRY"), and nearly-empty fuel is hazard tape, never red: nothing on a card is burning. Marmalade has none while she sleeps or stirs: the hot red appears only in her awake picture (it joins the lava glow at the ends of her pool and in her rills), and in her plate and tag once she erupts.
 
 **The Ink-On-Decal Rule.** Text sits on a decal or paper in navy ink, or on the sky in sky ink. Every pair the interface relies on is listed in `theme.CONTRAST_PAIRS` and held to 4.5:1 (3.0 for the part number); add a pair there before using a new one.
 
@@ -337,7 +348,7 @@ put away once an ending plays and stays away through the credits.
 - **Toast:** a decal on the top edge, up to 280 wide and 4 lines; toasts arriving within 0.25 s join one decal, and one is up at a time. It takes the clear stretch of the top lane nearest the middle, keeping off the rocket, its markers and their labels, and wraps narrower (down to 120) rather than cover them; with no room up there it rests just above the bottom strip. Once placed it moves only if the rocket or a marker runs into it. It is pressed on (drops 2 px over 0.28 s) and peels off from the bottom up over 0.35 s.
 - **Dialogue caption (story mode):** an ink decal on the world with sky-ink text; the speaker's name sits above it on a small ink tab in decal blue capitals.
 - **Key strip:** a strip of instruction-sheet paper riding on top of the readout strip, from right of the lantern jar to the window's right edge: an ink-soft rule on its top and left edges, a notched corner, and the keys in 14-tall boxes with what they do, in the fewest rows that fit (at most 3; the ten flight keys take 2 at every size). It folds by sinking down behind the readout strip (9/s).
-- **Title card:** a decal with the title in stencil, an optional sub line in ink-soft, and registration crosses just off its corners. It is pressed onto an edge, chosen once: the left edge under the world tag, else the right edge under the clock, else the left edge above the strip, whichever is clear of the rocket, the HUD and the toasts; never over the centre. Its letters are pressed on one by one.
+- **Title card:** a decal with the title in stencil, an optional sub line in ink-soft, and registration crosses just off its corners. It is pressed onto an edge, chosen when it starts: the left edge under the world tag, else the right edge under the clock, else the left edge above the strip, whichever is clear of the rocket, the HUD, a story's panels (the objectives and the radio strip) and the toasts. With none clear, it takes the first clear of the HUD and the panels (a marker may pass under it, and the toasts step round it), then a spot slid along its edge past them, then the spot the panels cover least. If a panel grows into it (a longer radio line), it is placed again, along its own edge first. Never over the centre. Its letters are pressed on one by one.
 
 ### Navigation
 The menu's kit cards are chosen with the arrow keys (or W/S, Tab) and

@@ -11,12 +11,20 @@
                      eruption comes first there (erupts), and Sheltered from the lava tube, with the case.
     io_ash           the climb crashed on purpose (the sim's own crash, 1 s after liftoff): the route to
                      the lost ending, A Light Left On (no hint card, no retry).
+    io_hale          the climb missed twice (W all the way and never X: off past Io's pull; then X too soon,
+                     right after 25 %: back down), and on the second hint card G, "Let Hale fly it": the crew
+                     fly it up while the pilot watches. Every Tremble, as if flown. Timed.
 
 The descent is flown the way the radio says: the steering help is already on
 retrograde; W to 25 % when the camp is 30 metres off (BURN_AT_M); X when the
 touchdown mark (the predicted impact) reaches the camp; then the sim's landing
 autopilot stands in for the pilot's touch of W near the ground. The climb is
-the gravity-turn autopilot to the 40 m orbit (game.sim.autopilot).
+flown by its plates, as a first pilot would (Player.follow_plates: the key on
+the step's plate TEA_REACT_S after it shows, W and A held while theirs shows):
+W until it lifts, W on to 25 %, A to lean a little, X once HIGH reads 40, then
+nothing while it coasts (the steering help turns to PROGRADE by itself), and W
+when its plate shows, just before the top (TEA_REACT_S later: 0.3 s before it),
+until the orbit ticks (the engine stops by itself).
 """
 from __future__ import annotations
 
@@ -25,13 +33,13 @@ import math
 import pygame
 
 from game.content.story import tuning as T
-from game.sim.autopilot import GravityTurnAutopilot, LandingAutopilot
+from game.sim.autopilot import LandingAutopilot
 from game.sim.orbit import wrap_angle
-from .spec import Run, key
+from .spec import HELD, Run, key
 
 BURN_AT_M = 30.0                 # the descent: W to BURN_THROTTLE when the camp is this far ahead (the call's words)
 BURN_THROTTLE = 0.25             # ... "W to 25%"
-CLIMB_AFTER_S = 1.5              # the climb: the gravity-turn autopilot takes it this long into the beat
+FUMBLE_RUNS = ("io_hale",)       # runs whose first two climbs are missed on purpose: adrift, then back down
 LATE_RUNS = ("io_late",)         # runs whose pilot lets the first pass go by and goes round again ...
 LATE_WARP = 3                    # ... at this faster time (config.WARP_LEVELS: 10x; it spends the clock) ...
 LATE_SLOW_M = 100.0              # ... back to 1x when the camp is this far ahead again
@@ -43,6 +51,7 @@ RUNS = {
     "io_sheltered": Run(ending="sheltered", choices="careful", clock_out="io_down"),
     "io_late": Run(ending="sheltered", choices="careful"),
     "io_ash": Run(ending="ash", choices="greedy", crash={"io_up": 1}),
+    "io_hale": Run(ending="lifted_data", choices="careful", timed=True, hand_over=("io_up",)),
 }
 CHOICES = {
     "careful": ("case_yes", "way_round"),       # the data, and the long way round on a full tank
@@ -93,13 +102,23 @@ def fly_down(p, scene, d, f, t) -> None:
 
 
 def fly_up(p, scene, d, f, t) -> None:
-    """The climb: the gravity-turn autopilot to the 40 m orbit, once the start's radio line has shown."""
-    world = scene.world
-    v = world.vessel
-    if v.landed and not f.get("pilot") and t > CLIMB_AFTER_S:
-        f["pilot"] = True
-        p.shot("up_lift")
-        scene.autopilot = GravityTurnAutopilot(world, T.IO_ORBIT_ALT_M)
+    """The climb by its plates (Player.follow_plates). A fumbling run (FUMBLE_RUNS) misses its first two: W held
+    all the way with no X (adrift), then X straight after 25 % (back down). Once Hale flies it: hands off."""
+    if d.watched:
+        if d.liftoff_time is not None and not f.get("hale_shot"):
+            f["hale_shot"] = True
+            p.shot("io_up_hale_flying")
+        return
+    if p.name in FUMBLE_RUNS and d.attempts == 1:
+        HELD.add(pygame.K_w)                            # all the way, and never X: off past Io's pull
+        return
+    if p.name in FUMBLE_RUNS and d.attempts == 2 and "power" in d.tracker.done:
+        if not f.get("cut"):
+            f["cut"] = True
+            HELD.clear()
+            key(pygame.K_x)                             # lost her nerve: the engine off too soon, back down
+        return
+    p.follow_plates(d, f, scene.world)
 
 
 FLYING = {"io_down": fly_down, "io_up": fly_up}

@@ -73,6 +73,7 @@ from game.input import bindings as input_bindings
 from game.input import pad as input_pad
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.scenes import key_text
+from game.scenes import story_climb
 from game.sim import missions
 from game.sim import orbit as sim_orbit
 from game.sim.autopilot import GravityTurnAutopilot
@@ -110,7 +111,7 @@ EXTRA_CARGO_KG: dict[str, tuple[str, float]] = {
 START_STEERING: dict[str, str] = {"down": "retrograde", "up": "hold"}   # steering help already set (quest id).
 # The climb is "hold" (straight up, A and D lean it), never the descent's retrograde: retrograde of a climb
 # is straight down, so the lander would flip over as it lifted off.
-WARP_TO_HIGH_POINT = frozenset({"first_up"})   # quests (id) whose faster time stops itself before the high point:
+WARP_TO_HIGH_POINT = frozenset({"first_up", "io_up"})   # quests (id) whose faster time stops before the high point:
 HIGH_POINT_SLOW_S = story_tuning.TOP_KEY_S     # ... this many sim seconds before it, so a first pilot burns there at
                               # 1x (Round Before Tea's step "Faster time to the top"), and as soon as the engine is lit
                               # (a burn is never flown faster). The slowing is the cue, and the Z call-out shows its key
@@ -248,9 +249,11 @@ class StoryDirector:
         self.outcome: str | None = None           # how this flight ended: done, failed, skipped, interrupted
         self.next_beat = None
         self.storm = None             # story_overlay.Storm on Red Dust
+        self.eruption = None          # eruption_flight.EruptionFlight on Warm Ground: Marmalade, next door to the camp
         self._overlay = None
         self._cut_radio = False       # a step with its own call-out just ticked: its next line replaces the strip
         self._cut_now = False         # a route took a crash in its impact frame: the next scene is drawn this frame
+        self.climb = story_climb.Climb(self)      # a taught climb's helps and the hand-over (story_climb.py)
 
     # ------------------------------------------------------------------ set-up
     def build_world(self) -> "World":
@@ -268,7 +271,7 @@ class StoryDirector:
 
     def _kept_world(self) -> "World | None":
         """The rocket the previous flight left, for a landed start: standing on this flight's world (a
-        rocket still flying, gone, or on another world is not kept), else None."""
+        rocket still flying, gone, on another world, or on the story's volcano is not kept), else None."""
         start = self.flight.start
         kept = self.run.kept_world
         if start.kind != "landed" or kept is None:
@@ -276,14 +279,30 @@ class StoryDirector:
         v = kept.vessel
         if v.destroyed or not v.landed or v.body.id != start.body:
             return None
+        if self._on_volcano(v.body.id, v.up_angle(), kept):
+            return None                               # rested on Marmalade's cone: the climb starts at the camp
         return kept
+
+    def _on_volcano(self, body_id: str, angle: float, world: "World") -> bool:
+        """Is this place (body, world angle) on the story's volcano (eruption.on_her: Warm Ground's
+        Marmalade, her cone and a little more)? A landed start is never made there."""
+        from game.scenes import eruption              # (only Warm Ground has one: VOLCANO_SITES)
+        if eruption.site_of(self.story.id, self.story.sites) is None:
+            return False
+        try:
+            radius = world.system.get(body_id).radius
+        except KeyError:
+            return False
+        return eruption.on_her(self.story.id, self.story.sites, body_id, angle, radius)
 
     def landing_place(self, world: "World") -> tuple[str, float]:
         """(body, world angle) a landed start stands at: with where="last", where the run's last flight came
-        to rest (StoryState.rest, on this flight's world); else, or before any has, its site."""
+        to rest (StoryState.rest, on this flight's world, and not on the story's volcano); else, or before
+        any has, its site."""
         start = self.flight.start
         rest = self.state.rest
-        if start.where == "last" and rest is not None and rest[0] == start.body:
+        if (start.where == "last" and rest is not None and rest[0] == start.body
+                and not self._on_volcano(rest[0], rest[1], world)):
             return rest
         site = self.story.sites.get(start.site) if start.site else None
         if site is not None:
@@ -332,6 +351,8 @@ class StoryDirector:
             scene.hints_on = False                    # nothing to press until the tower call-out says so
         self._overlay = story_overlay.Overlay(self)
         self.storm = story_overlay.Storm.for_story(self.story, scene.system)
+        from game.scenes import eruption_flight       # Marmalade (Warm Ground): her cone, her clock, her eruption
+        self.eruption = eruption_flight.attach(self, scene)
         self._begin_attempt(first=True)
 
     def _begin_attempt(self, first: bool) -> None:
@@ -357,6 +378,7 @@ class StoryDirector:
         steering = START_STEERING.get(self.quest.id, f.steering)
         if steering is not None:
             world.vessel.sas_mode = steering
+        self.climb.begin()                            # handed over: the crew's flight, watched (story_climb.py)
 
     # ------------------------------------------------------------------ frames
     def update(self, dt: float, sim_dt: float, events: list[SimEvent]) -> bool:
@@ -364,6 +386,8 @@ class StoryDirector:
         scene = self.scene
         if scene is None:
             return False
+        if self.eruption is not None:
+            self.eruption.update(dt)                  # Marmalade follows the clock, and erupts on while the flight holds
         if self.phase == "leaving":
             return self._leaving(dt)
         world = scene.world
@@ -393,6 +417,7 @@ class StoryDirector:
             return False
         for se in self.tracker.observe(events, world, map_view=self.map_view, real_dt=dt):
             self._on_story_event(se)
+        self.climb.after_step(world, sim_dt)          # PROGRADE after the X; the engine off in orbit (story_climb.py)
         if self._cut_now:
             self.run.go()                             # it has hit: the next scene is drawn this frame, not the wreck
             return True
@@ -404,7 +429,10 @@ class StoryDirector:
         if self.storm is not None:
             self.storm.update(dt, sim_dt, self.state.clock, world.time)
         if self.phase != "leaving" and story_flow.interrupted(self.state):
-            self._leave("interrupted", OUT_HOLD_S)
+            hold = story_tuning.OUT_HOLD_BY_STORY_S.get(self.story.id, OUT_HOLD_S)
+            if self.eruption is not None:             # Warm Ground's descent: a low lander pulls up through the hold
+                hold = self.eruption.clock_out(hold, OUT_HOLD_S)
+            self._leave("interrupted", hold)
         elif self.phase == "failed":
             self.timer += dt
             if self.fail_reason in AUTO_RETRY_REASONS and self.timer >= AUTO_RETRY_AFTER_S:
@@ -560,8 +588,11 @@ class StoryDirector:
         self._begin_attempt(first=False)
 
     def skip(self) -> None:
-        """Go on without this flight (a skippable flight, from the hint card): no rewards."""
-        if self.beat.skippable and self.phase == "failed":
+        """Go on without this flight (a skippable flight, from the hint card): no rewards. Where the card offers
+        the crew flying it instead (Flight.hand_over), they fly it (story_climb.py)."""
+        if self.climb.offered():
+            self.climb.hand_over()
+        elif self.beat.skippable and self.phase == "failed":
             self._leave("skipped", 0.0)
 
     # -------------------------------------------------------------- input
@@ -582,7 +613,7 @@ class StoryDirector:
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.retry()
                 return True
-            if card == "story_skip" and self.beat.skippable:
+            if card == "story_skip" and (self.beat.skippable or self.climb.offered()):
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.skip()
                 return True
@@ -689,6 +720,8 @@ class StoryDirector:
     def draw_world(self, renderer: Any) -> None:
         if self.storm is not None and self.scene is not None:
             self.storm.draw(renderer, self.scene.world.time)
+        if self.eruption is not None and self.scene is not None:
+            self.eruption.draw(renderer)                  # Marmalade's puffs, glow and eruption
 
     def draw(self, ui: pygame.Surface) -> None:
         if self._overlay is not None:

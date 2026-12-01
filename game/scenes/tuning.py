@@ -84,6 +84,9 @@ SHAKE_DECAY = 1.7                 # trauma lost per second
 SHAKE_ENGINE_PX = 1.1             # steady rumble at full throttle in thick air, close up
 SHAKE_FULL_ZOOM = 6.0             # px per metre at which shake is at full strength (it fades when zoomed out)
 FLASH_DECAY = 2.4                 # flash lost per second
+QUAKE_MAX_PX = 10.0               # a quake (ScreenFeel.quake: the ground itself shaking, Warm Ground's volcano) at 1:
+QUAKE_DECAY = 0.45                # its own amount lost per second; it does not fade as the view zooms out, so it is
+                                  # felt from orbit (shake from knocks, at the whole-moon zoom, is a third as strong)
 TITLE_SECONDS = (0.9, 3.2, 1.6)   # big title: fade in, hold, fade out
 BURST_ICON_GAIN = 0.55            # bursts grow by this fraction of the vessel's icon scale when zoomed out
 BURST_MAX_SCALE = 14.0

@@ -145,10 +145,17 @@ EARTH_LATE_AFTER_LIFTOFF_S = 10.0  # and its second, seconds after the climb hom
 # (a 40 m orbit, 90 degrees short of the camp, the tank IO_FUEL full). Flown headless 2026-11-30, seed 7.
 # ==========================================================================
 _IO_RADIUS_M = next(b.radius for b in _SOL if b.id == "io")
-IO_VENT_FROM_CAMP_M = 190.0        # the vent is this far from the camp along the ground, counter-clockwise: the way
-                                   # the descent's orbit and the climb both go: the climb reaches orbit 9 m past the
-                                   # camp in 11.5 s and passes 36 m over the vent 32 s after liftoff. The vent sits
-                                   # at the bottom of a basin (6 m below the base radius; seed 7's ground)
+IO_VENT_FROM_CAMP_M = 18.0         # Marmalade, next door: the vent is this far from the camp along the ground,
+                                   # counter-clockwise, the way the descent's orbit and the climb both go. So she
+                                   # stands past the camp, on the far side from where a descent cut on the mark comes
+                                   # to rest (the smoke's X on the mark rests about 2 m short of it; an X 0.3 to
+                                   # 0.45 s early rests 14 to 24 m past it, on her cone, and then the climb starts at
+                                   # the camp instead: story_director.landing_place, eruption.on_her, measured
+                                   # 2026-12-01): her cone (14 m wide, drawn only,
+                                   # game/scenes/io_volcano.py) runs 11 to 25 m past it, 3 m beyond the camp's domes,
+                                   # in the camp scene's frame beside them, and a climb that leans over early leans
+                                   # toward her. The ground there is level with the camp (seed 7: within 0.1 m).
+                                   # 2026-12-01: 190 -> 18 (the person: "more visuals of the eruption")
 IO_SITES: dict[str, Site] = {
     "camp": Site("io", _missions.IO_CAMP_ANGLE),           # the survey camp: land here, climb from here
     "vent": Site("io", _missions.IO_CAMP_ANGLE + IO_VENT_FROM_CAMP_M / _IO_RADIUS_M),   # the volcano
@@ -166,6 +173,36 @@ NEAR_BY_WORLD: dict[str, tuple[float, float]] = {  # "near:<site>" on a small wo
 IO_CLIMB_FUEL = _missions.IO_FUEL  # the climb from the camp, the tank topped up again (0.12 of 720 kg)
 IO_PLUME_FUEL = 0.09               # the "through the plume" shortcut's climb: three quarters of the full fill
 IO_CASE_KG = 120.0                 # the crew's heavy data case, carried on the climb as cargo (on top of the crew)
+# The climb, taught (quest io_up, the tutorial's way in two burns): W to 25 %, lean a little, X when HIGH reads
+# IO_OFF_HIGH_M, coast to the top (the steering help turns to PROGRADE by itself), burn sideways there. With the
+# crew aboard the lander's thrust to weight is 18.9 at full power (17 with the case), and a full tank is more than
+# Io's escape speed: one steady burn, however gentle, either falls back or leaves Io's pull.
+# Measured 2026-12-01 through the real scene, director and keys (no drawing), seed 7, on the four loadouts: 36
+# scripted pilots who do what the plates say (reaction 0.3 to 1.0 s, letting go of a key 0.1 to 0.6 s late, A or
+# D, W or Z at the top) reached orbit 144 times in 144, the X at HIGH 52 to 178 (the lean plate comes first, so a
+# slow pilot's X is late), with at least 33 % of the fuel left on a full tank, 13 % through the ash and 2.6 %
+# through the ash with the case (the tight climb is tight). 36 more who also let go of W at 17 % and press it
+# again: 132 in 144; the slowest of them (an X at HIGH 224 to 253) ran the tightest tank dry short of orbit (12,
+# at once its own card, "dry:orbit": X right at HIGH 40). Six who wait at the top for Hale's "now" and act 0.3 to 1.0 s after it, W or Z: 24 in 24
+# (17 when the nudge came 0.2 s before the top and the nose followed the path down). An X 2 s after its plate
+# leaves Io's pull. Nobody crashed (story_climb.FALL_GUARD_S).
+IO_CLIMB_MAX_THROTTLE = 0.25       # Flight.max_throttle on the climb: W stops at 25 % and Z or Space give 25 %. At 25 %
+                                   # HIGH runs from 40 m to the adrift line (Io's pull ends 921 m up) in about 2 s
+IO_OFF_HIGH_M = 40.0               # "Engine off at HIGH 40" (ENGINE_OFF_HIGH_BY_WORLD): the HUD's HIGH, metres above
+                                   # Io's base radius (the hills top out 5.5 m up). 30 and 35 were no better: a slow
+                                   # pilot's X is late because of the lean, not the mark, and a lower top falls sooner
+IO_LEAN_DEG = 10.0                 # "Lean a little": the nose this far over ticks the step (the key let go of a moment
+                                   # later and the hold's brake add 10 to 45 degrees more). 20 did as well; 30 leaned
+                                   # slow pilots so far that their X came too late
+IO_OFF_STALL_S = 0.8               # Hale's "now" for the X: real seconds after its key shows (it must come within
+                                   # about 2 s of HIGH 40, or she leaves Io's pull)
+IO_TOP_STALL_S = 0.6               # ... and for the W at the top: real seconds after its key shows (1.2 s before the top,
+                                   # TOP_KEY_BY_WORLD), so "Nearly at the top" comes 0.6 s before it and a pilot who acts
+                                   # on it 0.3 to 1.0 s later burns from 0.3 s before the top to 0.4 s after: inside the
+                                   # window, 1.4 s before the top to 1.4 s after (story_climb.LEVEL_AT_TOP). It was 1.2:
+                                   # the line came 0.2 s before the top, and following it left Io's pull
+IO_HAND_OVER_AFTER = 2             # after this many failed climbs (landed back, adrift, the engine knocked off; a crash
+                                   # is the lost ending), the hint card offers "Let Hale fly it" (Flight.hand_over)
 
 # ==========================================================================
 # Run-time budgets per beat, seconds (docs/STORY.md, the beat tables)
@@ -184,8 +221,10 @@ BEAT_BUDGET_S: dict[str, dict[str, float]] = {
         "call": 30.0, "down": 90.0, "far": 20.0, "hop": 40.0, "walk": 20.0, "boarding": 30.0, "up": 60.0,
         "ending_rescued": 20.0, "ending_apart": 20.0, "ending_snug": 20.0, "ending_silence": 20.0, "card": 10.0,
     },
-    "io_eruption": {         # Warm Ground: every route's budgets sum to at most 245 s
-        "call": 35.0, "down": 90.0, "camp": 45.0, "up": 45.0,          # the camp has two choices and the demo
+    "io_eruption": {         # Warm Ground: every route's budgets sum to at most 260 s
+        "call": 35.0, "down": 90.0, "camp": 45.0,                       # the camp has two choices and the demo
+        "up": 60.0,          # the climb, taught (2026-12-01, 45 -> 60): the smoke's plate pilot takes 26 s, a slow X
+                             # coasts up to a high top (a minute at 1x), and two misses and Hale flying it take 30 s
         "ending_lifted_data": 20.0, "ending_lifted": 20.0, "ending_sheltered": 22.0, "ending_ash": 20.0,
         "card": 10.0,
     },
@@ -228,13 +267,26 @@ HIGH_POINT_CLEAR_M = 100.0         # "engine_off": the high point at least this 
                                    # mixes of early and late with the lean, the cut and the burn) closed the orbit 151 times
                                    # in 180 at 30 m with a 15 degree lean, 163 at 80 m with 25 degrees, 169 at 100 m: a
                                    # higher top leaves room to fall during the burn there
-STEER_ALIGN_DEG = 15.0             # "steering" on PROGRADE or RETRO ticks once the nose is this close to the path's
+ENGINE_OFF_HIGH_BY_WORLD: dict[str, float] = {     # "engine_off" on a small world: the HIGH the X waits for, metres
+    "io": IO_OFF_HIGH_M,                           # above the base radius (what the HUD's HIGH reads). Unlisted: the
+}                                                  # air (or the hills) plus HIGH_POINT_CLEAR_M (Earth: 240)
+STEER_ALIGN_DEG = 15.0            # "steering" on PROGRADE or RETRO ticks once the nose is this close to the path's
                                    # direction: a burn the moment the mode is set went sideways or forwards (a scripted
                                    # pilot pressing Z on the tick pushed the high point to 1.2 km instead of down)
 TOP_KEY_S = 2.0                    # a climb's own Z call-out shows its key this many sim seconds before the high point
                                    # (and "warp" ticks there if time was never sped up); the director's faster time stops
                                    # itself at the same moment (story_director.HIGH_POINT_SLOW_S). Z pressed 5 to 8 s
                                    # before the top sent the tutorial's rocket clean out of Earth's pull
+TOP_KEY_BY_WORLD: dict[str, float] = {  # ... on a small world, its own (steps.top_key_s). Io's climb coasts slowly and
+    "io": 1.2,                     # its top is gentle (about 1 m/s there). Measured 2026-12-01 through the real scene and
+}                                  # keys, seed 7, on all four loadouts, a quick pilot's low top (47 m, the tightest): the
+                                   # top key begun from 1.4 s before the top to 1.4 s after made orbit, W or Z (W from 2.0 s
+                                   # before; sooner, the burn points up and leaves Io's pull or runs the tight tank dry;
+                                   # later than 1.4 s the nose has turned UP: story_climb.FALL_GUARD_S). That needs the
+                                   # nose held level past the top (story_climb.LEVEL_AT_TOP): following the path down, a
+                                   # burn begun at the top or after it left Io's pull, and the window was 1.4 s to 0.4 s
+                                   # before it, too narrow for Hale's nudge. At 1.2 s, a pilot who presses 0.3 to 1.0 s
+                                   # after the plate burns from 0.9 s before the top to 0.2 s before it. It was 1.4
 EASE_ALT_M = 40.0                  # "ease": under an open canopy, below this height (m above the ground) ...
 EASE_THROTTLE = 0.2                # ... the throttle at least this (the HUD's THROTTLE reads 20%): the chute alone lands
                                    # a legged rocket at 6 to 7 m/s, over its legs' 6. At 20% the tutorial's rocket comes
@@ -273,3 +325,13 @@ TEA_EASE_STALL_S = 2.0             # the W under the canopy: the ground is about
 TEA_LAP_HALF_S = 48.0              # Gauge's dare (second_round): "Halfway round" this many sim seconds in, half the
                                    # TEA_HOME_ORBIT_M orbit's period (2 pi sqrt(1280^3 / 9e6) = 95.9 s), so it is
                                    # halfway at any speed of time; at 1x the lap takes the 96 s
+
+# ==========================================================================
+# Warm Ground: Marmalade (game/scenes/eruption.py and eruption_flight.py; her looks are in game/render/particles.py
+# and game/scenes/io_volcano.py)
+# ==========================================================================
+OUT_HOLD_BY_STORY_S: dict[str, float] = {   # the clock out mid-flight: the flight holds this long before the cut
+    "io_eruption": 7.0,            # (story_director.OUT_HOLD_S, 3.5 s, for a story not listed): Marmalade's waking,
+}                                  # its title and the radio's two lines are seen before the next scene. A lander low
+                                   # and falling pulls up through it by itself (eruption_flight.PullUp: the pilot's
+                                   # hands are off); one too dry to climb clear gets OUT_HOLD_S instead
