@@ -235,10 +235,12 @@ class Player:
         if d.card_up and not f.get("card_shot"):
             f["card_shot"] = True
             self.shot(f"{quest}_hint")
-        leave = quest in spec.leave
+        climb = getattr(d, "climb", None)
+        handing = quest in spec.hand_over and climb is not None and climb.offered()
+        leave = quest in spec.leave or handing
         if leave and d.card_up and not f.get("left"):
             f["left"] = True
-            key(pygame.K_g)                        # "Go on without it": on, with no rewards
+            key(pygame.K_g)                        # "Go on without it", or "Let Hale fly it" (the crew fly it)
         elif not leave and d.card_up and d.fail_reason not in AUTO_RETRY_REASONS and not f.get("retried"):
             f["retried"] = True
             key(pygame.K_r)                        # strike a match: the same flight again

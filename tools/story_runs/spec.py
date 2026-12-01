@@ -45,6 +45,8 @@ class Run:
     off_target   quest ids whose landing is made away from the site on purpose (the module's flying
                  function reads Player.off_target(quest))
     leave        quest ids whose hint card is answered with G, "Go on without it" (a skippable flight)
+    hand_over    quest ids whose hint card, once it offers the crew flying it (Flight.hand_over: "Let Hale fly
+                 it"), is answered with G; R before that. The quest's FLYING function then keeps its hands off
     """
 
     ending: str
@@ -56,3 +58,4 @@ class Run:
     misses: int = 0
     off_target: tuple[str, ...] = ()
     leave: tuple[str, ...] = ()
+    hand_over: tuple[str, ...] = ()

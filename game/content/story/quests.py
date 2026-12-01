@@ -28,11 +28,13 @@ Objective kinds (`Objective.kind`, OBJECTIVE_KINDS), each on the world it names:
     "steering"                   the steering help on `sas` (a game.sim.vessel.SAS_MODES mode), and for
                                  PROGRADE and RETRO the nose come round to it
     "engine_off"                 flying with the engine cut and the high point tuning.HIGH_POINT_CLEAR_M above the air
+                                 (on a small world, at its own HIGH: tuning.ENGINE_OFF_HIGH_BY_WORLD, Io's 40)
     "cut"                        flying with the engine cut
     "warp"                       time sped up (World.warp_index > 0), or the top reached without it
     "map"                        the map open (`map_view`)
     "deorbit"                    flying with the low point dipped into the air (the "deorbit" moment's rule)
     "ease"                       under an open canopy, low, the throttle at least tuning.EASE_THROTTLE
+    "throttle"                   the throttle at least `throttle` (Warm Ground's climb: "W to 25%")
     "lap"                        once in hand, a full 360 degrees swept round `body` from where the step came
                                  into hand, not counting while landed (Round Before Tea's "once more round";
                                  no key: steps.NO_KEY_KINDS; text.OBJECTIVE_DEFAULTS has its label)
@@ -79,6 +81,14 @@ each retry, every loadout whose run variable has its value applies: its fuel
 replaces the tank fill (the last one given wins) and its cargo_kg is added to
 the pod (Vessel.set_cargo). `Flight.crew` people board too (CREW_MASS_KG each)
 and `Flight.steering` is the steering help already on.
+
+Two helps for a hard flight (game/scenes/story_climb.py does them):
+`Flight.max_throttle` caps the pilot's throttle (W stops there, Z and Space
+give it; the crew's autopilot is not capped), and `Flight.hand_over` is the
+flight the crew fly instead, a watched flight from the same start: once
+`hand_over_after` attempts have failed, the hint card offers it
+(text.HAND_OVER_LABELS) beside "Fly it again". Its radio knots are the
+quest's too (Quest.radio_knots).
 
 STORY_PARTS and STORY_EVENTS are what the stories need from game.sim;
 PENDING_PARTS and PENDING_EVENTS are the ones it does not have yet (worked
@@ -127,6 +137,7 @@ class Objective:
     angle: float | None = None                # lean: degrees off straight up (None: tuning.LEAN_DEG)
     sas: str | None = None                    # steering: the steering help mode wanted (Vessel.sas_mode)
     callout: str | None = None                # a text.CALLOUTS key: this step's own key call-out (None: by kind)
+    throttle: float | None = None             # throttle: the throttle it asks for, 0..1 (the HUD's THROTTLE)
 
     @property
     def label(self) -> str:
@@ -201,6 +212,9 @@ class Flight:
     loadouts: tuple[Loadout, ...] = ()        # what it carries by the run's variables (fuel, cargo)
     crew: int = 0                             # people aboard from the start, game.sim.missions.CREW_MASS_KG each
     steering: str | None = None               # the steering help already on (a game.sim.vessel.SAS_MODES mode)
+    max_throttle: float | None = None         # the most the pilot's keys open the throttle, 0..1 (None: all of it)
+    hand_over: "Flight | None" = None         # the flight the crew fly instead (watched), offered on the hint card ...
+    hand_over_after: int = 0                  # ... once this many attempts have failed (0: never)
 
     @property
     def design_name(self) -> str:
@@ -253,7 +267,9 @@ class Quest:
 
     @property
     def radio_knots(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(t.radio for t in self.flight.triggers))
+        """Every knot a trigger plays, the crew's flight (Flight.hand_over) included."""
+        flights = (self.flight,) + ((self.flight.hand_over,) if self.flight.hand_over is not None else ())
+        return tuple(dict.fromkeys(t.radio for f in flights for t in f.triggers))
 
 
 def _real(parts: tuple[str, ...]) -> tuple[str, ...]:

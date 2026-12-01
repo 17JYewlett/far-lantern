@@ -73,6 +73,7 @@ from game.input import bindings as input_bindings
 from game.input import pad as input_pad
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.scenes import key_text
+from game.scenes import story_climb
 from game.sim import missions
 from game.sim import orbit as sim_orbit
 from game.sim.autopilot import GravityTurnAutopilot
@@ -110,7 +111,7 @@ EXTRA_CARGO_KG: dict[str, tuple[str, float]] = {
 START_STEERING: dict[str, str] = {"down": "retrograde", "up": "hold"}   # steering help already set (quest id).
 # The climb is "hold" (straight up, A and D lean it), never the descent's retrograde: retrograde of a climb
 # is straight down, so the lander would flip over as it lifted off.
-WARP_TO_HIGH_POINT = frozenset({"first_up"})   # quests (id) whose faster time stops itself before the high point:
+WARP_TO_HIGH_POINT = frozenset({"first_up", "io_up"})   # quests (id) whose faster time stops before the high point:
 HIGH_POINT_SLOW_S = story_tuning.TOP_KEY_S     # ... this many sim seconds before it, so a first pilot burns there at
                               # 1x (Round Before Tea's step "Faster time to the top"), and as soon as the engine is lit
                               # (a burn is never flown faster). The slowing is the cue, and the Z call-out shows its key
@@ -251,6 +252,7 @@ class StoryDirector:
         self._overlay = None
         self._cut_radio = False       # a step with its own call-out just ticked: its next line replaces the strip
         self._cut_now = False         # a route took a crash in its impact frame: the next scene is drawn this frame
+        self.climb = story_climb.Climb(self)      # a taught climb's helps and the hand-over (story_climb.py)
 
     # ------------------------------------------------------------------ set-up
     def build_world(self) -> "World":
@@ -357,6 +359,7 @@ class StoryDirector:
         steering = START_STEERING.get(self.quest.id, f.steering)
         if steering is not None:
             world.vessel.sas_mode = steering
+        self.climb.begin()                            # handed over: the crew's flight, watched (story_climb.py)
 
     # ------------------------------------------------------------------ frames
     def update(self, dt: float, sim_dt: float, events: list[SimEvent]) -> bool:
@@ -393,6 +396,7 @@ class StoryDirector:
             return False
         for se in self.tracker.observe(events, world, map_view=self.map_view, real_dt=dt):
             self._on_story_event(se)
+        self.climb.after_step(world, sim_dt)          # PROGRADE after the X; the engine off in orbit (story_climb.py)
         if self._cut_now:
             self.run.go()                             # it has hit: the next scene is drawn this frame, not the wreck
             return True
@@ -560,8 +564,11 @@ class StoryDirector:
         self._begin_attempt(first=False)
 
     def skip(self) -> None:
-        """Go on without this flight (a skippable flight, from the hint card): no rewards."""
-        if self.beat.skippable and self.phase == "failed":
+        """Go on without this flight (a skippable flight, from the hint card): no rewards. Where the card offers
+        the crew flying it instead (Flight.hand_over), they fly it (story_climb.py)."""
+        if self.climb.offered():
+            self.climb.hand_over()
+        elif self.beat.skippable and self.phase == "failed":
             self._leave("skipped", 0.0)
 
     # -------------------------------------------------------------- input
@@ -582,7 +589,7 @@ class StoryDirector:
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.retry()
                 return True
-            if card == "story_skip" and self.beat.skippable:
+            if card == "story_skip" and (self.beat.skippable or self.climb.offered()):
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.skip()
                 return True

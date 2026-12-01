@@ -166,6 +166,30 @@ NEAR_BY_WORLD: dict[str, tuple[float, float]] = {  # "near:<site>" on a small wo
 IO_CLIMB_FUEL = _missions.IO_FUEL  # the climb from the camp, the tank topped up again (0.12 of 720 kg)
 IO_PLUME_FUEL = 0.09               # the "through the plume" shortcut's climb: three quarters of the full fill
 IO_CASE_KG = 120.0                 # the crew's heavy data case, carried on the climb as cargo (on top of the crew)
+# The climb, taught (quest io_up, the tutorial's way in two burns): W to 25 %, lean a little, X when HIGH reads
+# IO_OFF_HIGH_M, coast to the top (the steering help turns to PROGRADE by itself), burn sideways there. With the
+# crew aboard the lander's thrust to weight is 18.9 at full power (17 with the case), and a full tank is more than
+# Io's escape speed: one steady burn, however gentle, either falls back or leaves Io's pull.
+# Measured 2026-12-01 through the real scene, director and keys (no drawing), seed 7, on the four loadouts: 36
+# scripted pilots who do what the plates say (reaction 0.3 to 1.0 s, letting go of a key 0.1 to 0.6 s late, A or
+# D, W or Z at the top) reached orbit 144 times in 144, the X at HIGH 52 to 178 (the lean plate comes first, so a
+# slow pilot's X is late), with at least 33 % of the fuel left on a full tank, 13 % through the ash and 1.3 %
+# through the ash with the case (the tight climb is tight). 36 more who also let go of W at 17 % and press it
+# again: 134 in 144; the slowest of them ran the tightest tank dry (9) and one quick Z left Io's pull. An X 2 s
+# after its plate leaves Io's pull. Nobody crashed (story_climb.FALL_GUARD_S).
+IO_CLIMB_MAX_THROTTLE = 0.25       # Flight.max_throttle on the climb: W stops at 25 % and Z or Space give 25 %. At 25 %
+                                   # HIGH runs from 40 m to the adrift line (Io's pull ends 921 m up) in about 2 s
+IO_OFF_HIGH_M = 40.0               # "Engine off at HIGH 40" (ENGINE_OFF_HIGH_BY_WORLD): the HUD's HIGH, metres above
+                                   # Io's base radius (the hills top out 5.5 m up). 30 and 35 were no better: a slow
+                                   # pilot's X is late because of the lean, not the mark, and a lower top falls sooner
+IO_LEAN_DEG = 10.0                 # "Lean a little": the nose this far over ticks the step (the key let go of a moment
+                                   # later and the hold's brake add 10 to 45 degrees more). 20 did as well; 30 leaned
+                                   # slow pilots so far that their X came too late
+IO_OFF_STALL_S = 0.8               # Hale's "now" for the X: real seconds after its key shows (it must come within
+                                   # about 2 s of HIGH 40, or she leaves Io's pull)
+IO_TOP_STALL_S = 1.2               # ... and for the W at the top (its key shows 1.4 s before it: TOP_KEY_BY_WORLD)
+IO_HAND_OVER_AFTER = 2             # after this many failed climbs (landed back, adrift, the engine knocked off; a crash
+                                   # is the lost ending), the hint card offers "Let Hale fly it" (Flight.hand_over)
 
 # ==========================================================================
 # Run-time budgets per beat, seconds (docs/STORY.md, the beat tables)
@@ -184,8 +208,10 @@ BEAT_BUDGET_S: dict[str, dict[str, float]] = {
         "call": 30.0, "down": 90.0, "far": 20.0, "hop": 40.0, "walk": 20.0, "boarding": 30.0, "up": 60.0,
         "ending_rescued": 20.0, "ending_apart": 20.0, "ending_snug": 20.0, "ending_silence": 20.0, "card": 10.0,
     },
-    "io_eruption": {         # Warm Ground: every route's budgets sum to at most 245 s
-        "call": 35.0, "down": 90.0, "camp": 45.0, "up": 45.0,          # the camp has two choices and the demo
+    "io_eruption": {         # Warm Ground: every route's budgets sum to at most 260 s
+        "call": 35.0, "down": 90.0, "camp": 45.0,                       # the camp has two choices and the demo
+        "up": 60.0,          # the climb, taught (2026-12-01, 45 -> 60): the smoke's plate pilot takes 26 s, a slow X
+                             # coasts up to a high top (a minute at 1x), and two misses and Hale flying it take 30 s
         "ending_lifted_data": 20.0, "ending_lifted": 20.0, "ending_sheltered": 22.0, "ending_ash": 20.0,
         "card": 10.0,
     },
@@ -228,13 +254,21 @@ HIGH_POINT_CLEAR_M = 100.0         # "engine_off": the high point at least this 
                                    # mixes of early and late with the lean, the cut and the burn) closed the orbit 151 times
                                    # in 180 at 30 m with a 15 degree lean, 163 at 80 m with 25 degrees, 169 at 100 m: a
                                    # higher top leaves room to fall during the burn there
-STEER_ALIGN_DEG = 15.0             # "steering" on PROGRADE or RETRO ticks once the nose is this close to the path's
+ENGINE_OFF_HIGH_BY_WORLD: dict[str, float] = {     # "engine_off" on a small world: the HIGH the X waits for, metres
+    "io": IO_OFF_HIGH_M,                           # above the base radius (what the HUD's HIGH reads). Unlisted: the
+}                                                  # air (or the hills) plus HIGH_POINT_CLEAR_M (Earth: 240)
+STEER_ALIGN_DEG = 15.0            # "steering" on PROGRADE or RETRO ticks once the nose is this close to the path's
                                    # direction: a burn the moment the mode is set went sideways or forwards (a scripted
                                    # pilot pressing Z on the tick pushed the high point to 1.2 km instead of down)
 TOP_KEY_S = 2.0                    # a climb's own Z call-out shows its key this many sim seconds before the high point
                                    # (and "warp" ticks there if time was never sped up); the director's faster time stops
                                    # itself at the same moment (story_director.HIGH_POINT_SLOW_S). Z pressed 5 to 8 s
                                    # before the top sent the tutorial's rocket clean out of Earth's pull
+TOP_KEY_BY_WORLD: dict[str, float] = {  # ... on a small world, its own (steps.top_key_s). Io's climb coasts slowly and
+    "io": 1.4,                     # its top is gentle: at 2 s a quick Z (25 % at once) began the burn still pointing up
+}                                  # and left Io's pull; at 0.6 s a W (it opens over 1.7 s) came after the top, pointing
+                                   # down, and ran the tight tank dry. 1.4 s did best (waiting as well for the path to
+                                   # be within 20 or 30 degrees of level did worse: a later burn costs more than it saves)
 EASE_ALT_M = 40.0                  # "ease": under an open canopy, below this height (m above the ground) ...
 EASE_THROTTLE = 0.2                # ... the throttle at least this (the HUD's THROTTLE reads 20%): the chute alone lands
                                    # a legged rocket at 6 to 7 m/s, over its legs' 6. At 20% the tutorial's rocket comes
