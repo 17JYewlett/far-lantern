@@ -657,6 +657,8 @@ class Overlay:
         keys = [(RETRY_KEY_CAP, text.RETRY_LABEL)]
         if d.beat.skippable:
             keys.append((SKIP_KEY_CAP, text.SKIP_LABEL))
+        elif getattr(d, "climb", None) is not None and d.climb.offered():     # the crew fly it (story_climb.py)
+            keys.append((SKIP_KEY_CAP, d.climb.offer_label()))
         keys = input_device.swap_caps(self._app, keys, "story_hint")      # the device in use
         auto = d.fail_reason in AUTO_RETRY_REASONS
         caps = [kit.keycap(cap, pen.k).get_width() // pen.k for cap, _ in keys]

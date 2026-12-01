@@ -36,8 +36,34 @@ so the narration never describes one.
 The rocket is game.sim.mission_designs()["io_lander"] (the Tinderbox):
 game.sim.mission_world("io_lander") starts it in a 40 m orbit of Io, a quarter
 of a lap short of the camp. The camp is tuning.IO_SITES["camp"].
+
+The climb is taught the tutorial's way, in two burns, one plate at a time,
+Hale talking it through (one steady burn cannot work on Io: a full tank is
+more than Io's escape speed, so a burn either falls back or leaves Io's pull):
+
+    lift    "W  Until it ticks": lift off on W
+    power   "W  To 25%": the throttle stops there (Flight.max_throttle, tuning.IO_CLIMB_MAX_THROTTLE: W, Z and
+            Space all give 25 %), and the step ticks at it ("throttle")
+    lean    "A D  Lean a little" (tuning.IO_LEAN_DEG); either side reaches orbit
+    off     "Wait for HIGH 40", then "X  Engine off" (Io's own engine-off HIGH: tuning.ENGINE_OFF_HIGH_BY_WORLD).
+            As it ticks, the steering help turns to PROGRADE by itself (game/scenes/story_climb.py), and to UP
+            if it then falls back with no thrust, so it lands on its legs (a retry) and never nose first
+    orbit   "Coasting to the top" (faster time stops itself near the top: story_director.WARP_TO_HIGH_POINT),
+            then "W  Burn sideways" (Io's own lead before the top: tuning.TOP_KEY_BY_WORLD), until the orbit
+            ticks; the engine stops by itself then
+
+A hint card names the real mistake for the step in hand (text.QUEST_FAIL_HINTS
+"io_up": cut the engine sooner, keep it on until HIGH 40, burn at the very
+top). After two missed climbs (tuning.IO_HAND_OVER_AFTER) the card offers a
+way out beside "Fly it again": "Let Hale fly it" (the hint card's story_skip
+key, G). The crew fly the same lander up from the same place (CREW_CLIMB,
+Flight.hand_over: the gravity-turn autopilot after a short countdown, the
+pilot's keys quiet, ERUPTION IN still on the clock), and the story goes on as
+if the pilot had flown it: the case still picks Every Tremble.
 """
 from __future__ import annotations
+
+from dataclasses import replace
 
 from game.content.story import tuning as T
 from game.content.story.cast import CastMember, HelmetStyle, Voice, narrator
@@ -89,12 +115,24 @@ DOWN = Quest("io_down", Flight(
     steering="retrograde",
 ))
 
-UP = Quest("io_up", Flight(
+# The climb, taught one plate at a time (the tutorial's way, in two burns): W until it ticks, W to 25 % (where
+# the cap stops it), lean a little, X at HIGH 40, coast to the top (the steering help turns to PROGRADE by
+# itself: game/scenes/story_climb.py), and W at the top, sideways, until the orbit ticks (the engine stops then).
+CLIMB = Flight(
     SYSTEM, Start("landed", IO, site="camp", where="last"), "day", design=DESIGN,
-    objectives=(Objective("io_up", "lift", "liftoff", IO, callout="ease"),     # "W  Until it ticks", not Space
-                Objective("io_up", "orbit", "reach_orbit", IO)),
+    objectives=(
+        Objective("io_up", "lift", "liftoff", IO, callout="ease"),        # "W  Until it ticks", not Space
+        Objective("io_up", "power", "throttle", IO, throttle=T.IO_CLIMB_MAX_THROTTLE, callout="quarter"),
+        Objective("io_up", "lean", "lean", IO, angle=T.IO_LEAN_DEG, callout="lean_little"),
+        Objective("io_up", "off", "engine_off", IO, callout="engine_off"),     # "Wait for HIGH 40", then X
+        Objective("io_up", "orbit", "reach_orbit", IO, callout="sideways"),   # "Coasting to the top", then W
+    ),
     triggers=(
         Trigger("start", "radio_up_start"), Trigger("objective:lift", "radio_liftoff"),
+        Trigger("objective:power", "radio_up_power"), Trigger("objective:lean", "radio_up_leaning"),
+        Trigger("stalled:off", "radio_up_off_stall", delay=T.IO_OFF_STALL_S),
+        Trigger("objective:off", "radio_up_coasting"),
+        Trigger("stalled:orbit", "radio_up_top_stall", delay=T.IO_TOP_STALL_S),
         Trigger("objective:orbit", "radio_orbit"),
         Trigger("off_target", "radio_landed_back"), Trigger("adrift", "radio_adrift_up"),
         Trigger("clock:out", "radio_erupts_below"),
@@ -105,7 +143,22 @@ UP = Quest("io_up", Flight(
     loadouts=(Loadout("case", 1, cargo_kg=T.IO_CASE_KG), Loadout("plume", 1, fuel=T.IO_PLUME_FUEL)),
     crew=CREW,
     steering="hold",
-))
+    max_throttle=T.IO_CLIMB_MAX_THROTTLE,
+)
+# "Let Hale fly it" (the hint card, after IO_HAND_OVER_AFTER failed climbs): the same rocket from the same place,
+# the crew's autopilot flying, the pilot's keys quiet. A plate with no key says who is flying.
+CREW_CLIMB = replace(
+    CLIMB,
+    objectives=(Objective("io_up", "crew", "reach_orbit", IO, callout="crew"),),
+    triggers=(
+        Trigger("start", "radio_up_hale_flies"), Trigger("objective:crew", "radio_orbit"),
+        Trigger("off_target", "radio_landed_back"), Trigger("adrift", "radio_adrift_up"),
+        Trigger("clock:out", "radio_erupts_below"),
+    ) + WARNING,
+    max_throttle=None,
+    autopilot=True,
+)
+UP = Quest("io_up", replace(CLIMB, hand_over=CREW_CLIMB, hand_over_after=T.IO_HAND_OVER_AFTER))
 
 BEATS = (
     Beat("call", "scene", knot="call", next="down", on_out="ending_sheltered"),
@@ -132,7 +185,10 @@ STORY = Story(
     endings=("lifted_data", "lifted", "sheltered", "ash"),       # best first (the picker shows the best reached)
     radio_knots=("radio_near_camp", "radio_burn", "radio_landed_ok", "radio_landed_far", "radio_too_fast",
                  "radio_crashed", "radio_adrift", "radio_erupts", "radio_up_start", "radio_liftoff",
-                 "radio_orbit", "radio_landed_back", "radio_adrift_up", "radio_erupts_below", "radio_warning"),
+                 "radio_up_power", "radio_up_leaning", "radio_up_off_stall", "radio_up_coasting",
+                 "radio_up_top_stall",
+                 "radio_orbit", "radio_landed_back", "radio_adrift_up", "radio_erupts_below",
+                 "radio_up_hale_flies", "radio_warning"),
     places=("camp", "io_orbit"),
     demos=("boarding",),
     faces=FaceRule(FACE_WORDS, narration_only=True,

@@ -148,6 +148,11 @@ class StoryState:
         """How many times the flight beat has failed for this reason in this run."""
         return self.failures.get(f"{beat_id}:{reason}", 0)
 
+    def failures_on(self, beat_id: str) -> int:
+        """How many times this flight beat has failed, whatever the reason (a hand-over offer reads it)."""
+        prefix = f"{beat_id}:"
+        return sum(n for key, n in self.failures.items() if key.startswith(prefix))
+
     def count_failure(self, beat_id: str, reason: str) -> int:
         """Count one more failure of the flight beat for this reason; returns the new count."""
         key = f"{beat_id}:{reason}"
