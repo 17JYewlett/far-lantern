@@ -59,15 +59,20 @@ def test_the_numbers_on_the_boxes_and_plates_are_the_rules():
     for reason, hint in text.QUEST_FAIL_HINTS["io_up"].items():
         assert "never full power" not in hint                  # the cap says that: name the real mistake
         assert all(float(n) == T.IO_OFF_HIGH_M for n in re.findall(r"HIGH (?:reads )?(\d+)", hint)), reason
-        assert reason.split(":")[0] in UP.fail_on and reason.split(":")[0] != "crashed"
+        kind, _, step = reason.partition(":")
+        assert (kind in UP.fail_on or kind == story_climb.DRY_HINT) and kind != "crashed", reason
+        assert not step or step in {o.id for o in UP.objectives}, reason
     assert "cut_engine" in text.QUEST_FAIL_HINTS["io_up"]["adrift"]       # adrift: cut the engine sooner
+    # a dry tank (the climb's own card): a late X spent it, or the burn at the top was out of time, so it asks for both
+    dry = text.QUEST_FAIL_HINTS["io_up"][f"{story_climb.DRY_HINT}:orbit"]
+    assert "{key:cut_engine}" in dry and f"HIGH {T.IO_OFF_HIGH_M:.0f}" in dry and "{key:throttle_up}" in dry
+    assert "plate" in dry and "Back on the ground" not in dry
     assert text.HAND_OVER_LABELS["io_up"] == "Let Hale fly it"
     # the burn at the top: early and late both miss it, so each card asks for W when its plate shows, just before
-    # the top; a dry tank's card can come up in the air, so it never says "Back on the ground"
+    # the top (off_target:orbit is landing back after it; a dry tank in the air has its own card, above)
     for key in ("adrift:orbit", "off_target:orbit", "part_lost:orbit"):
         hint = text.QUEST_FAIL_HINTS["io_up"][key]
         assert "{key:throttle_up}" in hint and "just before the top" in hint.lower() and "very top" not in hint, key
-    assert not text.QUEST_FAIL_HINTS["io_up"]["off_target:orbit"].startswith("Back on the ground")
 
 
 def test_every_climb_label_fits_one_row_of_the_objectives_decal():
@@ -441,7 +446,7 @@ def test_a_dry_tank_short_of_orbit_ends_at_once_in_the_air_and_r_flies_it_again(
     assert st.get("burn") is not None                                       # its last drops burned first
     assert d.phase == "failed" and d.fail_reason == "off_target" and d.step_in_hand().id == "orbit"
     assert not (v.landed or v.in_contact) and scene.world.situation() == "suborbital" and steps.dry(v)
-    assert d.fail_hint == text.QUEST_FAIL_HINTS["io_up"]["off_target:orbit"]
+    assert d.fail_hint == text.QUEST_FAIL_HINTS["io_up"][f"{story_climb.DRY_HINT}:orbit"]     # its own words
     assert not any("Back down" in line.text for line in d.radio.heard)     # no "landed back" line in the air
     fly(d, scene, 60.0)                                                     # the card stays up a long while
     assert d.phase == "failed" and run.state.beat == "up" and run.state.failures_of("up", "crashed") == 0
@@ -504,6 +509,9 @@ def test_while_hale_flies_it_the_eruption_line_asks_nothing_of_the_pilot():
     heard = [(line.speaker, line.text) for line in d.radio.heard]
     assert ("HALE", "Hold on, everyone. Up we go.") in heard and any(s == "FENN" for s, _ in heard[-2:])
     assert not any("pilot" in t.lower() or "Gently" in t for _, t in heard[-2:])    # hands off: nothing to do
+
+
+def test_a_crash_is_never_a_card_and_a_quest_without_a_crew_flight_never_offers():
     run, d, scene = _climb()
     assert d.climb.offered() is False
     run.state.failures["up:adrift"] = 5

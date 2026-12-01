@@ -242,6 +242,9 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         "adrift": "Off past Io's pull, and Lark fetched you all. Cut the engine sooner: {key:cut_engine} at HIGH 40.",
         "adrift:lean": "Off past Io's pull, and Lark fetched you all. Lean a little first, then {key:cut_engine} at HIGH 40.",
         "adrift:orbit": "Off past Io's pull, and Lark fetched you all. {key:throttle_up} as its plate shows, just before the top.",
+        # not a reason: story_climb.Climb's own card for a dry tank short of orbit (a late X spent the tank on the
+        # way up, or the burn at the top came too early or too late), "dry:<step in hand>"
+        "dry:orbit": "Out of fuel, short of orbit. Save fuel: {key:cut_engine} right at HIGH 40, then {key:throttle_up} as its plate shows.",
     },
     "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: {key:full_throttle} is full power."},
     "hop": {"part_lost": "That bump knocked the engine off. Brake sooner: {key:sas} to RETRO, then {key:throttle_up}."},

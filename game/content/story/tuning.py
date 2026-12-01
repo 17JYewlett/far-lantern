@@ -180,7 +180,7 @@ IO_CASE_KG = 120.0                 # the crew's heavy data case, carried on the 
 # slow pilot's X is late), with at least 33 % of the fuel left on a full tank, 13 % through the ash and 2.6 %
 # through the ash with the case (the tight climb is tight). 36 more who also let go of W at 17 % and press it
 # again: 132 in 144; the slowest of them (an X at HIGH 224 to 253) ran the tightest tank dry short of orbit (12,
-# its card at once). Six who wait at the top for Hale's "now" and act 0.3 to 1.0 s after it, W or Z: 24 in 24
+# at once its own card, "dry:orbit": X right at HIGH 40). Six who wait at the top for Hale's "now" and act 0.3 to 1.0 s after it, W or Z: 24 in 24
 # (17 when the nudge came 0.2 s before the top and the nose followed the path down). An X 2 s after its plate
 # leaves Io's pull. Nobody crashed (story_climb.FALL_GUARD_S).
 IO_CLIMB_MAX_THROTTLE = 0.25       # Flight.max_throttle on the climb: W stops at 25 % and Z or Space give 25 %. At 25 %

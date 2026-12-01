@@ -32,9 +32,11 @@ ground and, burned on until the orbit ticked, out of Io's pull. Level, a late
 burn still closes the orbit (see the measurements by LEVEL_AT_TOP).
 
 A dry tank short of orbit (PROGRADE_AFTER_CUT quests, after the cut): the
-attempt ends at once (DRY_REASON, a retry with its hint card), in the air or
-not, rather than skimming along Io for minutes with nothing left to press
-(QuestTracker.fail).
+attempt ends at once (DRY_REASON, a retry), in the air or not, rather than
+skimming along Io for minutes with nothing left to press (QuestTracker.fail).
+Its card has its own words (DRY_HINT, text.QUEST_FAIL_HINTS "dry:orbit"): the
+tank was spent by a late X or a burn at the top out of time, so it asks for
+both, the X right at HIGH 40 and the burn as its plate shows.
 
 ENGINE_STOPS_IN_ORBIT: on these quests the engine stops the moment the orbit
 ticks (the flight is done and holds DONE_HOLD_S: burning on through it, HIGH
@@ -97,8 +99,14 @@ LEVEL_AT_TOP = frozenset({"io_up"})            # quests (id) whose nose never go
                                                # before the top to 1.4 s after (W from 2.0 s before), and later than that
                                                # FALL_GUARD_S has turned the nose UP. A higher top was wide either way
 DRY_REASON = "off_target"                      # a dry tank short of orbit, after the cut: the attempt ends at once, a
-                                               # retry (text.QUEST_FAIL_HINTS "off_target:orbit"), never minutes of
-                                               # skimming along Io with nothing to press, nor a crash at the end of it
+                                               # retry, never minutes of skimming along Io with nothing to press, nor
+                                               # a crash at the end of it
+DRY_HINT = "dry"                               # ... and its card is the quest's own text.QUEST_FAIL_HINTS
+                                               # "dry:<step in hand>" ("dry:orbit"), not DRY_REASON's: measured, the
+                                               # tight tank ran dry after a late X (HIGH 224 to 386, the tank spent on
+                                               # the way up, then W on time as its plate showed) or after a burn at the
+                                               # top far too early or late, so a card about the burn alone named the
+                                               # wrong mistake; this one asks for both
 
 
 class Climb:
@@ -189,9 +197,12 @@ class Climb:
             return False
         if world.situation() != "suborbital":
             return False
+        step = d.step_in_hand()
         events = d.tracker.fail(DRY_REASON, world.time)
         for se in events:
             d._on_story_event(se)                     # the hint card, as for a failure the tracker saw itself
+        if events and d.phase == "failed" and step is not None:      # a card (no route took it): its own words
+            d.fail_hint = text.QUEST_FAIL_HINTS.get(d.quest.id, {}).get(f"{DRY_HINT}:{step.id}", d.fail_hint)
         return bool(events)
 
     def _level(self, world: "World") -> None:
