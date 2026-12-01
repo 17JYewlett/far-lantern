@@ -90,7 +90,10 @@ The pieces of story data a writer may meet outside the scripts:
   in hand (the director looks it up first): Round Before Tea's climb words a
   crash differently on the lean and on the X, and Warm Ground's climb words a
   landing back for each of its steps (`off_target:power` to `off_target:orbit`)
-  and a tip at the top (`part_lost:orbit`).
+  and a tip at the top (`part_lost:orbit`). One key is not a reason:
+  `"dry:<objective>"` is the card `game/scenes/story_climb.py` (`DRY_HINT`)
+  shows in place of the reason's when a dry tank short of orbit ends the
+  climb (Warm Ground's `dry:orbit`); the director never picks it by itself.
 - **`Flight.warp_spends_clock`** (`quests.py`): `False` counts the story
   clock in real seconds during that flight, so faster time does not spend
   it. Round Before Tea's flights use it: its lesson in faster time must not
@@ -995,8 +998,10 @@ knock, a quake, a warm flash, the title MARMALADE / is awake and her rumble,
 and the flight holds `tuning.OUT_HOLD_BY_STORY_S` (7 s for this story; the
 director's `OUT_HOLD_S` for the others) before the cut, so `radio_erupts` is
 heard and she is seen. If the lander is low and falling when she wakes, it
-pulls up by itself through the hold, as Lark asks ("Pull up, pilot"), so it
-never touches down or crashes on screen. On the climb she erupts quietly behind the pilot: no
+pulls up by itself through the hold (`eruption_flight.PullUp`), as Lark asks
+("Pull up, pilot"), and climbs away, so it never crashes on screen. One too
+dry to climb clear gets the director's short hold instead (`OUT_HOLD_S`,
+3.5 s); one standing on the ground stays put. On the climb she erupts quietly behind the pilot: no
 knock, no shake, no flash, no title. The escape endings and `sheltered_air`
 see her from orbit (`@backdrop marmalade`); `ending_ash` keeps `io_orbit` at
 `night`.
@@ -1018,8 +1023,9 @@ a crash, the engine knocked off, too far (over 100 m), too hard (over 5 m/s),
 adrift.
 
 **The climb.** Starts where the descent came to rest (`Start(where="last")`;
-never inside Marmalade's cone: a descent that came to rest there starts the
-climb at the camp), three aboard (`Flight.crew`), the steering help on hold.
+never on Marmalade: a descent that came to rest within 9 m of her vent, half
+her width and `CONE_CLEAR_M` more (`eruption.on_her`), starts the climb at
+the camp), three aboard (`Flight.crew`), the steering help on hold.
 One steady burn cannot work on Io (a full tank is more than its escape
 speed), so the climb is taught the tutorial's way, in two burns, one plate
 at a time (`stories/io_eruption.py`), with Hale's radio a line a step:
@@ -1039,9 +1045,12 @@ at a time (`stories/io_eruption.py`), with Hale's radio a line a step:
    by itself then.
 
 If the X or the top's W is due and not pressed, Hale nudges once
-(`radio_up_off_stall`, `radio_up_top_stall`), in time to act on. If the
-lander falls back with no thrust after the X, the steering help turns to UP
-by itself, so it comes down on its legs, never nose first. These helps are
+(`radio_up_off_stall`, `radio_up_top_stall`), in time to act on. While the
+burn at the top is in hand, the nose is never let below level
+(`LEVEL_AT_TOP`), so a burn begun a little past the top still goes
+sideways, never at the ground. If the lander falls back with no thrust after
+the X, or a dry tank's card comes up in the air, the steering help turns to
+UP by itself, so it comes down on its legs, never nose first. These helps are
 `game/scenes/story_climb.py`'s. `aboard` ends on Hale's warning, "With us
 aboard, there's no second go at that": a crash takes the beat's route
 (`Beat.on_fail`) to `ending_ash`, cut away before the impact, no card.
@@ -1050,8 +1059,9 @@ Everything else is a retry, with a hint card worded for the step in hand
 Io's pull (Lark fetches them), the engine knocked off with the crew safe (a
 tip at liftoff or a hard set-down, "She tipped and lost her engine", as on
 Red Dust's climb; a missed burn at the top that tips the lander has its own
-card), and a tank run dry short of orbit, which ends the attempt at once
-instead of skimming along Io.
+card), and a tank run dry short of orbit after the X, which ends the
+attempt at once instead of skimming along Io. That card has its own words
+(`dry:orbit`): X right at HIGH 40, then W as its plate shows.
 
 **Let Hale fly it.** After two failed climbs (`tuning.IO_HAND_OVER_AFTER`)
 the hint card shows a third key beside "Fly it again": "Let Hale fly it"

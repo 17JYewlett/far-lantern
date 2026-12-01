@@ -728,6 +728,7 @@ Beat.targets() -> tuple[str, ...]     # every beat a beat can go to: next, branc
 flow.tracker(state) -> QuestTracker   # watches one flight attempt
 QuestTracker.observe(events, world, *, map_view=None, real_dt=None) -> list[StoryEvent]
                                       # map_view: the map is open; real_dt: real seconds (the stalled moments)
+QuestTracker.fail(reason, t) -> list[StoryEvent]   # end the flight now for a fail_on reason, from outside (story_climb: a dry tank short of orbit)
 steps.done(objective, world, *, lifted, map_view) -> bool   # the teaching steps' rules (steps.py)
 steps.check_quest(quest, sites=None) -> list[str]           # what is wrong with a quest, one sentence each
 Objective.throttle                    # optional (quests.py): a "throttle" step's mark, 0..1
@@ -747,8 +748,12 @@ story_director.StoryDirector          # FlightScene's hooks for a story flight (
                                       # own_callout() (the step in hand's Objective.callout, or None);
                                       # .climb: story_climb.Climb (a taught climb's helps, the hand-over);
                                       # .eruption: eruption_flight.EruptionFlight, or None (Warm Ground's volcano)
+EruptionFlight.clock_out(hold, short) -> float   # the clock out mid-flight: a low lander in a loud flight
+                                      # pulls up through the hold (eruption_flight.PullUp); `short` if too dry
 eruption.Marmalade.for_story(story_id, sites, system) -> Marmalade | None   # a story's volcano
                                       # (eruption.VOLCANO_SITES); her cone is io_volcano.py
+eruption.on_her(story_id, sites, body_id, angle, radius) -> bool   # on her cone (half io_volcano.CONE_M
+                                      # and CONE_CLEAR_M): StoryDirector.landing_place never starts a climb there
 story_stage.Backdrop.follow(clock, audio=None)   # clock(): the story clock a volcano on the stage follows
                                       # (story_stage.PLACES; the Io story's places: camp, io_orbit, marmalade)
 flight_effects.say(scene, topic, text, kind="info", seconds=3.0)  # every flight toast, by topic

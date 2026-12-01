@@ -214,12 +214,19 @@ from local up, counter-clockwise positive: exactly
   spots), wrapping its words narrower if it must (down to `HUD_TOAST_MIN_W`).
   With no stretch wide enough it rests just above the bottom strip (or the
   key strip). After that it moves only if the vessel or a ring runs into it.
-- **The title card** is pressed onto an edge, chosen once when it starts:
-  the left edge under the world tag, else the right edge under the clock
-  column, else the left edge above the bottom strip, the first that is clear
-  of the vessel and its rings, the HUD's pieces, reserved rects and the
-  toasts. It never covers the frame's centre. Its letters arrive one by one;
-  `occupied()` includes it.
+- **The title card** is pressed onto an edge, chosen when it starts
+  (`_title_spot`): the left edge under the world tag, else the right edge
+  under the clock column, else the left edge above the bottom strip, the
+  first that is clear of the vessel and its rings, the HUD's pieces,
+  reserved rects (`hud.reserve`: a story's objectives and radio strip) and
+  the toasts. With none clear, it takes the first of those spots clear of
+  the HUD's pieces and the reserved rects only (a ring may pass under it,
+  and the toasts step round it); then a spot slid along its edge past them;
+  last, the spot the reserved rects cover least, then the HUD's pieces (it
+  may sit over the landing ruler, which leaves once the fall stops). It
+  stays put unless a reserved rect runs into it (a longer radio line): then
+  it is placed again, slid along its own edge first. It never covers the
+  frame's centre. Its letters arrive one by one; `occupied()` includes it.
 - **The key strip** (`hud_parts.key_strip`) rides on top of the bottom strip,
   from right of the jar to the window's right edge: paper with an ink-soft
   rule on its top and left edges and a notched corner, the keys in boxes

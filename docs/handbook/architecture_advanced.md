@@ -135,7 +135,7 @@ game/content/           the hook, the clock and goals, the report, names, string
 game/content/story/     story engine: script parser, runner, flow, quests, lint      (18 files + 3 story modules + 3 scripts, no pygame)
 game/scenes/            where the modules meet: menu, workshop, flight, story, controls   (28 files)
 assets/fonts/           Jersey 10 and its licence
-tests/                  pytest, headless (59 test files and conftest.py)
+tests/                  pytest, headless (62 test files and conftest.py)
 tools/                  smoke tests, showcases, lint, reports (11 files)
 docs/                   design, architecture, physics, graphics, decisions, story, theme, roadmap
 ```
@@ -2021,13 +2021,18 @@ the diagram; the measures are the `HUD_*` block in `style.py`.
   key strip. Afterwards it moves only if the vessel or a ring runs into it.
   It is pressed on (`HUD_TOAST_DROP`) and peels off from the bottom up over
   `TOAST_OUT`.
-- **The title card** (`HudPlaceMixin._place_title`, chosen once per title):
+- **The title card** (`HudPlaceMixin._place_title`, chosen when it starts):
   the left edge under the world tag, else the right edge under the clock
   column, else the left edge above the bottom strip; the first spot inside
   the window that does not contain the centre and is clear of the HUD's
   pieces, reserved rects, `keep_clear`'s vessel and ring rects, and the
-  toasts. Its rect joins `occupied()`. The letters are pressed on one by one
-  as `title_alpha` rises.
+  toasts. With none clear (`_title_spot`): the first clear of the HUD's
+  pieces and the reserved rects only (a ring may pass under it, and the
+  toasts step round it), then a spot slid along its edge past them, then
+  the spot the reserved rects cover least, then the HUD's pieces. It is
+  placed again only when a reserved rect runs into it (a longer radio
+  line), along its own edge first. Its rect joins `occupied()`. The letters
+  are pressed on one by one as `title_alpha` rises.
 - **Stepping aside** (`Hud.aside`, `_aside_reach`): the bottom pieces (the
   strip, the key strip, the jar) move down and the ruler right, the world
   tag, the clock column and the toasts up, the title card sideways off its
@@ -2846,7 +2851,7 @@ flight `director` is None:
 | `build_world()` | `FlightScene.enter` | `kept_world` for a `landed` start, else `mission_world(design, seed, time_of_day)` placed at the flight's start |
 | `attach(scene)` | `enter`, before `report.begin()` | report card off; `report.use_clock(state.clock, story.clock_label)`; hints off on crewed flights; the overlay, the storm and Marmalade (`eruption_flight.attach`, [15.5](#155-warm-ground-the-taught-climb-and-marmalade)); the first attempt |
 | `handle_event(event) -> bool` | `handle_event` first | B does nothing; on the hint card R/Space/Enter retry and G skips, or hands the flight to the crew where the card offers it (`climb.offered()`), after `FAIL_CARD_AFTER_S`; R retries a flight the player flies; pilot keys are swallowed while the crew fly or count down |
-| `update(dt, sim_dt, events) -> bool` | `update`, after `report.handle` | keeps Marmalade going, every frame in every phase (`eruption.update(dt)`); spends the clock with **sim** seconds (real `dt` when `Flight.warp_spends_clock` is False); counts down and lights the crew's autopilot; plants the failure at liftoff (`inject_failure(part, kind, liftoff + after_liftoff)`); runs the tracker with `map_view=self.map_view` and `real_dt=dt`, then the climb's helps (`climb.after_step(world, sim_dt)`); in a quest listed in `WARP_TO_HIGH_POINT` (`{"first_up", "io_up"}`), drops faster time back to 1x `HIGH_POINT_SLOW_S` (2 sim seconds) before the high point, and at once whenever the engine is lit, after the tracker has seen the frame so a warp step still ticks (`_slow_at_high_point`); in a quest listed in `CHUTE_STEERING` (`{"first_home"}`), turns a path-following steering help to `GROUND_STEERING` (hold) on the `chute_open` event; plays radio (a step with its own call-out that ticks has its next line replace the strip at once: `Radio.play(lines, now=True)`); handles failure (the hint card's line is `QUEST_FAIL_HINTS[quest]["<reason>:<step in hand>"]`, else `[reason]`, else `FAIL_HINTS`) and interruption; True once the scene has been left |
+| `update(dt, sim_dt, events) -> bool` | `update`, after `report.handle` | keeps Marmalade going, every frame in every phase (`eruption.update(dt)`); spends the clock with **sim** seconds (real `dt` when `Flight.warp_spends_clock` is False); counts down and lights the crew's autopilot; plants the failure at liftoff (`inject_failure(part, kind, liftoff + after_liftoff)`); runs the tracker with `map_view=self.map_view` and `real_dt=dt`, then the climb's helps (`climb.after_step(world, sim_dt)`); in a quest listed in `WARP_TO_HIGH_POINT` (`{"first_up", "io_up"}`), drops faster time back to 1x `HIGH_POINT_SLOW_S` (2 sim seconds) before the high point, and at once whenever the engine is lit, after the tracker has seen the frame so a warp step still ticks (`_slow_at_high_point`); in a quest listed in `CHUTE_STEERING` (`{"first_home"}`), turns a path-following steering help to `GROUND_STEERING` (hold) on the `chute_open` event; plays radio (a step with its own call-out that ticks has its next line replace the strip at once: `Radio.play(lines, now=True)`); handles failure (the hint card's line is `QUEST_FAIL_HINTS[quest]["<reason>:<step in hand>"]`, else `[reason]`, else `FAIL_HINTS`; a dry tank on the climb has its own, 15.5) and interruption; True once the scene has been left |
 | `fill_hud(state)` | `_hud_state`, last | hides the key hints; once the story clock has stopped, a launch clock (`T-` then `T+`, hot red while the abort window is open) |
 | `draw_world(renderer)`, `draw(ui)` | `draw` | the storm and Marmalade; the overlay |
 | `allows_toast(topic)`, `wants_opening_hint()` | `flight_effects.say`, `FlightScene._opening` | a toast topic is let through only if it is in `STORY_TOASTS` and the phase is `countdown` or `flying`; the SPACE call-out shows only in a flight the player flies from the ground (not crewed, not starting in orbit), while flying, and not while the step in hand has its own call-out |
@@ -2877,7 +2882,10 @@ Outcomes: `quest_done` keeps the world (`run.kept_world`) and leaves with
 `done` after `DONE_HOLD_S` (2.5 s); the clock out on an interrupting beat
 leaves with `interrupted` after `OUT_HOLD_S` (3.5 s; a story's own in
 `story_tuning.OUT_HOLD_BY_STORY_S`, Warm Ground's 7 s) so its radio line can be
-read; `quest_failed` clears the toasts and shows the hint card (the quest's
+read (on Warm Ground, `EruptionFlight.clock_out(hold, OUT_HOLD_S)` first: in
+the descent a lander low and falling gets `eruption_flight.PullUp` as
+`scene.autopilot`, and one too dry to climb clear the short `OUT_HOLD_S`;
+15.5); `quest_failed` clears the toasts and shows the hint card (the quest's
 own `text.QUEST_FAIL_HINTS[quest][reason]` if there is one, else
 `text.FAIL_HINTS[reason]`, or `FAIL_HINT_AGAIN` after `HINT_AFTER_MISSES`
 missed aborts) and a missed
@@ -2939,13 +2947,27 @@ for none; Warm Ground's climb (`io_up`) asks for all of it:
   `engine_off` step ticks (the X at HIGH 40), the steering help turns to
   PROGRADE by itself, with a toast, so the burn at the top goes sideways.
   Never while an autopilot flies.
+- **Level at the top** (`LEVEL_AT_TOP`): once PROGRADE came on by itself,
+  and while the burn at the top is the step in hand, the nose is never let
+  below level (the local horizontal, the way it is going round); the
+  steering help still reads PROGRADE. Io's top is slow, so past it the path
+  bends down fast, and a burn that followed it pointed at the ground. Held
+  level, a burn begun from 1.4 s before the top to 1.4 s after still closes
+  the orbit. Turned again (UP, or the pilot's T), the nose is left alone.
 - **UP if it falls back**: once the lander has fallen `FALL_GUARD_S` past
   its top with no thrust, short of orbit, the steering help turns to UP
   (once an attempt), so it comes down on its legs, a retry, never nose
   first. A crash on this climb is the lost ending.
-- **The dry-tank retry**: a tank run dry short of orbit, in the air, ends
-  the attempt at once as a retry with its hint card, instead of skimming
-  along Io for minutes with nothing left to press.
+- **The dry-tank retry** (`DRY_REASON`, `off_target`): after the X, a tank
+  run dry (`steps.dry`) short of orbit, in the air, ends the attempt at once
+  as a retry (`QuestTracker.fail`; it counts toward the hand-over), instead
+  of skimming along Io for minutes with nothing left to press. When it
+  becomes a card, the card has its own words:
+  `text.QUEST_FAIL_HINTS[quest]["dry:<step in hand>"]` (`DRY_HINT`; Warm
+  Ground's `dry:orbit` asks for the X right at HIGH 40 and W as its plate
+  shows), not the reason's. As the card comes, the steering help turns to
+  UP at once (no `after_step` runs behind the card, so the fall guard never
+  would), so the lander comes down on its legs.
 - **The engine off in orbit** (`ENGINE_STOPS_IN_ORBIT`): once the flight is
   done, the throttle is closed and any autopilot cleared through the done
   hold.
@@ -2998,16 +3020,28 @@ and its `draw` from `draw_world`; the overlay calls
 once she erupts). Her waking is loud only in `LOUD_QUESTS` (`{"io_down"}`,
 the descent): a camera knock, a quake (`ScreenFeel.quake`), a warm flash,
 the title MARMALADE / is awake and her rumble, and the flight holds
-`OUT_HOLD_BY_STORY_S` before the cut. The title finds a clear spot at every
-window size: the HUD's title placement (`game/ui/hud_place.py`) tries a
-second pass clear of the HUD's own pieces and the story overlay before it
-falls back. If the lander is low and falling when she wakes, it pulls up by
-itself through the hold, as Lark asks, so it never touches down or crashes
-on screen. Every
+`OUT_HOLD_BY_STORY_S` before the cut. The title keeps out from under the
+story's panels at every window size (the HUD's title placement,
+`game/ui/hud_place.py`): the first of its three edge spots clear of
+everything; else the first clear of the HUD's pieces and the reserved
+panels only; else one slid along its edge past them; else the spot the
+panels cover least, then the HUD's pieces. A longer radio line that runs
+into it moves it, along its own edge first. If the lander is in the air on
+a path that dips under the low orbit when she wakes (`needs_pull_up`), the
+director's `update` calls `EruptionFlight.clock_out(hold, OUT_HOLD_S)`,
+which sets `scene.autopilot` to `eruption_flight.PullUp` (warp back to 1x):
+the nose up and the throttle holding a 5 m/s climb (`PULL_UP_CLIMB_MS`),
+then, once 10 m up, a lean the way it was going round, so it climbs away
+through the hold, as Lark asks. A lander whose tank cannot lift it clear
+(`PullUp.can_climb`) gets the short hold, `OUT_HOLD_S` (3.5 s), instead;
+one standing on the ground, or in its orbit, is left as it is. Every
 other quest is quiet (no knock, quake, flash, title or first blast: the
 pilot is flying), with a quieter rumble. A landed start is never made on
-her cone: if the descent came to rest there, the climb starts at the camp
-(the director's `landing_place`).
+her (`eruption.on_her`: within half her width, `io_volcano.CONE_M`, and
+`CONE_CLEAR_M`, 2 m, more of her vent, 9 m either side): if the descent
+came to rest there, the director's `_kept_world` does not keep it and
+`landing_place` passes over `StoryState.rest`, so the climb starts at the
+camp, after a resume too.
 
 In the talking scenes `story_stage.Backdrop` draws her where the place's
 `Look.volcano` asks: the camp follows the run's clock (`Backdrop.follow`,

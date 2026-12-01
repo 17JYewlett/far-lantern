@@ -1803,10 +1803,17 @@ tables name:
   past the top still goes sideways instead of following the path down.
 - Falling back past the top with no thrust, short of orbit, the help turns
   to UP (`FALL_GUARD_S`): the lander comes down on its legs, a retry, never
-  nose first. A crash on this climb is the lost ending (entry 63).
+  nose first. A crash on this climb is the lost ending (entry 63). The
+  engine knocked off on the climb is a retry with a hint card, not the lost
+  ending that entry 63's table names: the `up` beat's `on_fail` names only
+  `crashed`.
 - A dry tank short of orbit after the cut ends the attempt at once, a retry
-  with its card (`DRY_REASON`), instead of minutes skimming along Io with
-  nothing to press.
+  (`DRY_REASON`), instead of minutes skimming along Io with nothing to
+  press. Its card has its own words, the quest's `"dry:<step in hand>"` hint
+  (`DRY_HINT`, `"dry:orbit"`): a late X spends the tank on the way up, so it
+  asks for both, X right at HIGH 40 and W as its plate shows. As the card
+  comes in the air, the help turns to UP at once (no fall guard runs behind
+  a card), so the lander comes down on its legs behind it.
 - The engine stops the moment the orbit ticks (`ENGINE_STOPS_IN_ORBIT`), and
   faster time stops itself near the top (`story_director.WARP_TO_HIGH_POINT`
   gained `io_up`).
@@ -1851,27 +1858,33 @@ case; through the ash; through the ash with the case):
   a full tank, 13% through the ash and 2.6% through the ash with the case:
   that climb is tight.
 - 36 more who also let go of W at about 17% and press it again: 132 in 144.
-  The other 12, the slowest, ran the tightest tank dry short of orbit: a
-  retry, with its card at once.
+  The other 12, the slowest, cut the engine late (HIGH 224 to 253) and ran
+  the tightest tank dry short of orbit: a retry, with the dry card at once,
+  in the air.
 - Six who wait at the top for Hale's nudge and act on it, W or Z: 24 in 24.
 - Nobody crashed. Before the UP guard, a pilot who never burned at the top
-  came down nose first. An X about 2 s after HIGH 40 still leaves Io's pull:
-  at 25% that is how long HIGH takes from 40 m to the edge of it.
+  came down nose first. A dry card high up (an X at HIGH about 300) now
+  brings the lander down on its legs behind it: it lands hard and can tip
+  as it settles, but it is never wrecked and no crash is counted. An X
+  about 2 s after HIGH 40 still leaves Io's pull: at 25% that is how long
+  HIGH takes from 40 m to the edge of it.
 - "Let Hale fly it" reached orbit on all four loadouts, about 13 s after G,
   with 15 to 43% of the starting fuel left.
 
 The `up` beat's budget went from 45 s to 60 s, so Warm Ground's routes sum
 to at most 260 s (entry 64). The story smoke gained `io_hale` (two misses,
-then Hale): 2:56 on the build lane. The lint now runs `steps.check_quest` on
+then Hale): 2:56, measured on 2026-12-01. The lint now runs `steps.check_quest` on
 every quest (the cap, the throttle step and the crew's flight included). R
 in flight starts the climb again without counting a miss, so it does not
 bring the offer closer. The HUD's throttle gauge draws no mark at the cap,
-and its TWR still reads full power. Nobody has flown the climb by hand.
+and its TWR still reads full power. Nobody has flown the taught climb by
+hand.
 
 **To reverse.** Give `UP` in `stories/io_eruption.py` back its two
 objectives and its triggers, without `max_throttle`, `hand_over` and
-`hand_over_after`; restore section 4 of `io_eruption.story`,
-`QUEST_TEACHES["io_up"]`, `QUEST_FAIL_HINTS["io_up"]` and
+`hand_over_after`, and the story its old `radio_knots`; restore section 4
+and the `aboard` knot of `io_eruption.story`, the `io_up` lines of
+`OBJECTIVES`, `QUEST_TEACHES["io_up"]`, `QUEST_FAIL_HINTS["io_up"]` and
 `SPEC_RADIO["io_eruption"]` (`tests/test_story_stories.py`) from git
 (`git show 9b2100a:<path>`). Empty `story_climb.PROGRADE_AFTER_CUT` (the UP
 guard and the dry tank's end go with it), `LEVEL_AT_TOP` and
@@ -1894,9 +1907,12 @@ beyond its domes: in the camp scene's frame beside them.
   so a climb cannot crash into her. She is pixel art like the rockets
   (`game/scenes/io_volcano.py`), three pictures, one per stage, from four
   new theme roles (`marmalade`, `marmalade_band`, `sulphur`, `lava`); the
-  hot red joins them only while she erupts. A climb never starts inside her
-  cone: if the descent came to rest there, the climb starts at the camp
-  (`story_director.landing_place`).
+  hot red joins them only while she erupts. A climb never starts on her: if
+  the descent came to rest within 9 m of her vent along the ground
+  (`eruption.on_her`: half her width, `io_volcano.CONE_M`, and
+  `CONE_CLEAR_M`, 2 m), the climb starts at the camp. Both
+  `story_director.landing_place` and `_kept_world` ask, so a resumed run
+  does the same.
 - **The clock drives her** (`game/scenes/eruption.py`, `stage_for`): asleep,
   with a lazy sulphur puff now and then; in the last minute her caldera
   glows, with harder puffs and embers; at 00:00 she erupts. A shock ring,
@@ -1908,12 +1924,20 @@ beyond its domes: in the camp scene's frame beside them.
   that keeps its size zoomed out (`ScreenFeel.quake`), a warm flash, the
   title MARMALADE / is awake and a synthesised rumble (a new one-shot,
   `"rumble"`). The flight holds 7 s before the cut, not 3.5 s
-  (`tuning.OUT_HOLD_BY_STORY_S`). A lander low and falling then pulls up by
-  itself during the hold, as Lark asks, so it never touches down or crashes
-  on screen. The title finds a clear spot at every window size:
-  `HudPlaceMixin._place_title` (`game/ui/hud_place.py`, entry 40) now tries
-  a second pass that keeps clear of the HUD's own pieces and the story
-  overlay before it falls back.
+  (`tuning.OUT_HOLD_BY_STORY_S`). A lander in the air whose path dips under
+  the low orbit then pulls up by itself through the hold, as Lark asks:
+  `EruptionFlight.clock_out` gives the scene `eruption_flight.PullUp`, which
+  holds the nose up and a steady 5 m/s climb, then, 10 m up, leans the way
+  it was going round. So it does not come down in the hold. One too dry to
+  climb clear gets the short 3.5 s hold (`OUT_HOLD_S`) instead; one standing
+  on the ground stays put. The title is never under the story's panels:
+  `HudPlaceMixin._place_title` (`game/ui/hud_place.py`, entry 40) takes the
+  first of its three edge spots clear of everything; else the first clear
+  of the HUD's own pieces and the panels the story overlay reserves (a
+  marker may pass under it, and toasts step round it); else a spot slid
+  along its edge past them; else the spot the panels cover least, then the
+  HUD's pieces. If a panel runs into it later (a longer radio line), it is
+  placed again, along its own edge first.
 - **Quiet on the climb.** She erupts behind the pilot with no knock, shake,
   flash, title or first blast (its jet would hide the rocket), a quieter
   rumble, and her tag turns hot. Her plate hides once the climb lifts off.
@@ -1953,6 +1977,21 @@ whole in the endings and at the camp. A low coasting lander can pass through
 her haze, which is drawn over it. The rumble was checked by numbers only
 (3.6 s, 96% of it below 400 Hz); nobody has seen her move or heard her.
 
+The pull-up, measured on 2026-12-01 through the real App: 90 falling starts
+in the descent (3 to 40 m up, sinking 1 to 6 m/s, sliding 0 or 4 m/s either
+way), with 12% or 3% of a tank, never touched down, lost a part or crashed
+in the hold; before it, 72 of them touched down, lost a part or tipped. Two
+3% starts got the short hold and still stayed up. In a headless sweep, 2
+starts in 45 with 2% of a tank, and 12 with 1%, cannot be saved: they set down inside the short hold,
+softly and upright, with nothing lost. A descent's X on the mark rests
+2.1 m short of the camp; an X 0.30 to 0.45 s early rests 14.5 to 23.8 m
+past it, on her cone, and that climb starts at the camp. The title: before
+the new order, the descent's MARMALADE card sat under the objectives or
+the radio strip in 10 of 24 pictures; now in none, at all four sizes. At
+1024x576 a radio line that grows can still cover it for one frame (the
+overlay reserves its panels a frame late) before it steps along its edge.
+In free flight the title is where it was.
+
 **To reverse.** Set `IO_VENT_FROM_CAMP_M` back to 190 (she moves off
 screen), or take `"io_eruption"` out of `eruption.VOLCANO_SITES` (no volcano
 anywhere: the flights, the backdrops and the box art all ask
@@ -1960,5 +1999,8 @@ anywhere: the flights, the backdrops and the box art all ask
 `volcano="follow"` and point the three `@backdrop marmalade` lines back at
 `io_orbit`. Delete `OUT_HOLD_BY_STORY_S["io_eruption"]` for the old 3.5 s
 hold, and take `io_down` out of `eruption_flight.LOUD_QUESTS` to make the
-descent's moment quiet too. The title's second pass can stay: a title clear
-on the first never reaches it.
+descent's moment quiet too. Drop the `clock_out` call in
+`story_director.update` for no pull-up (the hold then stays as set), and the
+`_on_volcano` checks to let a climb start on her. The title's new order can
+stay: a title clear at its first spot, with no panel running into it, never
+reaches the rest.

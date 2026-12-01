@@ -4,7 +4,7 @@
 2026-11-30 the stories grew routes (choices that carry, a records room, a far
 landing, a dare), three endings that lose a crew, and a fourth story, *Warm
 Ground*, on Io. All four stories play end to end, through every ending, in
-the real scenes: `tools/story_smoke.py` plays 27 scripted runs (one module
+the real scenes: `tools/story_smoke.py` plays 25 scripted runs (one module
 of runs per story in `tools/story_runs/`) and prints `STORY SMOKE OK`. One
 person played the first three on 2026-11-28
 ([PLAYTEST_FEEDBACK.md](PLAYTEST_FEEDBACK.md)), and what they found was
@@ -508,7 +508,7 @@ The line we hold: Io and Jupiter are real; everything else is invented (the
 camp, the crew, the year, the ship). The crew are people in helmets whose
 tinted visors hide their faces, as in Red Dust (the same `FaceRule`).
 Nobody dies on screen: the lost ending, *A Light Left On*, follows a crash
-on the climb (or the engine knocked off), which the game cuts away from at
+on the climb, which the game cuts away from at
 once; it is told afterwards from orbit (`# LOST ENDING` marks it: approved by the person on 2026-11-30).
 
 ### Setting
@@ -554,7 +554,7 @@ the clock ends nothing.
 | `call` | scene | 35 | Io from orbit. Lark: the volcano is waking, eruption in three minutes; Hale: three of us, and our ride isn't due till Thursday; Fenn introduces Marmalade; Lark: your gauge reads nearly empty, and on Io nearly empty is plenty; Wren: please, never full power. Hale's plan: at 30 metres out, `W` to 25 %, `X` when the touchdown mark reaches us | `down` |
 | `down` | flight | 90 | *Down to the Camp* (quest `io_down`): a powered landing on the engine alone, steering help already on retrograde. Land within 100 m of the camp under 5 m/s (`IO_CAMP_RADIUS_M`, `IO_MAX_TOUCHDOWN`); the landing step's own call-out asks for a touch of `W` near the ground. Every failure here (crash, engine lost, too far, too fast, drifting off) is a puff of smoke and `R` | `camp`; `ending_sheltered` if the eruption comes (it ends the flight: `radio_erupts`, after Marmalade's waking and a 7 s hold, below) |
 | `camp` | scene | 45 | Saffron Camp. **Choice 1**, Fenn's data case: "Go, Fenn. Quickly." (`@spend 40`, `case` 1) or "Leave it. We go now." **Choice 2**, the way up: "Straight up through the ash." (`plume` 1: three quarters of a tank, no time spent; with the case too Hale warns it is tight) or "Fill up. Round the plume." (`@spend 30`, a full tank). After each spend, a clock run out goes to `erupts` ("Too late to lift"): Marmalade wakes beside the camp and the backdrop shakes. The boarding demo; Hale: "All aboard. I'll talk you up, one step at a time." and "Just never bring her down hard. With us aboard, there's no second go at that." | `up`; `ending_sheltered` if the clock is out |
-| `up` | flight | 60 | *Up Before She Wakes* (quest `io_up`): from where the descent came to rest (`where="last"`; at the camp instead if that was inside Marmalade's cone), three crew aboard (`Flight.crew`), steering on hold, the throttle capped at 25 %. Taught in two burns, five steps, one plate at a time (below): lift off, `W` to 25 %, lean a little, `X` at HIGH 40, then coast and burn sideways at the top. Loadouts: the case adds 120 kg (`IO_CASE_KG`), the ash route fills the tank to 9 % instead of 12 % (`IO_PLUME_FUEL`). A soft landing back, drifting off (Lark fetches them), the engine knocked off or a dry tank short of orbit is a retry with a hint card; after two, the card offers "Let Hale fly it". **A crash is final**: `on_fail=(("crashed", 1, "ending_ash"),)`. If the clock runs out now, Marmalade erupts below (`radio_erupts_below`, or `radio_erupts_below_crew` while Hale flies) and the climb goes on. Stops the clock | `ending_lifted_data` with the case, else `ending_lifted`; `ending_ash` on a crash |
+| `up` | flight | 60 | *Up Before She Wakes* (quest `io_up`): from where the descent came to rest (`where="last"`; at the camp instead if that was on Marmalade's cone: `eruption.on_her`, below), three crew aboard (`Flight.crew`), steering on hold, the throttle capped at 25 %. Taught in two burns, five steps, one plate at a time (below): lift off, `W` to 25 %, lean a little, `X` at HIGH 40, then coast and burn sideways at the top. Loadouts: the case adds 120 kg (`IO_CASE_KG`), the ash route fills the tank to 9 % instead of 12 % (`IO_PLUME_FUEL`). A soft landing back, drifting off (Lark fetches them), the engine knocked off or a dry tank short of orbit is a retry with a hint card; after two, the card offers "Let Hale fly it". **A crash is final**: `on_fail=(("crashed", 1, "ending_ash"),)`. If the clock runs out now, Marmalade erupts below (`radio_erupts_below`, or `radio_erupts_below_crew` while Hale flies) and the climb goes on. Stops the clock | `ending_lifted_data` with the case, else `ending_lifted`; `ending_ash` on a crash |
 | `ending_lifted_data` | scene | 20 | Up before she woke, all three aboard, and every tremble she made on the way. From orbit, her gold fountain dome below and the lander beside it (`@backdrop marmalade afternoon`). Wren's last line follows the way up (`wren_round` or `wren_ash`). Records **Every Tremble** | `card` |
 | `ending_lifted` | scene | 20 | All three aboard, over the same fountain; Fenn's readings stayed behind in the ash, gently ("Then we come back and listen again"). Records **Lifted Clear** | `card` |
 | `ending_sheltered` | scene | 22 | She woke first. From the air (still flying down: her fountain from orbit, `@backdrop marmalade dawn`) or from inside the old lava tube (at the camp, `at_camp`: the camp at night, with her erupting beside it): dark, loud and somehow cosy, all four; Wren brought the biscuits; with the case, Fenn has her readings. By morning the camp is under the ash, and everyone is safe. Records **Sheltered** | `card` |
@@ -564,8 +564,9 @@ the clock ends nothing.
 The call's teaching was flown in the pure sim before it was written: a burn
 begun 15 to 50 m out at 15 to 40 % throttle, with `X` when the mark reaches
 the camp, lands 8 to 30 m short of it at about 2 m/s; with the `X` a second
-late it lands 60 m short, still inside the zone. Nobody has flown it by
-hand.
+late it lands 60 m short, still inside the zone. The person has flown it
+by hand on the way to the climb; nobody has measured a hand-flown descent
+against these numbers.
 Warm Ground's music is *Seven Stars and You* (`game/music.py` `STORY_TRACKS`,
 added 2026-11-30); its lost ending plays the failure track.
 
@@ -584,7 +585,7 @@ order; each plate shows its key only once the key is due:
 | `power` | W to 25% | `W` To 25% | "We're up. Keep W on. She stops at 25% by herself." |
 | `lean` | Lean over a little | `A D` Lean a little | "That's 25%. Now lean a little, A or D." |
 | `off` | Engine off at HIGH 40 m | "Wait for HIGH 40", then `X` Engine off | "Good. Watch HIGH. When it reads 40, X." A late `X` brings "X now, pilot. HIGH is past 40." |
-| `orbit` | Burn sideways up top | "Coasting to the top", then `W` Burn sideways just before the top | "Engine off. The nose turns sideways by itself. Coast up." and "At the very top, W, and burn sideways." A late `W` brings Hale's nudge, in time to act on |
+| `orbit` | Burn sideways up top | "Coasting to the top", then `W` Burn sideways just before the top | "Engine off. The nose turns sideways by itself. Coast up." and "Just before the top, W, and burn sideways." A late `W` brings "Nearly at the top. W now, sideways.", in time to act on |
 
 In orbit Lark says "I have you all. Orbit. The kettle's on." What happens by
 itself:
@@ -594,7 +595,10 @@ itself:
   step is a new objective kind, `throttle`.
 - **Io's own numbers.** The `X` waits for HIGH 40 (`IO_OFF_HIGH_M`, in
   `ENGINE_OFF_HIGH_BY_WORLD`; Earth's is 240), and the top burn's plate
-  shows its key just before Io's slow, gentle top. The lean ticks at 10 degrees
+  shows its key just before Io's slow, gentle top, 1.2 s before it
+  (`TOP_KEY_BY_WORLD`; Earth's is 2 s). Hale's "X now" comes 0.8 s after
+  the `X` is due (`IO_OFF_STALL_S`), and "Nearly at the top" 0.6 s after
+  the `W` is due (`IO_TOP_STALL_S`), still before the top. The lean ticks at 10 degrees
   (`IO_LEAN_DEG`); either side reaches orbit.
 - **The steering help.** As the `X` ticks it turns to PROGRADE by itself (a
   toast says so), so the nose comes round to the path while the lander
@@ -602,19 +606,30 @@ itself:
   back past its top with no thrust, short of orbit, it turns to UP, so the
   lander comes down on its legs (a retry), never nose first (a crash here
   is the lost ending).
+- **Level at the top.** While the burn at the top is in hand, the nose
+  never goes below level, though the steering help still reads PROGRADE
+  (`story_climb.LEVEL_AT_TOP`). Past Io's slow top the path bends down
+  fast; held level, a late burn still goes sideways and closes the orbit.
 - **Time slows near the top**, as in the tutorial (`WARP_TO_HIGH_POINT`
   lists `io_up`), and whenever the engine is lit.
 - **The engine stops by itself** the moment the orbit ticks
   (`ENGINE_STOPS_IN_ORBIT`).
 
 The hint card names the mistake for the step in hand
-(`QUEST_FAIL_HINTS["io_up"]`, with a `"<reason>:<step>"` line for each
-step). Back on the ground, it says to keep `W` on to 25 %, to keep the
-engine on until HIGH reads 40, or to hold `W` at the top until it ticks;
-off past Io's pull, to lean a little first, to cut the engine sooner, or to
-wait for the very top before the burn. A missed burn at the top that tips
-the lander has a card of its own. A tank that runs dry short of orbit ends
-the attempt at once, a retry with its card, rather than skimming along Io.
+(`QUEST_FAIL_HINTS["io_up"]`, with `"<reason>:<step>"` lines for the
+steps). Back on the ground, it says to keep `W` on to 25 %, to keep the
+engine on until HIGH reads 40, or to hold `W` as soon as its plate shows,
+just before the top; off past Io's pull, to lean a little first, to cut the
+engine sooner, or to press `W` as its plate shows, just before the top. A
+missed burn at the top that tips the lander has a card of its own. A tank
+that runs dry short of orbit after the `X`, while the lander is still in the
+air, ends the attempt at once, a retry, rather than skimming along Io (a
+lander already down has landed back, and gets that step's own card). Its card has its own key in
+`QUEST_FAIL_HINTS["io_up"]`, `"dry:<step>"` (`story_climb.DRY_HINT`;
+`"dry:orbit"`), because a late `X` or a burn at the top out of time spent
+the tank: "Out of fuel, short of orbit. Save fuel: X right at HIGH 40, then
+W as its plate shows." As the card comes, the steering help turns to UP, so
+the lander comes down on its legs behind it.
 
 **Let Hale fly it.** After two missed climbs (`IO_HAND_OVER_AFTER`:
 landing back, drifting off, the engine knocked off or a dry tank; a crash
@@ -641,14 +656,20 @@ climb by hand.
 ### Marmalade, next door
 
 She stands 18 m past the camp, counter-clockwise (`IO_VENT_FROM_CAMP_M`), on
-the far side from where descents come to rest: a pixel-art toy volcano
+the far side from where descents come to rest (the smoke's `X` on the mark
+rests about 2 m short of the camp): a pixel-art toy volcano
 about 14 m wide and 6 m tall, marmalade orange with rust stripes and a
 sulphur crust on her rim (`game/scenes/io_volcano.py`). She is drawn only,
-with no ground and no collision, so nothing can crash into her. The player
+with no ground and no collision, so nothing can crash into her. A descent
+that comes to rest on her cone (an `X` a little early) still lands, but the
+climb then starts at the camp: a landed start is never made within 9 m of
+her vent (`eruption.on_her`: half her width, `io_volcano.CONE_M`, and
+`CONE_CLEAR_M`, 2 m, more). The player
 sees her coming in to land, beside the domes in the camp scenes, at the
 start of the climb, in the endings and on the story picker's box art, which
 shows her cone and her MARMALADE plate beside the Tinderbox. In flight her
-MARMALADE plate points at her caldera (hidden once the climb has lifted
+MARMALADE plate points at her caldera once she reads apart from the camp on
+screen, or once she erupts (hidden once the climb has lifted
 off), and while she is off screen an edge tag points the way.
 
 She follows the story clock (`game/scenes/eruption.py`): a lazy sulphur
@@ -659,12 +680,16 @@ going. Her particles are the `MARMALADE_*` tables in
 `game/render/particles.py`. Her waking is felt by where the player is:
 
 - **In the descent** (`eruption_flight.LOUD_QUESTS`): a knock, a warm flash,
-  the title MARMALADE / is awake in a clear spot, a synthesised rumble, a
+  the title MARMALADE / is awake on an edge, clear of the objectives and the
+  radio strip (the HUD's title card), a synthesised rumble, a
   quake that keeps its size zoomed out, and a tall first blast. The flight
   holds 7 s before the cut (`OUT_HOLD_BY_STORY_S`; other stories hold
-  3.5 s) while Lark says "She's going. Pull up, pilot." If the lander is low
-  and falling, it pulls up by itself during the hold, so it never touches
-  down or crashes on screen. Then `ending_sheltered`. The whole dome takes
+  3.5 s) while Lark says "She's going. Pull up, pilot." If the lander is in
+  the air on a path that comes down, it pulls up by itself during the hold
+  (`eruption_flight.PullUp`: the pilot's hands are off), at 1x, and climbs
+  away, so it never touches down or crashes on screen. One whose tank cannot
+  lift it clear gets the short hold, 3.5 s (`OUT_HOLD_S`), instead; one
+  standing on the ground stays where it is. Then `ending_sheltered`. The whole dome takes
   longer than the hold to form; it is seen whole in the endings and the
   camp scenes.
 - **On the climb** she is quiet: no knock, no shake, no flash, no title and
@@ -711,7 +736,7 @@ over five minutes (`tea_home` and `tea_twice` too).
 | `red_snug` | the storm forced during the descent | Snug | 1:13 | forced to 00:00 |
 | `red_silence` | Juno's engine, no rock, the climb crashed on purpose (the route) | Still Calling | 2:32 | 02:50 |
 | `io_data` (timed) | the case, round the plume | Every Tremble | 2:51 | 00:47 |
-| `io_lifted` (timed) | no case, through the ash | Lifted Clear | 3:03 | 01:45 |
+| `io_lifted` (timed) | no case, through the ash | Lifted Clear | 3:04 | 01:45 |
 | `io_tight` (timed) | the case and through the ash: the tight climb | Every Tremble | 2:56 | 01:16 |
 | `io_hale` (timed) | the case, round the plume; the climb missed twice (off past Io's pull, then back down), then "Let Hale fly it" | Every Tremble | 2:56 | 00:42 |
 | `io_sheltered` | the eruption forced during the descent (its 7 s hold) | Sheltered | 1:12 | forced to 00:00 |
@@ -810,7 +835,7 @@ As built (`game/scenes/menu.py`, drawn by `game/ui/menu.py`):
 | Story scenes | `game/scenes/story.py`, `story_stage.py`; `game/ui/dialogue.py`, `portraits.py`, `evidence.py` | Dialogue on the decal strip, jar and helmet portraits, choices, backdrops, the evidence board, the story card |
 | A run across scenes | `game/scenes/story_flow.py` | `StoryFlow`: starts, saves and resumes a run, hands flights to the director |
 | Story director | `game/scenes/story_director.py`, `story_overlay.py` | Runs a story's flights inside the flight scene: clock, objectives, radio, call-outs, edge tags, the landing guide for a `land_near` step (beacon, zone, touchdown mark, purple guide: `Overlay._landing_guide`), the leak and the abort, the hint card, the storm, the stop in faster time before the high point (the tutorial's climb and Warm Ground's), Warm Ground's climb helps and "Let Hale fly it" (`story_climb.py`, the director's `climb`). It tells the tracker each frame whether the map is open and how many real seconds passed. Its hooks include `allows_toast(topic)` (only `STORY_TOASTS` get through `flight_effects.say`), `wants_opening_hint()` (whether the SPACE call-out is the next step; never while the step in hand has its own) and `own_callout()` |
-| Marmalade (Warm Ground) | `game/scenes/eruption.py`, `eruption_flight.py`, `io_volcano.py`; the `MARMALADE_*` tables in `game/render/particles.py` | The volcano next door to the camp: her cone in pixel art, her stage on the story clock and her eruption; in flight, her waking, plate and edge tag; on the stage (`story_stage.py`), the camp backdrop that follows the clock and the `marmalade` place, her fountain from orbit |
+| Marmalade (Warm Ground) | `game/scenes/eruption.py`, `eruption_flight.py`, `io_volcano.py`; the `MARMALADE_*` tables in `game/render/particles.py` | The volcano next door to the camp: her cone in pixel art, her stage on the story clock and her eruption; in flight, her waking, the pull-up in the hold (`PullUp`), her plate and edge tag; on the stage (`story_stage.py`), the camp backdrop that follows the clock and the `marmalade` place, her fountain from orbit |
 | Murmur voices | `game/audio/murmur.py` | Syllable chirps per character, deterministic |
 | Story smoke | `tools/story_smoke.py`; `tools/story_runs/` | Plays every story to every ending, hidden, and prints `STORY SMOKE OK`; the runs are one module per story (`RUNS`, `CHOICES`, `FLYING`; `spec.Run`), and a new story adds its own module and nothing else |
 
