@@ -263,6 +263,61 @@ def test_the_title_card_moves_to_another_edge_when_the_vessel_is_there(size):
     assert not hud._title_rect.collidepoint(hud.lw // 2, hud.lh // 2)
 
 
+def _story_panels(hud: Hud, radio_w: int) -> list[pygame.Rect]:
+    """A story's objectives and radio strip (story_overlay), as Hud.reserve gets them: logical, under the tag."""
+    objectives = pygame.Rect(8, hud._tag_bottom + 4, 159, 46)
+    return [objectives, pygame.Rect(8, objectives.bottom + 4, radio_w, 18)]
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_title_card_is_never_under_a_panel_another_layer_draws(size):
+    """The objectives and a wide radio line (reserved) take the left spot, and the vessel's markers sit under the
+    other two: the card goes where no panel covers it (over a marker if it must), still on an edge."""
+    state = _busy(title_text="Marmalade", title_sub="is awake", title_alpha=1.0, show_hints=False)
+    kit.set_window(size)
+    hud = Hud(size)
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    hud.draw(ui, _busy(title_alpha=0.0, show_hints=False))     # lays out the corners
+    k = hud.k
+    panels = _story_panels(hud, min(440, hud.lw - 16))
+    markers = [pygame.Rect((hud.lw - 70) * k, (hud._right_bottom + 12) * k, 24 * k, 24 * k),   # under the right spot
+               pygame.Rect(30 * k, (hud._strip.y - 60) * k, 24 * k, 24 * k)]                 # and the low left one
+    hud.reserve(panels)
+    hud.keep_clear(markers)
+    ui.fill((0, 0, 0, 0))
+    hud.draw(ui, state)
+    t = hud._title_rect
+    assert t is not None and t.collidelist(panels) < 0, (t, panels)
+    assert t.x <= style.HUD_EDGE or t.right >= hud.lw - style.HUD_EDGE
+    assert not t.collidepoint(hud.lw // 2, hud.lh // 2)
+    assert not t.colliderect(hud._strip)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_title_card_steps_aside_when_a_panel_grows_into_it(size):
+    """Placed beside a short radio line, the card stays put until a longer line runs into it; then it moves to a
+    spot clear of the panels (and stays there)."""
+    state = _busy(title_text="Marmalade", title_sub="is awake", title_alpha=1.0, show_hints=False)
+    kit.set_window(size)
+    hud = Hud(size)
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    hud.draw(ui, _busy(title_alpha=0.0, show_hints=False))
+    hud.reserve(_story_panels(hud, 120))
+    hud.draw(ui, state)
+    first = hud._title_rect.copy()
+    hud.draw(ui, state)
+    assert hud._title_rect == first                           # chosen once: it does not wander
+    wide = _story_panels(hud, hud.lw - 16)                    # a long line, as wide as the window lets it be
+    if first.collidelist(wide) < 0:
+        wide = [first.inflate(4, 4)]                          # (it was already clear of the strip: a panel on it)
+    hud.reserve(wide)
+    hud.draw(ui, state)
+    moved = hud._title_rect.copy()
+    assert moved.collidelist(wide) < 0 and moved != first
+    hud.draw(ui, state)
+    assert hud._title_rect == moved
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_toasts_stay_clear_of_the_world_tag_and_the_clock(size):
     state = _busy(show_hints=False, title_alpha=0.0)

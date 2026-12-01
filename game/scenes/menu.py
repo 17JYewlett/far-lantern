@@ -62,6 +62,7 @@ from game.sim import RocketDesign, World, generate_system, mission_designs, star
 from game.sim import clock as sim_clock
 from game.sim import missions
 from game.sim import parts as parts_catalog
+from game.ui.menu import WINDOW_PAD as MENU_WINDOW_PAD
 from game.ui.menu import MenuItem, MenuUI, MenuView
 
 Frame = tuple[float, float, float, float]       # camera x, y, zoom, rotation
@@ -80,6 +81,8 @@ ART_WIDE: dict[str, tuple[float, float]] = {    # a story whose box shows a neig
     "io_eruption": (0.70, 38.0),                # this far across the window, which spans this many metres (Warm
 }                                               # Ground: Marmalade, 11 to 25 m to its left, and the camp's domes)
 ART_VOLCANO_SETTLE_S = 6.0    # ... and her puffs already rising when the box is shown (seconds run forward)
+ART_TOP_ROOM = 46             # her name plate (eruption_flight.draw_box_plate) keeps out of the window's top band this
+                              # deep, right of its middle: the NOW PLAYING card shows there (game/ui/now_playing.py)
 NOTE_S = 3.0                  # a message (from the App, or "not ready") shows this long in the caption
 WARM_S = 0.4                  # on the lid this long: bake the stories' box art, one per frame (no hitch on 2)
 # The keys are actions of the "menu" and "picker" contexts (game/input); these are their defaults (tests read them).
@@ -128,6 +131,7 @@ class BoxArt:
     site: tuple[str, float] | None = None   # (body, angle) it stands at away from the home pad (Io's camp)
     base: bool = False            # ... with the base sprite there (story_director.BASE_SITES)
     volcano: Any = None           # the story's volcano beside it, asleep at a full clock (eruption.Marmalade)
+    volcano_target: tuple[int, int] | None = None   # screen point of her caldera (with the box-art camera): her plate's
 
 
 def _away_site(story, flight, system) -> tuple[tuple[str, float] | None, bool]:
@@ -181,6 +185,7 @@ class MenuScene(BaseScene):
         self._note = ""
         self._note_age = 0.0
         self._idle = 0.0                            # seconds on the menu (the stories' art is baked after WARM_S)
+        self._volcano_plate: pygame.Rect | None = None   # where the box art's volcano plate was drawn (logical)
         want = page or self.start_page
         self.set_page("stories" if want == "stories" and story_mode_on() else "main", sound=False)
         ids = [it.id for it in self._items]
@@ -347,10 +352,14 @@ class MenuScene(BaseScene):
         airless = site is not None and system.get(site[0]).atmosphere_height <= 0.0     # Io: always space-dark
         on_sky = airless or math.degrees(sim_clock.sun_elevation(system, t)) < ART_PALE_SKY_DEG
         frame = self._box_frame(world, site, wide)
+        caldera = None
         if volcano is not None:
             volcano.settle(ART_VOLCANO_SETTLE_S, frame[2])   # her puffs already rising
+            art_cam = Camera(x=frame[0], y=frame[1], zoom=frame[2], rotation=frame[3], size=self.size)
+            sx, sy = art_cam.world_to_screen(*volcano.caldera_point(t))
+            caldera = (int(sx), int(sy))
         return BoxArt(world, t, frame, (c.x, c.y, c.zoom, c.rotation), on_sky, label, self._target(world, t, frame),
-                      site, base, volcano)
+                      site, base, volcano, caldera)
 
     def _box_frame(self, world: World, site: tuple[str, float] | None = None,
                    wide: tuple[float, float] | None = None) -> Frame:
@@ -610,8 +619,36 @@ class MenuScene(BaseScene):
             view.draw_craft(renderer, sprite, (bx + lx, by + ly), v.angle, anchor, 1.0, shade)
         if art.volcano is not None:
             art.volcano.draw(renderer, t)
-        self.ui.draw(ui, self.view())
+        shown = self.view()
+        self.ui.draw(ui, shown)
+        self._volcano_plate = self._draw_volcano_plate(ui, art, shown.slide)
         renderer.end_frame(ui)
+
+    def _draw_volcano_plate(self, ui: pygame.Surface, art: BoxArt, slide: float) -> pygame.Rect | None:
+        """The story's volcano's name plate on the box art (Warm Ground: MARMALADE, as in flight), pointing at her
+        caldera, printed on the lid's window like the call-out (it slides off with the lid), clear of the lid's
+        print there (the clock, the call-out, the caption) and of the NOW PLAYING card's corner. Its logical rect
+        (at the lid's offset), or None."""
+        if art.volcano is None or art.volcano_target is None:
+            return None
+        from game.scenes import eruption_flight
+        k = self.ui.k
+        off = max(0, min(self.ui.w + 1, int(round(slide * (self.ui.w + 1)))))     # as MenuUI.draw slides the lid
+        if off > self.ui.w:
+            return None
+        win = self.ui.window
+        bounds = win.inflate(-2 * MENU_WINDOW_PAD, -2 * MENU_WINDOW_PAD).move(-off, 0)
+        # what the lid printed over the window, screen px at rest (after its four bands: as game/music.py reads it)
+        printed = [pygame.Rect(r.x // k, r.y // k, -(-r.right // k) - r.x // k, -(-r.bottom // k) - r.y // k)
+                   for r in list(getattr(self.ui, "_areas", ()))[4:]]
+        blocks = [r.move(-off, 0) for r in printed]
+        blocks.append(pygame.Rect(win.centerx - off, win.y, win.right - win.centerx, ART_TOP_ROOM))
+        playing = getattr(getattr(self.app, "now_playing", None), "last_rect", None)
+        if playing is not None:
+            blocks.append(pygame.Rect(playing))
+        target = (art.volcano_target[0] // k - off, art.volcano_target[1] // k)
+        camp_x = art.target[0] // k - off                 # the rocket's call-out point: it stands at the camp
+        return eruption_flight.draw_box_plate(ui, k, target, bounds, blocks, away_left=target[0] <= camp_x)
 
 
 class StoryPickerScene(MenuScene):

@@ -147,8 +147,11 @@ EARTH_LATE_AFTER_LIFTOFF_S = 10.0  # and its second, seconds after the climb hom
 _IO_RADIUS_M = next(b.radius for b in _SOL if b.id == "io")
 IO_VENT_FROM_CAMP_M = 18.0         # Marmalade, next door: the vent is this far from the camp along the ground,
                                    # counter-clockwise, the way the descent's orbit and the climb both go. So she
-                                   # stands past the camp, on the far side from where descents come to rest (the
-                                   # scripted descent rests 8 to 30 m short of it): her cone (14 m wide, drawn only,
+                                   # stands past the camp, on the far side from where a descent cut on the mark comes
+                                   # to rest (the smoke's X on the mark rests about 2 m short of it; an X 0.3 to
+                                   # 0.45 s early rests 14 to 24 m past it, on her cone, and then the climb starts at
+                                   # the camp instead: story_director.landing_place, eruption.on_her, measured
+                                   # 2026-12-01): her cone (14 m wide, drawn only,
                                    # game/scenes/io_volcano.py) runs 11 to 25 m past it, 3 m beyond the camp's domes,
                                    # in the camp scene's frame beside them, and a climb that leans over early leans
                                    # toward her. The ground there is level with the camp (seed 7: within 0.1 m).
@@ -329,4 +332,6 @@ TEA_LAP_HALF_S = 48.0              # Gauge's dare (second_round): "Halfway round
 # ==========================================================================
 OUT_HOLD_BY_STORY_S: dict[str, float] = {   # the clock out mid-flight: the flight holds this long before the cut
     "io_eruption": 7.0,            # (story_director.OUT_HOLD_S, 3.5 s, for a story not listed): Marmalade's waking,
-}                                  # its title and the radio's two lines are seen before the next scene
+}                                  # its title and the radio's two lines are seen before the next scene. A lander low
+                                   # and falling pulls up through it by itself (eruption_flight.PullUp: the pilot's
+                                   # hands are off); one too dry to climb clear gets OUT_HOLD_S instead
