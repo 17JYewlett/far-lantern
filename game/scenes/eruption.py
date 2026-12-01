@@ -43,6 +43,8 @@ SEED = 31
 FORWARD_STEP_S = 0.1               # wake(forward_s): the eruption is run forward in steps this long
 FORWARD_ON_OPEN_S = 20.0           # a flight that opens after 00:00 (a resumed climb) finds her this far into it
 GROUND_SINK_M = 0.2                # her particles stop this far under the ground at her foot (they splash there)
+CONE_CLEAR_M = 2.0                 # on_her: a rocket at rest this close to her skirt counts as on her (a landed
+                                   # start there is moved to its site: story_director.landing_place)
 SYSTEM_ORDER = ("soft", "fine", "fixed")     # drawn in this order: the haze, the dots over it, the rings
 
 
@@ -70,6 +72,18 @@ def site_of(story_id: str, sites) -> tuple[str, float] | None:
     name = VOLCANO_SITES.get(story_id)
     site = sites.get(name) if name else None
     return (site.body, site.angle) if site is not None else None
+
+
+def on_her(story_id: str, sites, body_id: str, angle: float, radius: float) -> bool:
+    """Is this place (body, world angle, on a world `radius` metres round) on a story's volcano: within half
+    her width (io_volcano.CONE_M) and CONE_CLEAR_M more of her vent, along the ground? A landed flight never
+    starts there (story_director: the climb starts at the camp instead), or her column would stream through
+    the rocket's nose."""
+    where = site_of(story_id, sites)
+    if where is None or where[0] != body_id:
+        return False
+    along = abs(math.remainder(float(angle) - where[1], 2.0 * math.pi)) * float(radius)
+    return along <= io_volcano.CONE_M[0] / 2.0 + CONE_CLEAR_M
 
 
 class Marmalade:

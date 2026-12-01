@@ -3,8 +3,10 @@
     flight = attach(director, scene)   # None for a story without her (eruption.VOLCANO_SITES); her cone is
                                        # drawn beside the camp's base, behind the rocket (SpriteCache.beside)
     flight.update(dt)                  # every frame, in every phase: she keeps erupting while the flight holds
+    hold = flight.clock_out(hold, short)   # the clock out: a low lander pulls up through the hold (PullUp)
     flight.draw(renderer)              # her particles over the world (the director's draw_world)
     draw_marks(overlay, pen)           # her plate, or an edge tag pointing at her (story_overlay.Overlay.draw)
+    draw_box_plate(dest, k, target, bounds, blocks)   # her plate on the story picker's box art (menu.py)
 
 She follows the story clock (eruption.Marmalade.follow). On the frame it runs
 out she wakes, and what the flight does then depends on who is flying:
@@ -12,7 +14,10 @@ out she wakes, and what the flight does then depends on who is flying:
     the descent (LOUD_QUESTS)   the camera is knocked, the ground quakes (ScreenFeel.quake: as strong from
                                 orbit as close up), a warm flash, the title MARMALADE / is awake, her rumble;
                                 the director holds the flight OUT_HOLD_BY_STORY_S (7 s) before the cut, so
-                                all of it is seen
+                                all of it is seen. The pilot's hands are off in the hold, so a lander in the
+                                air on its way down pulls up by itself (PullUp, as Lark asks) and climbs
+                                away: it never comes down in the hold. One whose tank cannot lift it clear
+                                gets the director's short hold (OUT_HOLD_S); one standing on the ground stays
     the climb (any other)       she erupts behind the pilot with no knock, no shake, no flash and no title
                                 (the pilot is flying), and without the first blast, whose tall jet would
                                 hide a rocket climbing past her; a quieter rumble, and her tag turns hot
@@ -48,6 +53,24 @@ WAKE_QUAKE = 1.0               # ... the ground's shake (ScreenFeel.quake: does 
 WAKE_FLASH = 0.38              # ... and the warm flash
 RUMBLE_VOLUME = 1.0            # her rumble in a loud flight ...
 QUIET_RUMBLE_VOLUME = 0.55     # ... and on the climb
+# The pull-up: the clock out in a loud flight while the lander is airborne and its path dips under the low orbit.
+# The pilot's hands are off in the hold, so it pulls up by itself, as Lark asks ("Pull up, pilot"). Measured
+# 2026-12-01 through the real scene (scratch probe): from 3 to 40 m above the ground, sinking 1 to 6 m/s,
+# sliding 0 or 4 m/s either way, with the descent's whole tank (12 %) and with 3 % (12 m/s): no touchdown, no lost
+# part, no crash in the hold (two 3 % starts get the short hold). With 2 % two starts in 45, and with 1 % (4 m/s)
+# twelve, cannot be saved: they set down inside the short hold, softly and upright, nothing lost.
+PULL_UP_CLIMB_MS = 5.0         # it climbs at this (vertical m/s). On Io's 1 m/s^2 that coasts on up for 10 s more if
+                               # the tank runs dry, so once climbing it stays up through any hold
+PULL_UP_GAIN = 3.0             # 1/s: how hard the throttle closes the gap to that climb
+PULL_UP_LEAN_FROM_M = 10.0     # climbing, this high above the ground: the nose leans the way it was going round ...
+PULL_UP_LEAN_PER_M = 1.5       # ... this many degrees a metre higher ...
+PULL_UP_LEAN_DEG = 25.0        # ... at most: it climbs away along its orbit
+PULL_UP_TILT_MIN = 0.3         # the nose further from straight up than this (cosine): no throttle until it turns
+PULL_UP_MARGIN_MS = 1.0        # the long hold when its delta-v covers its fall, a climb that coasts on past the hold,
+                               # and this; else the hold is the director's OUT_HOLD_S (3.5 s): it climbs all the same
+                               # while the tank lasts and coasts on up (hovering instead kept it up for less time)
+PULL_UP_DRIFT_COST = 0.5       # ... and this much a m/s of sideways drift (its nose starts along its retrograde, so the
+                               # first of the burn goes sideways: 1 % of a tank, 4 m/s sideways, ran dry and set down)
 PLATE_APART = 40               # logical px: her plate shows once she is this far from the camp on screen
 PLATE_PAD = (4, 3, 4)          # her plate: sides, above its capitals, below them (the camp's plate's)
 TAG_PAD = 3                    # inside her edge tag
@@ -108,11 +131,92 @@ class EruptionFlight:
         if audio is not None:
             audio.play("rumble", RUMBLE_VOLUME)
 
+    def clock_out(self, hold: float, short: float) -> float:
+        """The clock ran out mid-flight and the director holds the flight `hold` seconds before the cut. In a
+        loud flight an airborne lander whose path dips under the low orbit pulls up and climbs away through the
+        hold (PullUp: the pilot's hands are off then). Returns the hold to use: `short` when its tank cannot
+        lift it clear (PullUp.can_climb), so a lander that will come down anyway is not watched coming down."""
+        scene = self.scene
+        world = scene.world
+        if not self.loud or not needs_pull_up(world):
+            return hold
+        world.set_warp(0)                             # the hold is seen at 1x (and the pull-up flown at it)
+        clear = PullUp.can_climb(world, hold)
+        scene.autopilot = PullUp(world)               # the flight scene flies it, and its throttle follows
+        return hold if clear else min(hold, short)
+
     def draw_cone(self, renderer, system, t: float, zoom: float, shade: float) -> None:
         self.volcano.draw_cone(renderer, self.scene.sprites, system, t, shade)
 
     def draw(self, renderer) -> None:
         self.volcano.draw(renderer, self.scene.world.time)
+
+
+def needs_pull_up(world) -> bool:
+    """Is the lander airborne (off the ground, in one piece) on a path that dips under its world's low orbit
+    (falling toward the ground, or on its way down)? One standing on the ground, in its orbit or leaving the
+    world's pull is left as it is."""
+    v = world.vessel
+    if v.destroyed or v.landed or v.in_contact:
+        return False
+    o = world.orbit()
+    return bool(o.closed) and o.rp - v.body.radius < v.body.low_orbit_altitude
+
+
+class PullUp:
+    """The lander's own pull-up, flown through the vessel's inputs like the sim's autopilots (game/sim/autopilot.py):
+    the nose straight up and the throttle holding a steady climb (PULL_UP_CLIMB_MS), then, high enough, a lean
+    the way it was going round, so it climbs away along its orbit. A tank that runs dry first leaves it coasting
+    on up, or falling back (can_climb says which, for the hold). `done` once it is wrecked (failed) or dry."""
+
+    def __init__(self, world) -> None:
+        self.world = world
+        self.done = False
+        self.failed = False
+        self.sign = 1.0 if world.vessel.tangential_speed() >= 0.0 else -1.0
+
+    @staticmethod
+    def can_climb(world, hold: float) -> bool:
+        """Can its tank stop the fall and keep it off the ground for `hold` seconds? Its delta-v must cover the
+        fall, a climb that coasts on (Io's pull) until the hold is over, from this high, and PULL_UP_MARGIN_MS."""
+        v = world.vessel
+        r = v.radius()
+        g = v.body.mu / (r * r) if r > 0.0 else 0.0
+        t = max(hold, 1e-6)
+        stay = max(0.0, 0.5 * g * t - max(0.0, v.altitude()) / t)
+        drift = PULL_UP_DRIFT_COST * abs(v.tangential_speed())     # (the nose starts along its retrograde)
+        need = max(0.0, -v.vertical_speed()) + stay + drift + PULL_UP_MARGIN_MS
+        return v.delta_v_left() >= need
+
+    def update(self, dt: float) -> None:
+        if self.done:
+            return
+        v = self.world.vessel
+        if v.destroyed:
+            v.input_throttle = 0.0
+            self.done = self.failed = True
+            return
+        up = v.up_angle()
+        vs = v.vertical_speed()
+        h = v.altitude()
+        lean = 0.0
+        if vs >= 0.5 * PULL_UP_CLIMB_MS and h > PULL_UP_LEAN_FROM_M:
+            lean = math.radians(min(PULL_UP_LEAN_DEG, PULL_UP_LEAN_PER_M * (h - PULL_UP_LEAN_FROM_M)))
+        v.sas_mode = "hold"
+        v.hold_angle = up + self.sign * lean
+        accel = v.max_thrust / v.mass if v.mass > 0.0 else 0.0
+        upward = math.cos(math.remainder(v.angle - up, 2.0 * math.pi))
+        if accel <= 0.0 or v.delta_v_left() <= 0.0:
+            v.input_throttle = 0.0
+            self.done = True                          # dry: it coasts on (up, once it is climbing)
+            return
+        if upward < PULL_UP_TILT_MIN:
+            v.input_throttle = 0.0                    # turn the nose first: thrust now would push it sideways
+            return
+        r = v.radius()
+        g = v.body.mu / (r * r)
+        want = g + PULL_UP_GAIN * (PULL_UP_CLIMB_MS - vs)
+        v.input_throttle = max(0.0, min(1.0, want / (accel * upward)))
 
 
 # ==========================================================================
@@ -140,18 +244,51 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
     camp = overlay._site_point(pen, eruption.NEXT_TO.get(d.story.id, ""))
     if not m.awake and camp is not None and abs(camp[0] - point[0]) + abs(camp[1] - point[1]) < PLATE_APART:
         return                                        # zoomed out: too close to the camp to read apart
-    side, above, below = PLATE_PAD
-    w, h = kit.text_width(label) - 1 + 2 * side, above + kit.CAP + below
+    w, h = plate_size()
     away_left = camp is None or point[0] <= camp[0]   # her plate on her far side from the camp: leaders never cross
     x, y = _spot(overlay, pen, point, (w, h), away_left)
     plate = pygame.Rect(x, y, w, h)
-    sx = max(plate.left, min(plate.right - 1, point[0]))
-    sy = max(plate.top, min(plate.bottom - 1, point[1]))
-    if abs(point[0] - sx) + abs(point[1] - sy) > kit.ARROW_LEN + 2:
-        callouts.draw_cased_arrow(pen.dest, sx, sy, point[0], point[1], pen.k)
-    callouts.draw_plate_text(pen.dest, x + side, y + above, label, pen.k,
-                             ink=kit.role("hot") if m.awake else None)
+    draw_plate(pen.dest, pen.k, plate, point, hot=m.awake)
     overlay._taken.append(plate)
+
+
+def plate_size() -> tuple[int, int]:
+    """Her plate's logical size: MARMALADE in the pixel face, PLATE_PAD round it."""
+    side, above, below = PLATE_PAD
+    return kit.text_width(text.MARMALADE_NAME.upper()) - 1 + 2 * side, above + kit.CAP + below
+
+
+def draw_plate(dest: pygame.Surface, k: int, plate: pygame.Rect, target: tuple[int, int], hot: bool = False) -> None:
+    """Her plate at `plate` (logical, plate_size), a cased leader from its nearest edge to `target` (her caldera)
+    when that is far enough off to need one; its words in the hot red while she erupts (`hot`)."""
+    side, above, _ = PLATE_PAD
+    sx = max(plate.left, min(plate.right - 1, target[0]))
+    sy = max(plate.top, min(plate.bottom - 1, target[1]))
+    if abs(target[0] - sx) + abs(target[1] - sy) > kit.ARROW_LEN + 2:
+        callouts.draw_cased_arrow(dest, sx, sy, target[0], target[1], k)
+    callouts.draw_plate_text(dest, plate.x + side, plate.y + above, text.MARMALADE_NAME.upper(), k,
+                             ink=kit.role("hot") if hot else None)
+
+
+def draw_box_plate(dest: pygame.Surface, k: int, target: tuple[int, int], bounds: pygame.Rect,
+                   blocks: list[pygame.Rect], away_left: bool = True) -> pygame.Rect | None:
+    """Her plate on a picture that is not a flight (the story picker's box art, game/scenes/menu.py): beside her
+    caldera `target` (logical), on her far side from the camp (`away_left`) and above it, further up step by step,
+    then on the other side; inside `bounds` and clear of `blocks`. Returns the plate's rect, or None (nothing
+    drawn) when she is outside `bounds` or no spot is clear."""
+    from game.scenes import story_overlay as so
+    if not bounds.collidepoint(target):
+        return None
+    w, h = plate_size()
+    dx, dy = so.CALLOUT_OFFSET
+    for left in (away_left, not away_left):
+        for step in so.CALLOUT_STEPS:
+            x = target[0] - dx - w if left else target[0] + dx
+            plate = pygame.Rect(x, target[1] + dy - step * (h + 2), w, h)
+            if bounds.contains(plate) and plate.collidelist(blocks) < 0:
+                draw_plate(dest, k, plate, target)
+                return plate
+    return None
 
 
 def _spot(overlay, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool) -> tuple[int, int]:

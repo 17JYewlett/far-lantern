@@ -18,7 +18,7 @@ from game.content.story.clock import Clock
 from game.content.story.script import load
 from game.render import particles as P
 from game.saves import SaveStore
-from game.scenes import eruption, io_volcano, mars_base
+from game.scenes import eruption, eruption_flight, io_volcano, mars_base
 from game.scenes import story_director as sd
 from game.scenes import story_stage
 from game.scenes import tuning as scene_tuning
@@ -51,9 +51,16 @@ def test_she_stands_next_door_past_the_camp_on_the_far_side_from_where_descents_
     half_cone = io_volcano.CONE_M[0] / 2.0
     half_camp = mars_base.CELLS[0] / 2.0
     assert along - half_cone > half_camp                     # her skirt clears the camp's domes
-    # the scripted descent comes to rest 8 to 30 m short of the camp (clockwise): never inside her cone
-    for short in (8.0, 30.0):
+    # a descent cut on the mark rests about 2 m short of the camp (clockwise): never on her cone ...
+    for short in (2.0, 8.0, 30.0):
         assert abs(-short - along) > half_cone
+        assert not eruption.on_her(STORY, T.IO_SITES, "io", camp.angle - short / io.radius, io.radius)
+    # ... but an X cut early rests past the camp, and 14 to 24 m past it is on her (with CONE_CLEAR_M to spare)
+    for past in (14.0, 18.0, 24.0, along + half_cone + eruption.CONE_CLEAR_M - 0.1):
+        assert eruption.on_her(STORY, T.IO_SITES, "io", camp.angle + past / io.radius, io.radius), past
+    assert not eruption.on_her(STORY, T.IO_SITES, "io", camp.angle + (along + half_cone + 2.5) / io.radius, io.radius)
+    assert not eruption.on_her(STORY, T.IO_SITES, "mars", vent.angle, io.radius)     # another world
+    assert not eruption.on_her("red_dust", stories.get("red_dust").sites, "io", vent.angle, io.radius)
     # the camp scene frames about 56 m: she stands inside it, beside the domes
     assert along + half_cone < 28.0
     # the ground under her is level with the camp's (drawn only: she has no ground of her own)
@@ -282,21 +289,41 @@ class FakeScene:
         director.attach(self)
 
 
-def at(beat: str):
+def at(beat: str, rest=None, kept=None):
+    """A director (and its stand-in scene) at this beat; `rest`: StoryState.rest (a resumed run), `kept`: the world
+    the last flight left (StoryFlow.kept_world)."""
     state = engine.start(STORY)
     b = engine.story_of(state).beat(beat)
     state.beat = b.id
     state.start_quest(b.quest)
-    d = sd.StoryDirector(StoryFlow(FakeApp(), state))
+    if rest is not None:
+        state.set_rest(*rest)
+    run = StoryFlow(FakeApp(), state)
+    run.kept_world = kept
+    d = sd.StoryDirector(run)
     return d, FakeScene(d)
 
 
-def fly(d, scene, seconds: float) -> bool:
+def fly(d, scene, seconds: float, watch=None) -> bool:
+    """Step the flight as FlightScene.update does: an autopilot (the scene's) flies, else the scene's throttle.
+    `watch(world)` after every frame."""
     world = scene.world
     for _ in range(int(round(seconds / DT))):
+        v = world.vessel
+        if scene.autopilot is not None:
+            if scene.autopilot.done:
+                scene.autopilot = None
+            else:
+                scene.autopilot.update(DT * world.warp)
+            scene.throttle = v.input_throttle
+        else:
+            v.input_throttle = scene.throttle
         before = world.time
         world.step(DT)
-        if d.update(DT, world.time - before, world.drain_events()):
+        left = d.update(DT, world.time - before, world.drain_events())
+        if watch is not None:
+            watch(world)
+        if left:
             return True
     return False
 
@@ -349,3 +376,130 @@ def test_a_quake_keeps_its_size_zoomed_out_and_a_knock_does_not():
     for _ in range(int(4.0 / DT)):
         quake.update(DT)
     assert quake.quaking == 0.0
+
+
+# ----------------------------------------------------------------------------
+# the clock out low in the descent: the lander pulls up through the hold, as Lark asks
+# ----------------------------------------------------------------------------
+def falling(world, alt: float, sink: float, side: float = 0.0, fuel: float | None = None) -> None:
+    """The lander `alt` metres over the ground (its base), 10 m short of the camp, sinking and sliding (m/s), its
+    nose along its retrograde as the descent flies it, the throttle shut."""
+    v = world.vessel
+    io = v.body
+    a = T.IO_SITES["camp"].angle - 10.0 / io.radius
+    world.place_in_orbit("io", 40.0, angle=a)          # (airborne, the velocity in step with the position)
+    if fuel is not None:
+        v.set_fuel_fraction(fuel)
+    r = io.surface_radius(a) + v._bottom_offset + alt
+    up, along = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    v.x, v.y = r * up[0], r * up[1]
+    v.vx, v.vy = -sink * up[0] + side * along[0], -sink * up[1] + side * along[1]
+    v.angle = v.hold_angle = math.atan2(-v.vy, -v.vx)
+    v.sas_mode = "retrograde"
+    v.input_throttle = 0.0
+
+
+class Watch:
+    """Every frame of the hold: did the lander touch the ground, lose a part or crash?"""
+
+    def __init__(self, world) -> None:
+        self.parts = len(world.vessel.design.parts)
+        self.touched = self.lost = self.crashed = False
+        self.lowest = math.inf
+
+    def __call__(self, world) -> None:
+        v = world.vessel
+        self.crashed |= v.destroyed
+        self.touched |= v.landed or v.in_contact
+        self.lost |= len(v.design.parts) < self.parts
+        if not v.destroyed:
+            self.lowest = min(self.lowest, v.altitude())
+
+
+@pytest.mark.parametrize("alt, sink, side", [(3.0, 6.0, 4.0), (8.0, 3.0, -4.0), (20.0, 4.1, 0.0), (40.0, 6.0, 4.0)])
+def test_a_lander_low_and_falling_when_she_wakes_pulls_up_and_climbs_away(alt, sink, side):
+    d, scene = at("down")
+    falling(scene.world, alt, sink, side)
+    d.state.clock.left = 0.01
+    watch = Watch(scene.world)
+    assert not fly(d, scene, 0.05, watch)
+    assert d.phase == "leaving" and d.outcome == "interrupted"
+    assert d.hold == pytest.approx(T.OUT_HOLD_BY_STORY_S[STORY])          # the whole hold: it can climb
+    assert isinstance(scene.autopilot, eruption_flight.PullUp)
+    assert not fly(d, scene, d.hold - 0.3, watch)
+    v = scene.world.vessel
+    assert not (watch.touched or watch.lost or watch.crashed), (watch.touched, watch.lost, watch.crashed)
+    assert v.vertical_speed() > 0.0 and v.altitude() > alt              # climbing away, as Lark asks
+    assert fly(d, scene, 1.0)                                            # and the cut comes after the hold
+
+
+def test_a_lander_too_dry_to_climb_clear_gets_the_short_hold():
+    d, scene = at("down")
+    falling(scene.world, 8.0, 3.0, 0.0, fuel=0.01)                       # about 4 m/s left in the tank
+    assert not eruption_flight.PullUp.can_climb(scene.world, T.OUT_HOLD_BY_STORY_S[STORY])
+    d.state.clock.left = 0.01
+    watch = Watch(scene.world)
+    fly(d, scene, 0.05, watch)
+    assert d.hold == pytest.approx(sd.OUT_HOLD_S)
+    assert isinstance(scene.autopilot, eruption_flight.PullUp)          # it still does what it can
+    fly(d, scene, d.hold, watch)
+    assert not (watch.touched or watch.lost or watch.crashed)            # (from 8 m it is still up when the cut comes)
+
+
+def test_a_lander_in_orbit_or_standing_when_she_wakes_is_left_as_it_is():
+    d, scene = at("down")                                # in its 40 m orbit
+    d.state.clock.left = 0.01
+    fly(d, scene, 0.05)
+    assert d.hold == pytest.approx(T.OUT_HOLD_BY_STORY_S[STORY]) and scene.autopilot is None
+    d, scene = at("down")
+    io = scene.world.vessel.body
+    scene.world.place_landed("io", T.IO_SITES["camp"].angle - 10.0 / io.radius)
+    fly(d, scene, 0.2)
+    d.state.clock.left = 0.01
+    watch = Watch(scene.world)
+    fly(d, scene, 0.05, watch)
+    assert d.phase == "leaving" and d.hold == pytest.approx(T.OUT_HOLD_BY_STORY_S[STORY])
+    assert scene.autopilot is None                       # standing: it stays where it stands, as before
+    fly(d, scene, 6.0, watch)
+    assert scene.world.vessel.landed and not (watch.lost or watch.crashed)
+
+
+def test_the_climb_is_not_pulled_up_when_she_wakes():
+    d, scene = at("up")
+    fly(d, scene, 0.2)
+    d.state.clock.left = 0.01
+    fly(d, scene, 0.2)
+    assert d.phase != "leaving" and not isinstance(scene.autopilot, eruption_flight.PullUp)
+
+
+# ----------------------------------------------------------------------------
+# a landed start is never made on her cone
+# ----------------------------------------------------------------------------
+def _from_camp_m(world) -> float:
+    io = world.vessel.body
+    return math.remainder(world.vessel.up_angle() - T.IO_SITES["camp"].angle, 2.0 * math.pi) * io.radius
+
+
+@pytest.mark.parametrize("past", [14.0, 18.0, 24.0])
+def test_a_descent_that_rests_on_her_cone_leaves_the_climb_at_the_camp(past):
+    io = io_system().get("io")
+    on_her = T.IO_SITES["camp"].angle + past / io.radius
+    kept = missions.mission_world("io_lander")
+    kept.place_landed("io", on_her)
+    d, scene = at("up", rest=("io", on_her), kept=kept)          # straight on from the descent
+    assert scene.world is not kept and scene.world.vessel.landed
+    assert abs(_from_camp_m(scene.world)) < 0.5
+    d, scene = at("up", rest=("io", on_her))                     # a resumed run: StoryState.rest only
+    assert abs(_from_camp_m(scene.world)) < 0.5
+    assert d.landing_place(scene.world) == ("io", T.IO_SITES["camp"].angle)
+
+
+def test_a_descent_that_rests_short_of_the_camp_is_kept_where_it_stands():
+    io = io_system().get("io")
+    short = T.IO_SITES["camp"].angle - 2.0 / io.radius           # an X on the mark
+    kept = missions.mission_world("io_lander")
+    kept.place_landed("io", short)
+    d, scene = at("up", rest=("io", short), kept=kept)
+    assert scene.world is kept
+    d, scene = at("up", rest=("io", short))
+    assert _from_camp_m(scene.world) == pytest.approx(-2.0, abs=0.3)

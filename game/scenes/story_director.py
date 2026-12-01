@@ -271,7 +271,7 @@ class StoryDirector:
 
     def _kept_world(self) -> "World | None":
         """The rocket the previous flight left, for a landed start: standing on this flight's world (a
-        rocket still flying, gone, or on another world is not kept), else None."""
+        rocket still flying, gone, on another world, or on the story's volcano is not kept), else None."""
         start = self.flight.start
         kept = self.run.kept_world
         if start.kind != "landed" or kept is None:
@@ -279,14 +279,30 @@ class StoryDirector:
         v = kept.vessel
         if v.destroyed or not v.landed or v.body.id != start.body:
             return None
+        if self._on_volcano(v.body.id, v.up_angle(), kept):
+            return None                               # rested on Marmalade's cone: the climb starts at the camp
         return kept
+
+    def _on_volcano(self, body_id: str, angle: float, world: "World") -> bool:
+        """Is this place (body, world angle) on the story's volcano (eruption.on_her: Warm Ground's
+        Marmalade, her cone and a little more)? A landed start is never made there."""
+        from game.scenes import eruption              # (only Warm Ground has one: VOLCANO_SITES)
+        if eruption.site_of(self.story.id, self.story.sites) is None:
+            return False
+        try:
+            radius = world.system.get(body_id).radius
+        except KeyError:
+            return False
+        return eruption.on_her(self.story.id, self.story.sites, body_id, angle, radius)
 
     def landing_place(self, world: "World") -> tuple[str, float]:
         """(body, world angle) a landed start stands at: with where="last", where the run's last flight came
-        to rest (StoryState.rest, on this flight's world); else, or before any has, its site."""
+        to rest (StoryState.rest, on this flight's world, and not on the story's volcano); else, or before
+        any has, its site."""
         start = self.flight.start
         rest = self.state.rest
-        if start.where == "last" and rest is not None and rest[0] == start.body:
+        if (start.where == "last" and rest is not None and rest[0] == start.body
+                and not self._on_volcano(rest[0], rest[1], world)):
             return rest
         site = self.story.sites.get(start.site) if start.site else None
         if site is not None:
@@ -413,7 +429,10 @@ class StoryDirector:
         if self.storm is not None:
             self.storm.update(dt, sim_dt, self.state.clock, world.time)
         if self.phase != "leaving" and story_flow.interrupted(self.state):
-            self._leave("interrupted", story_tuning.OUT_HOLD_BY_STORY_S.get(self.story.id, OUT_HOLD_S))
+            hold = story_tuning.OUT_HOLD_BY_STORY_S.get(self.story.id, OUT_HOLD_S)
+            if self.eruption is not None:             # Warm Ground's descent: a low lander pulls up through the hold
+                hold = self.eruption.clock_out(hold, OUT_HOLD_S)
+            self._leave("interrupted", hold)
         elif self.phase == "failed":
             self.timer += dt
             if self.fail_reason in AUTO_RETRY_REASONS and self.timer >= AUTO_RETRY_AFTER_S:
