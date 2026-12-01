@@ -21,6 +21,10 @@ colors:
   sky-ink: "#ECF1F3"
   sky-ink-soft: "#ACBED6"
   space: "#090B1C"
+  marmalade: "#E07C36"
+  marmalade-band: "#A84C32"
+  sulphur: "#EED064"
+  lava: "#FF9C3C"
 typography:
   body:
     fontFamily: "Jersey 10, Avenir Next, Helvetica Neue, DejaVu Sans, Arial, sans-serif"
@@ -182,7 +186,7 @@ for state.
 
 ### Tertiary
 - **Hazard Yellow** (hazard): fuel, warnings and hurry. The fuel gauge is hazard yellow striped with ink every 4 px; low fuel gets a hazard chip; the clock turns hazard yellow near par; an active time-warp tag is hazard; NEW BEST is a hazard clock decal.
-- **Hot Red** (hot): only what is burning or acting now. The throttle bar while the engine burns, the LAUNCH button, the clock past par. **Pressed Hot** (hot-dark) is the hovered or pressed LAUNCH.
+- **Hot Red** (hot): only what is burning or acting now. The throttle bar while the engine burns, the LAUNCH button, the clock past par, and Marmalade once she erupts: the letters of her MARMALADE plate and the fill of her edge tag. **Pressed Hot** (hot-dark) is the hovered or pressed LAUNCH.
 - **Roundel Cobalt** (roundel): the ring of the world tag's roundel and of the attitude dial, the IN AIR chip, the steering mode word, the best seal on a card.
 
 ### Neutral
@@ -192,8 +196,15 @@ for state.
 - **Sky Ink** (sky-ink, the same value as paper) and **Sky Ink Soft** (sky-ink-soft): text and call-outs drawn straight onto a dark sky, such as map labels and a call-out over night.
 - **Deep Indigo Space** (space): the background of space. Never pure black.
 
+### World: Marmalade
+Four roles for Warm Ground's toy volcano, Marmalade, next door to Io's camp. They are the world's colours, not the interface's: `game/scenes/io_volcano.py` builds her pixel-art shade ramps from them, as the rockets' ramps come from their roles. Her particles keep their own colours in the `MARMALADE_*` tables of `game/render/particles.py`.
+- **Marmalade Orange** (marmalade): her cone.
+- **Rust Band** (marmalade-band): the rust stripes painted round her, like a toy's.
+- **Sulphur Crust** (sulphur): the crust on her rim, dripping down her flanks.
+- **Lava Glow** (lava): the glow in her caldera. Asleep it is an ember, in the last minute the caldera is bright and its walls lit, and awake the pool and two rills down her flanks glow.
+
 ### Named Rules
-**The One Hot Red Rule.** Hot red marks only what is burning or acting now. A failed flight's seal is ink on paper ("GOOD TRY"), and nearly-empty fuel is hazard tape, never red: nothing on a card is burning.
+**The One Hot Red Rule.** Hot red marks only what is burning or acting now. A failed flight's seal is ink on paper ("GOOD TRY"), and nearly-empty fuel is hazard tape, never red: nothing on a card is burning. Marmalade has none while she sleeps or stirs: the hot red appears only in her awake picture (it joins the lava glow at the ends of her pool and in her rills), and in her plate and tag once she erupts.
 
 **The Ink-On-Decal Rule.** Text sits on a decal or paper in navy ink, or on the sky in sky ink. Every pair the interface relies on is listed in `theme.CONTRAST_PAIRS` and held to 4.5:1 (3.0 for the part number); add a pair there before using a new one.
 

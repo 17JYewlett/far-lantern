@@ -36,6 +36,7 @@ checks the format, the cast and moods, the commands and their ids, that every
 entry and radio knot exists and every other knot is reached, the radio rules,
 line lengths, that every key is a key word (`{key:ACTION}`, `lint_keys.py`,
 "Keys in dialogue"), the words we never use, the meeting's rule (it plays every path),
+every flight's steps and triggers (`steps.check_quest`, run on every quest),
 the dedication's place, and each scene's reading time against its budget
 (`tuning.BEAT_BUDGET_S`; the full list is at the top of `lint.py`).
 
@@ -61,7 +62,7 @@ over five minutes fails it, and the tutorial's `tea_home` run over four.
 | `lint_meeting.py`, `lint_keys.py`, `lint_beats.py`, `paths.py` | The lint's parts: every meeting path played (alternatives included); every key a key word; the beats' new data (`on_fail` routes, `on_off_target`, `Start.where`, loadouts, crew and steering, laps, `lost_endings`, meeting items); every way through a scene, what it shows and how long it reads (`line_cost` measures a line with the keyboard's words) |
 | `model.py`, `flow.py`, `records.py` | A story's shape (`Story`, `Beat`, `MeetingRule`, `FaceRule`); how a run moves from beat to beat (routes on failure: `flow.fail`, `flow.route`); endings reached and best times |
 | `quests.py`, `clock.py` | The flights' objectives, triggers, starts (`Start(where="last")`) and loadouts (`Loadout`); the story clock (`@spend` spends it) |
-| `steps.py` | The teaching steps' rules (lean, steering, engine off, cut, warp, map, deorbit, ease, lap), when a step's key is due and what its call-out says until then, the `adrift` rule, and `check_quest` |
+| `steps.py` | The teaching steps' rules (lean, steering, engine off, cut, warp, map, deorbit, ease, throttle, lap), when a step's key is due and what its call-out says until then, the `adrift` rule, and `check_quest` |
 | `evidence.py`, `state.py` | Frost Morning's evidence and chart; story progress and saves |
 | `cast.py`, `text.py`, `tuning.py` | Portraits and voices; every short label; every number |
 
@@ -69,7 +70,7 @@ Everything a player reads in story mode lives in this folder: dialogue in
 `scripts/`, short labels in `text.py`. That is the one exception to "all text
 goes in `game/content/strings.py`" ([DECISIONS.md](../../../docs/DECISIONS.md), entry 35).
 
-Three pieces of story data a writer may meet outside the scripts:
+The pieces of story data a writer may meet outside the scripts:
 
 - **`Beat.out_knot`** (`model.py`): where a scene goes at its next menu
   when the clock is out. Frost Morning's meeting uses it (`kettle_boils`).
@@ -87,16 +88,34 @@ Three pieces of story data a writer may meet outside the scripts:
   Dust has no canister, so its `part_lost` lines talk about the engine). A
   key `"<reason>:<objective>"` is the line when that objective was the step
   in hand (the director looks it up first): Round Before Tea's climb words a
-  crash differently on the lean and on the X.
+  crash differently on the lean and on the X, and Warm Ground's climb words a
+  landing back for each of its steps (`off_target:power` to `off_target:orbit`)
+  and a tip at the top (`part_lost:orbit`).
 - **`Flight.warp_spends_clock`** (`quests.py`): `False` counts the story
   clock in real seconds during that flight, so faster time does not spend
   it. Round Before Tea's flights use it: its lesson in faster time must not
   burn the tea.
+- **`Flight.max_throttle`** (`quests.py`): the most the pilot's keys open
+  the throttle, 0 to 1 (`None`: all of it). W stops there, and Z and Space
+  give that much; an autopilot, the crew's, is not capped
+  (`game/scenes/flight_controls.py`, `throttle_cap`). Warm Ground's climb
+  uses `tuning.IO_CLIMB_MAX_THROTTLE` (25 %).
+- **`Flight.hand_over`** and **`Flight.hand_over_after`** (`quests.py`): the
+  flight the crew fly instead, and after how many failed attempts at the
+  beat (any reason) the hint card offers it, beside "Fly it again", on the
+  card's `story_skip` key (G, or Square / X on a pad). The card's words are
+  `text.HAND_OVER_LABELS[quest]`. The crew's flight flies the same rocket
+  from the same start with `autopilot=True`, and its radio knots count as
+  the quest's (`Quest.radio_knots`). `0` (the default) never offers it.
+  Warm Ground's climb offers `CREW_CLIMB` after two ("Let Hale fly it");
+  `game/scenes/story_climb.py` does the rest.
 
-The teaching steps (Round Before Tea's objectives) take three more
-`Objective` fields: `angle` (a `lean` step's degrees off straight up),
-`sas` (the steering help mode a `steering` step wants; with PROGRADE or
-RETRO it ticks once the nose has come round, within `STEER_ALIGN_DEG`) and
+The teaching steps (Round Before Tea's objectives, and Warm Ground's climb)
+take four more `Objective` fields: `angle` (a `lean` step's degrees off
+straight up), `sas` (the steering help mode a `steering` step wants; with
+PROGRADE or RETRO it ticks once the nose has come round, within
+`STEER_ALIGN_DEG`), `throttle` (a `throttle` step's mark, 0 to 1: it ticks
+once the throttle is at least that, as in Warm Ground's "W to 25%") and
 `callout` (a `text.CALLOUTS` key, or `steps.LANDING_CALLOUT` for a landing
 step: the step's own key plate, shown while it is in hand, instead of the
 one picked by kind). One rule for those plates: **a key on a plate means
@@ -104,15 +123,25 @@ press it now.** Until the key is due (`steps.key_due`: the X waits for HIGH
 240, the Z for the top, the W for 40 m; the T is done once the mode is set
 and the nose is turning; the C once the chute is armed) the plate has no
 key and says what it waits for (`text.CALLOUT_WAITS`, for example "Wait for
-HIGH 240", "Coast to the top", "Nose coming round"). A key at work (Z at
-full power for a burn, A or D held, W opening the throttle) is drawn
-pressed. A trigger on `"stalled:<id>"` plays its radio knot once that step
+HIGH 240", "Coast to the top", "Nose coming round"). A small world can
+have its own numbers for two of those waits: the HIGH the X waits for
+(`tuning.ENGINE_OFF_HIGH_BY_WORLD`: Io's 40; a world not listed, Earth
+among them, waits for the top of its air, or its hills, plus
+`HIGH_POINT_CLEAR_M`) and how long before the top the burn there is due
+(`tuning.TOP_KEY_BY_WORLD`; else `TOP_KEY_S`). A key at work (Z at full
+power for a burn, A or D held, W opening the throttle) is drawn pressed;
+a burn whose plate's key is W (`steps.THROTTLE_BURNS`: Warm Ground's "Burn
+sideways") counts as pressed at any throttle while there is fuel left. A
+call-out only in `text.CALLOUT_WAITS`, with no entry in `text.CALLOUTS`, is
+a plate with no key at all ("Hale is flying", while the crew fly Warm
+Ground's climb). A trigger on `"stalled:<id>"` plays its radio knot once that step
 has had its key due, and not pressed, for `delay` real seconds (the helper
 line): so it never nags while the nose comes round or the chute waits for
 the air. A flight whose `fail_on` names `"adrift"` fails when the rocket
 leaves the world or is in orbit with a dry tank, so nobody drifts until the
 clock runs out. The kinds and moments are listed at the top of `quests.py`;
-`steps.check_quest` says what is wrong with a quest.
+`steps.check_quest` says what is wrong with a quest, and the lint runs it on
+every quest (`lint_beats.py`).
 
 ## Editing a script
 
@@ -158,7 +187,7 @@ is terms joined by `and`: `var`, `not var`, or `var >= 2` (also `<=`, `>`,
 
 | Command | Does |
 |---|---|
-| `@backdrop PLACE TIME` | Frost Morning: `pad`, `shop` (the Long Lantern on the pad, close), `records`, `meeting`, `test_pad` (the Sample Kettle, the cold-soak rig). Red Dust: `base` (at `dawn`, the lost ending's, empty), `far` (the lander alone past the ridge), `orbit`. Round Before Tea: `pad`, `shop`. Warm Ground: `camp` (the lander at Saffron Camp, the domes beside it), `io_orbit` (round Io; at `night` the orbit is empty). TIME is `night`, `dawn`, `day` or `afternoon` |
+| `@backdrop PLACE TIME` | Frost Morning: `pad`, `shop` (the Long Lantern on the pad, close), `records`, `meeting`, `test_pad` (the Sample Kettle, the cold-soak rig). Red Dust: `base` (at `dawn`, the lost ending's, empty), `far` (the lander alone past the ridge), `orbit`. Round Before Tea: `pad`, `shop`. Warm Ground: `camp` (the lander at Saffron Camp, the domes beside it, and Marmalade next door, who follows the story clock), `io_orbit` (round Io; at `night` the orbit is empty), `marmalade` (Marmalade erupting, seen from orbit: her gold fountain dome, the lander hanging beside it). TIME is `night`, `dawn`, `day` or `afternoon` |
 | `@title Some words` | A big title card (about 2 s) |
 | `@wait 2` | A pause, more than 0 and at most 10 seconds. It counts as reading time (the clock holds) |
 | `@spend 30` | Story time passing while people talk: takes that many seconds off the story clock at once, more than 0 and at most 120 (`tuning.SPEND_MAX_S`). It is not reading time (the run's time on the card does not count it). The clock decal shows the drop. If it runs the clock out, the scene still plays its knot (turn it with `@if clock_out -> knot`), then the beat's `on_out` follows. Nothing once the clock has stopped. Not in radio knots |
@@ -942,12 +971,35 @@ carry: the climb's loadouts (`Loadout("case", 1, cargo_kg=IO_CASE_KG)`,
 (`radio_up_start` by plume, `radio_liftoff` by case), which ending follows
 the climb (the up beat's branch on `case`), Wren's last line in either lifted
 ending (`wren_round`, `wren_ash` by plume), and the sheltered ending
-(`at_camp` picks `sheltered_air`, over the lander in orbit, or
-`sheltered_camp`, over the camp at night; with the case, Fenn has her
+(`at_camp` picks `sheltered_air`, over Marmalade erupting with the lander in
+orbit beside her, or `sheltered_camp`, over the camp at night; with the case, Fenn has her
 readings in the tube). After each spend, `@if clock_out -> erupts`: the
 eruption comes first, and the camp beat's `on_out` goes to
 `ending_sheltered`. The case through the ash is the tight climb: flown well
 it makes orbit (the smoke's `io_tight`), flown loosely it may not.
+
+**Marmalade, next door.** The volcano stands `tuning.IO_VENT_FROM_CAMP_M`
+(18 m) past the camp along the ground (the `vent` site), counter-clockwise:
+the far side of the camp from where a descent flown to the plan comes to
+rest. She is drawn only (`game/scenes/io_volcano.py`: no ground, no
+collision), in every camp backdrop, in both flights, and on the story
+picker's box art (her cone and her MARMALADE plate). The story clock drives
+her (`game/scenes/eruption.py`): a lazy sulphur puff now and then, her
+caldera glowing in the last minute (`CLOCK_WARN_S`), and at 00:00 her
+eruption: a shock ring, lava bombs on slow arcs, a gold fountain dome. The
+camp backdrop follows the clock (`Backdrop.follow`, handed the run's clock
+by the story scene), so when a choice's `@spend` runs it out she wakes in
+`erupts` ("The ground jumps") and the backdrop shakes; a scene that opens
+after 00:00 finds her erupting already. In the descent the moment is felt: a
+knock, a quake, a warm flash, the title MARMALADE / is awake and her rumble,
+and the flight holds `tuning.OUT_HOLD_BY_STORY_S` (7 s for this story; the
+director's `OUT_HOLD_S` for the others) before the cut, so `radio_erupts` is
+heard and she is seen. If the lander is low and falling when she wakes, it
+pulls up by itself through the hold, as Lark asks ("Pull up, pilot"), so it
+never touches down or crashes on screen. On the climb she erupts quietly behind the pilot: no
+knock, no shake, no flash, no title. The escape endings and `sheltered_air`
+see her from orbit (`@backdrop marmalade`); `ending_ash` keeps `io_orbit` at
+`night`.
 
 **The descent, as the lines teach it.** Io has no air, so no chute: a powered
 landing on the engine alone, and thrust to weight is 24, so never full power
@@ -965,17 +1017,56 @@ Every descent failure is a retry with a hint (`text.QUEST_FAIL_HINTS["io_down"]`
 a crash, the engine knocked off, too far (over 100 m), too hard (over 5 m/s),
 adrift.
 
-**The climb.** Starts where the descent came to rest (`Start(where="last")`),
-three aboard (`Flight.crew`), the steering help on hold. Its first step,
-"Lift off gently", shows "W  Until it ticks" (the `ease` plate) so nobody
-reaches for Space (full power here). `camp` ends on Hale's warning, "There's
-no second go this time": a crash takes the beat's route (`Beat.on_fail`) to
-`ending_ash`, cut away before the impact, no card. A soft landing back,
-drifting off, or the engine knocked off with the crew safe (a tip at
-liftoff, a hard set-down: "She tipped and lost her engine", as on Red Dust's
-climb) is a retry. Once the crew are aboard the clock
-no longer ends anything (the up beat has no `on_out`): if it runs out,
-`radio_erupts_below` plays and the climb goes on.
+**The climb.** Starts where the descent came to rest (`Start(where="last")`;
+never inside Marmalade's cone: a descent that came to rest there starts the
+climb at the camp), three aboard (`Flight.crew`), the steering help on hold.
+One steady burn cannot work on Io (a full tank is more than its escape
+speed), so the climb is taught the tutorial's way, in two burns, one plate
+at a time (`stories/io_eruption.py`), with Hale's radio a line a step:
+
+1. "Lift off gently": "W  Until it ticks" (the `ease` plate), so nobody
+   reaches for Space.
+2. "W to 25%": a `throttle` step. `Flight.max_throttle` stops W there, and
+   Z and Space give 25 % too.
+3. "Lean over a little": A or D (`tuning.IO_LEAN_DEG`); either side reaches
+   orbit.
+4. "Engine off at HIGH 40 m": "Wait for HIGH 40", then "X  Engine off"
+   (`tuning.ENGINE_OFF_HIGH_BY_WORLD`). As it ticks, the steering help turns
+   to PROGRADE by itself, so the burn at the top goes sideways.
+5. "Burn sideways up top": "Coasting to the top" (faster time stops itself
+   near the top), then "W  Burn sideways" just before the top
+   (`tuning.TOP_KEY_BY_WORLD`), held until the orbit ticks; the engine stops
+   by itself then.
+
+If the X or the top's W is due and not pressed, Hale nudges once
+(`radio_up_off_stall`, `radio_up_top_stall`), in time to act on. If the
+lander falls back with no thrust after the X, the steering help turns to UP
+by itself, so it comes down on its legs, never nose first. These helps are
+`game/scenes/story_climb.py`'s. `aboard` ends on Hale's warning, "With us
+aboard, there's no second go at that": a crash takes the beat's route
+(`Beat.on_fail`) to `ending_ash`, cut away before the impact, no card.
+Everything else is a retry, with a hint card worded for the step in hand
+(`text.QUEST_FAIL_HINTS["io_up"]`): a soft landing back, drifting off past
+Io's pull (Lark fetches them), the engine knocked off with the crew safe (a
+tip at liftoff or a hard set-down, "She tipped and lost her engine", as on
+Red Dust's climb; a missed burn at the top that tips the lander has its own
+card), and a tank run dry short of orbit, which ends the attempt at once
+instead of skimming along Io.
+
+**Let Hale fly it.** After two failed climbs (`tuning.IO_HAND_OVER_AFTER`)
+the hint card shows a third key beside "Fly it again": "Let Hale fly it"
+(`text.HAND_OVER_LABELS`, the card's `story_skip` key: G, or Square / X on a
+pad). Taken, the crew fly the same lander up from the same place
+(`Flight.hand_over`, `CREW_CLIMB`): `radio_up_hale_flies`, a short
+countdown, then the gravity-turn autopilot, with the pilot's keys quiet, one
+plate with no key ("Hale is flying") and ERUPTION IN still on the clock. The
+story goes on as if the pilot had flown it: the same `radio_orbit`, and the
+case still picks `ending_lifted_data`.
+
+Once the crew are aboard the clock no longer ends anything (the up beat has
+no `on_out`): if it runs out, `radio_erupts_below` plays and the climb goes
+on. While Hale is flying it, `radio_erupts_below_crew` plays instead: Fenn
+and Hale's own lines, which ask nothing of the pilot.
 
 **The fuel gauge** shows its warning colour from the start (12 % and 9 % of a
 big tank). The lines say so instead of the HUD changing: Lark's "Your gauge
@@ -986,9 +1077,15 @@ reads nearly empty. On Io, nearly empty is plenty." in `call`, and Hale's
 `tuning.NEAR_BY_WORLD["io"]`: 80 m and below 60 m), `radio_burn`,
 `radio_landed_ok`, `radio_landed_far`, `radio_too_fast`, `radio_crashed`,
 `radio_adrift`, `radio_erupts` (the clock out: the flight ends,
-`ending_sheltered`). Up: `radio_up_start`, `radio_liftoff`, `radio_orbit`,
-`radio_landed_back`, `radio_adrift_up`, `radio_erupts_below`. Either:
-`radio_warning`.
+`ending_sheltered`). Up, in the order a pilot meets them: `radio_up_start`
+(hold W until it lifts), `radio_liftoff` (keep W on, she stops at 25%),
+`radio_up_power` (lean a little), `radio_up_leaning` (X when HIGH reads 40),
+`radio_up_off_stall`, `radio_up_coasting` (the nose turns sideways by
+itself; W just before the top), `radio_up_top_stall`, `radio_orbit`, and on
+a failure `radio_landed_back` or `radio_adrift_up`; `radio_erupts_below`.
+The crew's climb: `radio_up_hale_flies`, then `radio_orbit`,
+`radio_landed_back`, `radio_adrift_up` and `radio_erupts_below_crew`.
+Either: `radio_warning`.
 
 **The lost ending.** `ending_ash` sits under the `# LOST ENDING` mark
 (so do its `text.ENDING_TITLES` and `ENDING_LINES` entries): the person
@@ -1005,8 +1102,10 @@ within 100 m of the camp (`IO_CAMP_RADIUS_M`) under 5 m/s
 (`IO_MAX_TOUCHDOWN`, in the hint cards and the objective); the case's
 "forty seconds" and the tank's "thirty seconds" (the `@spend`s); "three
 quarters of a tank" (`IO_PLUME_FUEL / IO_CLIMB_FUEL`); 30 metres out and
-25 % (flown in the sim, above). Fenn's three years, Hale's last week and the
-ride due on Thursday are story facts.
+25 % (flown in the sim, above); on the climb, 25% (`IO_CLIMB_MAX_THROTTLE`,
+the cap) and HIGH 40 (`IO_OFF_HIGH_M`, Io's `ENGINE_OFF_HIGH_BY_WORLD`), in
+Hale's lines, the plates and the hint cards. Fenn's three years, Hale's
+last week and the ride due on Thursday are story facts.
 
 **The line we hold.** Io and Jupiter are real; everything else is invented:
 the camp, the crew, the ship, the lander, the year, the volcano's name. No
@@ -1034,6 +1133,21 @@ mark. Worry shows as fewer words.
 > Forty seconds there and back, and heavy. Your call, pilot.
 >
 > Camps can be built again. Thank you, pilot.
+
+On the climb Hale talks the pilot up, as Tallow and Gauge do in the
+tutorial: one short line a step, at the moment it is needed, the number
+then the key. The numbers are the plates' own, 25% and HIGH 40, said
+aloud; every key is a key word (shown here in the keyboard's words). A
+nudge is one firm line, never two.
+
+> That's 25%. Now lean a little, A or D.
+>
+> Good. Watch HIGH. When it reads 40, X.
+
+When the crew fly it ("Let Hale fly it"), Hale stops teaching: the pilot is
+told to watch (`radio_up_hale_flies`), and if the clock runs out then, the
+lines Fenn and Hale have for it (`radio_erupts_below_crew`) ask nothing of
+the pilot.
 
 **FENN, the volcanologist.** Loves Marmalade far too much: three years of
 listening to her. Talks fast, says "she", forgets to be frightened. Never

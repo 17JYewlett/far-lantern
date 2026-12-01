@@ -1770,3 +1770,195 @@ free flight's.
 **To reverse.** Drop `awake=True` from `MISSION_STARTS["io_lander"]` (Io
 then starts grey with the hook on), or remove the field and the two lines in
 `mission_world` that read it.
+
+## 69. Warm Ground's climb is taught one plate at a time; after two misses, Hale can fly it
+
+**Decision.** The climb from Io (quest `io_up`) is taught the tutorial's
+way (entry 46), in two burns, one plate at a time. Its five steps (`CLIMB`
+in `game/content/story/stories/io_eruption.py`):
+
+1. *Lift off gently*: W until it ticks.
+2. *W to 25%*: the pilot's throttle stops there (`Flight.max_throttle`,
+   `tuning.IO_CLIMB_MAX_THROTTLE`, kept by `flight_controls.throttle_cap`),
+   and Z and Space give 25% too. The step is a new objective kind,
+   `"throttle"` (`Objective.throttle`).
+3. *Lean over a little*: A or D, 10 degrees (`tuning.IO_LEAN_DEG`). Either
+   side reaches orbit.
+4. *Engine off at HIGH 40 m*: "Wait for HIGH 40", then X. A small world has
+   its own engine-off HIGH (`tuning.ENGINE_OFF_HIGH_BY_WORLD`); Earth keeps
+   the air plus 100 m (240 m).
+5. *Burn sideways up top*: "Coasting to the top", then "W  Burn sideways"
+   just before the top (Io's own lead, `tuning.TOP_KEY_BY_WORLD`), until the
+   orbit ticks. Hale's nudge to burn comes in time to act on.
+
+What a first pilot cannot also be asked to do happens by itself
+(`game/scenes/story_climb.py`, the director's `climb`), on the quests its
+tables name:
+
+- As the X ticks, the steering help turns to PROGRADE
+  (`PROGRADE_AFTER_CUT`), so the burn at the top goes sideways. On HOLD it
+  pointed as steeply as the climb had and threw the lander out of Io's pull.
+- While that burn is in hand, the nose is never let below level
+  (`LEVEL_AT_TOP`; the help still reads PROGRADE), so a burn begun a moment
+  past the top still goes sideways instead of following the path down.
+- Falling back past the top with no thrust, short of orbit, the help turns
+  to UP (`FALL_GUARD_S`): the lander comes down on its legs, a retry, never
+  nose first. A crash on this climb is the lost ending (entry 63).
+- A dry tank short of orbit after the cut ends the attempt at once, a retry
+  with its card (`DRY_REASON`), instead of minutes skimming along Io with
+  nothing to press.
+- The engine stops the moment the orbit ticks (`ENGINE_STOPS_IN_ORBIT`), and
+  faster time stops itself near the top (`story_director.WARP_TO_HIGH_POINT`
+  gained `io_up`).
+
+Hale's radio walks the climb through, a line a step. The hint cards name
+the real mistake for the step in hand (`text.QUEST_FAIL_HINTS["io_up"]`,
+keyed `reason:step`), and a missed burn at the top that tips the lander has
+its own (`part_lost:orbit`).
+
+After two failed climbs (`tuning.IO_HAND_OVER_AFTER`, counted by
+`StoryState.failures_on`) the hint card shows a third key beside "Fly it
+again": "Let Hale fly it" (`text.HAND_OVER_LABELS`), on the existing
+`story_skip` action (G, or Square / X on a pad; its Controls page line is
+now "Hint card: skip, or crew flies"). Taken, the director flies
+`Flight.hand_over` (`CREW_CLIMB`): the same lander from the same place, a
+watched flight with the pilot's keys quiet, the crew's gravity-turn
+autopilot lifting off after a 3 s countdown, ERUPTION IN still on the clock
+decal. If the clock runs out meanwhile, Fenn and Hale have their own lines
+(`radio_erupts_below_crew`), which ask nothing of the pilot. The story goes
+on as if the pilot had flown it: with the case aboard, it is still Every
+Tremble.
+
+**Why.** The person failed this climb five times, falling back or drifting
+off. In the interview of 2026-11-30 they chose to have it taught properly,
+the tutorial's way (W capped at 25%, X at HIGH 40, the steering help turning
+by itself, W at the top), with a way out after two misses. The radio's old
+advice (lean over early, one soft, steady burn) cannot work on Io: with the
+crew aboard the lander's thrust to weight is 18.9 at full power (17 with the
+case), and a full tank is more than Io's escape speed, so one steady burn
+either falls back or leaves Io's pull. The tutorial's two burns work; the
+parts that need a practised hand (turning the nose at the top, stopping the
+engine in orbit) happen by themselves.
+
+**Consequence.** Measured on 2026-12-01 through the real story flight (the
+scene, the director, the flight controls, the tracker and the plates; keys
+posted, no drawing; seed 7), on the climb's four loadouts (a full tank; the
+case; through the ash; through the ash with the case):
+
+- 36 scripted pilots who follow the plates (acting 0.3 to 1.0 s after a
+  plate shows, letting go of a key 0.1 to 0.6 s late, A or D, W or Z at the
+  top) reached orbit 144 times in 144, with at least 33% of the fuel left on
+  a full tank, 13% through the ash and 2.6% through the ash with the case:
+  that climb is tight.
+- 36 more who also let go of W at about 17% and press it again: 132 in 144.
+  The other 12, the slowest, ran the tightest tank dry short of orbit: a
+  retry, with its card at once.
+- Six who wait at the top for Hale's nudge and act on it, W or Z: 24 in 24.
+- Nobody crashed. Before the UP guard, a pilot who never burned at the top
+  came down nose first. An X about 2 s after HIGH 40 still leaves Io's pull:
+  at 25% that is how long HIGH takes from 40 m to the edge of it.
+- "Let Hale fly it" reached orbit on all four loadouts, about 13 s after G,
+  with 15 to 43% of the starting fuel left.
+
+The `up` beat's budget went from 45 s to 60 s, so Warm Ground's routes sum
+to at most 260 s (entry 64). The story smoke gained `io_hale` (two misses,
+then Hale): 2:56 on the build lane. The lint now runs `steps.check_quest` on
+every quest (the cap, the throttle step and the crew's flight included). R
+in flight starts the climb again without counting a miss, so it does not
+bring the offer closer. The HUD's throttle gauge draws no mark at the cap,
+and its TWR still reads full power. Nobody has flown the climb by hand.
+
+**To reverse.** Give `UP` in `stories/io_eruption.py` back its two
+objectives and its triggers, without `max_throttle`, `hand_over` and
+`hand_over_after`; restore section 4 of `io_eruption.story`,
+`QUEST_TEACHES["io_up"]`, `QUEST_FAIL_HINTS["io_up"]` and
+`SPEC_RADIO["io_eruption"]` (`tests/test_story_stories.py`) from git
+(`git show 9b2100a:<path>`). Empty `story_climb.PROGRADE_AFTER_CUT` (the UP
+guard and the dry tank's end go with it), `LEVEL_AT_TOP` and
+`ENGINE_STOPS_IN_ORBIT`; drop `"io_up"` from
+`story_director.WARP_TO_HIGH_POINT` and `"io"` from
+`tuning.ENGINE_OFF_HIGH_BY_WORLD` and `TOP_KEY_BY_WORLD`; set the `up`
+budget back to 45 s and remove the `io_hale` run. The engine pieces
+(`Objective.throttle`, `Flight.max_throttle`, `Flight.hand_over`,
+`StoryState.failures_on`) can stay: unused, they change nothing.
+
+## 70. Marmalade next door: Warm Ground's volcano is drawn, and erupts on the clock
+
+**Decision.** Marmalade, the volcano Fenn names, moves from 190 m away (a
+point nothing drew) to 18 m past Saffron Camp (`tuning.IO_VENT_FROM_CAMP_M`),
+counter-clockwise, the way the descent's orbit and the climb both go. Her
+cone, 14 m wide and about 6 m tall, runs 11 to 25 m past the camp, 3 m
+beyond its domes: in the camp scene's frame beside them.
+
+- **Drawn only.** No ground and no collision: the sim never hears of her,
+  so a climb cannot crash into her. She is pixel art like the rockets
+  (`game/scenes/io_volcano.py`), three pictures, one per stage, from four
+  new theme roles (`marmalade`, `marmalade_band`, `sulphur`, `lava`); the
+  hot red joins them only while she erupts. A climb never starts inside her
+  cone: if the descent came to rest there, the climb starts at the camp
+  (`story_director.landing_place`).
+- **The clock drives her** (`game/scenes/eruption.py`, `stage_for`): asleep,
+  with a lazy sulphur puff now and then; in the last minute her caldera
+  glows, with harder puffs and embers; at 00:00 she erupts. A shock ring,
+  lava bombs on slow arcs thrown away from the camp, a first blast (a tall
+  jet that dies away by 9 s), then a column and a gold fountain dome, on and
+  on. Never a mushroom cloud. The recipes are the `MARMALADE_*` tables in
+  `game/render/particles.py`.
+- **Felt in the descent** (`eruption_flight.LOUD_QUESTS`): a knock, a quake
+  that keeps its size zoomed out (`ScreenFeel.quake`), a warm flash, the
+  title MARMALADE / is awake and a synthesised rumble (a new one-shot,
+  `"rumble"`). The flight holds 7 s before the cut, not 3.5 s
+  (`tuning.OUT_HOLD_BY_STORY_S`). A lander low and falling then pulls up by
+  itself during the hold, as Lark asks, so it never touches down or crashes
+  on screen. The title finds a clear spot at every window size:
+  `HudPlaceMixin._place_title` (`game/ui/hud_place.py`, entry 40) now tries
+  a second pass that keeps clear of the HUD's own pieces and the story
+  overlay before it falls back.
+- **Quiet on the climb.** She erupts behind the pilot with no knock, shake,
+  flash, title or first blast (its jet would hide the rocket), a quieter
+  rumble, and her tag turns hot. Her plate hides once the climb lifts off.
+- **On the stage.** The camp backdrop follows the story clock
+  (`Backdrop.follow`). If it runs out in the camp's `erupts`, the backdrop
+  shakes (only the world moves, never the dialogue strip) and she rumbles. A
+  new place, `marmalade` (`@backdrop marmalade TIME`), is her gold dome from
+  orbit with the lander held still beside it: `ending_lifted_data`,
+  `ending_lifted` and `sheltered_air` use it. `ending_ash` keeps `io_orbit`
+  at night, unchanged.
+- **Her plate.** "MARMALADE" on a paper plate with a leader to her caldera
+  in flight, or an edge tag pointing at her when she is off screen. The
+  story picker's box art shows her cone, her puffs already rising, and her
+  plate.
+
+**Why.** Nothing drew the eruption, and the old vent was off screen in every
+camp scene: the story's clock was a volcano nobody saw. In the interview of
+2026-11-30, after failing the climb five times, the person asked for more
+visuals of the eruption and chose big and dramatic: watch her wake, the
+moment she goes (title, knock, flash, rumble, a longer hold in the descent),
+fire-and-gold endings, and no shake during the climb itself. Not chosen: ash
+on the plume route, and an inset of Lark's view from orbit.
+
+**Consequence.** CPU per frame at 1600x900, measured on 2026-12-01
+(`App.step`, after 10 warm-up frames, with a story smoke running alongside,
+so a little noisy): the descent's 7 s hold after 00:00, median 4.60 ms (p95
+5.25, max 6.01, about 2400 particles); the climb with her erupting, 3.98 ms;
+the marmalade place, 2.81 ms; the camp at night, 2.95 ms; `ending_ash`, with
+no volcano, 2.01 ms. Her eruption costs about 0.8 to 1.0 ms a frame (her
+update, 0.45 ms median with 2579 particles, and three particle draw calls),
+well inside the 8 ms budget. Her three pictures take about 50 ms to bake,
+once, as a Warm Ground flight or camp scene opens (the menu bakes them when
+it first shows Warm Ground's box art: one slow frame while idle on the lid).
+The smoke's `io_sheltered` takes 1:12 (was 1:08), for the longer hold. In
+the 7 s hold the gold dome is not yet whole (it needs about 8 s); it is seen
+whole in the endings and at the camp. A low coasting lander can pass through
+her haze, which is drawn over it. The rumble was checked by numbers only
+(3.6 s, 96% of it below 400 Hz); nobody has seen her move or heard her.
+
+**To reverse.** Set `IO_VENT_FROM_CAMP_M` back to 190 (she moves off
+screen), or take `"io_eruption"` out of `eruption.VOLCANO_SITES` (no volcano
+anywhere: the flights, the backdrops and the box art all ask
+`eruption.Marmalade.for_story`). Remove the camp `Look`'s
+`volcano="follow"` and point the three `@backdrop marmalade` lines back at
+`io_orbit`. Delete `OUT_HOLD_BY_STORY_S["io_eruption"]` for the old 3.5 s
+hold, and take `io_down` out of `eruption_flight.LOUD_QUESTS` to make the
+descent's moment quiet too. The title's second pass can stay: a title clear
+on the first never reaches it.

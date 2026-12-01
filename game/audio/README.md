@@ -178,10 +178,11 @@ run it again for today's shape.
 | `relight` | Match strike "fwip", then a small flame catching | The flame relit on the pad |
 | `snuff` | Extra. A small "pfft" | The flame going out |
 | `tick` | Extra. A very small "tok" | Used by the optional landing tick |
+| `rumble` | Extra. A volcano waking: a deep thump, then a long low rumble that trembles and rolls away, with a little soft gravel in it. Big but round, with no crack or hiss. 3.6 s, almost all of it below 400 Hz | Warm Ground's volcano, Marmalade, erupting: at full volume in the descent and 0.55 on the climb (`game/scenes/eruption_flight.py`), 0.9 when she wakes in a story scene (`game/scenes/story_stage.py`) |
 
 Everything pitched (pad, drone, chord, `place`, `toast`, `error`, `awaken`,
-`touchdown_soft`) is tuned from one root note, D3, in just intonation. No sound
-can clash with another.
+`touchdown_soft`, the low hum under `rumble`) is tuned from one root note, D3,
+in just intonation. No sound can clash with another.
 
 The parts story mode added have no sounds of their own yet: `C` answers with
 `click` (or `error` when the parachute tore or there is none), `E` with
@@ -319,6 +320,8 @@ the speakers. Things only ears can judge:
 6. `relight.wav`, `snuff.wav`: do they read as a match and a puff?
 7. The murmur, in a story scene: pleasant, or a buzz? Is 0.20 the right
    level under the engine?
+8. `rumble.wav`: big but warm, never harsh? It is very low (most of it under
+   150 Hz): is it still felt on laptop speakers?
 
 Then adjust `tuning.py` and run the tool again.
 
