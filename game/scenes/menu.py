@@ -76,6 +76,10 @@ ART_MIN_HEIGHT_M = 8.0        # a stubby rocket is framed as if it were this tal
 ART_X_SHARE = 0.36            # the pad, across the window from its left edge (room for the call-out)
 ART_GROUND_SHARE = 0.22       # the pad's ground point, up from the window's bottom edge
 ART_PALE_SKY_DEG = -6.0       # sun higher than this (degrees; civil twilight): a pale sky, so the call-out is navy ink
+ART_WIDE: dict[str, tuple[float, float]] = {    # a story whose box shows a neighbour beside its rocket: the rocket
+    "io_eruption": (0.70, 38.0),                # this far across the window, which spans this many metres (Warm
+}                                               # Ground: Marmalade, 11 to 25 m to its left, and the camp's domes)
+ART_VOLCANO_SETTLE_S = 6.0    # ... and her puffs already rising when the box is shown (seconds run forward)
 NOTE_S = 3.0                  # a message (from the App, or "not ready") shows this long in the caption
 WARM_S = 0.4                  # on the lid this long: bake the stories' box art, one per frame (no hitch on 2)
 # The keys are actions of the "menu" and "picker" contexts (game/input); these are their defaults (tests read them).
@@ -123,6 +127,7 @@ class BoxArt:
     target: tuple[int, int]       # screen point the call-out points at (with the box-art camera)
     site: tuple[str, float] | None = None   # (body, angle) it stands at away from the home pad (Io's camp)
     base: bool = False            # ... with the base sprite there (story_director.BASE_SITES)
+    volcano: Any = None           # the story's volcano beside it, asleep at a full clock (eruption.Marmalade)
 
 
 def _away_site(story, flight, system) -> tuple[tuple[str, float] | None, bool]:
@@ -303,7 +308,7 @@ class MenuScene(BaseScene):
 
     def _make_art(self, key: str) -> BoxArt:
         seed = config.DEFAULT_SEED if self.seed is None else int(self.seed)
-        site, base = None, False
+        site, base, wide, volcano = None, False, None, None
         if key.startswith("story:"):
             story = story_list.get(key.split(":", 1)[1])
             flight = None
@@ -320,6 +325,9 @@ class MenuScene(BaseScene):
                 spec = missions.MISSION_STARTS.get(flight.design)
                 if spec is not None and spec.awake and spec.body == site[0]:
                     system.get(site[0]).visual.awaken = 1.0     # shown as its story shows it
+            from game.scenes import eruption              # Warm Ground's Marmalade, next door, asleep
+            volcano = eruption.Marmalade.for_story(story.id, story.sites, system)
+            wide = ART_WIDE.get(story.id)
         else:
             system = generate_system(seed)
             Discoveries(system).load(self.session.awake)    # the same sky the flight scene will show
@@ -338,20 +346,25 @@ class MenuScene(BaseScene):
         c = cam.camera
         airless = site is not None and system.get(site[0]).atmosphere_height <= 0.0     # Io: always space-dark
         on_sky = airless or math.degrees(sim_clock.sun_elevation(system, t)) < ART_PALE_SKY_DEG
-        frame = self._box_frame(world, site)
+        frame = self._box_frame(world, site, wide)
+        if volcano is not None:
+            volcano.settle(ART_VOLCANO_SETTLE_S, frame[2])   # her puffs already rising
         return BoxArt(world, t, frame, (c.x, c.y, c.zoom, c.rotation), on_sky, label, self._target(world, t, frame),
-                      site, base)
+                      site, base, volcano)
 
-    def _box_frame(self, world: World, site: tuple[str, float] | None = None) -> Frame:
+    def _box_frame(self, world: World, site: tuple[str, float] | None = None,
+                   wide: tuple[float, float] | None = None) -> Frame:
         """A camera that stands the pad (or `site`, (body, angle)) in the lid's window, the rocket filling
-        ART_ROCKET_SHARE of it."""
+        ART_ROCKET_SHARE of it; or, with `wide` (ART_WIDE), the rocket that far across a window spanning that
+        many metres (room for a neighbour)."""
         win = self.ui.window_screen
         x0, y0, x1, y1 = world.vessel.design.bounds()
         height = max((y1 - y0) * config.CELL_M, ART_MIN_HEIGHT_M)
-        zoom = ART_ROCKET_SHARE * win.h / height
+        zoom = ART_ROCKET_SHARE * win.h / height if wide is None else win.w / wide[1]
         system = world.system
         rotation = (system.pad_angle if site is None else site[1]) - math.pi * 0.5
-        sx, sy = win.x + ART_X_SHARE * win.w, win.bottom - ART_GROUND_SHARE * win.h
+        share = ART_X_SHARE if wide is None else wide[0]
+        sx, sy = win.x + share * win.w, win.bottom - ART_GROUND_SHARE * win.h
         w, h = self.size
         rx, ry = (sx - w * 0.5) / zoom, (h * 0.5 - sy) / zoom       # the pad point, in camera axes
         c, s = math.cos(rotation), math.sin(rotation)
@@ -493,6 +506,8 @@ class MenuScene(BaseScene):
                 self._finish(leaving)
                 return
         self.cam.x, self.cam.y, self.cam.zoom, self.cam.rotation = frame
+        if art.volcano is not None:
+            art.volcano.update(dt, self.cam.zoom)        # Marmalade's lazy puffs
         self._idle += dt
         if self._idle >= WARM_S and leaving is None and story_mode_on():
             shown = [info.id for _key, info in picker_stories()]        # the kits the menu can show
@@ -584,6 +599,8 @@ class MenuScene(BaseScene):
         view.draw_pad(renderer, self.sprites, system, t, self.cam.zoom, shade)     # as the flight scene draws it
         if art.base and art.site is not None:
             view.draw_site_base(renderer, self.sprites, system, t, self.cam.zoom, *art.site, shade=shade)
+        if art.volcano is not None:
+            art.volcano.draw_cone(renderer, self.sprites, system, t, shade)
         v = art.world.vessel
         sprite = self.sprites.design(v.design)
         if sprite is not None:
@@ -591,6 +608,8 @@ class MenuScene(BaseScene):
             anchor = v.com_grid()
             lx, ly = v.grid_to_local(*anchor)
             view.draw_craft(renderer, sprite, (bx + lx, by + ly), v.angle, anchor, 1.0, shade)
+        if art.volcano is not None:
+            art.volcano.draw(renderer, t)
         self.ui.draw(ui, self.view())
         renderer.end_frame(ui)
 

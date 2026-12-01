@@ -232,6 +232,7 @@ class StoryScene(BaseScene):
         self.story = flow.story_of(state)
         self.script = load(self.story.script_path)
         self.backdrop = Backdrop(app.renderer, app.size)
+        self.backdrop.follow(lambda: self.state.clock, app.audio)   # a volcano on the stage follows the clock
         self.lay = dialogue.Layout.for_canvas(*kit.logical_size(app.size))
         self.cast_order = list(self.story.cast)
         self.hover: int | None = None

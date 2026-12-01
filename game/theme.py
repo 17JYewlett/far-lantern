@@ -62,6 +62,12 @@ class Theme:
     flame_calm: Color = (120, 190, 255)   # the blue of a flame in free fall
     smoke: Color = (70, 66, 80)
 
+    # --- Marmalade, the toy volcano next door to Warm Ground's camp (game/scenes/io_volcano.py) ---------
+    marmalade: Color = (224, 124, 54)     # her cone: marmalade orange
+    marmalade_band: Color = (168, 76, 50)  # the rust strata striped round it
+    sulphur: Color = (238, 208, 100)      # the sulphur crust on her rim (and Io's puffs)
+    lava: Color = (255, 156, 60)          # the glow in her caldera (the hot red joins it only while she erupts)
+
     # --- lines and markers ---------------------------------------------------
     orbit_line: Color = (140, 220, 255)
     orbit_next: Color = (255, 190, 120)   # the patch after a sphere-of-influence change

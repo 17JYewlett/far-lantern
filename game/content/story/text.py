@@ -423,3 +423,10 @@ CALLOUT_WAITS: dict[str, str] = {
     "sideways": "Coasting to the top",              # Warm Ground's climb, after the X: the nose turns by itself
     "crew": "Hale is flying",                       # ... and when Hale flies it: a plate with no key ever
 }
+
+# --------------------------------------------------------------------------
+# Warm Ground: Marmalade (the volcano next door: game/scenes/eruption.py, eruption_flight.py, menu.py)
+# --------------------------------------------------------------------------
+MARMALADE_NAME = "Marmalade"                  # her plate beside her in flight and on the box art, and her edge tag
+MARMALADE_TITLE = "Marmalade"                 # the big title when she wakes in the descent ...
+MARMALADE_TITLE_SUB = "is awake"              # ... and the line under it

@@ -82,6 +82,9 @@ class SpriteCache:
         self._designs: OrderedDict[str, CraftSprite] = OrderedDict()
         self._debris: dict[int, CraftSprite] = {}
         self._fixed: dict[str, SpriteHandle] = {}       # the pad, the Mars base, the canopy
+        # what stands beside a site's base, drawn with it behind the rocket: (body id, angle) -> drawers called
+        # as drawer(renderer, system, t, zoom, shade) (Marmalade beside Io's camp: game/scenes/eruption_flight.py)
+        self.beside: dict[tuple[str, float], list] = {}
 
     def _bake(self, design: RocketDesign) -> CraftSprite:
         sprites, bounds = art.render_design(design.as_tuples())
@@ -130,6 +133,14 @@ class SpriteCache:
             sprites = art.render_canopy()
             self._fixed["canopy"] = self.renderer.create_sprite(sprites.albedo, sprites.normal, sprites.emissive)
         return self._fixed["canopy"]
+
+    def fixed(self, key, bake) -> SpriteHandle:
+        """Any other sprite that never changes (Marmalade's cone: game/scenes/io_volcano.py), baked on first
+        use by `bake()`, which returns a game.art SpriteSet, and kept under `key`."""
+        if key not in self._fixed:
+            sprites = bake()
+            self._fixed[key] = self.renderer.create_sprite(sprites.albedo, sprites.normal, sprites.emissive)
+        return self._fixed[key]
 
     def release(self) -> None:
         """Free every GPU texture this cache created."""
@@ -195,7 +206,9 @@ def draw_site_base(renderer: Renderer, cache: SpriteCache, system: SolarSystem, 
                    body_id: str, angle: float, shade: float = 1.0) -> None:
     """The base sprite (domes, an airlock and a landing plate) standing on the ground at a story's site
     away from the home pad (Io's survey camp: game/scenes/story_director.py BASE_SITES), as draw_pad
-    stands it at a base on the home world."""
+    stands it at a base on the home world. What stands beside it (SpriteCache.beside) is drawn with it."""
+    for drawer in cache.beside.get((body_id, angle), ()):
+        drawer(renderer, system, t, zoom, shade)
     cells_w, cells_h = mars_base.CELLS
     if cells_w * config.CELL_M * zoom < tuning.PAD_MIN_PX:
         return
