@@ -60,12 +60,14 @@ more than Io's escape speed, so a burn either falls back or leaves Io's pull):
             As it ticks, the steering help turns to PROGRADE by itself (game/scenes/story_climb.py), and to UP
             if it then falls back with no thrust, so it lands on its legs (a retry) and never nose first
     orbit   "Coasting to the top" (faster time stops itself near the top: story_director.WARP_TO_HIGH_POINT),
-            then "W  Burn sideways" (Io's own lead before the top: tuning.TOP_KEY_BY_WORLD), until the orbit
-            ticks; the engine stops by itself then
+            then "W  Burn sideways" (Io's own lead before the top: tuning.TOP_KEY_BY_WORLD; Hale's "Nearly
+            at the top" IO_TOP_STALL_S after it, still before the top), until the orbit ticks; the engine stops
+            by itself then. Past the top the nose is held level (story_climb.LEVEL_AT_TOP), so a late burn
+            still goes sideways; a dry tank short of orbit ends the attempt at once (a retry, in the air or not)
 
 A hint card names the real mistake for the step in hand (text.QUEST_FAIL_HINTS
-"io_up": cut the engine sooner, keep it on until HIGH 40, burn at the very
-top). After two missed climbs (tuning.IO_HAND_OVER_AFTER) the card offers a
+"io_up": cut the engine sooner, keep it on until HIGH 40, W when its plate
+shows, just before the top). After two missed climbs (tuning.IO_HAND_OVER_AFTER) the card offers a
 way out beside "Fly it again": "Let Hale fly it" (the hint card's story_skip
 key, G). The crew fly the same lander up from the same place (CREW_CLIMB,
 Flight.hand_over: the gravity-turn autopilot after a short countdown, the
@@ -164,7 +166,7 @@ CREW_CLIMB = replace(
     triggers=(
         Trigger("start", "radio_up_hale_flies"), Trigger("objective:crew", "radio_orbit"),
         Trigger("off_target", "radio_landed_back"), Trigger("adrift", "radio_adrift_up"),
-        Trigger("clock:out", "radio_erupts_below"),
+        Trigger("clock:out", "radio_erupts_below_crew"),          # Hale flying: nothing asked of the pilot
     ) + WARNING,
     max_throttle=None,
     autopilot=True,
@@ -199,7 +201,7 @@ STORY = Story(
                  "radio_up_power", "radio_up_leaning", "radio_up_off_stall", "radio_up_coasting",
                  "radio_up_top_stall",
                  "radio_orbit", "radio_landed_back", "radio_adrift_up", "radio_erupts_below",
-                 "radio_up_hale_flies", "radio_warning"),
+                 "radio_up_hale_flies", "radio_erupts_below_crew", "radio_warning"),
     places=("camp", "io_orbit", "marmalade"),
     demos=("boarding",),
     faces=FaceRule(FACE_WORDS, narration_only=True,

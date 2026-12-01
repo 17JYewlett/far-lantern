@@ -177,10 +177,12 @@ IO_CASE_KG = 120.0                 # the crew's heavy data case, carried on the 
 # Measured 2026-12-01 through the real scene, director and keys (no drawing), seed 7, on the four loadouts: 36
 # scripted pilots who do what the plates say (reaction 0.3 to 1.0 s, letting go of a key 0.1 to 0.6 s late, A or
 # D, W or Z at the top) reached orbit 144 times in 144, the X at HIGH 52 to 178 (the lean plate comes first, so a
-# slow pilot's X is late), with at least 33 % of the fuel left on a full tank, 13 % through the ash and 1.3 %
+# slow pilot's X is late), with at least 33 % of the fuel left on a full tank, 13 % through the ash and 2.6 %
 # through the ash with the case (the tight climb is tight). 36 more who also let go of W at 17 % and press it
-# again: 134 in 144; the slowest of them ran the tightest tank dry (9) and one quick Z left Io's pull. An X 2 s
-# after its plate leaves Io's pull. Nobody crashed (story_climb.FALL_GUARD_S).
+# again: 132 in 144; the slowest of them (an X at HIGH 224 to 253) ran the tightest tank dry short of orbit (12,
+# its card at once). Six who wait at the top for Hale's "now" and act 0.3 to 1.0 s after it, W or Z: 24 in 24
+# (17 when the nudge came 0.2 s before the top and the nose followed the path down). An X 2 s after its plate
+# leaves Io's pull. Nobody crashed (story_climb.FALL_GUARD_S).
 IO_CLIMB_MAX_THROTTLE = 0.25       # Flight.max_throttle on the climb: W stops at 25 % and Z or Space give 25 %. At 25 %
                                    # HIGH runs from 40 m to the adrift line (Io's pull ends 921 m up) in about 2 s
 IO_OFF_HIGH_M = 40.0               # "Engine off at HIGH 40" (ENGINE_OFF_HIGH_BY_WORLD): the HUD's HIGH, metres above
@@ -191,7 +193,11 @@ IO_LEAN_DEG = 10.0                 # "Lean a little": the nose this far over tic
                                    # slow pilots so far that their X came too late
 IO_OFF_STALL_S = 0.8               # Hale's "now" for the X: real seconds after its key shows (it must come within
                                    # about 2 s of HIGH 40, or she leaves Io's pull)
-IO_TOP_STALL_S = 1.2               # ... and for the W at the top (its key shows 1.4 s before it: TOP_KEY_BY_WORLD)
+IO_TOP_STALL_S = 0.6               # ... and for the W at the top: real seconds after its key shows (1.2 s before the top,
+                                   # TOP_KEY_BY_WORLD), so "Nearly at the top" comes 0.6 s before it and a pilot who acts
+                                   # on it 0.3 to 1.0 s later burns from 0.3 s before the top to 0.4 s after: inside the
+                                   # window, 1.4 s before the top to 1.4 s after (story_climb.LEVEL_AT_TOP). It was 1.2:
+                                   # the line came 0.2 s before the top, and following it left Io's pull
 IO_HAND_OVER_AFTER = 2             # after this many failed climbs (landed back, adrift, the engine knocked off; a crash
                                    # is the lost ending), the hint card offers "Let Hale fly it" (Flight.hand_over)
 
@@ -269,10 +275,15 @@ TOP_KEY_S = 2.0                    # a climb's own Z call-out shows its key this
                                    # itself at the same moment (story_director.HIGH_POINT_SLOW_S). Z pressed 5 to 8 s
                                    # before the top sent the tutorial's rocket clean out of Earth's pull
 TOP_KEY_BY_WORLD: dict[str, float] = {  # ... on a small world, its own (steps.top_key_s). Io's climb coasts slowly and
-    "io": 1.4,                     # its top is gentle: at 2 s a quick Z (25 % at once) began the burn still pointing up
-}                                  # and left Io's pull; at 0.6 s a W (it opens over 1.7 s) came after the top, pointing
-                                   # down, and ran the tight tank dry. 1.4 s did best (waiting as well for the path to
-                                   # be within 20 or 30 degrees of level did worse: a later burn costs more than it saves)
+    "io": 1.2,                     # its top is gentle (about 1 m/s there). Measured 2026-12-01 through the real scene and
+}                                  # keys, seed 7, on all four loadouts, a quick pilot's low top (47 m, the tightest): the
+                                   # top key begun from 1.4 s before the top to 1.4 s after made orbit, W or Z (W from 2.0 s
+                                   # before; sooner, the burn points up and leaves Io's pull or runs the tight tank dry;
+                                   # later than 1.4 s the nose has turned UP: story_climb.FALL_GUARD_S). That needs the
+                                   # nose held level past the top (story_climb.LEVEL_AT_TOP): following the path down, a
+                                   # burn begun at the top or after it left Io's pull, and the window was 1.4 s to 0.4 s
+                                   # before it, too narrow for Hale's nudge. At 1.2 s, a pilot who presses 0.3 to 1.0 s
+                                   # after the plate burns from 0.9 s before the top to 0.2 s before it. It was 1.4
 EASE_ALT_M = 40.0                  # "ease": under an open canopy, below this height (m above the ground) ...
 EASE_THROTTLE = 0.2                # ... the throttle at least this (the HUD's THROTTLE reads 20%): the chute alone lands
                                    # a legged rocket at 6 to 7 m/s, over its legs' 6. At 20% the tutorial's rocket comes

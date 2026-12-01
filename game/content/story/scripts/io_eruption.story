@@ -192,8 +192,9 @@ HALE (firm): Too late to lift. Everyone to the old lava tube. Now.
 # ---------------------------------------------------------------- 4. radio: up
 # The climb is taught the tutorial's way, in two burns, one plate at a time (stories/io_eruption.py):
 # W until it lifts, W on to 25% (the cap stops it), lean a little, X at HIGH 40, coast to the top
-# while the nose turns sideways by itself, then W at the top until the orbit ticks. Hale talks it
-# through, one step a line; the pilot is flying, so each line is short and says what to do next.
+# while the nose turns sideways by itself, then W just before the top (its plate shows then) until
+# the orbit ticks. Hale talks it through, one step a line; the pilot is flying, so each line is
+# short and says what to do next.
 
 === radio_up_start
 @if plume -> radio_up_start_ash
@@ -227,11 +228,12 @@ HALE (firm): {key:cut_engine} now, pilot. HIGH is past 40.
 
 === radio_up_coasting
 HALE: Engine off. The nose turns sideways by itself. Coast up.
-HALE: At the very top, {key:throttle_up}, and burn sideways.
+HALE: Just before the top, {key:throttle_up}, and burn sideways.
 -> END
 
+# The nudge, if the top's W has not come IO_TOP_STALL_S after its plate: still before the top.
 === radio_up_top_stall
-HALE (firm): That's the top. {key:throttle_up} now, sideways.
+HALE (firm): Nearly at the top. {key:throttle_up} now, sideways.
 -> END
 
 === radio_orbit
@@ -255,6 +257,12 @@ HALE (calm): I have her, pilot. Hands off, and watch. Up in three.
 === radio_erupts_below
 FENN (bright): There she goes! Oh, look at her.
 HALE (calm): Up and away, pilot. Gently.
+-> END
+
+# ... and while Hale flies it ("Let Hale fly it"): the pilot's hands are off, so Hale asks nothing of them.
+=== radio_erupts_below_crew
+FENN (bright): There she goes! Oh, look at her.
+HALE (calm): Hold on, everyone. Up we go.
 -> END
 
 

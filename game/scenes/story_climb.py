@@ -23,6 +23,19 @@ orbit, with no thrust for FALL_GUARD_S past its top (the burn missed, or the
 tank ran dry), the steering help turns to UP by itself: on PROGRADE a fall
 points the nose at the ground, and a crash on this climb is the lost ending.
 
+LEVEL_AT_TOP: on these quests, once PROGRADE came on by itself and while the
+burn at the top is the step in hand, the nose never goes below level (the
+local horizontal, the way it is going round). The steering help still reads
+PROGRADE. Io's top is slow (about 1 m/s), so past it gravity bends the path
+down fast, and a burn begun there followed it down: it ended pointing at the
+ground and, burned on until the orbit ticked, out of Io's pull. Level, a late
+burn still closes the orbit (see the measurements by LEVEL_AT_TOP).
+
+A dry tank short of orbit (PROGRADE_AFTER_CUT quests, after the cut): the
+attempt ends at once (DRY_REASON, a retry with its hint card), in the air or
+not, rather than skimming along Io for minutes with nothing left to press
+(QuestTracker.fail).
+
 ENGINE_STOPS_IN_ORBIT: on these quests the engine stops the moment the orbit
 ticks (the flight is done and holds DONE_HOLD_S: burning on through it, HIGH
 raced away while Lark said "Orbit"), the crew's autopilot with it.
@@ -43,12 +56,14 @@ The throttle cap (Flight.max_throttle) is the flight controls' own
 """
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from game.content import strings
-from game.content.story import text
+from game.content.story import steps, text
 from game.content.story.quests import Quest, QuestTracker
 from game.scenes.flight_effects import say
+from game.sim.flight import PROGRADE_MIN_SPEED
 
 if TYPE_CHECKING:
     from game.scenes.story_director import StoryDirector
@@ -71,6 +86,19 @@ FALL_GUARD_S = 1.5                             # PROGRADE came on by itself, and
                                                # who never burned at the top came down nose first, a crash, and on
                                                # this climb that is the lost ending. The burn's plate shows before
                                                # the top, so a burn has begun well inside these seconds
+LEVEL_AT_TOP = frozenset({"io_up"})            # quests (id) whose nose never goes below level while the burn at the
+                                               # top is in hand (PROGRADE by itself, still reading PROGRADE). Measured
+                                               # 2026-12-01 through the real scene and keys, seed 7, on the four loadouts,
+                                               # a quick pilot's low top (47 m, 1 m/s there, the tightest): without it a
+                                               # W begun at the top or after it left Io's pull on three loadouts and ran
+                                               # the tight tank dry on the fourth (W opens over 1.7 s, and the path had
+                                               # bent 26 degrees down by then), so W and Z both made orbit only from 1.4 s
+                                               # to 0.4 s before the top, too narrow for Hale's nudge; level, from 1.4 s
+                                               # before the top to 1.4 s after (W from 2.0 s before), and later than that
+                                               # FALL_GUARD_S has turned the nose UP. A higher top was wide either way
+DRY_REASON = "off_target"                      # a dry tank short of orbit, after the cut: the attempt ends at once, a
+                                               # retry (text.QUEST_FAIL_HINTS "off_target:orbit"), never minutes of
+                                               # skimming along Io with nothing to press, nor a crash at the end of it
 
 
 class Climb:
@@ -119,6 +147,9 @@ class Climb:
             return
         v = world.vessel
         if self.turned:
+            if self._dry(world):
+                return
+            self._level(world)
             self._guard(world, dt)
             return
         step = next((o for o in d.flight.objectives if o.kind == "engine_off"), None)
@@ -142,6 +173,45 @@ class Climb:
             self.guarded = True
             if v.sas_mode == "prograde":
                 self._steer("up")
+
+    def _orbit_in_hand(self) -> bool:
+        """Is the burn to orbit (the "reach_orbit" step) the step in hand?"""
+        d = self.d
+        return any(o.kind == "reach_orbit" and d.tracker.is_active(o) for o in d.flight.objectives)
+
+    def _dry(self, world: "World") -> bool:
+        """PROGRADE came on by itself and the tank is dry (steps.dry: empty, nothing burning) short of orbit, off the
+        ground: no burn can close the orbit now, so the attempt ends at once (DRY_REASON: a retry, its hint card).
+        True when it ended this frame."""
+        d = self.d
+        v = world.vessel
+        if not steps.dry(v) or v.landed or v.in_contact or v.destroyed:
+            return False
+        if world.situation() != "suborbital":
+            return False
+        events = d.tracker.fail(DRY_REASON, world.time)
+        for se in events:
+            d._on_story_event(se)                     # the hint card, as for a failure the tracker saw itself
+        return bool(events)
+
+    def _level(self, world: "World") -> None:
+        """LEVEL_AT_TOP: on PROGRADE (by itself) with the burn at the top in hand, the nose is held level once the
+        path bends below it, so a burn there goes sideways, never at the ground. Turned again (UP, or by the
+        pilot's T), it is left alone."""
+        d = self.d
+        v = world.vessel
+        if (d.quest.id not in LEVEL_AT_TOP or self.guarded or v.sas_mode != "prograde"
+                or v.landed or v.in_contact or v.destroyed or not self._orbit_in_hand()):
+            return
+        r2 = v.x * v.x + v.y * v.y
+        turning = v.x * v.vy - v.y * v.vx              # > 0: going round counter-clockwise
+        if r2 <= 0.0 or turning == 0.0 or v.vx * v.vx + v.vy * v.vy <= PROGRADE_MIN_SPEED * PROGRADE_MIN_SPEED:
+            return
+        side = 1.0 if turning > 0.0 else -1.0
+        level = math.atan2(v.y, v.x) + side * math.pi / 2.0
+        if side * math.remainder(v.angle - level, math.tau) > 0.0:      # the nose below level
+            v.angle = level
+            v.angular_velocity = turning / r2           # turning with the level, as it goes round
 
     def _steer(self, mode: str) -> None:
         self.d.scene.world.vessel.sas_mode = mode

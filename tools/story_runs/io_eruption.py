@@ -23,7 +23,8 @@ flown by its plates, as a first pilot would (Player.follow_plates: the key on
 the step's plate TEA_REACT_S after it shows, W and A held while theirs shows):
 W until it lifts, W on to 25 %, A to lean a little, X once HIGH reads 40, then
 nothing while it coasts (the steering help turns to PROGRADE by itself), and W
-at the top until the orbit ticks (the engine stops by itself).
+when its plate shows, just before the top (TEA_REACT_S later: 0.3 s before it),
+until the orbit ticks (the engine stops by itself).
 """
 from __future__ import annotations
 

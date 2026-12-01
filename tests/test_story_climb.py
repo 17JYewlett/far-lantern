@@ -24,6 +24,7 @@ from game.content.story import tuning as T  # noqa: E402
 from game.content.story.quests import Flight, Objective, Quest, Start  # noqa: E402
 from game.scenes import story_climb  # noqa: E402
 from game.scenes import story_overlay as so  # noqa: E402
+from game.scenes import tuning as scene_tuning  # noqa: E402
 from game.scenes.flight_controls import FlightControls, throttle_cap  # noqa: E402
 from game.sim import mission_world  # noqa: E402
 from test_story_director import DT, FakeScene, fly, press, run_at  # noqa: E402
@@ -61,6 +62,12 @@ def test_the_numbers_on_the_boxes_and_plates_are_the_rules():
         assert reason.split(":")[0] in UP.fail_on and reason.split(":")[0] != "crashed"
     assert "cut_engine" in text.QUEST_FAIL_HINTS["io_up"]["adrift"]       # adrift: cut the engine sooner
     assert text.HAND_OVER_LABELS["io_up"] == "Let Hale fly it"
+    # the burn at the top: early and late both miss it, so each card asks for W when its plate shows, just before
+    # the top; a dry tank's card can come up in the air, so it never says "Back on the ground"
+    for key in ("adrift:orbit", "off_target:orbit", "part_lost:orbit"):
+        hint = text.QUEST_FAIL_HINTS["io_up"][key]
+        assert "{key:throttle_up}" in hint and "just before the top" in hint.lower() and "very top" not in hint, key
+    assert not text.QUEST_FAIL_HINTS["io_up"]["off_target:orbit"].startswith("Back on the ground")
 
 
 def test_every_climb_label_fits_one_row_of_the_objectives_decal():
@@ -70,6 +77,15 @@ def test_every_climb_label_fits_one_row_of_the_objectives_decal():
     room = so.OBJ_W_MAX - 2 * so.OBJ_PAD - kit.text_width("00 ") - kit.TICK - so.OBJ_PAD
     for o in UP.objectives + UP.hand_over.objectives:
         assert len(fonts.pixel_face(1).wrap(said_on_keys(o.label), room)) == 1, o.label
+
+
+def test_every_climb_hint_fits_three_lines_of_the_card():
+    pygame.init()
+    from game.ui import fonts, kit
+    kit.set_window((1024, 576))
+    room = so.CARD_W - 2 * so.CARD_PAD_X
+    for key, hint in text.QUEST_FAIL_HINTS["io_up"].items():     # a fourth line reaches the objectives decal
+        assert len(fonts.pixel_face(1).wrap(said_on_keys(hint), room)) <= 3, key
 
 
 def test_the_quest_check_knows_the_cap_and_the_hand_over():
@@ -137,6 +153,35 @@ def test_w_to_25_ticks_at_the_mark_and_a_w_burn_at_the_top_counts():
     assert steps.key_pressed(orbit, world)
     full = Objective("io_up", "orbit", "reach_orbit", "io", callout="full")
     assert not steps.key_pressed(full, world)           # a Z burn is pressed at full power only, as before
+
+
+def test_a_w_burn_with_a_dry_tank_is_not_at_work_but_its_last_drops_are():
+    world = _io_world(30.0, 2.0)
+    v = world.vessel
+    orbit = UP.objectives[4]
+    v.input_throttle = 0.25
+    v.set_fuel_fraction(0.0)
+    v.thrust_now = 0.0
+    assert steps.dry(v) and not steps.key_pressed(orbit, world)       # W held on an empty tank burns nothing
+    v.set_fuel_fraction(steps.FUEL_EMPTY / 2.0)
+    v.thrust_now = 900.0                                               # ... its last drops still burning: at work
+    assert not steps.dry(v) and steps.key_pressed(orbit, world)
+    v.thrust_now = 0.0
+    assert steps.dry(v) and not steps.key_pressed(orbit, world)
+    v.set_fuel_fraction(0.05)
+    assert not steps.dry(v) and steps.key_pressed(orbit, world)
+
+
+def test_the_tracker_can_be_told_to_fail_and_says_so_once():
+    from game.content.story.quests import QuestTracker
+    world = _io_world(30.0, 2.0)
+    tracker = QuestTracker(STORY.quests["io_up"])
+    tracker.observe([], world)
+    assert tracker.fail("too_fast", world.time) == []                 # not a way this flight fails
+    out = tracker.fail("off_target", world.time)
+    assert [(e.kind, e.reason) for e in out] == [("quest_failed", "off_target")]
+    assert tracker.finished and tracker.failed_reason == "off_target"
+    assert tracker.fail("adrift", world.time) == []                   # already over
 
 
 # ============================================================================ the throttle cap (flight controls)
@@ -264,6 +309,10 @@ def test_falling_back_without_a_burn_turns_the_nose_up_so_it_lands_on_its_legs()
     assert "prograde" in modes and modes[-1] == "up" and d.climb.guarded
     assert d.phase == "failed" and d.fail_reason in ("off_target", "part_lost")    # a retry, never the lost ending
     assert not v.destroyed
+    # the card names the missed burn at the top (the step in hand), never the lift-off's tip
+    assert d.step_in_hand().id == "orbit"
+    assert d.fail_hint == text.QUEST_FAIL_HINTS["io_up"][f"{d.fail_reason}:orbit"]
+    assert "just before the top" in d.fail_hint.lower() and "Lift off" not in d.fail_hint
 
 
 def test_the_burn_at_the_top_is_due_io_s_own_lead_before_it():
@@ -281,6 +330,123 @@ def test_the_burn_at_the_top_is_due_io_s_own_lead_before_it():
 
 def test_time_slows_before_the_top_on_the_climb():
     assert "io_up" in sd.WARP_TO_HIGH_POINT
+
+
+# ============================================================================ the burn at the top
+def _w(scene) -> None:
+    """W held for one frame: the throttle opens as the flight controls open it (it takes 1.7 s to 25 %)."""
+    rate = scene_tuning.THROTTLE_RATE * max(scene_tuning.THROTTLE_FINE_FLOOR, scene.throttle)
+    scene.throttle = min(T.IO_CLIMB_MAX_THROTTLE, scene.throttle + rate * DT)
+
+
+def _nose_above_level(v) -> float:
+    """Degrees the nose points above the local horizontal (negative: below it)."""
+    return 90.0 - math.degrees(abs(math.remainder(v.angle - math.atan2(v.y, v.x), math.tau)))
+
+
+def _top_pilot(burn_now, st):
+    """The plates at once up to the X (the real W, A while its plate shows, X at once), then the burn at the top only
+    when burn_now(scene, d, st) says so, W held from then on. st["top"]: the sim time of the top; st["burn"]: of the
+    first W at the top; st["low"]: the lowest the nose pointed (_nose_above_level) while the W was on there."""
+    def pilot(scene, d):
+        if d.phase != "flying":
+            return                                        # the flight is over: the keys are locked (flight_controls)
+        v = scene.world.vessel
+        shown = so.step_callout(d)
+        cap = shown[1][0] if shown is not None else None
+        top_step = d.tracker is not None and "off" in d.tracker.done
+        v.input_steer = 1.0 if cap == "A  D" else 0.0
+        if top_step:
+            if st.get("top") is None and v.vertical_speed() <= 0.0:
+                st["top"] = scene.world.time
+            if st.get("burn") is not None or burn_now(scene, d, st):
+                st.setdefault("burn", scene.world.time)
+                _w(scene)
+                if not v.landed and v.input_throttle > 0.0:
+                    st["low"] = min(st.get("low", 90.0), _nose_above_level(v))
+                st.setdefault("modes", set()).add(v.sas_mode)
+        elif cap == "W":
+            _w(scene)
+        elif cap == "X":
+            scene.throttle = 0.0
+    return pilot
+
+
+def _fly_out(d, scene, pilot, limit: float = 90.0) -> None:
+    for _ in range(int(limit / 0.5)):
+        if d.phase in ("failed", "leaving"):
+            return
+        fly(d, scene, 0.5, pilot)
+
+
+@pytest.mark.parametrize("case, plume", [(0, 0), (1, 1)])
+def test_a_burn_begun_past_the_top_stays_level_and_still_makes_orbit(case, plume):
+    """Io's top is slow, so past it the path bends down fast: on PROGRADE a W begun there pointed at the ground and,
+    held until it ticked, left Io's pull. The nose is held level instead, and the steering help reads PROGRADE."""
+    run, d, scene = _climb(case, plume)
+    st = {}
+    late = _top_pilot(lambda scene, d, st: st.get("top") is not None and scene.world.time - st["top"] >= 0.8, st)
+    _fly_out(d, scene, late)
+    assert st["burn"] - st["top"] >= 0.8 and st["modes"] == {"prograde"}
+    assert st["low"] >= -1.0                                               # level, never at the ground
+    assert d.phase == "leaving" and d.outcome == "done", (d.phase, d.fail_reason)
+
+
+def test_without_the_level_nose_a_burn_past_the_top_leaves_ios_pull(monkeypatch):
+    """What story_climb.LEVEL_AT_TOP is for: the same late W, following the path down."""
+    monkeypatch.setattr(story_climb, "LEVEL_AT_TOP", frozenset())
+    run, d, scene = _climb()
+    st = {}
+    late = _top_pilot(lambda scene, d, st: st.get("top") is not None and scene.world.time - st["top"] >= 0.8, st)
+    _fly_out(d, scene, late)
+    assert st["low"] < -10.0 and d.phase == "failed" and d.fail_reason == "adrift"
+    assert d.fail_hint == text.QUEST_FAIL_HINTS["io_up"]["adrift:orbit"]
+
+
+@pytest.mark.parametrize("case, plume", [(0, 0), (1, 0), (0, 1), (1, 1)])
+def test_hales_nudge_comes_before_the_top_and_a_pilot_a_second_behind_it_makes_orbit(case, plume):
+    """The pilot waits at the top for Hale's "now" (radio_up_top_stall) and holds W a whole second after it shows."""
+    assert T.IO_TOP_STALL_S < steps.top_key_s(_io_world().vessel.body)     # the nudge comes before the top
+    run, d, scene = _climb(case, plume)
+    st = {}
+
+    def after_hale(scene, d, st):
+        line = d.radio.line
+        if st.get("nudge") is None and line is not None and "now, sideways" in line.text:
+            st["nudge"] = scene.world.time
+            st["climbing"] = scene.world.vessel.vertical_speed() > 0.0
+        return st.get("nudge") is not None and scene.world.time - st["nudge"] >= 1.0
+
+    _fly_out(d, scene, _top_pilot(after_hale, st))
+    assert st["climbing"]
+    assert d.phase == "leaving" and d.outcome == "done", (d.phase, d.fail_reason, st)
+    assert any("Nearly at the top" in line.text for line in d.radio.heard)
+
+
+def test_a_dry_tank_short_of_orbit_ends_at_once_in_the_air_and_r_flies_it_again():
+    """The tight climb, its last drops burned at the top short of orbit: the card at once, in the air (it once skimmed
+    along Io for minutes with W drawn pressed), worded for the air too; the attempt is a retry, never the lost
+    ending, whatever the lander does while the card is up; R flies it again."""
+    run, d, scene = _climb(1, 1)
+    v = scene.world.vessel
+    st = {}
+
+    def drained(scene, d, st):
+        if not st.get("drained"):
+            st["drained"] = True
+            v.set_fuel_fraction(0.008)                    # half a second of W at 25 %: not enough to make orbit
+        return steps.at_top(scene.world)
+
+    _fly_out(d, scene, _top_pilot(drained, st))
+    assert st.get("burn") is not None                                       # its last drops burned first
+    assert d.phase == "failed" and d.fail_reason == "off_target" and d.step_in_hand().id == "orbit"
+    assert not (v.landed or v.in_contact) and scene.world.situation() == "suborbital" and steps.dry(v)
+    assert d.fail_hint == text.QUEST_FAIL_HINTS["io_up"]["off_target:orbit"]
+    assert not any("Back down" in line.text for line in d.radio.heard)     # no "landed back" line in the air
+    fly(d, scene, 60.0)                                                     # the card stays up a long while
+    assert d.phase == "failed" and run.state.beat == "up" and run.state.failures_of("up", "crashed") == 0
+    assert press(d, pygame.K_r) and d.phase == "flying" and d.attempts == 2
+    assert scene.world.vessel.fuel_fraction > 0.05                          # the tank as it was at the camp
 
 
 # ============================================================================ "Let Hale fly it"
@@ -321,7 +487,23 @@ def test_the_crew_fly_it_only_after_two_missed_climbs_and_the_story_goes_on_as_i
     assert any("I have her" in t for t in heard)
 
 
-def test_a_crash_is_never_a_card_and_a_quest_without_a_crew_flight_never_offers():
+def test_while_hale_flies_it_the_eruption_line_asks_nothing_of_the_pilot():
+    climb_out = {t.on: t.radio for t in UP.triggers}["clock:out"]
+    crew_out = {t.on: t.radio for t in UP.hand_over.triggers}["clock:out"]
+    assert (climb_out, crew_out) == ("radio_erupts_below", "radio_erupts_below_crew")
+    assert crew_out in STORY.radio_knots and crew_out in STORY.quests["io_up"].radio_knots
+    run, d, scene = _climb()
+    _miss(d, scene)
+    press(d, pygame.K_r)
+    _miss(d, scene)
+    press(d, pygame.K_g)
+    fly(d, scene, 4.0)                                             # the crew have lifted off
+    assert d.watched and d.phase == "flying"
+    run.state.clock.left = 0.5                                     # Marmalade goes while Hale flies
+    fly(d, scene, 6.0)
+    heard = [(line.speaker, line.text) for line in d.radio.heard]
+    assert ("HALE", "Hold on, everyone. Up we go.") in heard and any(s == "FENN" for s, _ in heard[-2:])
+    assert not any("pilot" in t.lower() or "Gently" in t for _, t in heard[-2:])    # hands off: nothing to do
     run, d, scene = _climb()
     assert d.climb.offered() is False
     run.state.failures["up:adrift"] = 5
