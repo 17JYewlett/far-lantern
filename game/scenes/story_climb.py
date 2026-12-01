@@ -203,6 +203,9 @@ class Climb:
             d._on_story_event(se)                     # the hint card, as for a failure the tracker saw itself
         if events and d.phase == "failed" and step is not None:      # a card (no route took it): its own words
             d.fail_hint = text.QUEST_FAIL_HINTS.get(d.quest.id, {}).get(f"{DRY_HINT}:{step.id}", d.fail_hint)
+        if events:                                    # no after_step runs behind the card, so no _guard: turn UP
+            self.guarded = True                       # now, so the lander comes down on its legs behind the card,
+            v.sas_mode = "up"                         # never nose first (no toast: the card has cleared them)
         return bool(events)
 
     def _level(self, world: "World") -> None:

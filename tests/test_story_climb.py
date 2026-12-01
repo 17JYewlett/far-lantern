@@ -454,6 +454,48 @@ def test_a_dry_tank_short_of_orbit_ends_at_once_in_the_air_and_r_flies_it_again(
     assert scene.world.vessel.fuel_fraction > 0.05                          # the tank as it was at the camp
 
 
+def test_a_dry_card_high_up_brings_the_lander_down_on_its_legs_behind_it():
+    """A late X (HIGH about 300, not 40) and the last drops burned at the top: the dry card comes high up. Behind it
+    no after_step runs, so the fall guard never would: the nose turns UP as the card comes, and the lander comes
+    down on its legs (it once fell nose first and blew up on screen, the crew aboard, with no cut-away)."""
+    run, d, scene = _climb(1, 1)
+    v = scene.world.vessel
+    st = {}
+
+    def pilot(scene, d):
+        if d.phase != "flying":
+            return
+        shown = so.step_callout(d)
+        cap = shown[1][0] if shown is not None else None
+        v.input_steer = 1.0 if cap == "A  D" else 0.0
+        if d.tracker is not None and "off" in d.tracker.done:
+            if not st.get("drained") and v.vertical_speed() <= 0.0:
+                st["drained"] = True
+                v.set_fuel_fraction(0.008)                # its last drops, burned at the top
+            if st.get("drained"):
+                _w(scene)
+        elif cap == "X" and scene.world.apsides()[0] >= 300.0:
+            scene.throttle = 0.0                          # the X, far too late
+        elif cap in ("W", "X"):
+            _w(scene)
+
+    _fly_out(d, scene, pilot)
+    assert st.get("drained") and d.phase == "failed" and d.fail_reason == "off_target"
+    assert not (v.landed or v.in_contact) and v.sas_mode == "up" and d.climb.guarded
+    tilt_at_touch = None
+    for _ in range(int(240.0 / DT)):                      # the card left up until it is down and still
+        if v.landed or v.destroyed:
+            break
+        if tilt_at_touch is None and v.in_contact:
+            tilt_at_touch = abs(math.degrees(math.remainder(v.angle - math.atan2(v.y, v.x), math.tau)))
+        fly(d, scene, DT)
+    assert tilt_at_touch is not None and tilt_at_touch < 10.0    # nose up, legs first, never nose first
+    fly(d, scene, 5.0)
+    assert v.landed and not v.destroyed                          # from 300 m it may tip as it settles, but whole
+    assert run.state.beat == "up" and run.state.failures_of("up", "crashed") == 0
+    assert press(d, pygame.K_r) and d.phase == "flying"
+
+
 # ============================================================================ "Let Hale fly it"
 def _miss(d, scene) -> None:
     """One climb missed: 25 % all the way and never X, off past Io's pull; the card comes up."""
