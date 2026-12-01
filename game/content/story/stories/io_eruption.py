@@ -29,6 +29,17 @@ ash with the case is tight. A soft landing back, drifting off past Io's pull
 liftoff, a hard set-down) is a retry; a crash is the lost ending (Beat.on_fail,
 Story.lost_endings), cut away before the impact once nothing can stop it.
 
+Marmalade stands next door, IO_VENT_FROM_CAMP_M past the camp (the "vent"
+site), a toy volcano drawn only (game/scenes/io_volcano.py: no ground, no
+collision). The clock drives her (game/scenes/eruption.py): a lazy sulphur
+puff now and then, her caldera glowing in the last minute, and at 00:00 her
+eruption, a shock ring, lava bombs on slow arcs and a gold fountain dome. In
+the descent that moment knocks the camera, flashes, says MARMALADE is awake
+and holds the flight OUT_HOLD_BY_STORY_S before the cut; on the climb she
+erupts quietly behind the pilot (no knock, no shake); in the camp's `erupts`
+the backdrop shakes. The escape endings see her from orbit (the "marmalade"
+place); the lost ending keeps io_orbit at night, as it was.
+
 An invented crew, an invented camp and an invented year: nothing real but Io and
 Jupiter. The crew are people in helmets whose tinted visors hide their faces,
 so the narration never describes one.
@@ -133,7 +144,7 @@ STORY = Story(
     radio_knots=("radio_near_camp", "radio_burn", "radio_landed_ok", "radio_landed_far", "radio_too_fast",
                  "radio_crashed", "radio_adrift", "radio_erupts", "radio_up_start", "radio_liftoff",
                  "radio_orbit", "radio_landed_back", "radio_adrift_up", "radio_erupts_below", "radio_warning"),
-    places=("camp", "io_orbit"),
+    places=("camp", "io_orbit", "marmalade"),
     demos=("boarding",),
     faces=FaceRule(FACE_WORDS, narration_only=True,
                    why="the visors hide every face: show it in the helmet or the body (a tilt, a wave, a hop)"),

@@ -208,6 +208,27 @@ def relight(sr: int, rng: np.random.Generator) -> np.ndarray:
     return _done(s, "relight", fade_out=0.1)
 
 
+def rumble(sr: int, rng: np.random.Generator) -> np.ndarray:
+    """A volcano waking (Warm Ground's Marmalade): a deep thump, then a long low rumble that trembles and
+    rolls away, with a little soft gravel in it. Big, but round and warm: no crack, no hiss."""
+    root = root_hz(sr)
+    s = dsp.Shot(3.6, sr)
+    s.add(dsp.sweep(s.n, sr, 118.0, 44.0, 0.10) * dsp.env_ad(s.n, sr, 0.006, 0.26), gain=0.75)
+    s.add(dsp.sweep(s.n, sr, 72.0, 33.0, 0.9) * dsp.env_ad(s.n, sr, 0.09, 1.25), gain=0.85)
+    tremble = 0.72 + 0.28 * np.clip(dsp.slow_noise(s.n, sr, rng, 3.0, 9.0), -2.5, 2.5) / 2.5
+    roll = dsp.env_asr(s.n, sr, 0.22, 1.1, 2.0)
+    s.add_stereo(dsp.burst(s.n, sr, rng, _band(28.0, 150.0, 1.5)) * roll * tremble,
+                 dsp.burst(s.n, sr, rng, _band(28.0, 150.0, 1.5)) * roll * tremble, gain=0.55)
+    s.add(dsp.tone(s.n, sr, root * 0.5, ((1.0, 1.0), (1.5, 0.35), (2.0, 0.2))) * dsp.env_asr(s.n, sr, 0.5, 0.8, 1.9),
+          gain=0.10)
+    for _ in range(7):
+        at = float(rng.uniform(0.35, 2.2))
+        n = s.n - int(at * sr)
+        grit = dsp.burst(n, sr, rng, _band(180.0, 700.0, 1.5)) * dsp.env_ad(n, sr, 0.004, 0.05)
+        s.add(grit, gain=float(rng.uniform(0.03, 0.07)), pan=float(rng.uniform(-0.6, 0.6)), at=at)
+    return _done(s, "rumble", fade_out=0.6)
+
+
 def snuff(sr: int, rng: np.random.Generator) -> np.ndarray:
     """The flame going out: a small 'pfft' that falls in pitch."""
     s = dsp.Shot(0.36, sr)
@@ -235,4 +256,5 @@ def builders() -> dict[str, Builder]:
         "relight": relight,
         "snuff": snuff,
         "tick": tick,
+        "rumble": rumble,
     }

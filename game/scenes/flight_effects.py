@@ -56,10 +56,17 @@ class ScreenFeel:
         self._title_age: float | None = None
         self._rng = random.Random(seed)
         self._offset = (0.0, 0.0)
+        self.quaking = 0.0            # 0..1: the ground shaking (quake); its shake keeps its size at any zoom
+        self._quake_offset = (0.0, 0.0)
 
     def kick(self, amount: float) -> None:
         """Add a knock (0..1)."""
         self.trauma = min(1.0, self.trauma + max(0.0, amount))
+
+    def quake(self, amount: float) -> None:
+        """Shake as the ground itself shakes (0..1): strong, slow to die away, and as strong zoomed out as
+        close up (a knock's shake fades with the zoom). Warm Ground's volcano waking."""
+        self.quaking = min(1.0, self.quaking + max(0.0, amount))
 
     def flash_to(self, amount: float) -> None:
         """Raise the screen flash to at least `amount` (0..1); it decays by itself."""
@@ -92,11 +99,19 @@ class ScreenFeel:
             self._offset = (self._rng.uniform(-1.0, 1.0) * amp, self._rng.uniform(-1.0, 1.0) * amp)
         else:
             self._offset = (0.0, 0.0)
+        self._quake_offset = (0.0, 0.0)
+        if self.quaking > 0.0:
+            self.quaking = max(0.0, self.quaking - tuning.QUAKE_DECAY * dt)
+            q = self.quaking * self.quaking * tuning.QUAKE_MAX_PX
+            if q > 0.01:
+                self._quake_offset = (self._rng.uniform(-1.0, 1.0) * q, self._rng.uniform(-1.0, 1.0) * q)
 
     def apply(self, renderer: Renderer, zoom: float) -> None:
-        """Hand this frame's shake and flash to the renderer. Shake fades out as the view zooms out."""
+        """Hand this frame's shake and flash to the renderer. Shake fades out as the view zooms out (a quake's
+        does not)."""
         k = max(0.12, min(1.0, zoom / tuning.SHAKE_FULL_ZOOM))
-        renderer.shake = (self._offset[0] * k, self._offset[1] * k)
+        qx, qy = self._quake_offset
+        renderer.shake = (self._offset[0] * k + qx, self._offset[1] * k + qy)
         renderer.flash = self.flash
 
 

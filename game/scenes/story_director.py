@@ -248,6 +248,7 @@ class StoryDirector:
         self.outcome: str | None = None           # how this flight ended: done, failed, skipped, interrupted
         self.next_beat = None
         self.storm = None             # story_overlay.Storm on Red Dust
+        self.eruption = None          # eruption_flight.EruptionFlight on Warm Ground: Marmalade, next door to the camp
         self._overlay = None
         self._cut_radio = False       # a step with its own call-out just ticked: its next line replaces the strip
         self._cut_now = False         # a route took a crash in its impact frame: the next scene is drawn this frame
@@ -332,6 +333,8 @@ class StoryDirector:
             scene.hints_on = False                    # nothing to press until the tower call-out says so
         self._overlay = story_overlay.Overlay(self)
         self.storm = story_overlay.Storm.for_story(self.story, scene.system)
+        from game.scenes import eruption_flight       # Marmalade (Warm Ground): her cone, her clock, her eruption
+        self.eruption = eruption_flight.attach(self, scene)
         self._begin_attempt(first=True)
 
     def _begin_attempt(self, first: bool) -> None:
@@ -364,6 +367,8 @@ class StoryDirector:
         scene = self.scene
         if scene is None:
             return False
+        if self.eruption is not None:
+            self.eruption.update(dt)                  # Marmalade follows the clock, and erupts on while the flight holds
         if self.phase == "leaving":
             return self._leaving(dt)
         world = scene.world
@@ -404,7 +409,7 @@ class StoryDirector:
         if self.storm is not None:
             self.storm.update(dt, sim_dt, self.state.clock, world.time)
         if self.phase != "leaving" and story_flow.interrupted(self.state):
-            self._leave("interrupted", OUT_HOLD_S)
+            self._leave("interrupted", story_tuning.OUT_HOLD_BY_STORY_S.get(self.story.id, OUT_HOLD_S))
         elif self.phase == "failed":
             self.timer += dt
             if self.fail_reason in AUTO_RETRY_REASONS and self.timer >= AUTO_RETRY_AFTER_S:
@@ -689,6 +694,8 @@ class StoryDirector:
     def draw_world(self, renderer: Any) -> None:
         if self.storm is not None and self.scene is not None:
             self.storm.draw(renderer, self.scene.world.time)
+        if self.eruption is not None and self.scene is not None:
+            self.eruption.draw(renderer)                  # Marmalade's puffs, glow and eruption
 
     def draw(self, ui: pygame.Surface) -> None:
         if self._overlay is not None:

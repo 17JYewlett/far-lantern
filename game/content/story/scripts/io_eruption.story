@@ -5,6 +5,12 @@
 # visors, so nobody's face is ever described. The volcano beside the camp is the
 # one Fenn calls Marmalade.
 #
+# Marmalade stands next door, 18 m past the camp (tuning.IO_VENT_FROM_CAMP_M), drawn
+# in every camp backdrop and both flights, and she keeps to the clock: a lazy puff, a
+# glow in the last minute, and at 00:00 her eruption. `erupts` ("The ground jumps")
+# is that moment in the camp: the backdrop shakes. The escape endings and sheltered_air
+# see her fountain from orbit (@backdrop marmalade); ending_ash keeps io_orbit at night.
+#
 # The beats (game/content/story/stories/io_eruption.py) and where the game starts each one:
 #   1. call                 the rescue lander round Io; the clock is set (it runs only in flight)
 #   2. (io_down)            radio_near_camp, radio_burn (the burn has begun: X when the touchdown
@@ -220,7 +226,7 @@ LARK (calm): Under a minute till she goes. Keep going.
 # ---------------------------------------------------------------- 5. endings
 
 === ending_lifted_data
-@backdrop io_orbit afternoon
+@backdrop marmalade afternoon
 @ending lifted_data
 NARRATOR: Below you, Marmalade wakes at last. Fire and gold, where the camp was.
 FENN (glad): Look at her go. And every tremble that led up to it is here in my lap.
@@ -229,7 +235,7 @@ HALE (warm): My last week on Io, and all three of us flying home. Thank you, pil
 -> wren_round
 
 === ending_lifted
-@backdrop io_orbit afternoon
+@backdrop marmalade afternoon
 @ending lifted
 NARRATOR: Below you, Marmalade wakes at last. Fire and gold, where the camp was.
 FENN (small): Three years of her readings, under all that. Nobody will know what she said first.
@@ -251,7 +257,7 @@ WREN (shaken): We flew through a volcano. Let's not tell Mum.
 -> sheltered_air
 
 === sheltered_air
-@backdrop io_orbit dawn
+@backdrop marmalade dawn
 NARRATOR: Marmalade wakes before you are down. Fire and ash, all over the camp.
 HALE (calm): Into the old lava tube, everyone. Circle up there, pilot. We'll wait.
 -> sheltered_after

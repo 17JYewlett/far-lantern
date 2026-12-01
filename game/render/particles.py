@@ -108,6 +108,74 @@ STORM_DUST: dict[str, Any] = dict(
     drift=(3.0, 11.0), front_bias=2.2, low_bias=2.0,
 )
 
+# Marmalade, the toy volcano next door to Warm Ground's camp (game/scenes/eruption.py). Each layer is born at her
+# caldera and flies out along her "up" (her ground's normal), pulled back by Io's own gravity (1 m/s^2, so a bomb
+# or a glint flies a slow arc for many seconds), so a fan of equal speeds draws the fountain dome: gold glints on
+# ballistic arcs over a tall column, and fine sulphur puffs. Never a mushroom cloud. Units: metres (at the camp's
+# framing; the eruption grows them as the view widens: "grow"), m/s, seconds, linear RGBA (HDR above 1).
+#   rate      per second (a burst layer has n instead)  speed (min, max)  cone (min, max) degrees off her up
+#   life      (min, max) seconds, or with "land" that share of each particle's own flight time (it fades before it
+#             lands: a glint), more than 1 to splash and roll a little (a bomb)
+#   size      (start min, start max, end multiplier)    gravity  multiplier on Io's pull (negative rises)
+#   away      share thrown to her far side from the camp (bombs: she throws them the other way)
+#   grow      which of her particle systems: "fine" (dots: grow most when zoomed out), "soft" (puffs, the column),
+#             "fixed" (the rings: already big). delay: seconds after the moment (a burst)
+#   ramp      seconds a sustained layer of the eruption takes to reach its full rate; until (fade from, stop at):
+#             seconds after the moment over which it dies away (the first blast)
+_SULPHUR = (0.86, 0.70, 0.32)
+_GOLD = (4.6, 3.1, 1.05)
+MARMALADE_ASLEEP: list[dict[str, Any]] = [        # from the start: a lazy sulphur puff now and then
+    dict(rate=1.3, speed=(0.5, 1.1), cone=(0, 14), life=(4.0, 6.5), size=(0.30, 0.55, 3.4), gravity=-0.04,
+         drag=0.20, c0=(*_SULPHUR, 0.50), c1=(0.78, 0.70, 0.48, 0.0), additive=False, shape=SHAPE_PUFF,
+         fade_in=0.15, grow="soft"),
+]
+MARMALADE_STIRRING: list[dict[str, Any]] = [      # the last minute (CLOCK_WARN_S): harder puffs, embers, a glow
+    dict(rate=5.0, speed=(1.4, 3.4), cone=(0, 16), life=(3.5, 6.0), size=(0.45, 0.90, 3.4), gravity=-0.03,
+         drag=0.30, c0=(*_SULPHUR, 0.60), c1=(0.80, 0.70, 0.46, 0.0), additive=False, shape=SHAPE_PUFF,
+         fade_in=0.12, grow="soft"),
+    dict(rate=7.0, speed=(1.8, 4.2), cone=(0, 22), life=(1.2, 2.6), size=(0.07, 0.13, 0.5), gravity=1.0,
+         c0=(3.4, 1.4, 0.35, 1.0), c1=(1.6, 0.35, 0.05, 0.0), streak=0.05, grow="fine"),
+    dict(rate=3.0, speed=(0.0, 0.2), cone=(0, 90), life=(0.8, 1.2), size=(1.4, 1.8, 1.4), gravity=0.0,
+         c0=(1.3, 0.55, 0.14, 0.45), c1=(1.0, 0.35, 0.08, 0.0), fade_in=0.4, grow="soft"),
+]
+MARMALADE_WAKES: list[dict[str, Any]] = [         # the moment she goes (00:00), once
+    dict(n=1, speed=(0, 0), cone=(0, 0), life=(1.6, 1.6), size=(1.4, 1.4, 34.0), c0=(3.4, 2.2, 0.9, 0.9),
+         c1=(1.6, 0.8, 0.3, 0.0), gravity=0.0, shape=SHAPE_RING, grow="fixed"),                 # the shock ring
+    dict(n=1, speed=(0, 0), cone=(0, 0), life=(2.8, 2.8), size=(1.2, 1.2, 70.0), c0=(2.2, 1.4, 0.6, 0.6),
+         c1=(1.1, 0.6, 0.4, 0.0), gravity=0.0, shape=SHAPE_RING, delay=0.3, grow="fixed"),
+    dict(n=1, speed=(0, 0), cone=(0, 0), life=(1.4, 1.4), size=(5.0, 5.0, 2.6), c0=(4.5, 2.6, 0.9, 0.75),
+         c1=(2.0, 0.8, 0.2, 0.0), gravity=0.0, grow="fixed"),
+    dict(n=70, speed=(4.0, 8.5), cone=(12, 70), life=(1.05, 1.25), land=True, size=(0.14, 0.28, 0.7),
+         gravity=1.0, c0=(5.0, 1.7, 0.35, 1.0), c1=(2.0, 0.35, 0.05, 0.4), streak=0.06, away=0.75, grow="fine"),
+    dict(n=26, speed=(2.0, 6.0), cone=(60, 88), life=(2.5, 5.0), size=(1.0, 2.0, 2.8), gravity=0.3, drag=0.8,
+         c0=(*_SULPHUR, 0.55), c1=(0.75, 0.66, 0.46, 0.0), additive=False, shape=SHAPE_PUFF, fade_in=0.1,
+         grow="soft"),
+]
+MARMALADE_ERUPTION: list[dict[str, Any]] = [      # then on and on: the column, the gold umbrella, puffs, bombs
+    dict(rate=150.0, ramp=0.3, until=(5.0, 9.0), speed=(12.5, 16.0), cone=(0, 16), life=(0.42, 0.58), land=True,
+         size=(0.09, 0.15, 0.6), gravity=1.0, c0=(*_GOLD, 1.0), c1=(2.4, 1.2, 0.35, 0.0), streak=0.07,
+         grow="fine"),                                   # the first blast: a tall jet at once, dying away by 9 s
+    dict(rate=30.0, ramp=0.3, until=(5.0, 9.0), speed=(11.0, 14.0), cone=(0, 5), life=(0.16, 0.30), land=True,
+         size=(0.55, 0.9, 3.0), gravity=1.0, c0=(4.6, 2.0, 0.5, 0.9), c1=(2.6, 1.8, 0.8, 0.0), grow="soft"),
+    dict(rate=70.0, ramp=1.0, speed=(7.6, 8.6), cone=(0, 4), life=(0.15, 0.32), land=True,       # the column
+         size=(0.40, 0.70, 2.6), gravity=1.0, c0=(4.4, 1.9, 0.45, 0.9), c1=(2.6, 1.9, 0.8, 0.0), grow="soft"),
+    dict(rate=170.0, ramp=2.2, delay=0.4, speed=(7.0, 7.3), cone=(10, 52), life=(0.90, 1.0), land=True,
+         size=(0.07, 0.12, 0.8), gravity=1.0, c0=(*_GOLD, 1.0), c1=(2.6, 1.6, 0.45, 0.0), streak=0.07,
+         grow="fine"),                                                                              # the umbrella
+    dict(rate=16.0, ramp=2.0, delay=0.6, speed=(6.6, 7.6), cone=(0, 40), life=(0.55, 0.85), land=True,
+         size=(0.6, 1.1, 4.5), gravity=1.0, drag=0.04, c0=(0.95, 0.80, 0.40, 0.34), c1=(0.86, 0.78, 0.52, 0.0),
+         additive=False, shape=SHAPE_PUFF, fade_in=0.25, grow="soft"),                             # sulphur haze
+    dict(rate=6.0, ramp=0.5, speed=(4.0, 8.0), cone=(15, 65), life=(1.05, 1.3), land=True, size=(0.12, 0.24, 0.7),
+         gravity=1.0, c0=(5.0, 1.6, 0.35, 1.0), c1=(2.0, 0.35, 0.05, 0.4), streak=0.06, away=0.75, grow="fine"),
+]
+MARMALADE_SYSTEMS: dict[str, dict[str, float]] = {    # her particle systems: capacity, and how they grow zoomed out:
+    "soft": dict(capacity=1200, grow=0.60, most=8.0),    # sizes times (MARMALADE_REF_ZOOM / zoom) ** grow, at most
+    "fine": dict(capacity=2800, grow=0.85, most=14.0),   # `most` (never smaller than at the camp's framing)
+    "fixed": dict(capacity=16, grow=0.0, most=1.0),
+}
+MARMALADE_REF_ZOOM = 28.0          # px a metre at which her particles are their table sizes (the camp scene's framing)
+MARMALADE_PULSE = (3.1, 0.22)      # the eruption's rates swell and ebb: (period seconds, share)
+
 # HDR pastel accents (linear RGB) used by layers with palette="pastel".
 PASTEL = np.array([
     (1.6, 3.2, 3.0),    # teal
