@@ -50,8 +50,9 @@ SPEC_RADIO = {
                     "radio_crashed", "radio_adrift", "radio_erupts", "radio_up_start", "radio_liftoff",
                     "radio_up_power", "radio_up_leaning", "radio_up_off_stall", "radio_up_coasting",
                     "radio_up_top_stall", "radio_orbit", "radio_landed_back", "radio_adrift_up",
-                    "radio_erupts_below", "radio_up_hale_flies", "radio_warning"},   # radio_up_hale_flies: the
-                    # crew's flight's (Flight.hand_over: "Let Hale fly it"), whose knots are the quest's too
+                    "radio_erupts_below", "radio_up_hale_flies", "radio_erupts_below_crew",
+                    "radio_warning"},   # radio_up_hale_flies and radio_erupts_below_crew: the crew's flight's
+                    # (Flight.hand_over: "Let Hale fly it"), whose knots are the quest's too
     "round_before_tea": {"radio_light_stall", "radio_liftoff", "radio_lean_stall", "radio_leaning", "radio_off_stall",
                          "radio_coasting_up", "radio_prograde_stall", "radio_prograde", "radio_warp_stall",
                          "radio_warp", "radio_orbit_stall", "radio_orbit", "radio_landed_back", "radio_home",

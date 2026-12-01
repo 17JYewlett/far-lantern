@@ -36,7 +36,7 @@ text.CALLOUT_WAITS[obj.callout], with no key). A step of a kind in NO_KEY_KINDS
 never has a key due:
 its own call-out is only a CALLOUT_WAITS label. One rule throughout: a key on a
 plate means press it now; drawn pressed (`key_pressed`: Z at full power for a
-burn, or any throttle for a burn whose key is W (THROTTLE_BURNS: W is a lever, and a
+burn, or any throttle with fuel left for a burn whose key is W (THROTTLE_BURNS: W is a lever, and a
 capped flight's Z gives less than full), A or D held, W opening the throttle), it means it is at work. `key_due(obj,
 world)` is the test for the "stalled" moments (quests.py): a helper line counts
 only the seconds a key was due and nobody pressed it. `steering_lost` finds a ticked steering step whose
@@ -121,9 +121,15 @@ def to_top(world) -> float | None:
     if v.landed or v.destroyed or v.vertical_speed() <= 0.0:
         return None
     try:
-        return sim_orbit.time_to_apoapsis(world.orbit())
+        orb = world.orbit()
+        t = sim_orbit.time_to_apoapsis(orb)
     except (ValueError, ZeroDivisionError):
         return None
+    if t is not None and orb.n > 0.0 and t > math.pi / orb.n:
+        # still climbing, but past the top by a hair (climbing, the top is never more than half a lap away): it is
+        # now, not a lap on. Without this the top's plate blinked back to waiting for one frame, at the very top
+        return 0.0
+    return t
 
 
 def top_key_s(body) -> float:
@@ -209,15 +215,15 @@ def done(obj, world, *, lifted: bool, map_view: bool | None) -> bool:
 
 # ============================================================================ when a key is due
 def key_pressed(obj, world) -> bool:
-    """Is this step's key pressed and at work (Z at full power for a burn, or any throttle for a W burn:
-    THROTTLE_BURNS; A or D held for a lean, W opening the throttle under the canopy)? Its call-out shows the
+    """Is this step's key pressed and at work (Z at full power for a burn, or any throttle with fuel left for a W
+    burn: THROTTLE_BURNS; A or D held for a lean, W opening the throttle under the canopy)? Its call-out shows the
     key pressed then, and no helper line counts the time. A "throttle" step is never drawn pressed: until
     the throttle reaches its mark W is still to press (and then the step ticks)."""
     v = world.vessel
     kind = obj.kind
     if kind in BURN_KINDS:
         if getattr(obj, "callout", None) in THROTTLE_BURNS:
-            return v.input_throttle > 0.0
+            return v.input_throttle > 0.0 and not dry(v)          # a dry tank burns nothing
         return v.input_throttle >= FULL_THROTTLE
     if kind == "lean":
         return abs(v.input_steer) > 0.01
@@ -315,6 +321,12 @@ def sweep(v, last: float, now: float) -> float:
     elif turning < 0.0 and step > math.pi / 2.0:
         step -= math.tau
     return step
+
+
+def dry(v) -> bool:
+    """Is the tank empty (FUEL_EMPTY) with the engine not burning? Its last drops still burn while the throttle is
+    open, and they count: on Warm Ground's tight climb a W held through them closed the orbit with 0.2 % left."""
+    return v.fuel_fraction <= FUEL_EMPTY and v.thrust_now <= 0.0
 
 
 def adrift(world) -> bool:

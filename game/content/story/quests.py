@@ -577,6 +577,15 @@ class QuestTracker:
             self.finished = True
             out.append(StoryEvent("quest_done", t))
 
+    def fail(self, reason: str, t: float) -> list[StoryEvent]:
+        """End the flight now for `reason` (a FAIL_REASONS reason), from outside the tracker: what a helper that
+        sees the end sooner says (game/scenes/story_climb.py: a dry tank short of orbit, "off_target"). The
+        quest_failed event, as observe() would give it, with no moment and so no radio line; nothing when the
+        flight does not fail for that reason or is already over."""
+        out: list[StoryEvent] = []
+        self._fail(reason, t, out)
+        return out
+
     def _fail(self, reason: str, t: float, out: list[StoryEvent], objective: str | None = None) -> bool:
         if reason not in self.flight.fail_on or self.finished:
             return False
