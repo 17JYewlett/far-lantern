@@ -49,7 +49,8 @@ SCONCE (tired): What have you brought me?
 
 === pick
 * Every flight. -> show_all @if not shown_all
-* The seal in the cup. -> show_cup @if ev_stiff_seal and not shown_cup
+* The seal in the cup. -> show_cup @if ev_stiff_seal and not shown_cup and not shown_memo
+* Tallow's memo. -> show_memo @if ev_memo and not shown_memo and not shown_cup
 * Ask Tallow. -> ask_tallow @if not asked
 * That's everything. -> decide
 
@@ -67,6 +68,13 @@ SCONCE (worried): Every cold morning, at the top.
 TALLOW (small): Look. It doesn't come back.
 -> pick
 
+=== show_memo
+@set shown_memo
+@show memo
+@add heard 2
+SCONCE (small): I initialled this. I don't remember reading it.
+-> pick
+
 === ask_tallow
 @set asked
 TALLOW: It worked last time. That's what worries me.
@@ -81,6 +89,16 @@ SCONCE (tired): We go at dawn.
 === wait_it
 @set held
 SCONCE (calm): We wait for the afternoon.
+-> END
+
+"""
+RECORDS = """\
+=== records
+@backdrop records night
+@spend 30
+@evidence add memo
+@show memo
+NARRATOR: There it is. Tallow's memo from last winter.
 -> END
 
 """
@@ -112,6 +130,12 @@ NARRATOR: The sun comes up warm.
 NARRATOR: Frost on everything.
 -> END
 
+=== ending_lost
+@backdrop shop afternoon
+@ending lost
+NARRATOR: A placeholder for the lint tests.
+-> END
+
 === credits
 @title Thank you
 # DRAFT: a person must review this wording before it ships
@@ -122,7 +146,7 @@ NARRATOR: Made with care.
 -> END
 
 """
-FROST = SHOP + MEETING + REST + radio("frost_morning", "TALLOW")
+FROST = SHOP + RECORDS + MEETING + REST + radio("frost_morning", "TALLOW")
 
 RED = """\
 # red dust, a placeholder for the lint tests
@@ -135,6 +159,7 @@ MISSION: Base, this is Earth. A quiet week ahead!
 === boarding
 @backdrop base day
 @demo boarding
+@set cargo 3
 PIP (small): Can my rock come?
 * Bring the rock. -> rock_yes
 * No time, Pip! -> rock_no
@@ -152,16 +177,50 @@ PIP: Bye, rock.
 RHEE (calm): Three aboard. Go.
 -> END
 
+=== far
+@backdrop far day
+RHEE (calm): Down safe, but past the ridge.
+* Hop over to them. -> hop_go
+* We'll walk to you. -> walk_go
+
+=== hop_go
+@set walked 0
+RHEE: A hop it is.
+-> END
+
+=== walk_go
+@set walked 1
+RHEE (warm): Suits on, everyone.
+-> END
+
+=== walk
+@backdrop far day
+@spend 45
+PIP (small): Two hundred steps.
+-> END
+
 === ending_rescued
 @backdrop orbit day
 @ending rescued
 NARRATOR: Below you, the storm tucks the base in.
 -> END
 
+=== ending_apart
+@backdrop far night
+@ending apart
+NARRATOR: The storm comes between you.
+-> END
+
 === ending_snug
 @backdrop base night
 @ending snug
 NARRATOR: The storm wins, by a whisker.
+-> END
+
+=== ending_silence
+@backdrop base dawn
+@ending silence
+NARRATOR: A placeholder for the lint tests.
 -> END
 
 """ + radio("red_dust", "RHEE")
@@ -258,7 +317,8 @@ def test_red_dust_has_its_own_vocabulary():
 def test_unknown_evidence_ids_in_add_are_caught():
     bad = FROST.replace("@evidence add chart_all", "@evidence add chart_al")
     got = messages(bad)
-    assert (line_of(bad, "add chart_al"), "unknown evidence 'chart_al' (known: stiff_seal, chart_damaged, chart_all)") in got
+    assert (line_of(bad, "add chart_al"),
+            "unknown evidence 'chart_al' (known: stiff_seal, chart_damaged, chart_all, memo)") in got
     assert any("must add '@evidence add chart_all'" in m for _, m in got)
 
 
@@ -376,11 +436,12 @@ def test_each_ending_scene_records_its_own_ending():
 
 # ------------------------------------------------------------ budgets
 def test_a_scene_that_reads_too_long_is_reported():
+    budget = tuning.BEAT_BUDGET_S["frost_morning"]["shop"]             # 56 s since the routes (it was 40)
     long = "".join(f"TALLOW: This is a long line of shop talk, number {i}, about seals and kettles.\n"
-                   for i in range(12))
+                   for i in range(20))
     bad = FROST.replace("TALLOW (small): Dawn in five minutes.\n", "TALLOW (small): Dawn in five minutes.\n" + long)
     line, msg = only(bad, "the 'shop' scene reads in about")
-    assert line == line_of(bad, "=== shop") and "its budget is 40 s" in msg
+    assert line == line_of(bad, "=== shop") and f"its budget is {budget:.0f} s" in msg
 
 
 def test_the_meeting_budget_counts_its_longest_path():

@@ -184,7 +184,7 @@ def test_check_command_with_a_story_uses_only_that_storys_ids():
     assert "unknown backdrop place 'base'" in check_command("backdrop", ("base", "day"), frost)
     assert "unknown quest 'cold_soak'" in check_command("quest", ("start", "cold_soak"), red)
     assert "unknown evidence 'stiff_seal'" in check_command("show", ("stiff_seal",), red)
-    assert "@ending takes one of: rescued, snug" == check_command("ending", ("held",), red)
+    assert "@ending takes one of: rescued, apart, snug, silence" == check_command("ending", ("held",), red)
     assert check_command("demo", ("seal_cup",), frost) is None and check_command("demo", ("seal_cup",), red)
 
 

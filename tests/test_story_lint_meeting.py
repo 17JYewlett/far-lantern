@@ -11,7 +11,8 @@ from game.content.story import tuning
 from game.content.story.lint import check_file
 
 ROOT = Path(__file__).resolve().parents[1]
-NEEDS = "that must be impossible (it needs 'stiff_seal' and 'chart_all' shown)"
+PROOF = "('stiff_seal' or 'memo')"                 # the seal from the cold soak, or Tallow's memo from the records
+NEEDS = f"that must be impossible (it needs {PROOF} and 'chart_all' shown)"
 
 
 def test_the_meeting_must_keep_score_in_heard():
@@ -25,29 +26,33 @@ def test_the_meeting_must_decide_held():
     assert "must decide with '@set held'" in only(bad, "@set held")[1]
 
 
-def test_the_launch_must_be_holdable_with_the_seal_earned():
+def test_the_launch_must_be_holdable_with_the_seal_or_the_memo_earned():
     bad = FROST.replace("heard >= 4", "heard >= 5")
-    line, msg = only(bad, "can never end the meeting with held = 1")
-    assert line == line_of(bad, "=== meeting") and msg.startswith("with 'stiff_seal' in hand")
+    got = messages(bad)
+    assert {line for line, _ in got} == {line_of(bad, "=== meeting")}
+    assert all("can never end the meeting with held = 1" in msg for _, msg in got)
+    hands = sorted(msg.split(" in hand")[0] for _, msg in got)       # each hand that should hold, and the full one
+    assert hands == ["with 'memo'", "with 'stiff_seal'", "with 'stiff_seal' and 'memo'"]
 
 
 def test_holding_needs_both_the_seal_and_the_full_chart_shown():
     weak = FROST.replace("heard >= 4", "heard >= 2")              # either strong move alone would do
     got = messages(weak)
     line = line_of(weak, "=== meeting")
-    assert (line, f"the player can end the meeting with held = 1 without showing 'stiff_seal'; {NEEDS}") in got
+    assert (line, f"the player can end the meeting with held = 1 without showing {PROOF}; {NEEDS}") in got
     assert (line, f"the player can end the meeting with held = 1 without showing 'chart_all'; {NEEDS}") in got
 
 
 def test_holding_must_be_impossible_with_neither_strong_move_however_the_meeting_is_written():
     # Not monotone: a hunch that only counts when nothing strong has been shown, and decides at once.
     odd = (FROST.replace("* That's everything. -> decide",
-                         "* Just a hunch. -> hunch @if not shown_all and not shown_cup and not hunched\n"
+                         "* Just a hunch. -> hunch @if not shown_all and not shown_cup and not shown_memo "
+                         "and not hunched\n"
                          "* That's everything. -> decide")
            .replace("=== show_all", "=== hunch\n@set hunched\n@add heard 4\nYOU: It feels wrong.\n-> decide\n\n"
                                     "=== show_all"))
     assert messages(odd) == [(line_of(odd, "=== meeting"), "the player can end the meeting with held = 1 without "
-                                                           f"showing 'stiff_seal' or 'chart_all'; {NEEDS}")]
+                                                           f"showing {PROOF} or 'chart_all'; {NEEDS}")]
 
 
 def test_the_damaged_chart_cannot_carry_the_meeting():
@@ -55,7 +60,7 @@ def test_the_damaged_chart_cannot_carry_the_meeting():
     got = messages(opener)
     assert (line_of(opener, "@show chart_damaged"), "in the meeting: showing the opener ('chart_damaged') raises "
                                                     "'heard'; it is the director's case, so it never should") in got
-    assert any("without showing 'stiff_seal' or 'chart_all'" in m for _, m in got)
+    assert any(f"without showing {PROOF} or 'chart_all'" in m for _, m in got)
 
 
 def test_the_opener_may_cost_a_point_and_win_it_back():
@@ -85,7 +90,7 @@ def test_every_path_that_holds_hears_tallow():
     got = [m for _, m in messages(gone)]
     assert "the player can end the meeting with held = 1 without hearing 'ask_tallow'; every path that holds must " \
            "hear it" in got                                       # asked, but nothing said: not heard
-    assert any("can never end the meeting with held = 1 while showing 'stiff_seal' and 'chart_all' and hearing "
+    assert any(f"can never end the meeting with held = 1 while showing {PROOF} and 'chart_all' and hearing "
                "'ask_tallow'" in m for m in got)
 
 
