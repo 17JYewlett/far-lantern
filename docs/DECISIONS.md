@@ -2227,6 +2227,118 @@ The sounds: drop the handlers in `flight_effects.py` (or the names from
 and give `FlightControls.escape` back its `audio.play("stage")` and
 `.parachute` its click on "open".
 
+## 77. Free flight's climb is taught on numbered call-outs after the opening's Space
+
+**Decision.** The cold open's call-out No. 1 (Space) carries on after
+liftoff on the same paper plate pointed at the rocket, one step at a time
+(`game/scenes/flight_callouts.py`, words `strings.FLIGHT_STEPS`, numbers
+`tuning.STEP_*`):
+
+2. `A D` *Lean over a little*: 1.5 s after liftoff, until the pilot has
+   steered 0.5 s in all, or 8 s have passed.
+3. `X` *Engine off*: from the moment the "High enough!" toast is said until
+   the engine is cut (or the rocket is leaving for good).
+4. For the whole coast up to a high point above the air, with the low
+   point still in it (or past the top and still above the air): `A D`
+   *Turn the nose flat* while the nose is more than 20 degrees off the
+   horizon ahead (once flat it stays flat within 12 more: the horizon turns
+   as the rocket goes round); *Coast to the top*, a plate with no key; `Z`
+   *Burn flat at the top* from 3 s before the high point, drawn pressed
+   while it burns flat above the air (burning with the nose off flat brings
+   the nose's plate back; burning back in the air after a missed top shows
+   none); `X` *In orbit. Engine off* once the low point clears the air with
+   the engine still lit; `X` *Engine off* if the burn goes on past orbit
+   onto a path that leaves.
+5. `C` *Parachute*: falling faster than 3 m/s with a packed parachute,
+   through air slow enough for it to open, or above the air of a world that
+   has air, on the way down (where C arms it). Never toward a world with no
+   air (the Moon, Mercury, Io, Europa): C would only arm it there, and it
+   would never open.
+
+Steps 2 to 4 are shown only on the run's first free flight, flown from the
+pad; step 5 on any free flight. None shows in a story (the director has its
+own), with an autopilot or a flight card, or with the key hints off (F1, or
+after `HINT_FLIGHTS` flights). The toasts stay as they were. The plate
+steps round the HUD, the HIGH and LOW labels and the rocket's path (up and
+right, then down and right, then the left, then those a plate further out;
+first a spot whose leader crosses no decal either, then the one whose
+leader crosses least; with none clear, the spot that covers least). It
+remembers where it sat (`FlightSteps.spot`, a `PlateSpot`) and stays there
+while that spot is as clear as the best: it moves at once when its plate
+is covered, after `STEP_CALLOUT_PATIENCE_S` (0.5 s) when only its leader
+is crossed, and a new step number picks afresh. When it moves, it goes
+where it will stay clear longest if the rocket keeps moving across the
+screen as it did last frame (looked at 6 times over
+`STEP_CALLOUT_AHEAD_S`, 0.3 s), then where it has `STEP_CALLOUT_ROOM`
+(8 logical pixels) clear all round. It gives way to the toasts, not they
+to it: a toast keeps its place on the top edge, so a plate never pushes
+one down into the middle of the frame. The caps are ones
+`CAP_ACTIONS["flight"]` already has, swapped for the device in use like the
+opening's.
+
+**Why.** The cold open taught only Space. A first-time player then missed
+"High enough! X now, then burn flat at the top." at the top edge (three
+narrow lines at 1024x576) and drifted off for good within 20 s, though
+the Starter makes orbit for anyone who does what the toast says. The
+survey's spec had step 4 as one `Z` plate shown under 6 s from the top; a
+key on a plate means press it now (entry 47), and burning before the nose
+is flat throws the high point away, so the nose comes first. The nose plate
+shows from the cut, not 6 s before the top: turning while coasting costs
+nothing, and it left 9 s with no plate. The `X` once in orbit is there
+because the Starter is light by then: in the survey's runs 0.6 s of extra
+burn took the high point from 660 m to 1476 m. The burn's `Z` is drawn
+pressed only while the burn is one: flat and above the air (a relight
+falling back through the air past a missed top is not told it is the burn
+at the top). The parachute's plate keeps off airless worlds because there
+C only arms a canopy that never opens. Picked afresh every frame, the
+plate hopped from side to side as the labels and toasts round it slid; a
+verifier's pilot counted three moves in three frames at 1600x900 with the
+memory alone, because a covered plate took a spot that was clear only that
+frame. With the look ahead, the same pilot (2026-12-04) moved the plate 1
+time in the climb at 1600x900, 3 at 1280x720 and 1920x1080 and 7 at
+1024x576 (where the top of the frame is crowded), never on two frames in a
+row. Measured 2026-12-04 with a scripted pilot that does only what each
+plate says, after a reaction time: 0.4 s, orbit at T+27 s (`1496 x 499 m`,
+20% of the tank left); 1.0 s, orbit at T+41 s (`8831 x 875 m`, 13%). The
+test
+`test_a_pilot_who_only_does_what_the_plates_say_reaches_orbit_in_the_starter`
+flies it headless.
+
+**To reverse.** Make `FlightSteps.begin` set `teach` False for no climb
+plates (steps 2 to 4, the parachute's 5 stays); `return None` at the top of
+`flight_callouts.next_step` for none at all. The opening's call-out is
+untouched either way.
+
+## 78. A long safe coast says, once a flight, that time can be hurried
+
+**Decision.** In free flight with the key hints on, after
+`tuning.COAST_HINT_SECONDS` (8 s) of coasting at normal time with the
+engine off, where hurrying is safe (in orbit, on a path whose first arc
+meets a moon, or leaving a world with a meeting ahead), the flight says
+"{key:warp_faster} hurries time, {key:warp_slower} slows it." once
+(`strings.COAST_HINT`, topic `coast`; `game/scenes/flight_nudges.py`;
+on the keyboard "The full stop key hurries time, the comma key slows it.").
+Never on a suborbital coast, never in a story (`coast` is not in
+`STORY_TOASTS` either), and not once the pilot has used warp that flight.
+A restart says it again.
+
+**Why.** The warp keys are only on the key strip, which folds away 20 s
+after liftoff, before most first orbits (the smoke's autopilot made orbit
+at T+40.7 s); a trip to the Moon is about 11 minutes at normal time.
+Rails warp does not stop at a high point (`game/sim/warp.py`), so a
+beginner told to hurry on the coast up to the burn at the top would sail
+past it: hence the safe-coast rule. It keeps to the key hints' switch (the
+lead's rule for this work: F1 hides it, as it hides the cold open's
+call-out), so it is said in the first `HINT_FLIGHTS` flights of a run.
+The line has no "A long coast." in front: at 1024x576 in free flight,
+where the clock decal leaves a toast a narrow place, the longer line ran
+out of its decal (it takes three lines now; two on the `orbit` preset),
+and the keys are the news.
+
+**To reverse.** Delete the `self.coast.update(...)` line in
+`FlightScene.update` (and its `reset` in `restart`), or set
+`COAST_HINT_SECONDS` very high.
+
 ## 79. Keys that suit a Mac: K hides the key hints, the arrows throttle and light story choices; R3 is unset
 
 **Decision.** (2026-12-04, `game/input/defaults.py`, `game/scenes/story.py`)
@@ -2351,118 +2463,6 @@ can return one line per goal. In `report.goal_card`, give the hint whenever
 the goal is not met within par. Put `HUD_RULER_W` back to 30. Remove the
 `SDL_VIDEODRIVER` line and `opaque()` from `tools/ui_sheet.py`.
 
-## 77. Free flight's climb is taught on numbered call-outs after the opening's Space
-
-**Decision.** The cold open's call-out No. 1 (Space) carries on after
-liftoff on the same paper plate pointed at the rocket, one step at a time
-(`game/scenes/flight_callouts.py`, words `strings.FLIGHT_STEPS`, numbers
-`tuning.STEP_*`):
-
-2. `A D` *Lean over a little*: 1.5 s after liftoff, until the pilot has
-   steered 0.5 s in all, or 8 s have passed.
-3. `X` *Engine off*: from the moment the "High enough!" toast is said until
-   the engine is cut (or the rocket is leaving for good).
-4. For the whole coast up to a high point above the air, with the low
-   point still in it (or past the top and still above the air): `A D`
-   *Turn the nose flat* while the nose is more than 20 degrees off the
-   horizon ahead (once flat it stays flat within 12 more: the horizon turns
-   as the rocket goes round); *Coast to the top*, a plate with no key; `Z`
-   *Burn flat at the top* from 3 s before the high point, drawn pressed
-   while it burns flat above the air (burning with the nose off flat brings
-   the nose's plate back; burning back in the air after a missed top shows
-   none); `X` *In orbit. Engine off* once the low point clears the air with
-   the engine still lit; `X` *Engine off* if the burn goes on past orbit
-   onto a path that leaves.
-5. `C` *Parachute*: falling faster than 3 m/s with a packed parachute,
-   through air slow enough for it to open, or above the air of a world that
-   has air, on the way down (where C arms it). Never toward a world with no
-   air (the Moon, Mercury, Io, Europa): C would only arm it there, and it
-   would never open.
-
-Steps 2 to 4 are shown only on the run's first free flight, flown from the
-pad; step 5 on any free flight. None shows in a story (the director has its
-own), with an autopilot or a flight card, or with the key hints off (F1, or
-after `HINT_FLIGHTS` flights). The toasts stay as they were. The plate
-steps round the HUD, the HIGH and LOW labels and the rocket's path (up and
-right, then down and right, then the left, then those a plate further out;
-first a spot whose leader crosses no decal either, then the one whose
-leader crosses least; with none clear, the spot that covers least). It
-remembers where it sat (`FlightSteps.spot`, a `PlateSpot`) and stays there
-while that spot is as clear as the best: it moves at once when its plate
-is covered, after `STEP_CALLOUT_PATIENCE_S` (0.5 s) when only its leader
-is crossed, and a new step number picks afresh. When it moves, it goes
-where it will stay clear longest if the rocket keeps moving across the
-screen as it did last frame (looked at 6 times over
-`STEP_CALLOUT_AHEAD_S`, 0.3 s), then where it has `STEP_CALLOUT_ROOM`
-(8 logical pixels) clear all round. It gives way to the toasts, not they
-to it: a toast keeps its place on the top edge, so a plate never pushes
-one down into the middle of the frame. The caps are ones
-`CAP_ACTIONS["flight"]` already has, swapped for the device in use like the
-opening's.
-
-**Why.** The cold open taught only Space. A first-time player then missed
-"High enough! X now, then burn flat at the top." at the top edge (three
-narrow lines at 1024x576) and drifted off for good within 20 s, though
-the Starter makes orbit for anyone who does what the toast says. The
-survey's spec had step 4 as one `Z` plate shown under 6 s from the top; a
-key on a plate means press it now (entry 47), and burning before the nose
-is flat throws the high point away, so the nose comes first. The nose plate
-shows from the cut, not 6 s before the top: turning while coasting costs
-nothing, and it left 9 s with no plate. The `X` once in orbit is there
-because the Starter is light by then: in the survey's runs 0.6 s of extra
-burn took the high point from 660 m to 1476 m. The burn's `Z` is drawn
-pressed only while the burn is one: flat and above the air (a relight
-falling back through the air past a missed top is not told it is the burn
-at the top). The parachute's plate keeps off airless worlds because there
-C only arms a canopy that never opens. Picked afresh every frame, the
-plate hopped from side to side as the labels and toasts round it slid; a
-verifier's pilot counted three moves in three frames at 1600x900 with the
-memory alone, because a covered plate took a spot that was clear only that
-frame. With the look ahead, the same pilot (2026-12-04) moved the plate 1
-time in the climb at 1600x900, 3 at 1280x720 and 1920x1080 and 7 at
-1024x576 (where the top of the frame is crowded), never on two frames in a
-row. Measured 2026-12-04 with a scripted pilot that does only what each
-plate says, after a reaction time: 0.4 s, orbit at T+27 s (`1496 x 499 m`,
-20% of the tank left); 1.0 s, orbit at T+41 s (`8831 x 875 m`, 13%). The
-test
-`test_a_pilot_who_only_does_what_the_plates_say_reaches_orbit_in_the_starter`
-flies it headless.
-
-**To reverse.** Make `FlightSteps.begin` set `teach` False for no climb
-plates (steps 2 to 4, the parachute's 5 stays); `return None` at the top of
-`flight_callouts.next_step` for none at all. The opening's call-out is
-untouched either way.
-
-## 78. A long safe coast says, once a flight, that time can be hurried
-
-**Decision.** In free flight with the key hints on, after
-`tuning.COAST_HINT_SECONDS` (8 s) of coasting at normal time with the
-engine off, where hurrying is safe (in orbit, on a path whose first arc
-meets a moon, or leaving a world with a meeting ahead), the flight says
-"{key:warp_faster} hurries time, {key:warp_slower} slows it." once
-(`strings.COAST_HINT`, topic `coast`; `game/scenes/flight_nudges.py`;
-on the keyboard "The full stop key hurries time, the comma key slows it.").
-Never on a suborbital coast, never in a story (`coast` is not in
-`STORY_TOASTS` either), and not once the pilot has used warp that flight.
-A restart says it again.
-
-**Why.** The warp keys are only on the key strip, which folds away 20 s
-after liftoff, before most first orbits (the smoke's autopilot made orbit
-at T+40.7 s); a trip to the Moon is about 11 minutes at normal time.
-Rails warp does not stop at a high point (`game/sim/warp.py`), so a
-beginner told to hurry on the coast up to the burn at the top would sail
-past it: hence the safe-coast rule. It keeps to the key hints' switch (the
-lead's rule for this work: F1 hides it, as it hides the cold open's
-call-out), so it is said in the first `HINT_FLIGHTS` flights of a run.
-The line has no "A long coast." in front: at 1024x576 in free flight,
-where the clock decal leaves a toast a narrow place, the longer line ran
-out of its decal (it takes three lines now; two on the `orbit` preset),
-and the keys are the news.
-
-**To reverse.** Delete the `self.coast.update(...)` line in
-`FlightScene.update` (and its `reset` in `restart`), or set
-`COAST_HINT_SECONDS` very high.
-
 ## 81. The descents from orbit are taught on their plate, key by key, as the radio says
 
 **Decision.** Warm Ground's descent (quest `io_down`) and Red Dust's (`down`)
@@ -2540,33 +2540,6 @@ person has not flown either.
 **To reverse.** Empty `tuning.DESCENTS` (both descents fall back to their
 old plates), or take one quest out of it. The `sites=` arguments are
 optional and change nothing for a step not in the table.
-
-## 82. Leaders pass under the radio line; the landing place's plate goes on the far side
-
-**Decision.** A call-out's leader that cannot find a way clear of the
-objectives or the radio line (`Overlay._near` still tries every spot first)
-now passes under them: `story_plates.Keep` saves their pixels as drawn and
-`Overlay.draw` puts them back once the call-outs and Marmalade's marks are
-drawn, so a leader never strikes through a line of the radio. A plate drawn
-since (one that found no clear spot) stays on top: only leaders pass under. The landing
-place's label plate goes on the far side of the place from the lander
-(`story_plates.site_left`), its leader starts at the plate's nearest point
-(`edge_start`), and a spot is taken first only if that leader keeps out of a
-box round the lander (`lander_box`, 8 logical pixels each way) and does not
-cross the lander's own leader (`crosses`). With no lander on screen it goes
-left, as before. A place behind the HUD's bottom strip (Red Dust's base at
-1024x576, low down) has its leader stop at the strip's top (`stop_above`,
-`GUIDE_STRIP_CLEAR`), as the guide's marks do; its beacon stands above.
-
-**Why.** The survey of the story frames found, at 1024x576, a call-out's
-leader striking through the radio line (the tutorial's `tea_home`), and on
-the descents the landing place's plate on the lander's side, its leader
-through the lander or across the lander's own.
-
-**To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
-drawn over the decals again), and in `_site_callout` pass `left=True` and
-drop `edge`, `cross` and the lander box (the old placement), and draw the
-leader to the place itself instead of `stop_above`'s end.
 
 ## 82. The hint card holds the story clock
 
@@ -2667,3 +2640,30 @@ old eruption line, drop `airborne=` from the descent's two `clock:out`
 triggers, delete the `radio_erupts_landed` trigger and knot and the `@if
 grounded -> sheltered_down` line. For Red Dust's old climb, delete the
 `lift` objective and `up.lift`.
+
+## 84. Leaders pass under the radio line; the landing place's plate goes on the far side
+
+**Decision.** A call-out's leader that cannot find a way clear of the
+objectives or the radio line (`Overlay._near` still tries every spot first)
+now passes under them: `story_plates.Keep` saves their pixels as drawn and
+`Overlay.draw` puts them back once the call-outs and Marmalade's marks are
+drawn, so a leader never strikes through a line of the radio. A plate drawn
+since (one that found no clear spot) stays on top: only leaders pass under. The landing
+place's label plate goes on the far side of the place from the lander
+(`story_plates.site_left`), its leader starts at the plate's nearest point
+(`edge_start`), and a spot is taken first only if that leader keeps out of a
+box round the lander (`lander_box`, 8 logical pixels each way) and does not
+cross the lander's own leader (`crosses`). With no lander on screen it goes
+left, as before. A place behind the HUD's bottom strip (Red Dust's base at
+1024x576, low down) has its leader stop at the strip's top (`stop_above`,
+`GUIDE_STRIP_CLEAR`), as the guide's marks do; its beacon stands above.
+
+**Why.** The survey of the story frames found, at 1024x576, a call-out's
+leader striking through the radio line (the tutorial's `tea_home`), and on
+the descents the landing place's plate on the lander's side, its leader
+through the lander or across the lander's own.
+
+**To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
+drawn over the decals again), and in `_site_callout` pass `left=True` and
+drop `edge`, `cross` and the lander box (the old placement), and draw the
+leader to the place itself instead of `stop_above`'s end.
