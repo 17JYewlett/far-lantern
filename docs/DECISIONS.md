@@ -2004,3 +2004,82 @@ descent's moment quiet too. Drop the `clock_out` call in
 `_on_volcano` checks to let a climb start on her. The title's new order can
 stay: a title clear at its first spot, with no panel running into it, never
 reaches the rest.
+
+## 81. The descents from orbit are taught on their plate, key by key, as the radio says
+
+**Decision.** Warm Ground's descent (quest `io_down`) and Red Dust's (`down`)
+no longer show the generic landing plate the whole way down (Warm Ground's
+"W A touch more" from 40 m; Red Dust's throttle plate, "Z X Full / off" when
+low and falling fast). Their landing step's plate follows the radio's plan,
+one key at a time (`game/content/story/descent.py`, the table
+`tuning.DESCENTS`, by quest id):
+
+- In orbit, no key: "Burn at 30 m out" or "Burn at 400 m out"
+  (`text.CALLOUT_WAITS["descend"]`), until the place is that far ahead
+  along the ground; then the burn's key, "W To 25%" on Io (Hale's "At 30
+  metres out, W to 25%"), "Z Full power" on Mars (Rhee's "When the base is
+  just ahead"). It is drawn pressed once the throttle is up to 25% or full.
+- Burning: "X Engine off" 0.7 s before the touchdown mark reaches the place
+  (`DESCENT_X_LEAD_S`, the mark predicted from the state 0.7 s on at the
+  thrust now: a person's reaction; Io's burn lasts about 1.5 s, so an X
+  shown on the mark itself came too late). X at once for a burn begun more
+  than twice the burn distance out (`DESCENT_EARLY`) or past the place.
+- Coming down: "C Parachute" while a chute is packed on a world with air
+  (Mars), else "Gently down".
+- Below `Descent.land_below_m` (25 m on Io, 90 m on Mars, its air): "W A
+  touch more" while it falls faster than 3.5 m/s (`DESCENT_FALL_HIGH` of
+  the step's 5 m/s), "S Less throttle" while it climbs on the engine or the
+  engine holds a fall under 1.5 m/s (`DESCENT_FALL_LOW`).
+
+The phases are read from the World each frame (height, throttle, whether
+the low point dips), so nothing is remembered and a retry starts clean.
+Entry 47 holds throughout: a key on a plate means press it now. Red Dust's
+hop, the tutorial and Frost Morning keep their plates: `steps.callout_now`,
+`key_due`, `key_pressed` and `wait_label` hand a step to `descent.py` only
+when given the story's sites (`story_overlay.step_callout` passes them) and
+the step's quest is in `DESCENTS`.
+
+**Why.** The radio said "W to 25% at 30 metres out" and "X when the mark
+reaches us" while the plate under the lander said something else (or a key
+that was not due). A first pilot who reads only the plate now does what the
+radio says. The survey's draft had the mark backwards: during a retrograde
+burn the touchdown mark sweeps from far ahead back towards the lander, so the
+burn goes on while the mark is still past the place and X comes as it
+reaches it.
+
+**Measured** on 2026-12-04 through `step_callout` and the director, by a
+scripted pilot who does only what the plate says (a key 0.3, 0.6 or 1.0 s
+after it shows, a held key let go 0.1, 0.3 or 0.6 s after its plate
+changes): Warm Ground 9 landings in 9, within 66 m of the camp at 1.1 to
+4.9 m/s. Red Dust lands that pilot too hard in most of 9 starts (a part lost
+at 5.0 to 5.4 m/s): after the X at the mark the lander still slides at
+20 m/s and more, and W from a closed throttle in 90 m of thin air comes late.
+That is the landing's physics and Juno's plan, not the plate; it is left for
+a person (the story smoke lands Red Dust with the autopilot, as before).
+
+**To reverse.** Empty `tuning.DESCENTS` (both descents fall back to their
+old plates), or take one quest out of it. The `sites=` arguments are
+optional and change nothing for a step not in the table.
+
+## 82. Leaders pass under the radio line; the landing place's plate goes on the far side
+
+**Decision.** A call-out's leader that cannot find a way clear of the
+objectives or the radio line (`Overlay._near` still tries every spot first)
+now passes under them: `story_plates.Keep` saves their pixels as drawn and
+`Overlay.draw` puts them back once the call-outs and Marmalade's marks are
+drawn, so a leader never strikes through a line of the radio. The landing
+place's label plate goes on the far side of the place from the lander
+(`story_plates.site_left`), its leader starts at the plate's nearest point
+(`edge_start`), and a spot is taken first only if that leader keeps out of a
+box round the lander (`lander_box`, 8 logical pixels each way) and does not
+cross the lander's own leader (`crosses`). With no lander on screen it goes
+left, as before.
+
+**Why.** The survey of the story frames found, at 1024x576, a call-out's
+leader striking through the radio line (the tutorial's `tea_home`), and on
+the descents the landing place's plate on the lander's side, its leader
+through the lander or across the lander's own.
+
+**To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
+drawn over the decals again), and in `_site_callout` pass `left=True` and
+drop `edge`, `cross` and the lander box (the old placement).

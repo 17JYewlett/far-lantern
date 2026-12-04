@@ -63,6 +63,7 @@ over five minutes fails it, and the tutorial's `tea_home` run over four.
 | `model.py`, `flow.py`, `records.py` | A story's shape (`Story`, `Beat`, `MeetingRule`, `FaceRule`); how a run moves from beat to beat (routes on failure: `flow.fail`, `flow.route`); endings reached and best times |
 | `quests.py`, `clock.py` | The flights' objectives, triggers, starts (`Start(where="last")`) and loadouts (`Loadout`); the story clock (`@spend` spends it) |
 | `steps.py` | The teaching steps' rules (lean, steering, engine off, cut, warp, map, deorbit, ease, throttle, lap), when a step's key is due and what its call-out says until then, the `adrift` rule, and `check_quest` |
+| `descent.py` | A descent from orbit taught on its landing plate (`tuning.DESCENTS`: Warm Ground's and Red Dust's): the burn's key at the burn point, X as the touchdown mark nears the place, the chute, W and S near the ground |
 | `evidence.py`, `state.py` | Frost Morning's evidence and chart; story progress and saves |
 | `cast.py`, `text.py`, `tuning.py` | Portraits and voices; every short label; every number |
 
@@ -402,6 +403,21 @@ Much earlier lands short (the far scene: a hop or a walk); much later cannot
 stop in time. If a line about the landing changes, keep it pointing at what
 is drawn. The descent's tanks start at `tuning.DESCENT_FUEL` (0.75, six months
 from home); the scripted landing comes down with about 0.44.
+The landing step's plate follows the same plan, one key at a time
+(`game/content/story/descent.py`, `tuning.DESCENTS["down"]`): "Burn at 400 m
+out" with no key while the base is further round, "Z  Full power" once it is
+400 m ahead (drawn pressed at full power), "X  Engine off" 0.7 s before the
+touchdown mark reaches the base (`tuning.DESCENT_X_LEAD_S`: a person's
+reaction), "C  Parachute" while the chute is packed, then below 90 m (the
+air) "W  A touch more" while it falls faster than 3.5 m/s and "S  Less
+throttle" if the engine would stop it and climb; the old "Z X  Full / off"
+plate is not used here. A burn begun more than twice 400 m out, or past the
+base, gets X at once. A scripted pilot who only does what the plates say,
+measured on 2026-12-04, comes down near the base but too hard in most of 9
+starts (a part lost at 5.0 to 5.4 m/s): after the X at the mark the lander
+still slides at 20 m/s and more, and W from a closed throttle in 90 m of
+thin air comes late. The smoke lands with the autopilot. If the landing is retuned, keep the plate and Juno's
+lines saying the same thing.
 
 **Down far: hop or walk.** A soft landing more than 100 m from the base ends
 the descent (`Beat.on_off_target="far"`), with `radio_landed_far` in the
@@ -1013,8 +1029,16 @@ landing on the engine alone, and thrust to weight is 24, so never full power
 The plan, said in `call` and again in `radio_near_camp`: W to 25% when the
 camp is 30 metres off (its plate shows the distance), X when the touchdown
 mark reaches the camp (`radio_burn`, as the burn begins), then a touch of W
-near the ground: the landing step's own call-out (`steps.LANDING_CALLOUT`)
-asks for it ("W  A touch more") when it falls too fast below 40 m. Flown in
+near the ground. The landing step's plate says the same, one key at a time
+(`game/content/story/descent.py`, `tuning.DESCENTS["io_down"]`): "Burn at 30
+m out" with no key while the camp is further round, "W  To 25%" once it is
+30 m ahead (drawn pressed at 25%), "X  Engine off" 0.7 s before the touchdown
+mark reaches the camp (`tuning.DESCENT_X_LEAD_S`, a person's reaction; X at
+once for a burn begun over 60 m out or past the camp), "Gently down" on the
+way, and below 25 m "W  A touch more" while it falls faster than 3.5 m/s and
+"S  Less throttle" while the engine would stop it and climb. A scripted pilot
+who only does what the plates say lands within the camp, under 5 m/s, in 9
+starts of 9 (2026-12-04). Flown in
 the sim: a burn begun 15 to 50 m out, W to between 15 and 40 per cent, X
 when the mark reaches the camp, lands 8 to 30 m short of it, softly (60 m
 with the X a second late; the zone is 100 m).

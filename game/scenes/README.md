@@ -99,6 +99,7 @@ its own (it needs a run): use `--story`.
 | `story_director.py` | `StoryDirector`: runs a story flight inside the flight scene |
 | `story_climb.py` | `Climb`, the director's helps for a taught climb (`StoryDirector.climb`): PROGRADE after the cut, the nose held level at the top, UP if it falls back, a dry tank's own card, the engine off in orbit, and the hand-over ("Let Hale fly it") |
 | `story_overlay.py` | What a story flight draws over the flight scene (radio strip, objectives, call-outs, hint card) and Red Dust's `Storm` |
+| `story_plates.py` | Where the story flight's plates and leaders go: leaders that cross, the landing place's side, the decals kept whole |
 | `eruption.py` | `Marmalade`, Warm Ground's volcano: her stage and heat on the story clock (`stage_for`, `heat_for`, `follow`), her eruption (`wake`, `update`) and her particles (`draw`), and whether a place is on her cone (`on_her`). Pure but for drawing |
 | `eruption_flight.py` | Marmalade in a story flight: the director's hooks (`attach`, `update`, `draw`), what her waking does, the descent's pull-up in the hold (`clock_out`, `PullUp`), and her plate and edge tag on the overlay (`draw_marks`) and on the box art (`draw_box_plate`) |
 | `io_volcano.py` | Marmalade's cone as pixel art, like the rockets: three pictures (asleep, stirring, awake), baked once, stood on the ground (`draw_cone`) |
@@ -630,7 +631,15 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   False), so there is never more than one. Call-out plates keep clear of
   the HUD's pieces on the window's edges (the clock, HIGH/LOW and warp
   decals, the strip, the jar, the key strip) as well as the overlay's own
-  decals, and prefer a spot whose leader crosses neither decal.
+  decals, and prefer a spot whose leader crosses neither decal; a leader
+  that has to cross one passes under it (`story_plates.Keep` puts the
+  objectives and the radio line back over it). The landing place's plate
+  goes on the far side of the place from the lander, its leader clear of
+  the lander and of the lander's own (`story_plates.py`). A descent from
+  orbit (Warm Ground's, Red Dust's: `tuning.DESCENTS`) is taught on its
+  landing plate key by key, as the radio says
+  (`game/content/story/descent.py`; `step_callout` passes the story's
+  sites).
 - **`story_climb.py`** holds `Climb`, the director's helps for a taught
   climb (`StoryDirector.climb`). Today only Warm Ground's climb from Io
   (quest `io_up`) asks for them; it is taught in two burns, one plate at a
