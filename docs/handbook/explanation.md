@@ -269,9 +269,11 @@ Esc is handled first by the scene's `on_escape()`, then by `App.escape()`:
 **The pause** (`game/pause.py`, `config.PAUSE`; DECISIONS entry 71). In a
 flight or a story flight the first Esc holds the game: nothing reaches the
 scene's update, so the rocket, the world, the candle and a story's clock all
-stop, and the sound and music are ducked. A small paper plate titled PAUSED
-(`game/ui/pause_plate.py`) sits in a clear spot near the top of the frame,
-away from the HUD strips and the rocket, with one row per choice
+stop, and the engine's sounds fade (`AudioState(paused=True)`, `DUCK_PAUSED`)
+while the music track plays on. A small paper plate titled PAUSED
+(`game/ui/pause_plate.py`) sits in a clear spot as near the top of the frame
+as it can, away from the HUD strips, the story's call-outs and their leaders,
+and the rocket, a gap from each, with one row per choice
 (`strings.PAUSE_ROWS`):
 
 | Key (pad) | Does |
@@ -2409,7 +2411,7 @@ from `game.content.story`.
 | `--preset NAME` | jump to a flight situation: `pad`, `ascent` (the autopilot flies a gravity turn; touch a key to take over), `orbit` (200 m round Earth), `moon` (60 m round the Moon, Explorer, lower stage dropped), `landed` (standing on the Moon, which wakes), `map` (in orbit, map view), `crash` (falling toward the pad with dry tanks; run 480 frames to see the card) |
 | `--design NAME` | Starter, Explorer or Hopper (shown, not saved until edited) |
 | `--seed N` | solar-system seed (default 7) |
-| `--size WxH` | window size, at least 320x200. Without it a played run opens at 1600x900 (`config.WINDOW_SIZE`), or the largest of `config.WINDOW_SIZES` that fits the screen (`game/window_size.py`, DECISIONS entry 73); a scripted run always opens at 1600x900 |
+| `--size WxH` | window size, at least 320x200. Without it a played run opens at 1600x900 (`config.WINDOW_SIZE`), or the largest of `config.WINDOW_SIZES` that fits the screen (`game/window_size.py`, DECISIONS entry 73); a scripted run is never fitted to the screen: 1600x900 unless `--size` says otherwise |
 | `--frames N` | run N fixed 1/60 s frames, then exit and print timings |
 | `--screenshot PATH` | save a PNG of the last frame (needs `--frames`) |
 | `--hidden` | no visible window, silent (needs `--frames`) |
@@ -2459,9 +2461,9 @@ The live list is in [AGENTS.md](../../AGENTS.md) section 11.
 So that nobody looks for them: the tutorial (Round Before Tea) teaches
 flying only, so nothing teaches the workshop, staging, the map or a trip to a
 moon; no about page; no rumble, light bar or touchpad on a controller (no
-real controller has been tried yet); no music; no settings, pause, volume or
-window resize; no in-game way to reset saves or pick a save slot; no
-confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for
+real controller has been tried yet); no music; no settings, volume or
+window resize; no pause outside a flight; no in-game way to reset saves or
+pick a save slot; no confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for
 these are in [tocome.md](tocome.md).
 
 ---

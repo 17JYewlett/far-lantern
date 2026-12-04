@@ -148,7 +148,7 @@ runs them like this; add `--hidden --frames N` (below).
 | `--preset NAME` | A flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
 | `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper` |
 | `--seed N` | Solar-system seed (default `config.DEFAULT_SEED`, 7) |
-| `--size WxH` | Window size, at least 320x200. Default 1600x900 (`config.WINDOW_SIZE`), or for a person playing on a smaller screen the largest of `config.WINDOW_SIZES` that fits (`game/window_size.py`, DECISIONS entry 73); a scripted run is always 1600x900 |
+| `--size WxH` | Window size, at least 320x200. Default 1600x900 (`config.WINDOW_SIZE`), or for a person playing on a smaller screen the largest of `config.WINDOW_SIZES` that fits (`game/window_size.py`, DECISIONS entry 73); a scripted run is never fitted to the screen: 1600x900 unless `--size` says otherwise |
 | `--frames N` | Run N frames at a fixed 1/60 s each, then exit and print timings |
 | `--screenshot PATH` | Save a PNG of the last frame (needs `--frames`) |
 | `--hidden` | No visible window, no sound (needs `--frames`) |
@@ -625,7 +625,7 @@ teaching (the flying tutorial exists), music,
 track-change notifications with album art, general sound effects, proper
 saving, and smoother menus and progression. Controllers and the Controls
 page were built in Stage 7.5, cut down for the jam; what was left out is
-still there (rumble, the light bar, a pause sheet). The plan the late
+still there (rumble, the light bar; the pause plate has no Controls or Options row). The plan the late
 stages followed is [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md);
 the older plan and the review
 backlog are in [docs/ROADMAP.md](docs/ROADMAP.md).

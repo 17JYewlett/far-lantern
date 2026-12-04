@@ -60,6 +60,7 @@ CHOICE_OF = {"card_again": "again", "card_workshop": "workshop"}     # any other
 ESC_CAP = "Esc"                              # the menu row's cap; a pad shows its Options / Menu button
 PAD_ESC = "pad:start"
 VESSEL_CLEAR = 6                             # logical pixels the plate keeps from the rocket
+DRAWN_ALPHA = 127                            # a UI pixel more opaque than this counts as drawn (drawn())
 
 AWAY = frozenset({pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED})
 BACK = frozenset({pygame.WINDOWFOCUSGAINED, pygame.WINDOWRESTORED})
@@ -245,7 +246,9 @@ class Pause:
         if self._spot is None or self._spot[0] != key:       # placed once a pause (the frozen frame does not move)
             e = style.HUD_EDGE
             bounds = pygame.Rect(e, e, lw - 2 * e, lh - 2 * e)
-            self._spot = (key, pause_plate.place((w, h), bounds, avoid(app, k)))
+            known = avoid(app, k)
+            self._spot = (key, pause_plate.place((w, h), bounds, known, gap=style.HUD_GAP,
+                                                 prefer=drawn(ui, k, known)))
         x, y = self._spot[1]
         self._k = k
         self.plate = pause_plate.draw(ui, x, y, title, rows, k)
@@ -253,7 +256,8 @@ class Pause:
 
 def avoid(app: Any, k: int) -> list[pygame.Rect]:
     """Logical rects the plate keeps clear of: the HUD's pieces and what other layers reserved on it (the
-    story's panels and call-outs, the now-playing notice), the notice itself, and the rocket."""
+    story's panels and call-outs, the now-playing notice), the notice itself, and the rocket (with VESSEL_CLEAR
+    round it). The plate keeps style.HUD_GAP from each when there is room (pause_plate.place's gap)."""
     scene = getattr(app, "scene", None)
     out: list[pygame.Rect] = []
     hud = getattr(scene, "hud", None)
@@ -272,6 +276,22 @@ def avoid(app: Any, k: int) -> list[pygame.Rect]:
     if box is not None:
         out.append(_logical(pygame.Rect(box), k).inflate(2 * VESSEL_CLEAR, 2 * VESSEL_CLEAR))
     return [r for r in out if r.w > 0 and r.h > 0]
+
+
+def drawn(ui: pygame.Surface, k: int, known: list[pygame.Rect] = ()) -> list[pygame.Rect]:
+    """Logical rects round what is drawn on the UI layer this frame outside the `known` rects (avoid()'s):
+    a call-out's leader, a label on the world, which nobody reserves. The plate keeps clear of these where it
+    can. Read once a pause, before the plate is drawn."""
+    try:
+        lw, lh = max(1, ui.get_width() // k), max(1, ui.get_height() // k)
+        small = ui if k == 1 else pygame.transform.scale(ui, (lw, lh))   # one sample per K x K block
+        mask = pygame.mask.from_surface(small, DRAWN_ALPHA)
+        for r in known:
+            if r.w > 0 and r.h > 0:
+                mask.erase(pygame.mask.Mask(r.size, fill=True), r.topleft)
+        return [pygame.Rect(r) for r in mask.get_bounding_rects()]
+    except Exception:  # noqa: BLE001 - no surface to read: keep to avoid() alone
+        return []
 
 
 def _logical(r: pygame.Rect, k: int) -> pygame.Rect:

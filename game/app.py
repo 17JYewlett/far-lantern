@@ -577,10 +577,6 @@ class App:
         except Exception as err:
             if hasattr(err, "add_note"):      # where it happened, for the crash note (main.py)
                 err.add_note(f"Far Lantern: in the scene {self.scene_name or '(none yet)'!r} after {count} frames")
-            try:
-                err.frames_run = count        # 0: it stopped before the first frame (main.py: a bad flag)
-            except AttributeError:
-                pass
             raise
         finally:
             self.shutdown()

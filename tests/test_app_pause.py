@@ -24,7 +24,7 @@ from game.input import device as input_device  # noqa: E402
 from game.input.pad import BUTTON_OF, Pads  # noqa: E402
 from game.saves import SaveStore  # noqa: E402
 from game.scenes.session import Session  # noqa: E402
-from game.ui import fonts, kit, pause_plate  # noqa: E402
+from game.ui import fonts, kit, pause_plate, style  # noqa: E402
 from game.ui.now_playing import NowPlaying  # noqa: E402
 
 DT = 1.0 / 60.0
@@ -117,12 +117,17 @@ def flight(preset: str = "orbit", size=(1280, 720), **options) -> app_mod.App:
 
 def red_dust(size=(1280, 720)) -> app_mod.App:
     """Red Dust's first flight, reached by playing its opening scene with no screen."""
+    return story_flight("red_dust", size)
+
+
+def story_flight(story_id: str, size=(1280, 720)) -> app_mod.App:
+    """A story's first flight, reached by playing its opening scenes with no screen."""
     from game.scenes.menu import start_story
 
     app = bare(size, pause=True)
-    assert start_story(app, "red_dust")
+    assert start_story(app, story_id)
     flow = app.session.story
-    for _ in range(10):
+    for _ in range(14):
         if app.scene_name == "story_flight":
             break
         flow.play_scene()
@@ -361,6 +366,7 @@ def test_r_in_a_story_flies_this_flight_again():
 # the plate
 # ----------------------------------------------------------------------------
 def _clear_of(app) -> tuple[pygame.Rect, list[pygame.Rect]]:
+    """Pause with the now-playing notice resting, draw one frame; (the plate, what it must keep clear of)."""
     app.now_playing.show("Lanterns in the Drift", "Far Lantern", None)
     for _ in range(40):                                        # the notice slides in and rests
         app.now_playing.update(DT)
@@ -369,30 +375,64 @@ def _clear_of(app) -> tuple[pygame.Rect, list[pygame.Rect]]:
     app.ui.fill((0, 0, 0, 0))
     app.scene.draw(app.renderer, app.ui)
     app._draw_over(app.ui)
-    k = kit.current_k()
-    hud = [app_pause._logical(pygame.Rect(r), k) for r in app.scene.hud.occupied()]
-    shown = app.now_playing.last_rect
-    return app.pause.plate.rect, hud + ([pygame.Rect(shown)] if shown is not None else [])
+    taken = app_pause.avoid(app, kit.current_k())              # the HUD, the story's panels, the notice, the rocket
+    assert app.now_playing.last_rect is not None and pygame.Rect(app.now_playing.last_rect) in taken
+    return app.pause.plate.rect, taken
+
+
+def _gap(a: pygame.Rect, b: pygame.Rect) -> int:
+    """Logical pixels between two rects (-1 when they overlap)."""
+    if a.colliderect(b):
+        return -1
+    return max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)
+
+
+def _assert_clear(size, plate: pygame.Rect, taken: list[pygame.Rect]) -> None:
+    lw, lh = kit.logical_size(size)
+    assert pygame.Rect(0, 0, lw, lh).contains(plate)
+    assert plate.collidelist(taken) < 0, (plate, taken[plate.collidelist(taken)])
+    near = min(taken, key=lambda r: _gap(plate, r))
+    assert _gap(plate, near) >= style.HUD_GAP, (plate, near)      # pieces sit HUD_GAP apart (DESIGN.md)
 
 
 @needs_pause
 @pytest.mark.parametrize("size", SIZES)
 def test_the_plate_keeps_clear_of_the_hud_and_the_notice_in_free_flight(size):
-    app = flight("orbit", size)
-    plate, taken = _clear_of(app)
-    assert app.now_playing.last_rect is not None
-    assert plate.collidelist(taken) < 0, (plate, taken[plate.collidelist(taken)])
-    lw, lh = kit.logical_size(size)
-    assert pygame.Rect(0, 0, lw, lh).contains(plate)
+    for preset in ("orbit", "pad"):
+        app = flight(preset, size)
+        _assert_clear(size, *_clear_of(app))
 
 
 @needs_pause
 @needs_story
 @pytest.mark.parametrize("size", SIZES)
-def test_the_plate_keeps_clear_of_a_story_flights_panels(size):
-    app = red_dust(size)
-    plate, taken = _clear_of(app)
-    assert plate.collidelist(taken) < 0, (plate, taken[plate.collidelist(taken)])
+@pytest.mark.parametrize("story_id", ["red_dust", "round_before_tea", "io_eruption", "frost_morning"])
+def test_the_plate_keeps_clear_of_a_story_flights_panels(story_id, size):
+    """Every story's first flight, the tutorial's among them: the call-outs and panels are crowded at
+    1024x576, where the plate once covered Round Before Tea's first call-out."""
+    app = story_flight(story_id, size)
+    _assert_clear(size, *_clear_of(app))
+
+
+@needs_pause
+@needs_story
+def test_the_plate_keeps_off_a_call_outs_leader():
+    """The leader from a call-out to the rocket is reserved by nobody; the plate reads the UI layer for it."""
+    app = story_flight("round_before_tea", (1024, 576))
+    seen = []
+    real = app_pause.drawn
+
+    def spy(ui, k, known=()):
+        seen.extend(real(ui, k, known))
+        return seen
+
+    app_pause.drawn = spy
+    try:
+        plate, taken = _clear_of(app)
+    finally:
+        app_pause.drawn = real
+    assert seen, "the leader between the call-out and the rocket is drawn but not reserved"
+    assert plate.collidelist(seen) < 0
 
 
 def test_the_plate_measures_what_it_draws():
@@ -420,7 +460,53 @@ def test_placing_prefers_high_and_central_and_steps_round_what_is_taken():
     x, y = pause_plate.place((100, 60), bounds, [pygame.Rect(180, 0, 150, 40)])
     assert y == 4 and (x + 100 <= 180 or x >= 330)
     x, y = pause_plate.place((100, 60), bounds, [pygame.Rect(0, 0, 512, 30)])
-    assert y >= 30
+    assert y == 30
     # nowhere is clear: the spot that covers least
     x, y = pause_plate.place((100, 60), bounds, [pygame.Rect(0, 0, 512, 288)])
     assert bounds.contains(pygame.Rect(x, y, 100, 60))
+
+
+def test_placing_finds_a_slot_off_any_grid():
+    """Round Before Tea at 1024x576: the only clear room up top is a slot exactly the plate's height, at odd
+    offsets. The search is exact, so it is found; with the gap it is too tight, and the plate goes lower,
+    clear, rather than over the call-out."""
+    bounds = pygame.Rect(4, 4, 504, 280)
+    taken = [pygame.Rect(171, 4, 241, 34), pygame.Rect(8, 46, 195, 98), pygame.Rect(290, 121, 178, 22),
+             pygame.Rect(236, 121, 39, 83), pygame.Rect(418, 4, 90, 47), pygame.Rect(473, 54, 35, 18),
+             pygame.Rect(4, 4, 92, 38), pygame.Rect(0, 238, 512, 50), pygame.Rect(4, 218, 46, 68)]
+    assert pause_plate.place((118, 83), bounds, taken) == (203, 38)
+    x, y = pause_plate.place((118, 83), bounds, taken, gap=3)
+    plate = pygame.Rect(x, y, 118, 83)
+    assert bounds.contains(plate)
+    assert plate.collidelist([r.inflate(6, 6) for r in taken]) < 0
+
+
+def test_placing_keeps_the_gap_when_there_is_room_and_gives_it_up_when_not():
+    bounds = pygame.Rect(0, 0, 300, 200)
+    x, y = pause_plate.place((100, 50), bounds, [pygame.Rect(0, 0, 300, 20)], gap=3)
+    assert (x, y) == (100, 23)
+    # a slot exactly 50 high: flush is the only way in, and nothing else is clear
+    walls = [pygame.Rect(0, 0, 300, 20), pygame.Rect(0, 70, 300, 130)]
+    assert pause_plate.place((100, 50), bounds, walls, gap=3) == (100, 20)
+
+
+def test_placing_keeps_clear_of_what_it_prefers_to_while_it_can():
+    bounds = pygame.Rect(0, 0, 300, 200)
+    leader = pygame.Rect(120, 0, 10, 40)                       # drawn, reserved by nobody
+    x, y = pause_plate.place((100, 50), bounds, [], prefer=[leader])
+    assert pygame.Rect(x, y, 100, 50).collidelist([leader]) < 0 and y == 0
+    # with nowhere clear of it, the plate still keeps clear of what it must
+    everywhere = [pygame.Rect(0, 0, 300, 200)]
+    must = [pygame.Rect(0, 0, 300, 20)]
+    x, y = pause_plate.place((100, 50), bounds, must, prefer=everywhere)
+    assert (x, y) == (100, 20)
+
+
+def test_what_is_drawn_outside_the_known_rects():
+    k = 2
+    ui = pygame.Surface((200, 100), pygame.SRCALPHA)
+    ui.fill((0, 0, 0, 0))
+    ui.fill((255, 255, 255, 255), pygame.Rect(0, 0, 40, 20))     # a decal at logical (0, 0, 20, 10)
+    ui.fill((255, 255, 255, 255), pygame.Rect(100, 60, 6, 20))   # a line at logical (50, 30, 3, 10)
+    assert sorted(map(tuple, app_pause.drawn(ui, k))) == [(0, 0, 20, 10), (50, 30, 3, 10)]
+    assert [tuple(r) for r in app_pause.drawn(ui, k, [pygame.Rect(0, 0, 20, 10)])] == [(50, 30, 3, 10)]

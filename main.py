@@ -21,7 +21,8 @@ Flags (all optional):
     --design NAME                                   starter design: Starter, Explorer or Hopper
     --seed N                                        solar-system seed
     --size WxH                                      window size; default 1600x900, or smaller to fit the screen
-                                                    (game/window_size.py). A scripted run is always 1600x900
+                                                    (game/window_size.py). A scripted run is never fitted:
+                                                    1600x900 unless --size says otherwise
     --frames N                                      run N fixed 1/60 s frames, then exit
     --screenshot PATH                               save a PNG of the last frame (use with --frames)
     --hidden                                        do not show the window (also silences audio)
@@ -176,6 +177,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--hidden needs --frames N (a hidden window could never be closed)")
     if args.story and (args.scene or args.preset):
         parser.error("--story starts a story; it cannot be combined with --scene or --preset")
+    if args.scene == "story_flight":
+        parser.error("a story flight needs the run's StoryState: start a story with --story NAME")
+    if args.design is not None:
+        from game.scenes.flight import pick_design      # the one place that knows the starter names
+        try:
+            pick_design(args.design)
+        except ValueError as err:
+            parser.error(str(err))
     scripted = args.hidden or args.frames > 0
     options = app.AppOptions(
         size=args.size or config.WINDOW_SIZE, scene=args.scene, preset=args.preset, design=args.design,
@@ -186,10 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     _start_fault_log()
     try:
         return app.run(options)
-    except Exception as err:            # noqa: BLE001
-        if isinstance(err, ValueError) and not getattr(err, "frames_run", 0):
-            parser.error(str(err))      # before the first frame: a bad flag, for example an unknown --design name
-            return 2
+    except Exception as err:            # noqa: BLE001 - every bad flag was turned away above, so this is a crash
         if scripted:
             raise                       # a tool or a test: fail with the traceback
         return report_crash(err, args, no_gl=isinstance(err, app.NoOpenGL))

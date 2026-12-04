@@ -97,15 +97,34 @@ def test_a_scripted_run_lets_the_error_through(monkeypatch, boxes, frozen):
     assert not [t for t, _ in boxes if t != "faulthandler"] and not list(frozen.rglob("crash_*.txt"))
 
 
-def test_a_bad_flag_is_still_a_usage_error(monkeypatch, boxes):
-    monkeypatch.setattr(app_mod, "run", raising(ValueError("unknown design 'Nope'")))
-    with pytest.raises(SystemExit) as stop:
-        main.main(["--design", "Nope"])
-    assert stop.value.code == 2 and not [t for t, _ in boxes if t != "faulthandler"]
-    late = ValueError("a value went wrong mid-flight")
-    late.frames_run = 300                                      # App.run's mark: it was playing
-    monkeypatch.setattr(app_mod, "run", raising(late))
+def test_a_bad_flag_is_still_a_usage_error_and_the_game_never_starts(monkeypatch, boxes):
+    started = []
+    monkeypatch.setattr(app_mod, "run", lambda options: started.append(options) or 0)
+    for argv in (["--design", "Nope"], ["--scene", "story_flight"]):
+        with pytest.raises(SystemExit) as stop:
+            main.main(argv)
+        assert stop.value.code == 2
+    assert not started and not [t for t, _ in boxes if t != "faulthandler"]
+    assert main.main(["--design", "explorer"]) == 0 and started[-1].design == "explorer"   # any case
+
+
+def test_a_value_error_in_the_first_frame_of_a_packaged_build_is_a_crash(monkeypatch, boxes, frozen):
+    """A ValueError before the first frame (in App() or a numpy shape in the first draw) is no bad flag: the
+    flags were all checked before the game started, so it leaves a note and a box like any crash."""
+    err = ValueError("operands could not be broadcast together with shapes (3,) (4,)")
+    err.add_note("Far Lantern: in the scene '(none yet)' after 0 frames")
+    monkeypatch.setattr(app_mod, "run", raising(err))
     assert main.main([]) == 1
+    notes = list(frozen.rglob("crash_*.txt"))
+    assert len(notes) == 1 and "ValueError: operands could not be broadcast" in notes[0].read_text("utf-8")
+    assert [t for t, _ in boxes if t != "faulthandler"] == [strings.CRASH_TITLE]
+
+
+def test_a_value_error_in_a_scripted_run_goes_through_with_its_traceback(monkeypatch, boxes):
+    monkeypatch.setattr(app_mod, "run", raising(ValueError("a value went wrong")))
+    with pytest.raises(ValueError):
+        main.main(["--frames", "5", "--hidden"])
+    assert not [t for t, _ in boxes if t != "faulthandler"]
 
 
 def test_the_crash_note_path_sits_beside_the_saves(frozen):

@@ -44,3 +44,16 @@ xattr -dr com.apple.quarantine "Far Lantern.app"
    together: `Far Lantern.exe` needs the `_internal` folder beside it.
 2. Run `Far Lantern.exe`. If Windows SmartScreen says it protected your PC,
    click More info, then Run anyway.
+
+### Where it keeps your things
+
+The packaged build keeps everything it writes in one folder of your own:
+
+- macOS: `~/Library/Application Support/Far Lantern/`
+- Windows: `%APPDATA%\Far Lantern\`
+
+In it, `saves/` holds your rocket, your progress and your controls, and
+`captures/` the pictures F12 takes. To start fresh, quit the game and delete
+`saves/`. If the game ever stops on an error, it says so in a box and leaves
+a note, `crash_<date>_<time>.txt`, in the same folder. That note is the thing
+to send if you report the problem.

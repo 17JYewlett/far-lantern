@@ -2025,7 +2025,11 @@ stray click (the one that brings the window back to the front, say) does
 not start the flight.
 The plate sits as high and as near the middle as it can, clear of the HUD,
 the story's panels and call-outs, the now-playing notice and the rocket,
-placed once a pause.
+`style.HUD_GAP` from each, as the HUD's pieces sit; where it can, it also
+keeps off whatever else is drawn on the UI layer that nobody reserved (a
+call-out's leader, a label on the world), read from the frame itself
+(`pause.drawn`). The search is exact, not on a grid, and looks lower down
+before it gives up the gap or covers anything. It is placed once a pause.
 
 Leaving the window (focus lost, minimised) pauses a flight the same way,
 and pauses every sound and the music (`pygame.mixer.pause`,
@@ -2103,8 +2107,10 @@ computer, Python and the flags; the box says where it is. A run from source
 prints the note in the terminal and writes nothing. A scripted run lets the
 error through, so a tool still fails with its traceback. A packaged build
 also turns on `faulthandler` into `faulthandler.log` beside the saves, for
-a crash below Python. A `ValueError` before the first frame (an unknown
-`--design`) is still a usage error.
+a crash below Python. A bad flag is still a usage error: `main.main`
+checks `--design` (with `flight.pick_design`) and refuses `--scene
+story_flight` before the game starts, so every error after that, a
+`ValueError` in the first frame included, is a crash with its note and box.
 
 **Why.** The packaged app runs with no console (`far_lantern.spec`,
 `console=False`), so an uncaught error closed the window and left nothing
