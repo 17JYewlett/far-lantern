@@ -83,7 +83,7 @@ Audited by reading the code and running the game hidden on 2026-11-28.
 
 | User's item | Status | What exists, and where | What is missing |
 |---|---|---|---|
-| (a) Tutorial | Partly: the flying lessons exist, as a story | **Round Before Tea** (DECISIONS entry 46), the menu's kit 0 (`config.TUTORIAL`, `game/scenes/menu_kits.py`), highlighted for a first-time player: a third short story on the story engine whose two flights are the lessons, one key a step with its own call-out, ticked on the real state (`game/content/story/steps.py`), a radio helper line when a step stalls (`stalled:<id>`), the hint card and `R` after a crash, faster time that stops itself before the high point, and a clock that counts real seconds. Section 4.1 has the detail. Also: the cold open: a first-time player's FREE FLIGHT starts on the pad with one call-out, "Space: Light the engine" (`FlightScene._opening`, `flight_view.draw_opening_callout`, `strings.OPENING_HINT`). The key strip on the bottom edge for the first `HINT_FLIGHTS` = 3 flights of a run, F1 to hide it or pin it back (`game/scenes/tuning.py`, `strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`); it folds away `HINT_FOLD_SECONDS` = 20 s after liftoff and stays off the map unless pinned (DECISIONS entry 39). The flight card's cause and real hint (`game/content/report.py`). The workshop's numbered notes with leaders to the parts they mean (`game/scenes/build_info.py`). Story flights' call-outs for throttle, steering, the tower (E), the parachute (C) and the landing site, and the hint card after a miss (`game/scenes/story_overlay.py`, `Overlay._callouts`, `Overlay._card`) | Nothing teaches the workshop, staging, the map, a trip to a moon or the escape tower. No blinking key on a stall, no "Watch it once", no skipping a step, no index page or sheet stamps (section 4.1). In free flight the C and E keys are never shown, even on a rocket that carries those parts (`strings.HINT_CHUTE` and `HINT_ESCAPE` are used only by `story_overlay.py`) |
+| (a) Tutorial | Partly: the flying lessons exist, as a story | **Round Before Tea** (DECISIONS entry 46), the menu's kit 0 (`config.TUTORIAL`, `game/scenes/menu_kits.py`), highlighted for a first-time player: a third short story on the story engine whose two flights are the lessons, one key a step with its own call-out, ticked on the real state (`game/content/story/steps.py`), a radio helper line when a step stalls (`stalled:<id>`), the hint card and `R` after a crash, faster time that stops itself before the high point, and a clock that counts real seconds. Section 4.1 has the detail. Also: the cold open: a first-time player's FREE FLIGHT starts on the pad with one call-out, "Space: Light the engine" (`FlightScene._opening`, `flight_view.draw_opening_callout`, `strings.OPENING_HINT`), and since 2026-12-04 the same plate carries on through the climb, numbered steps 2 to 4 (lean, engine off, nose flat, coast, burn flat at the top, in orbit: `game/scenes/flight_callouts.py`, `strings.FLIGHT_STEPS`, DECISIONS entry 77), and step 5, `C` Parachute, on any free flight falling with a packed parachute toward a world with air. A long safe coast says once a flight that time can be hurried (`strings.COAST_HINT`, `game/scenes/flight_nudges.py`, DECISIONS entry 78). The key strip on the bottom edge for the first `HINT_FLIGHTS` = 3 flights of a run, K (or F1) to hide it or pin it back (`game/scenes/tuning.py`, `strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`); it folds away `HINT_FOLD_SECONDS` = 20 s after liftoff and stays off the map unless pinned (DECISIONS entry 39). The flight card's cause and real hint (`game/content/report.py`). The workshop's numbered notes with leaders to the parts they mean (`game/scenes/build_info.py`). Story flights' call-outs for throttle, steering, the tower (E), the parachute (C) and the landing site, and the hint card after a miss (`game/scenes/story_overlay.py`, `Overlay._callouts`, `Overlay._card`) | Nothing teaches the workshop, staging, the map, a trip to a moon or the escape tower. No blinking key on a stall, no "Watch it once", no skipping a step, no index page or sheet stamps (section 4.1). In free flight the E key is never shown, even on a rocket that carries an escape tower (`strings.HINT_ESCAPE` is used only by `story_overlay.py`); `C` shows only as step 5's plate |
 | (a) About page | Missing | The only mention of the real event is the dedication at the end of Frost Morning, the `credits` knot of `game/content/story/scripts/frost_morning.story`, under its `# DEDICATION` comment (approved 2026-11-29) | An About page; credits for the font and the tools |
 | (b) Controller | Built (Stage 7.5b), cut down | PlayStation and Xbox pads, plugged in at any time (`game/input/pad.py`, `app.pads`); the last device used decides every key hint's pictures and every key word (`game/input/device.py`, `game/ui/glyphs.py`, `game/content/key_words.py`); the workshop on a pad (`game/scenes/build_pad.py`); `config.CONTROLLER`; `tools/pad_smoke.py`. Section 5 | Rumble, the light bar, the touchpad, the Options page's controller settings, a grid-cell pointer (the pause exists: Options holds a flight, `game/pause.py`, DECISIONS entry 71). Nothing tried on a real pad |
 | (c) Controls pane | Built (Stage 7.5c), cut down | The Controls page (`game/scenes/controls.py`, `game/ui/controls.py`): C on the lid; every control in Keyboard, PlayStation and Xbox tabs, changed in place (a clash swaps), Button pictures, Reset; saved in `saves/controls.json`. One table of controls behind it (F3, `game/input/`) | Opening it from the pause plate (it has no Controls or Options row); a generated page of the same tables for the README (`tools/controls_table.py --markdown` prints them) |
@@ -413,7 +413,7 @@ The actions, with today's keys (checked against the code):
 | Flight | `map` | M |
 | Flight | `zoom_in`, `zoom_out` | `=`, `+`, keypad `+`; `-`, keypad `-`; mouse wheel |
 | Flight | `restart`, `workshop` | R; B |
-| Flight | `hud`, `hints` | H; F1 |
+| Flight | `hud`, `hints` | H; K, F1 (K since 2026-12-04, DECISIONS entry 79) |
 | Flight | `parachute`, `escape_tower` | C; E |
 | Card | `card_carry_on`, `card_again`, `card_workshop` | Space, Enter, keypad Enter; R; B |
 | Workshop | `part_1` .. `part_10`, `part2_1` .. `part2_4` | 1-9, 0 (and keypad); Shift + 1-4 for the second sprue |
@@ -469,6 +469,17 @@ card, saved progress and a smoke run. The story, its numbers and every step
 are in [STORY.md](../STORY.md#story-3-round-before-tea-the-tutorial-about-3-minutes);
 the player's view is [explanation.md](explanation.md) section 11.6.
 
+Free flight teaches a little too, since 2026-12-04. After the cold open's
+Space, the same numbered plate carries on through the climb on the run's
+first free flight from the pad: 2 lean over a little, 3 engine off,
+4 turn the nose flat, coast to the top, burn flat at the top, in orbit,
+engine off; and 5, the parachute (`C`), on any free flight falling with a
+packed parachute toward a world with air
+(`game/scenes/flight_callouts.py`, [DECISIONS.md](../DECISIONS.md) entry
+77). A long safe coast at normal time says once a flight that time can be
+hurried (`strings.COAST_HINT`, entry 78). Both keep to the key hints'
+switch (`K`, or `F1`).
+
 What of the plan below now exists, and where:
 
 | Planned | As built |
@@ -515,7 +526,8 @@ story engine, which now has the kinds and the call-outs for them.
 #### Why
 
 Judges play with no instructions read (PRODUCT.md, "Operating Context"), and
-the cold open only teaches one key. Reaching orbit needs a lean, a coast to
+the cold open only taught one key when this was written (it now carries on
+through the climb: above). Reaching orbit needs a lean, a coast to
 the high point and a prograde burn; landing needs retrograde and the landing
 bar; the workshop's markers explain stability only if someone points at
 them. The user asked for a tutorial that is helpful and comprehensive, but
@@ -1688,10 +1700,17 @@ Agent: 8 to 10 hours. Depends on nothing; F2 adds the settings file to it.
 
 #### Status today
 
-Missing. Esc offers the menu ("Esc again for the menu. Your rocket stays
-put.", `strings.MENU_ESC_AGAIN`) and a second Esc within 2.5 s goes there
+Partly built, in flights only (2026-12-03, [DECISIONS.md](../DECISIONS.md)
+entry 71). In a flight or a story flight the first Esc (or Options / Menu),
+or leaving the window, pauses: `scene.update` is skipped, so the world, the
+stopwatch and a story's clock stop, and a small PAUSED plate
+(`game/pause.py`, `game/ui/pause_plate.py`) offers carry on (any key), fly
+again (`R`), the workshop (`B`, free flight only) and the menu (Esc). It has
+no Controls, Options, Skip or Quit rows. In the workshop Esc still offers
+the menu with a note ("Esc again for the menu. Your rocket will wait.",
+`strings.MENU_ESC_AGAIN`) and a second Esc within 2.5 s goes there
 (`App.escape`); in a story scene one Esc goes to the picker
-(`StoryScene.on_escape`). Nothing stops the clock.
+(`StoryScene.on_escape`). The plan below is the fuller sheet.
 
 #### What the player experiences
 

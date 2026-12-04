@@ -437,8 +437,11 @@ class Hud:
     def __init__(self, size: tuple[int, int], labels: dict[str, str] | None = None) -> None
     def update(self, dt: float) -> None
     def draw(self, surface: Surface, state: HudState) -> None
-    def toast(self, text: str, kind: str = "info", seconds: float = 3.0) -> None
-    # extras: clear_toasts(), snap(), prime_title(text, sub), reserve(rects) (logical rects another layer
+    def toast(self, text: str, kind: str = "info", seconds: float = 3.0, now: bool = False) -> None
+                                          # now: an answer to the player's own press, up at once (game/ui/hud_toasts.py)
+    # extras: answering() (every toast until the next update is an answer: comes up at once),
+    #         read_s (seconds the toast up is read before a newer one takes its place; style.TOAST_MIN_READ_S,
+    #         0 in a story flight), clear_toasts(), snap(), prime_title(text, sub), reserve(rects) (logical rects another layer
     #         draws over), keep_clear(rects, labels=()) (SCREEN rects of the vessel and its marker rings,
     #         and the marker labels: toasts and the title card keep clear; call every frame before draw),
     #         occupied() -> list[Rect] (screen rects the HUD covered on its last draw, the title card and
@@ -504,6 +507,11 @@ class AudioEngine:
 `SOUND_NAMES` (`game.audio`) lists the one-shots. Story mode's murmur is
 built by `game/audio/murmur.py` (pure numpy) and played with `play_murmur`.
 
+The bundled music is not `game/audio`'s: `game/music.py` `pick_track(app) ->
+str` says which track plays now, and `game/music_player.py` `MusicPlayer`
+plays it (`want(track) -> bool`, True when a new track starts and is
+announced; `forget()`, `set_on(on)`, `stop()`; DECISIONS entry 76).
+
 ### 4.6 `game/app` and scenes
 
 ```python
@@ -545,6 +553,13 @@ class App:
                                                              # one whole frame; returns update, draw, present ms
     def run(self) -> int
     def save_frame(self, path) -> Path                       # the frame just drawn, as a PNG
+
+class AppOptions:                                            # extras added 2026-12-03 (all optional):
+    pause: bool | None; pause_away: bool | None              # Esc / leaving the window pauses a flight;
+                                                             # None: on unless scripted (DECISIONS entry 71)
+    fit_window: bool                                         # open at the largest of config.WINDOW_SIZES
+                                                             # that fits the screen (entry 73; main.py sets it)
+class NoOpenGL(RuntimeError)                                 # no window or no 3.3 context: main.py says so (entry 74)
 ```
 
 **Scenes.** `SCENES` in `game/app.py` maps a name to `"module:Class"`; scenes
@@ -601,10 +616,13 @@ Command line (all optional; `main.py`):
 
 ```
 .venv/bin/python main.py
-    --scene {flight,build,menu,stories,story,story_flight,controls}   default: the menu (story_flight needs a run: use --story)
-    --story {frost_morning,red_dust}                    start a story; not with --scene or --preset
+    --scene {flight,build,menu,stories,story,story_flight,controls}   default: the menu (story_flight is refused:
+                                                        it needs a run, so use --story)
+    --story NAME                                        start a story (stories.STORY_ORDER: frost_morning, red_dust,
+                                                        io_eruption, round_before_tea); not with --scene or --preset
     --preset {pad,ascent,orbit,moon,landed,map,crash}   jump straight to a flight situation
-    --design NAME                                       starter design to load: Starter, Explorer, Hopper
+    --design NAME                                       starter design to load: Starter, Explorer, Hopper (another
+                                                        name is refused before the game starts)
     --seed N
     --size WxH                                          at least 320x200; default 1600x900, or the largest of
                                                         config.WINDOW_SIZES that fits the screen (game/window_size.py)
@@ -615,7 +633,10 @@ Command line (all optional; `main.py`):
 ```
 
 A run with `--frames` or `--hidden` is silent, uses fixed 1/60 s steps and
-keeps its saves in memory. To add a preset, follow "Presets" in
+keeps its saves in memory. Once the flags are checked, an error in a played
+run is a crash: a box, and in a packaged build a crash note
+(`main.report_crash`, DECISIONS entry 74); a scripted run lets the error
+through. To add a preset, follow "Presets" in
 `game/scenes/README.md`; the list above is one of the places that repeat it.
 
 ### 4.7 The session and the save files
@@ -688,7 +709,8 @@ class FlightRecorder:
 
 # report.py
 def classify(summary: FlightSummary) -> str             # a rule id
-def build_report(summary, *, name, flight_no, firsts=(), body_name="", variant=None) -> dict   # for ui.ReportCard
+def build_report(summary, *, name, flight_no, firsts=(), body_name="", variant=None, goal=None, splits=()) -> dict
+                                                        # for ui.ReportCard; goal: the GoalResult, splits: goals met on the way
 
 # logbook.py
 class Logbook:
@@ -703,6 +725,7 @@ class GoalTracker: ...                # watches one flight's SimEvents and runs 
 class Stopwatch: ...                  # free flight's clock: counts up from liftoff off the home pad
 class ClockFace: ...                  # what the clock decal shows for one frame (free flight or a story)
 def default_goal(records, asleep=(), chosen="") -> str
+def next_goal(records, asleep=(), met=()) -> str | None   # the goal the next flight will time (GOAL_NEXT)
 
 # names.py
 class NameTag:                        # base, mark, flown
@@ -741,6 +764,13 @@ QuestTracker.observe(events, world, *, map_view=None, real_dt=None) -> list[Stor
 QuestTracker.fail(reason, t) -> list[StoryEvent]   # end the flight now for a fail_on reason, from outside (story_climb: a dry tank short of orbit)
 steps.done(objective, world, *, lifted, map_view) -> bool   # the teaching steps' rules (steps.py)
 steps.check_quest(quest, sites=None) -> list[str]           # what is wrong with a quest, one sentence each
+steps.callout_now(obj, world, sites=None), key_due(...), key_pressed(...), wait_label(...)
+                                      # the step's plate; given the story's sites, a descent in tuning.DESCENTS
+                                      # is handed to descent.py (DECISIONS entry 81)
+descent.landing_key(world, max_speed) -> str | None   # near the ground: "softer" (W), "slower" (S),
+                                      # "engine_off" (X) or None ("Gently down")
+passing.SitePass().update(v, site_angle, radius, dips) -> bool   # the "passed" rule (DECISIONS entry 83)
+Trigger.airborne                      # optional (quests.py): True only in the air, False only on the ground
 Objective.throttle                    # optional (quests.py): a "throttle" step's mark, 0..1
 Flight.max_throttle, .hand_over, .hand_over_after   # optional: the pilot's throttle cap; the flight the crew
                                       # fly instead, offered on the hint card once that many attempts have failed
@@ -756,6 +786,8 @@ story_flow.StoryFlow                  # one run across scenes: save(), go(), to_
 story_director.StoryDirector          # FlightScene's hooks for a story flight (listed in its docstring),
                                       # among them allows_toast(topic), wants_opening_hint() and
                                       # own_callout() (the step in hand's Objective.callout, or None);
+                                      # story_director.AUTO_RETRY_REASONS: the fail reasons whose card flies
+                                      # again by itself ("missed", "passed"); the clock holds while it is up;
                                       # .climb: story_climb.Climb (a taught climb's helps, the hand-over);
                                       # .eruption: eruption_flight.EruptionFlight, or None (Warm Ground's volcano)
 EruptionFlight.clock_out(hold, short) -> float   # the clock out mid-flight: a low lander in a loud flight

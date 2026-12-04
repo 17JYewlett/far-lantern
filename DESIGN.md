@@ -317,8 +317,10 @@ over a pale one). Over the flight's world and the workshop mat it sits on a
 small paper plate instead (`game/ui/callouts.py`): one row of circled
 number, the key in a single-ruled box and the label, in navy ink, with a
 leader in ink cased in paper so it reads on a pale sky, the night or Mars
-sand alike. The first boot's only instruction is one call-out: ① SPACE
-"Light the engine", pointing at the rocket.
+sand alike. The first boot's first instruction is one call-out: ① SPACE
+"Light the engine", pointing at the rocket. After liftoff the same plate
+carries on through the climb, one numbered step at a time, ② to ⑤
+(`game/scenes/flight_callouts.py`, `strings.FLIGHT_STEPS`).
 
 ### Readout and strip (signature)
 The strip is a decal along the bottom edge with a 1 px top edge and
