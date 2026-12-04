@@ -21,12 +21,15 @@ The descent is a powered landing on the engine alone (Io has no air, so no
 parachute): the steering help starts on retrograde (Flight.steering), the
 radio teaches a gentle burn (W to 25 %, never full power: thrust to weight is
 24 here, and a second of Z throws the lander out of Io's pull, "adrift"),
-and the landing step's own call-out asks for a touch of W near the ground
-(steps.LANDING_CALLOUT). Every failure in the descent is a puff of smoke and
-R. A burn missed altogether is one too: once the camp is more than its 100 m
-behind with the engine off and the lander still in orbit ("passed",
-passing.py), the hint card says so and flies the run-in again by itself
-(story_director.AUTO_RETRY_REASONS), not round a 110 s lap of Io in silence.
+and the camp's plate teaches it key by key as the radio says (descent.py,
+tuning.DESCENTS["io_down"]: W to 25 % 30 m out, X as the touchdown mark reaches
+the camp, then W, S and X near the ground; the step's own call-out,
+steps.LANDING_CALLOUT, is what it shows without the story's sites). Every
+failure in the descent is a puff of smoke and R. A burn missed altogether is
+one too: once the camp is more than its 100 m behind with the engine off and
+the lander still in orbit ("passed", passing.py), the hint card says so and,
+once it has been read, flies the run-in again by itself
+(story_director.AUTO_RETRY_READ_S), not round a 110 s lap of Io in silence.
 The climb starts where the descent came to rest (Start(where="last")),
 three crew aboard (Flight.crew), the steering help on hold, the tank at the
 camp's last fuel: the full fill round the plume, three quarters through the

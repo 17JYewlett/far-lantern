@@ -277,7 +277,7 @@ keyboard they also work in the slow motion before the card. The card ignores key
 | Story card | `R` | The same story again from its first beat |
 | Story flight | the flight keys | As in free flight, except `B` (swallowed: no workshop) |
 | Story flight | `R` | This flight again from its start; not in a watched flight |
-| Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again; a missed abort also restarts by itself after `AUTO_RETRY_AFTER_S` (3.5 s) |
+| Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again; a missed abort or a landing place gone by also restarts by itself once the card has been read (`AUTO_RETRY_READ_S`, 7 s of card) |
 | Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight. Where the crew can fly the flight instead (`Flight.hand_over`: Warm Ground's climb, after two failed climbs), the card shows `G` with "Let Hale fly it" beside `R` "Fly it again", and `G` hands it over (`story_climb.py`) |
 | Story flight, countdown or watched | the pilot keys | Swallowed (the crew fly) |
 

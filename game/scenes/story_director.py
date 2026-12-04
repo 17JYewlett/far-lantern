@@ -28,7 +28,8 @@ tracker each frame whether the map is open and how many real seconds passed
 seal leak at liftoff (Flight.failure), plays radio knots without pausing,
 ticks objectives, shows a kind hint card on a failure and restarts the attempt
 (a missed abort goes back to ten seconds before liftoff by itself, and a landing
-site passed in orbit back to the run-in; the card is read at 1x warp, and the
+site passed in orbit back to the run-in, once there has been time to read the
+card: AUTO_RETRY_READ_S); the card is read at 1x warp, and the
 clock holds while it is up: the pilot's hands are off), and keeps the landed lander for the climb home (refit: engine
 off, the flight's fuel, the steering help on hold). Coming to rest, a steering
 help that follows the path (retrograde) becomes hold, so a hop never flips the
@@ -94,12 +95,16 @@ RADIO_CHARS_PER_S = 16.0      # ... plus its text, read at this pace
 RADIO_CUT_S = 0.8             # a newer message cuts the line on screen to at most this much more
 RADIO_MAX_LINES = 32          # a radio knot longer than this is a script bug: stop reading it
 FAIL_CARD_AFTER_S = 1.0       # after a failure the hint card waits this long (the puff of smoke first)
-AUTO_RETRY_AFTER_S = 3.5      # a missed abort or pass: the card stays this long, then the flight restarts by itself
+AUTO_RETRY_READ_S: dict[str, float] = {   # failures that restart by themselves (and on R), unless a route takes
+    "missed": 7.0,            # them: no key needed, so a pad's player is never stuck on a card. The card is up this
+    "passed": 7.0,            # long (after FAIL_CARD_AFTER_S), its bar running down, then the flight restarts by
+}                             # itself: the reason's longest hint at the radio's pace (line_seconds), on any device.
+# Frost Morning's last-chance abort card reads in 6.9 s ("D-pad up"), Red Dust's base gone by in 7.0 s ("Triangle")
+# (tests/test_story_auto_retry.py checks every hint). They were up 2.5 s, before anyone could read them.
+AUTO_RETRY_REASONS = tuple(AUTO_RETRY_READ_S)
 DONE_HOLD_S = 2.5             # a flight done: the tick and the last radio line have this long
 OUT_HOLD_S = 3.5              # the clock ran out mid-flight: its radio line has this long
 COUNTDOWN_S = 5.0             # a crewed launch counts down from this (a retry from Flight.retry_rewind)
-AUTO_RETRY_REASONS = ("missed", "passed")   # failures that restart by themselves (and on R), unless a route takes
-                              # them: no key needed, so a pad's player is never stuck on a card (R has no pad button)
 ROUTED_HOLD_S = 0.3           # a failure a route takes (Beat.on_fail): the flight is left this soon. Under the half
                               # second between a missed abort (3 s after the leak) and the break-up (3.5 s), so the
                               # loss is told in the next scene, never seen
@@ -199,6 +204,22 @@ class Radio:
 
 def line_seconds(line_text: str) -> float:
     return RADIO_HOLD_S + len(line_text) / RADIO_CHARS_PER_S
+
+
+def auto_retry_after(reason: str | None) -> float | None:
+    """Seconds after a failure when its flight restarts by itself (the puff of smoke, then the hint card for its
+    reading time: AUTO_RETRY_READ_S), or None when the card waits for a key."""
+    read = AUTO_RETRY_READ_S.get(reason) if reason is not None else None
+    return None if read is None else FAIL_CARD_AFTER_S + read
+
+
+def auto_retry_left(reason: str | None, timer: float) -> float | None:
+    """The hint card's countdown bar, `timer` seconds after the failure: the share of its reading time still to
+    run (1.0 as the card shows, 0.0 as the flight restarts by itself), or None when the card waits for a key."""
+    after = auto_retry_after(reason)
+    if after is None:
+        return None
+    return min(1.0, max(0.0, (after - timer) / (after - FAIL_CARD_AFTER_S)))
 
 
 def impact_certain(world: "World", lookahead_s: float) -> bool:
@@ -441,7 +462,8 @@ class StoryDirector:
             self._leave("interrupted", hold)
         elif self.phase == "failed":
             self.timer += dt
-            if self.fail_reason in AUTO_RETRY_REASONS and self.timer >= AUTO_RETRY_AFTER_S:
+            after = auto_retry_after(self.fail_reason)
+            if after is not None and self.timer >= after:
                 self.retry()
         return False
 

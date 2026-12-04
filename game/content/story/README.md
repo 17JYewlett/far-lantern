@@ -150,8 +150,9 @@ leaves the world or is in orbit with a dry tank, so nobody drifts until the
 clock runs out. One whose `fail_on` names `"passed"` fails when the lander,
 still in orbit (its low point clear of the ground and the air) with the
 engine off, goes a `land_near` step's radius past the site it was coming up
-to (`passing.py`); the hint card then flies the run-in again by itself
-(`story_director.AUTO_RETRY_REASONS`, as for Frost Morning's missed abort),
+to (`passing.py`); the hint card then flies the run-in again by itself once
+it has been read (`story_director.AUTO_RETRY_READ_S`, as for Frost Morning's
+missed abort),
 so a burn missed altogether costs a run-in, about 40 s of clock, never a
 lap in silence (DECISIONS entry 83). A trigger with `airborne=True` plays
 only in the air, `airborne=False` only on the ground (touching it or at
@@ -1080,8 +1081,10 @@ Every descent failure is a retry with a hint (`text.QUEST_FAIL_HINTS["io_down"]`
 a crash, the engine knocked off, too far (over 100 m), too hard (over 5 m/s),
 adrift, and `passed`: the camp gone by in orbit with no burn, 100 m
 behind it. That card ("Past the camp. Back to the run-in, not round again")
-flies the run-in again by itself after `story_director.AUTO_RETRY_AFTER_S`,
-so a pilot who froze loses about 40 s of ERUPTION IN, not a 110 s lap.
+stays up long enough to read (`story_director.AUTO_RETRY_READ_S`: 7 s, its
+longest wording at the radio's pace; the clock holds meanwhile), then flies
+the run-in again by itself, so a pilot who froze loses about 40 s of
+ERUPTION IN, not a 110 s lap.
 
 **The climb.** Starts where the descent came to rest (`Start(where="last")`;
 never on Marmalade: a descent that came to rest within 9 m of her vent, half

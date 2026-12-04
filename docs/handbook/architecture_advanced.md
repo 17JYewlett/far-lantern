@@ -2904,7 +2904,9 @@ the descent a lander low and falling gets `eruption_flight.PullUp` as
 own `text.QUEST_FAIL_HINTS[quest][reason]` if there is one, else
 `text.FAIL_HINTS[reason]`, or `FAIL_HINT_AGAIN` after `HINT_AFTER_MISSES`
 missed aborts) and a missed
-abort retries by itself after `AUTO_RETRY_AFTER_S` (3.5 s). `retry()`
+abort or a landing place gone by retries by itself 8 s after the failure
+(`auto_retry_after`: `FAIL_CARD_AFTER_S`, then the card's reading time,
+`AUTO_RETRY_READ_S`, 7 s, while its bar runs down). `retry()`
 advances with `failed` (the same beat unless the clock ran out), calls
 `scene.restart()`, re-places the rocket and begins a new attempt. Leaving
 moves the story on and saves at once; the switch happens after the hold,

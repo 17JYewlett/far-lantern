@@ -77,7 +77,7 @@ def test_frost_mornings_missed_abort_still_restarts_by_itself_after_the_card():
     pilot = abort_pilot(miss_first=True)
     fly_until(d, scene, lambda d: d.phase == "failed", sd.COUNTDOWN_S + 10.0, pilot)
     assert d.fail_reason == "missed" and d.fail_reason in sd.AUTO_RETRY_REASONS
-    assert card_seconds(d, scene, pilot) == pytest.approx(sd.AUTO_RETRY_AFTER_S, abs=DT) and d.attempts == 2
+    assert card_seconds(d, scene, pilot) == pytest.approx(sd.auto_retry_after("missed"), abs=DT) and d.attempts == 2
 
 
 # ============================================================================ a missed pass: back to the run-in
@@ -97,7 +97,7 @@ def test_a_burn_missed_altogether_goes_back_to_the_run_in_by_itself(story_id, be
     spent = left - run.state.clock.left
     lap = 110.0 if story_id == "io_eruption" else 149.0
     assert 30.0 < spent < 45.0 and spent < lap / 2.0       # about the run-in, not a lap
-    assert card_seconds(d, scene) == pytest.approx(sd.AUTO_RETRY_AFTER_S, abs=DT)   # then the run-in by itself
+    assert card_seconds(d, scene) == pytest.approx(sd.auto_retry_after("passed"), abs=DT)   # then the run-in by itself
     assert d.attempts == 2 and d.phase == "flying" and scene.restarts == 1
     assert passing.ahead_m(scene.world.vessel, story.sites[site].angle) == pytest.approx(start_ahead, abs=1.0)
     assert left - run.state.clock.left == pytest.approx(spent, abs=0.1)   # the card cost the clock nothing

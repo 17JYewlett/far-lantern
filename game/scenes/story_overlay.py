@@ -3,8 +3,9 @@
     Overlay(director).draw(ui)       the radio strip, the objectives decal, the key call-outs
                                      (E for the tower, C for the chute, the landing site, or the step's
                                      own: Objective.callout), the hint card, and the storm on the map
-    callout_for(objective, vessel, crewed=..., lifted=..., world=...)   the call-out for a step:
-                                     (key cap or None, what it says)
+    callout_for(objective, vessel, crewed=..., lifted=..., world=..., sites=...)   the call-out for a
+                                     step: (key cap or None, what it says); given the story's `sites`, a
+                                     descent's landing step is taught key by key (descent.py)
     step_callout(director)           the step in hand's call-out as drawn: (its number, (key cap or None,
                                      what it says), its key drawn pressed), or None (tools/story_smoke.py
                                      flies by it)
@@ -47,7 +48,7 @@ from game.scenes import key_text, story_plates
 from game.scenes import eruption_flight     # Marmalade's plate and edge tag (Warm Ground)
 from game.render.particles import SHAPE_PUFF, STORM_DUST, ParticleSystem
 from game.sim.orbit import wrap_angle
-from game.scenes.story_director import AUTO_RETRY_AFTER_S, AUTO_RETRY_REASONS, RETRY_KEY_CAP, SKIP_KEY_CAP
+from game.scenes.story_director import AUTO_RETRY_REASONS, RETRY_KEY_CAP, SKIP_KEY_CAP, auto_retry_left
 from game.ui import callouts, fonts, kit
 
 if TYPE_CHECKING:
@@ -712,8 +713,8 @@ class Overlay:
             r = pen.keycap(kx, ky, cap, ink)
             t = pen.text(r.right + CARD_KEY_GAP, ky + (kit.KEY_H - kit.CAP) // 2, label, ink)
             kx = t.right + CARD_KEYS_GAP
-        if auto:                                      # the countdown to trying again by itself
-            frac = max(0.0, 1.0 - d.timer / AUTO_RETRY_AFTER_S)
+        if auto:                                      # the countdown to trying again by itself: full as the card shows
+            frac = auto_retry_left(d.fail_reason, d.timer)
             pen.hazard_bar(x + w - CARD_PAD_X - CARD_BAR_W, ky + 3, CARD_BAR_W, kit.KEY_H - 6, frac)
         return pygame.Rect(x, y, w, h)
 

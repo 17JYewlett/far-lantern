@@ -2667,3 +2667,40 @@ through the lander or across the lander's own.
 drawn over the decals again), and in `_site_callout` pass `left=True` and
 drop `edge`, `cross` and the lander box (the old placement), and draw the
 leader to the place itself instead of `stop_above`'s end.
+
+## 85. A card that flies the flight again by itself stays up long enough to read
+
+**Decision.** The hint cards that restart their flight by themselves (a
+missed abort, a landing place gone by in orbit: `AUTO_RETRY_REASONS`) stay
+up for their reading time, by reason (`AUTO_RETRY_READ_S` in
+`game/scenes/story_director.py`): 7 s each, after the puff of smoke
+(`FAIL_CARD_AFTER_S`, 1 s), so the flight restarts 8 s after the failure
+(`auto_retry_after`). The time is the reason's longest hint read at the
+radio's own pace (`line_seconds`: 1.4 s and 16 characters a second), with the
+key words of the keyboard, a PlayStation pad and an Xbox pad: Red Dust's
+"Past the base. ... Triangle when the base is just ahead." is 7.0 s, Frost
+Morning's last-chance card ("... press D-pad up at once.") 6.9 s. The card's
+countdown bar (`auto_retry_left`) is full as the card shows and empty as the
+flight restarts; before, it began at 70 % and ran out in 2.5 s. `R`, Space or
+Enter still retry sooner.
+
+**Why.** Every card was up 2.5 s (`AUTO_RETRY_AFTER_S` 3.5 s less the 1 s
+before it shows) for text that takes 6 to 7 s to read, so it was gone before
+a first pilot had read it, and with it the one thing to do differently. For
+Frost Morning that is the last chance before the lost ending. The story clock
+holds while a card is up (entry 82), so the longer card costs no clock, only
+run time, 4.5 s a card: `io_late`, which lets the camp go by three times,
+now takes 4:26 (4:12 in entry 83), and Frost Morning's `frost_lost`, one
+missed card, 4:01 (3:56 in `docs/STORY.md`'s table), `STORY SMOKE OK`. The
+route budgets (`tests/test_story_stories.py`) count no cards and are
+unchanged.
+
+**Consequence.** `tests/test_story_auto_retry.py` checks every hint a
+self-restarting card can show (the general one, each quest's own, by step,
+and `FAIL_HINT_AGAIN`) on every device against its reason's time, so a
+longer hint needs a longer time. A new self-restarting reason is a row in
+`AUTO_RETRY_READ_S`.
+
+**To reverse.** Set both rows of `AUTO_RETRY_READ_S` to 2.5 (the old 3.5 s
+after the failure); the bar then starts full instead of at 70 %. Delete the
+two reading tests of `tests/test_story_auto_retry.py`.
