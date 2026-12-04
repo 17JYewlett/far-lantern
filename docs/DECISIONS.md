@@ -2004,3 +2004,103 @@ descent's moment quiet too. Drop the `clock_out` call in
 `_on_volcano` checks to let a climb start on her. The title's new order can
 stay: a title clear at its first spot, with no panel running into it, never
 reaches the rest.
+
+## 75. The synthesised sounds are tuned to E flat, the music's key
+
+**Decision.** `config.AUDIO_ROOT_HZ` is 155.56 Hz, E flat 3 (it was 146.83,
+D3). That one line moves every pitched synthesised sound up a semitone: the
+pad, the orbit drone, its intervals and chord, and the pitched one-shots
+(`place`, `toast`, `error`, `awaken`, `touchdown_soft`, `fuel_out`, the hum
+under `rumble`). The bank snaps the root to 155.44 Hz, an even FFT bin of the
+orbit loop (-1.3 cents). Nothing else in the code changed; comments and the
+handbook now say E flat.
+
+**Why.** The pad plays under the music in every scene (the menu, the
+workshop, story scenes and the Controls page all ask for it at 30%; space
+brings it to full), and D was written before the six MP3 tracks arrived.
+Each track's key was estimated from its chroma (55 to 2000 Hz, 16384-point
+frames): A Vessel Left Behind and Drift Toward Stillness E flat minor,
+Lanterns in the Drift E flat major, Coming Home Through Sunlight B flat
+major, Crossing the Far Frontier F minor, Seven Stars and You C minor. Then
+the share of each track's pitch energy on the pad's notes (root, fifth,
+ninth) and a semitone off them was measured, on 2026-12-03:
+
+| Track | D root: on / a semitone off | E flat root: on / a semitone off |
+|---|---|---|
+| A Vessel Left Behind | 0.09 / 0.83 | 0.49 / 0.31 |
+| Coming Home Through Sunlight | 0.19 / 0.64 | 0.42 / 0.29 |
+| Crossing the Far Frontier | 0.18 / 0.58 | 0.32 / 0.31 |
+| Drift Toward Stillness | 0.08 / 0.85 | 0.49 / 0.32 |
+| Lanterns in the Drift | 0.17 / 0.63 | 0.42 / 0.22 |
+| Seven Stars and You | 0.21 / 0.51 | 0.32 / 0.32 |
+
+Of the twelve roots, E flat ranks first (mean on minus off +0.12, no track
+worse than even) and D tenth (-0.52). The orbit chord (E flat, G, B flat)
+still rubs a little against the two E flat minor tracks (0.41 to 0.45 off),
+much less than D major did (0.68 to 0.69). `tools/audio_check.py` passes
+with it ("All hard checks passed", scripted flight peak 0.614). **Nobody has
+listened to either version**: this is a measurement, not a listening result,
+and the README's listening pass has a line for it.
+
+**To reverse.** One line: set `AUDIO_ROOT_HZ = 146.83` in `game/config.py`
+(D3). Everything pitched follows; no test pins the key.
+
+## 76. Music: Frost Morning's ending holds one track, a track comes back where it was left; the parachute, the tower, a dry tank and a leak have sounds
+
+**Decision.** Four changes to what the player hears, keeping the person's
+music plan (the menu, workshop and free flight play Lanterns in the Drift;
+each story its own track; Drift Toward Stillness only for a failed mission,
+and for Frost Morning's ending and its dedication):
+
+- `pick_track` (`game/music.py`) decides Frost Morning's ending by the run's
+  beat, not the dialogue's knot: from an ending beat to the end of the run
+  (the ending, the `credits` dedication and the card, found by following the
+  beats from every `Beat.ending`) Drift Toward Stillness plays and holds.
+  The stories that do this are `AFTER_ENDING_FAILURE` (only Frost Morning).
+  Without a run state the old knot test still decides.
+- `MusicPlayer` moved to `game/music_player.py` (re-exported by
+  `game/music.py`). When the game comes straight back to the track it just
+  left, less than `RESUME_S` = 120 s later, the track carries on where it was
+  (its start offset plus `get_pos`, wrapped at `LENGTH_S`, the files'
+  measured lengths), from the top if it was left within `RESUME_END_S` = 5 s
+  of its end, and `want` returns False: no fresh NOW PLAYING notice. Only the
+  last track left is remembered, so a story replayed after its ending and the
+  menu starts its track from the top, announced. A notice still showing for
+  a track that has stopped slides away (`_retire_stale`).
+- The workshop's notice is placed clear of the sheet, the sprue and the mat:
+  `now_playing_space` read `scene.ui`, but the workshop keeps its BuilderUI
+  as `scene.builder`, so the plate sat over WET MASS and DELTA-V. Now it
+  rests between the name label and the sheet at 1600x900, and has no room
+  (and is not shown) at the other three sizes.
+- Five new one-shots in `game/audio/oneshots_flight.py`: `chute_open`,
+  `escape_fire`, `escape_jettison`, `fuel_out` and `leak`, played by new
+  `EventReactions` handlers (`on_chute_open`, `on_escape_fired`,
+  `on_escape_jettisoned`, `on_failure`, and `on_fuel_out`); an abandoned
+  stack's `breakup` plays `touchdown_hard` at 0.6. An auto-opening chute
+  toasts `CHUTE_AUTO_OPEN` and a jettison with a parachute aboard toasts
+  `ESCAPE_JETTISONED`, under topics a story does not let through. `E` no
+  longer plays the decoupler's `stage`, and `C` clicks only when it arms the
+  chute: the events voice the rest.
+
+**Why.** Frost Morning's ending knots divert (`ending_held` to
+`held_end_ember`), so the knot test cut between the two tracks four times,
+each with a fresh notice; logged in scripted `frost_held` and
+`frost_pulled` runs it now changes once at the ending beat and once at the
+menu. In the crash, R loop the background restarted at its quiet intro and
+was announced twice per crash. The parachute is a step in three of the four
+stories, yet its opening was silent; the escape tower borrowed the
+decoupler's latch; Frost Morning's seal leak, the moment its abort window
+opens, made no sound. The leak is a 3.6 s one-shot rather than the loop
+`tocome.md` planned, because a leak always lasts `SIM_LEAK_BREAKUP_S`.
+**Nobody has heard any of it**: the sounds were checked by numbers only
+(`tools/audio_check.py`: lengths, peaks, no DC, ends at zero, under 2% of
+their energy above 4 kHz).
+
+**To reverse.** Frost's ending: empty `AFTER_ENDING_FAILURE` and restore
+the knot test in `pick_track`. Resuming: set `RESUME_S = 0.0` in
+`game/music_player.py` (every change starts its track from the top and is
+announced). The workshop plate: read `scene.ui` again (not recommended).
+The sounds: drop the handlers in `flight_effects.py` (or the names from
+`oneshots_flight.builders()`: `AudioEngine.play` ignores an unknown name),
+and give `FlightControls.escape` back its `audio.play("stage")` and
+`.parachute` its click on "open".

@@ -2202,7 +2202,7 @@ periapsis clearance below the top of the air picks one of five uneasy
 intervals over the drone (`ORBIT_INTERVALS`: minor second up to fifth);
 once the orbit clears it resolves into a major chord, with
 `ORBIT_HYSTERESIS_M` (15 m) of hysteresis. Every pitch comes from
-`AUDIO_ROOT_HZ` (D3, 146.83 Hz). Warp ducks the world layers.
+`AUDIO_ROOT_HZ` (E flat 3, 155.56 Hz, the music's key; D3 until 2026-12-03). Warp ducks the world layers.
 
 The scene fills `AudioState` from the world each frame
 (`hud_feed.audio_state(world)`: throttle, air relative to Earth's ground
@@ -2214,8 +2214,20 @@ clearance, warp). The workshop, the menu and the story scene pass a default
 
 `oneshots.builders()`: `click`, `place`, `remove`, `error`, `launch`,
 `stage`, `booster_drop`, `touchdown_soft`, `touchdown_hard`, `crash`,
-`awaken`, `toast`, `relight`, `snuff`, `tick`. `game.audio.SOUND_NAMES`
-lists the accepted names (from `tuning.ONESHOT_PEAK`).
+`awaken`, `toast`, `relight`, `snuff`, `tick`, `rumble`, and, merged in from
+`oneshots_flight.py`, `chute_open`, `escape_fire`, `escape_jettison`,
+`fuel_out` and `leak` (played by `EventReactions.on_chute_open`,
+`on_escape_fired`, `on_escape_jettisoned`, `on_fuel_out` and `on_failure`
+in `game/scenes/flight_effects.py`; DECISIONS entry 76).
+`game.audio.SOUND_NAMES` lists the accepted names (from
+`tuning.ONESHOT_PEAK`).
+
+The music is not this module's: six bundled tracks are streamed by
+`game/music_player.py` (`MusicPlayer`, one track at a time with
+`pygame.mixer.music`, carrying a track on where it was left when the game
+comes straight back to it within `RESUME_S`), and `game/music.py` picks the
+track each frame (`pick_track`) and places the NOW PLAYING notice clear of
+each scene's pieces (`now_playing_space`).
 
 ### 12.4 The murmur
 

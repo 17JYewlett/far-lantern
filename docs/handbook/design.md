@@ -1333,11 +1333,12 @@ other" in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 **Chosen.** Every sound is synthesised with numpy when the game starts (the
 whole bank takes about 0.3 s), and the bank's pitched sounds are tuned from
-one note, D3 (`AUDIO_ROOT_HZ` = 146.83). The headline idea is that **the orbit is the
+one note, E flat 3 (`AUDIO_ROOT_HZ` = 155.56), the key the six music tracks share
+(it was D3 until 2026-12-03; DECISIONS entry 75). The headline idea is that **the orbit is the
 instrument**: while the ship is sub-orbital a drone plays with an uneasy note
 above it, and as a burn raises the low point the upper note climbs (a minor
 second up to a fifth). The moment the orbit clears the air, drone and fifth
-melt into a D major chord. You can hear that you made orbit.
+melt into an E flat major chord. You can hear that you made orbit.
 
 Story characters speak in a **murmur**: quick syllable chirps while a line
 types out, pitched and paced per character (`Voice` in

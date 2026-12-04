@@ -2252,19 +2252,25 @@ spectrograms.
   arpeggio), toast, relight (a match strike), snuff (the flame going out),
   rumble (Warm Ground's Marmalade waking: a deep thump and a long low roll),
   tick (a story clock threshold in a talking scene, and the optional landing
-  tick, `config.AUDIO_LANDING_TICK`, off by default).
+  tick, `config.AUDIO_LANDING_TICK`, off by default), and the flight's later
+  moments (`oneshots_flight.py`): chute_open (a canopy catching the air),
+  escape_fire and escape_jettison (the escape tower), fuel_out (an engine
+  running dry) and leak (Frost Morning's seal, a hiss to the break-up).
 - **Continuous layers** (`loops.py`), mixed every frame from `AudioState`:
   the engine and its hull rumble, the wind (dynamic pressure), a quiet warm
   ambience (`pad`), and the orbit sound: an uneasy interval while sub-orbital
   that resolves into a chord once the low point clears the air
-  (`config.AUDIO_ORBIT_RESOLVE`). Every pitch is tuned from D3
-  (`AUDIO_ROOT_HZ` = 146.83 Hz).
+  (`config.AUDIO_ORBIT_RESOLVE`). Every pitch is tuned from E flat 3
+  (`AUDIO_ROOT_HZ` = 155.56 Hz), the key the six music tracks share.
 - **Murmur voices** (`murmur.py`): story dialogue chirps a syllable every few
   characters as the line types, pitched and paced per speaker and mood,
   deterministic per line id.
 
-There is no music, no volume setting in the game and no mute key; `--no-audio`
-silences a run, and hidden runs are always silent.
+The music is six bundled tracks, picked by `game/music.py` (the menu,
+workshop and free flight play *Lanterns in the Drift*; each story its own; a
+failed flight and Frost Morning's ending *Drift Toward Stillness*), with M on
+the lid for music on or off. There is no volume setting in the game;
+`--no-audio` silences a run, and hidden runs are always silent.
 
 ---
 
