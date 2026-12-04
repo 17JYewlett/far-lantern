@@ -750,3 +750,22 @@ GOAL_SPLITS_JOIN = " and "                          # ... their names joined wit
 GOAL_LIFTOFF = "The goal: {blurb}"                  # under "Liftoff.", while the goal has no best yet ...
 GOAL_LIFTOFF_PAR = "Par {par}."                     # ... and its par, said next (a line of its own)
 GOAL_NEXT = "Next: {goal}. {blurb}"                 # once the goal is met: the one the next flight will time
+
+# --- free-flight-teaching ---
+# --------------------------------------------------------------------------
+# Free flight's climb, taught on numbered call-outs after the opening's Space (game/scenes/flight_callouts.py),
+# one plate at a time, pointed at the rocket: (key cap, what it says). The cap is a plain keyboard cap the scene
+# swaps for the device in use; None is a plate with no key (it says what it waits for). A key on a plate means
+# press it now.
+# --------------------------------------------------------------------------
+FLIGHT_STEPS: dict[str, tuple[str | None, str]] = {
+    "lean": ("A  D", "Lean over a little"),          # 2: just after liftoff
+    "engine_off": ("X", "Engine off"),               # 3: from "High enough!"
+    "nose_flat": ("A  D", "Turn the nose flat"),     # 4: coasting up to the high point, the nose not yet flat ...
+    "coast_top": (None, "Coast to the top"),         # ... flat, with the top still a way off
+    "burn_top": ("Z", "Burn flat at the top"),       # ... at the top (drawn pressed while it burns)
+    "in_orbit": ("X", "In orbit. Engine off"),       # ... the low point out of the air, the engine still burning
+    "chute": ("C", "Parachute"),                     # 5: any free flight, falling with a packed parachute
+}
+# A safe coast at normal time (an orbit, or a moon met ahead), once a flight (game/scenes/flight_nudges.py)
+COAST_HINT = "{key:warp_faster} hurries time, {key:warp_slower} slows it."   # short: three lines at most at 1024x576
