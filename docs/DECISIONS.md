@@ -42,9 +42,9 @@ rewrite history. Dates are when the decision was made.
 | 34 | 2026-11-27 | The interface is redrawn as Sprue and Decals, pixel art on one grid, with a bundled open-licence font; supersedes 9 for fonts | Active |
 | 35 | 2026-11-27 | Story dialogue lives in `.story` scripts under `game/content/story/` | Active |
 | 36 | 2026-11-28 | Story flights speak through the story: toasts by topic, filtered by `STORY_TOASTS` | Active |
-| 37 | 2026-11-28 | One toast at a time, placed once, clear of the rocket and its markers | Active |
+| 37 | 2026-11-28 | One toast at a time, placed once, clear of the rocket and its markers | Active; amended by 80 (read before the next) |
 | 38 | 2026-11-28 | Call-outs over the world sit on paper plates | Active |
-| 39 | 2026-11-28 | The key hints are a strip on the bottom edge that folds away; F1 pins them | Active, playtest it; amends 27 |
+| 39 | 2026-11-28 | The key hints are a strip on the bottom edge that folds away; F1 pins them | Active, playtest it; amends 27; amended by 79 (K first, F1 kept) |
 | 40 | 2026-11-28 | The title card is pressed onto an edge, never centred | Active |
 | 41 | 2026-11-28 | The HUD slides off its edges for the flight card; no fade | Active |
 | 42 | 2026-11-28 | Orbit rings far bigger than the screen are not drawn | Active |
@@ -53,8 +53,8 @@ rewrite history. Dates are when the decision was made.
 | 45 | 2026-11-28 | The cold soak flies on a tenth of a tank | Active |
 | 46 | 2026-11-28 | The tutorial is a third short story, Round Before Tea, offered as kit 0; its flights count the clock in real seconds; amends 33 | Active, playtest it |
 | 47 | 2026-11-28 | In the tutorial a key on a call-out means "press it now"; it fails "adrift" rather than drifting until tea; a touch of W is its own step; amends 46 | Active, playtest it |
-| 48 | 2026-11-28 | The story clock runs only in flight, and the clocks are shorter | Active |
-| 49 | 2026-11-28 | The default window is 1600x900, an 800x450 grid at K = 2; K is the height over 380 | Active |
+| 48 | 2026-11-28 | The story clock runs only in flight, and the clocks are shorter | Active; extended by 82 (the hint card holds it) |
+| 49 | 2026-11-28 | The default window is 1600x900, an 800x450 grid at K = 2; K is the height over 380 | Active; amended by 73 (smaller to fit the screen) |
 | 50 | 2026-11-28 | The worlds are the real Solar System; the long goal is Land on Mars | Active |
 | 51 | 2026-11-28 | Frost Morning's flight is a cold joint test in five steps; the abort has its own chute line | Active, playtest it |
 | 52 | 2026-11-28 | Sconce opens the meeting with the damaged-only chart; Tallow is heard on every winning path; amends 44 | Active |
@@ -74,6 +74,22 @@ rewrite history. Dates are when the decision was made.
 | 66 | 2026-11-30 | Frost Morning's records room and Tallow's memo; Ember and Moss speak | Active, playtest it |
 | 67 | 2026-11-30 | A fourth story, Warm Ground, on Io; the picker packs to names only at 1024x576 | Active, playtest it |
 | 68 | 2026-11-30 | A mission at another world starts it awake (`MissionStart.awake`, io_lander only) | Active |
+| 69 | 2026-11-30 | Warm Ground's climb is taught one plate at a time; after two misses, Hale can fly it | Active, playtest it |
+| 70 | 2026-11-30 | Marmalade next door: Warm Ground's volcano is drawn, and erupts on the clock | Active |
+| 71 | 2026-12-03 | Esc in a flight pauses, and so does leaving the window (`config.PAUSE`) | Active, playtest it |
+| 72 | 2026-12-03 | Esc or Options / Menu on the lid asks once before quitting | Active |
+| 73 | 2026-12-03 | The window opens at the largest tested size that fits the screen; amends 49 | Active |
+| 74 | 2026-12-03 | A crash in a packaged build leaves a note and says so; a bad flag is still a usage error | Active |
+| 75 | 2026-12-03 | The synthesised sounds are tuned to E flat, the music's key | Active, playtest it |
+| 76 | 2026-12-03 | Music: Frost Morning's ending holds one track, a track comes back where it was left; new flight sounds | Active, playtest it |
+| 77 | 2026-12-03 | Free flight's climb is taught on numbered call-outs after the opening's Space | Active, playtest it |
+| 78 | 2026-12-03 | A long safe coast says, once a flight, that time can be hurried | Active, playtest it |
+| 79 | 2026-12-04 | Keys that suit a Mac: K hides the key hints, the arrows throttle and light story choices; R3 is unset | Active |
+| 80 | 2026-12-04 | A toast is read before the next takes its place; free flight says its goal at liftoff and the next one after | Active, playtest it |
+| 81 | 2026-12-03 | The descents from orbit are taught on their plate, key by key, as the radio says | Active, playtest it |
+| 82 | 2026-12-03 | The hint card holds the story clock | Active |
+| 83 | 2026-12-03 | A landing site gone by in orbit flies the run-in again by itself; Stay put on the ground | Active, playtest it |
+| 84 | 2026-12-03 | Leaders pass under the radio line; the landing place's plate goes on the far side | Active |
 
 ---
 

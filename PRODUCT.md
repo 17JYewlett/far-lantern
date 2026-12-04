@@ -51,7 +51,8 @@ instructions read first. The game opens on a menu (Learn to fly, Free flight
 or Story). A first-time player finds Learn to fly highlighted: a story of
 about three minutes that teaches a first flight over the radio, one key a
 step, each step with its own key call-out. Free flight's first run starts on
-the pad with one key hint. Five situations carry the interface: the menu and
+the pad with one key hint, whose plate then carries on through the climb one
+numbered step at a time. Five situations carry the interface: the menu and
 story picker, the workshop (build on a grid, read live mass,
 thrust and balance), flight (altitude, speed, fuel, heading, the predicted
 path, time warp), the map (where the worlds are and where the path goes), and

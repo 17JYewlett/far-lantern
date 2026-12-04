@@ -279,7 +279,7 @@ keyboard they also work in the slow motion before the card. The card ignores key
 | Story card | `R` | The same story again from its first beat |
 | Story flight | the flight keys | As in free flight, except `B` (swallowed: no workshop) |
 | Story flight | `R` | This flight again from its start; not in a watched flight |
-| Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again; a missed abort or a landing place gone by also restarts by itself once the card has been read (`AUTO_RETRY_READ_S`, 7 s of card) |
+| Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again. A missed abort, or a landing site gone by in orbit (`passed`, DECISIONS entry 83), also restarts by itself once the card has been read (`AUTO_RETRY_READ_S`, 7 s of card, DECISIONS entry 85; the reasons are `story_director.AUTO_RETRY_REASONS`). The story clock holds while the card is up; its seconds count only into the run's time (DECISIONS entry 82) |
 | Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight. Where the crew can fly the flight instead (`Flight.hand_over`: Warm Ground's climb, after two failed climbs), the card shows `G` with "Let Hale fly it" beside `R` "Fly it again", and `G` hands it over (`story_climb.py`) |
 | Story flight, countdown or watched | the pilot keys | Swallowed (the crew fly) |
 
@@ -713,7 +713,7 @@ Story flights say none of this. On the card, the goal's `QUICKER` hint
   where C arms it; never toward the Moon, Mercury, Io or Europa, where it
   would never open). Never in a story (the director has its own
   call-outs), with an autopilot, a flight card or the key hints hidden
-  (F1). A key on a plate means press it now. The plate points at the rocket
+  (K, or F1). A key on a plate means press it now. The plate points at the rocket
   up and to its right, or steps round the HUD, the HIGH and LOW labels and
   the rocket's path (down and right, then the left, then a plate further
   out: `STEP_CALLOUT_STEPS`), taking first a spot whose leader crosses no
@@ -804,7 +804,8 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   `allows_toast`, `wants_opening_hint`, `on_escape`, `exit`; listed in its
   docstring, with `own_callout()`). It spends the story clock in sim seconds
   (real seconds in a flight with `Flight.warp_spends_clock` False, as the
-  tutorial's are; the hold after a flight ends spends none), tells the tracker each frame whether the map is open
+  tutorial's are; the hold after a flight ends spends none, and so does a
+  failure's hint card, DECISIONS entry 82), tells the tracker each frame whether the map is open
   (`map_view`, read off the camera) and how many real seconds passed (for
   the `stalled:<id>` helper lines), stops faster time just before the high
   point in the tutorial's climb and Warm Ground's, and whenever the engine
@@ -1126,7 +1127,8 @@ moment she wakes never waits for one.
 - The vacuum plume is kept tighter than physics says
   (`tuning.EXHAUST_AIR_FLOOR`) because the full vacuum fan reads as brown
   smoke at icon scale.
-- There is no pause key and no window resize.
+- Esc (or leaving the window) pauses only a flight (DECISIONS entry 71);
+  there is no live window resize.
 - `B` and `R` act at once, with no confirmation, even mid-flight.
 - Reaching orbit shows a toast, not a card; its "first" appears on the next
   card.

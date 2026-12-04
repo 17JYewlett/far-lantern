@@ -532,9 +532,11 @@ over" row (`R`) under a story that was put down.
 Picking a kit opens the box. The lid slides off in 0.45 s (`SLIDE_S`) while
 the camera eases onto the flight's opening framing in 0.6 s (`EASE_S`). A
 first-time player lands on the pad with a rocket ready and one call-out (the
-cold open); a returning player lands in the workshop. In flight or the
-workshop, the first Esc offers the menu and a second within 2.5 s
-(`ESC_AGAIN_S` in `game/app.py`) goes there. `--scene`, `--preset` and
+cold open), which carries on through the climb as numbered steps (DECISIONS
+entry 77); a returning player lands in the workshop. In the workshop, the
+first Esc offers the menu and a second within 2.5 s (`ESC_AGAIN_S` in
+`game/app.py`) goes there; in a flight the first Esc pauses, and a second
+goes to the menu (DECISIONS entry 71). `--scene`, `--preset` and
 `--story` skip it.
 
 **Why.** The first design had no menu at all: the game booted onto the pad

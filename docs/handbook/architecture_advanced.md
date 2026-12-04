@@ -93,11 +93,11 @@ Always the project venv, never a global Python.
 |---|---|
 | `.venv/bin/python main.py` | Play. Opens the menu |
 | `.venv/bin/python main.py --fresh` | Play as a first-time player; save files are neither read nor written |
-| `.venv/bin/python main.py --scene build` | Open the workshop (`--scene` takes any name in `game.app.SCENES`) |
+| `.venv/bin/python main.py --scene build` | Open the workshop (`--scene` takes any name in `game.app.SCENES` but `story_flight`, which needs a run) |
 | `.venv/bin/python main.py --preset orbit` | Jump to a flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
-| `.venv/bin/python main.py --story red_dust` | Start a story at once (`frost_morning`, `red_dust`, `round_before_tea`) |
+| `.venv/bin/python main.py --story red_dust` | Start a story at once (`frost_morning`, `red_dust`, `io_eruption`, `round_before_tea`) |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot /tmp/shot.png` | Run 120 fixed frames unseen, save a PNG, print frame times |
-| `.venv/bin/python -m pytest tests -q` | The headless tests (1162 at the last check, and growing; 35 s to a minute on the build machine, depending on what else is running) |
+| `.venv/bin/python -m pytest tests -q` | The headless tests (1692 on 2026-12-04, 134 of them the stale failures AGENTS.md section 4 names, and growing; 30 to 90 s on the build machine, depending on what else is running) |
 | `.venv/bin/python tools/smoke.py --out DIR` | The whole free-flight loop, hidden, end to end; must print `SMOKE OK` |
 | `.venv/bin/python tools/story_smoke.py --out DIR` | Every story to every ending, hidden; must print `STORY SMOKE OK` |
 | `.venv/bin/python tools/story_lint.py` | Lint every `.story` script; exits 1 on a problem |
@@ -107,12 +107,16 @@ Always the project venv, never a global Python.
 | `.venv/bin/python tools/controls_table.py [--markdown]` | Every control's keys and PlayStation and Xbox buttons, read from `game/input/defaults.py` |
 
 Other flags: `--design NAME` (Starter, Explorer, Hopper), `--seed N`,
-`--size WxH` (default 1600x900, `config.WINDOW_SIZE`; at least 320x200),
+`--size WxH` (default 1600x900, `config.WINDOW_SIZE`, or smaller to fit the
+screen, DECISIONS entry 73; at least 320x200),
 `--no-audio`. `--scene controls` opens the Controls page. `--hidden` and `--screenshot`
 both need `--frames`; `--story` cannot be combined with `--scene` or
-`--preset` (`main.py` refuses these combinations). A `ValueError` raised while
-the first scene enters (an unknown `--design`, or `--scene story_flight`
-without a run) is turned into a command-line error by `main.main`.
+`--preset` (`main.py` refuses these combinations). `main.main` also checks
+`--design` (with `flight.pick_design`) and refuses `--scene story_flight`
+(it needs a run) before the game starts. Any error after that, a
+`ValueError` in the first frame included, is a crash: a box, and in a
+packaged build a crash note (DECISIONS entry 74). A scripted run lets the
+error through.
 
 ### 1.3 The tree
 
@@ -283,14 +287,18 @@ Content is rows in tables, not branches in logic:
 ```
 main.main(argv)
   build_parser()                      choices from game.app.SCENE_NAMES, PRESET_NAMES, stories.STORY_ORDER
-  parse_args, check combinations      (--hidden/--screenshot need --frames; --story excludes --scene/--preset)
-  AppOptions(size, scene, preset, design, seed, frames, screenshot, hidden, audio, fresh, story)
+  parse_args, check combinations      (--hidden/--screenshot need --frames; --story excludes --scene/--preset;
+                                       --scene story_flight refused; --design checked with flight.pick_design)
+  AppOptions(size, scene, preset, design, seed, frames, screenshot, hidden, audio, fresh, story, fit_window)
   app.run(options) -> App(options).run()
+  an error from the run: report_crash  (a box, and a crash note in a packaged build; exit 1; scripted: raised)
 
 App.__init__
   SDL_AUDIODRIVER=dummy if scripted or --no-audio      (never opens the real sound device)
   pygame.init(); ui.clear_caches()
+  _fit_to_screen(size) if fit_window and not scripted  game/window_size.py: the largest of WINDOW_SIZES that fits
   create_window(size, config.TITLE, hidden=...)        game/render/window.py: GL 3.3 core, forward compatible
+                                                       (no window or no 3.3 context: app.NoOpenGL)
   Renderer(ctx, size, drawable_size); renderer.apply_theme(theme.ACTIVE)
   kit.set_window(size)                                 the UI pixel grid: K = round(height / 380)
   self.ui = pygame.Surface(size, SRCALPHA)             the one UI surface, window size
@@ -388,14 +396,15 @@ loop; tools call it directly.
 esc_offered -= dt
 for event in pygame.event.get(): _handle_event(event)
     QUIT                -> quit()
+    focus lost, minimised, back -> pause.window_event (holds a flight and the sound; DECISIONS entry 71)
     every event         -> the pads and the last-device tracker first (pad notes through notify)
     Options / Menu      -> press_escape(), as Esc
     Esc                 -> press_escape(): scene.on_escape() if it has one; if that returns False -> App.escape()
     F3, F12 while the scene is `capturing` (the Controls page waits for a key) -> the scene, which refuses them
     F3                  -> toggle the frame-time overlay
     F12                 -> capture() into <project>/captures/, toast "Saved <name>"
-    anything else       -> scene.handle_event(event)
-scene.update(dt)                       dt real seconds
+    anything else       -> pause.handle_event while paused (the scene gets nothing), else scene.handle_event(event)
+scene.update(dt)                       dt real seconds; skipped while paused (the audio is told paused instead)
 ui.fill((0, 0, 0, 0))                  the App clears the UI surface, once
 F3 overlay drawn first (if on)
 (self.scene or scene).draw(renderer, ui)   update may have switched scene; the new one draws
@@ -408,8 +417,16 @@ A scene's `draw` must not clear `ui` and must end with
 `renderer.end_frame(ui)`, which runs the post chain and composites `ui` on
 top. The App flips.
 
-**Esc** has a two-press rule (`App.escape`): on `menu` or `stories` (or when
-there is no menu) it quits; elsewhere the first Esc toasts
+**Esc** has a two-press rule (`App.escape`). On `menu` or `stories` (or when
+there is no menu) the first Esc says `strings.MENU_QUIT_AGAIN` ("Esc again to
+quit. Your progress is saved.") and a second within `ESC_AGAIN_S` (2.5 s)
+quits (DECISIONS entry 72). In a flight or a story flight, with
+`config.PAUSE` on, the first Esc pauses (`game/pause.py`, `app.paused`;
+DECISIONS entry 71): `step` skips `scene.update`, the pause plate
+(`game/ui/pause_plate.py`) is drawn over the frame by the renderer's
+`ui_hook`, and a second Esc, however late, goes to the menu. A scripted run
+pauses only when asked (`AppOptions(pause=True)`, `pause_away=True`).
+Elsewhere (the workshop, or a flight with `PAUSE` off) the first Esc toasts
 `strings.MENU_ESC_AGAIN` ("Esc again for the menu. Your rocket will wait.";
 in a story run `MENU_ESC_AGAIN_STORY`, "Esc again for the menu. The story
 waits here.") through the scene's `notify` and sets
@@ -482,12 +499,12 @@ flowchart LR
     build -- "LAUNCH (Enter)" --> flight
     flight -- "B" --> build
     build -- "MENU button" --> menu
-    flight -- "Esc, Esc" --> menu
+    flight -- "Esc (pause), Esc" --> menu
     build -- "Esc, Esc" --> menu
     story -- "a flight beat" --> story_flight
     story_flight -- "flight over" --> story
     story -- "Esc, or the card" --> menu
-    story_flight -- "Esc, Esc (run saved)" --> menu
+    story_flight -- "Esc (pause), Esc (run saved)" --> menu
     menu -- "C Controls" --> controls
     controls -- "Esc, Backspace" --> menu
 ```
@@ -1455,7 +1472,7 @@ action each cap stands for.
 | Tuple (the default) | Keys | Action |
 |---|---|---|
 | `STEER_LEFT`, `STEER_RIGHT` | A / Left, D / Right | held: steer (A turns the nose left) |
-| `THROTTLE_UP`, `THROTTLE_DOWN` | W / Shift, S / Ctrl | held: throttle at `THROTTLE_RATE * max(THROTTLE_FINE_FLOOR, throttle)` (0.9, 0.15) per second |
+| `THROTTLE_UP`, `THROTTLE_DOWN` | W / Shift / Up, S / Ctrl / Down | held: throttle at `THROTTLE_RATE * max(THROTTLE_FINE_FLOOR, throttle)` (0.9, 0.15) per second |
 | `ZOOM_IN`, `ZOOM_OUT` | `=` `+` keypad `+`, `-` keypad `-` | held: zoom |
 | `FULL_THROTTLE`, `CUT_ENGINE` | Z, X | full, off |
 | `LAUNCH_OR_STAGE` | Space | landed with the throttle idle: full throttle (the sim reports the liftoff); else `world.stage()` |
@@ -1464,7 +1481,7 @@ action each cap stands for.
 | `TOGGLE_MAP` | M | the map framing |
 | `RESTART` | R | `scene.restart()` |
 | `TOGGLE_HUD` | H | hide the HUD; a note says H brings it back |
-| `TOGGLE_HINTS` | F1 | the key hints |
+| `TOGGLE_HINTS` | K, F1 | the key hints (the strip names K: on a Mac F1 dims the screen unless Fn is held; DECISIONS entry 79) |
 | `TO_WORKSHOP` | B | `scene.to_workshop()` |
 | `DEPLOY_CHUTE` | C | `world.deploy_parachutes()` |
 | `FIRE_ESCAPE` | E | `world.fire_escape()` |
@@ -1591,7 +1608,7 @@ in use. `clock_face()` returns the story countdown's face if one is set
 
 | Rule | Where | What |
 |---|---|---|
-| Key hints | `hints_on`, `hints_pinned`, `hint_clock`, `HINT_FLIGHTS` (3), `HINT_FOLD_SECONDS` (20) | the key strip shows for the first three flights of a run, folds away 20 s (counted off the ground) after liftoff, and never covers the map or shows under the card; F1 hides it, or brings it back pinned, map view included (`toggle_hints`, `_hints_showing`) |
+| Key hints | `hints_on`, `hints_pinned`, `hint_clock`, `HINT_FLIGHTS` (3), `HINT_FOLD_SECONDS` (20) | the key strip shows for the first three flights of a run, folds away 20 s (counted off the ground) after liftoff, and never covers the map or shows under the card; K (or F1) hides it, or brings it back pinned, map view included (`toggle_hints`, `_hints_showing`) |
 | The opening | `_opening`, `_draw_opening_hint` | before the first liftoff, on the pad, throttle idle, hints on: one call-out pointing at the rocket with `strings.OPENING_HINT`, while the key strip stays folded and the `ON_PAD` toast is not said. In a story, only where `director.wants_opening_hint()` is true |
 | High enough | `_high_enough_hint` | once a flight: burning round the home world before an orbit (`flying` or `suborbital`), when the high point passes `HIGH_ENOUGH_ORBITS` (2) low-orbit heights: "High enough! X now, then burn flat at the top." (topic `high_enough`) |
 | Leaving for good | `_escape_hint` | once a flight: burning, round the home world, on an escape path that meets no moon |
@@ -2505,8 +2522,8 @@ the clock down, returning the moments crossed; `pass_time(seconds)` adds to
 evidence list is the truth and `ev_` variables are rebuilt from it.
 
 **Only flights spend the clock** (Stage 3, DECISIONS entry 48). A talking
-scene, and the hold after a flight, count their real seconds into `elapsed`
-with `pass_time` while the clock holds. A flight spends sim seconds, so time
+scene, the hold after a flight and a failure's hint card (entry 82) count
+their real seconds into `elapsed` with `pass_time` while the clock holds. A flight spends sim seconds, so time
 warp spends the story clock faster. That is deliberate: the clock is the
 theme. The exception is a flight with `Flight.warp_spends_clock` False, whose
 director spends real seconds (Round Before Tea's two flights: the lesson in
@@ -2904,9 +2921,12 @@ the descent a lander low and falling gets `eruption_flight.PullUp` as
 own `text.QUEST_FAIL_HINTS[quest][reason]` if there is one, else
 `text.FAIL_HINTS[reason]`, or `FAIL_HINT_AGAIN` after `HINT_AFTER_MISSES`
 missed aborts) and a missed
-abort or a landing place gone by retries by itself 8 s after the failure
-(`auto_retry_after`: `FAIL_CARD_AFTER_S`, then the card's reading time,
-`AUTO_RETRY_READ_S`, 7 s, while its bar runs down). `retry()`
+abort, or a landing site gone by in orbit (`passed`, DECISIONS entry 83),
+retries by itself 8 s after the failure (`auto_retry_after`: `FAIL_CARD_AFTER_S`,
+then the card's reading time, `AUTO_RETRY_READ_S`, 7 s, while its bar runs
+down; DECISIONS entry 85; the reasons are `AUTO_RETRY_REASONS`). While the card
+is up the story clock holds and the seconds go to `pass_time` (the `failed`
+phase; DECISIONS entry 82). `retry()`
 advances with `failed` (the same beat unless the clock ran out), calls
 `scene.restart()`, re-places the rocket and begins a new attempt. Leaving
 moves the story on and saves at once; the switch happens after the hold,
@@ -3276,7 +3296,10 @@ Things that look simple and are not. Each one has cost someone time.
 - **`FAR_LANTERN_SAVES` in the environment makes scripted runs write saves**
   there. Unset it (`env -u FAR_LANTERN_SAVES ...`) for checks.
 - **Esc takes two presses** in free flight and the workshop, one in a story
-  scene, and quits from the menu. Scripts that expect the old one-press quit
+  scene, and two to quit from the menu (DECISIONS entry 72). In a played
+  flight the first Esc pauses (entry 71); a scripted run pauses only when
+  it asks (`AppOptions(pause=True)`), so a script's first Esc in a flight
+  shows the note as before. Scripts that expect the old one-press quit
   will land on the menu.
 - **`app.switch(app.opening_scene())` opens the menu now**, not the pad.
 - **`--scene story_flight` cannot start on its own**: it needs a run.

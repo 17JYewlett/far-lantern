@@ -65,7 +65,7 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   pytest. Desktop only, OpenGL 3.3 core. Developed on macOS (Apple silicon);
   no other machine has been tried.
 - **Status.** The whole game runs and is checked by scripts and hidden
-  screenshots: about 1400 tests (the count grows), an end-to-end smoke, a
+  screenshots: about 1700 tests (the count grows), an end-to-end smoke, a
   story smoke that plays all four stories to every ending, and a pad smoke
   that plays with a synthetic controller. No person has played it, listened
   to it or tried a real controller.
@@ -146,7 +146,7 @@ runs them like this; add `--hidden --frames N` (below).
 | `--scene NAME` | Open a scene: `flight`, `build` (the workshop), `menu`, `stories` (the menu on its story picker), `story`, `controls` (the Controls page). Default: the menu |
 | `--story NAME` | Start a story: `frost_morning`, `red_dust`, `io_eruption` (Warm Ground) or `round_before_tea` (the tutorial; it starts with `TUTORIAL` off too). Cannot be combined with `--scene` or `--preset` |
 | `--preset NAME` | A flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
-| `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper` |
+| `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper`. Another name is refused before the game starts; an error after the flags are checked is a crash (a box, and a crash note in a packaged build; DECISIONS entry 74) |
 | `--seed N` | Solar-system seed (default `config.DEFAULT_SEED`, 7) |
 | `--size WxH` | Window size, at least 320x200. Default 1600x900 (`config.WINDOW_SIZE`), or for a person playing on a smaller screen the largest of `config.WINDOW_SIZES` that fits (`game/window_size.py`, DECISIONS entry 73); a scripted run is never fitted to the screen: 1600x900 unless `--size` says otherwise |
 | `--frames N` | Run N frames at a fixed 1/60 s each, then exit and print timings |
@@ -159,7 +159,7 @@ runs them like this; add `--hidden --frames N` (below).
 
 | Command | What it does | Success prints | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (62 test files) | `134 failed, 1275 passed` on 2026-12-01 (the count grows). The 134 are stale tests that fail on `main` too: in `test_story_lint.py`, `test_story_lint_words.py`, `test_story_lint_meeting.py`, `test_story_round_before_tea.py`, `test_story_director.py` (2), `test_story_ui.py` (2), `test_story_runner.py`, `test_ui_report.py` and `test_menu_tutorial.py`. Any other failure is yours | 30 to 60 s |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (75 test files) | `134 failed, 1558 passed` on 2026-12-04 (the count grows). The 134 are stale tests that fail on `main` too: in `test_story_lint.py`, `test_story_lint_words.py`, `test_story_lint_meeting.py`, `test_story_round_before_tea.py`, `test_story_director.py` (2), `test_story_ui.py` (2), `test_story_runner.py`, `test_ui_report.py` and `test_menu_tutorial.py`. Any other failure is yours | 30 to 90 s (93 s on 2026-12-04 beside a story smoke) |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
 | `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All four stories to every ending with scripted players: 26 runs, one module per story in `tools/story_runs/` (`RUNS`; a new story adds its own `<story id>.py` and nothing else). Frost Morning: `frost_held`, `frost_records`, `frost_pulled`, `frost_too_late`, `frost_lost`, `frost_lost_moss`. Red Dust: `red_rescued`, `red_heavy`, `red_hop`, `red_walk`, `red_apart`, `red_hop_storm`, `red_snug`, `red_silence`. Warm Ground: `io_data`, `io_lifted`, `io_tight`, `io_sheltered`, `io_grounded` (she wakes as the legs touch: "Stay put"), `io_late` (the camp let go by three times, each card flying the run-in again by itself), `io_ash`, `io_hale`. The tutorial: `tea_home`, `tea_twice`, `tea_out`, `tea_twice_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | about 8 to 15 min (estimated from each story's runs on 2026-11-30, not timed in one go); `--only NAME` for one run |
 | `.venv/bin/python tools/pad_smoke.py --out $OUT/pad` | The game played with a synthetic PlayStation pad from posted controller events only, in one hidden window at 1280x720: the menu, lighting the engine and steering, pausing with Options and carrying on with Cross, the crash card, placing a part in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 12 PNGs with the pad's pictures. `--style xbox` plugs in an Xbox pad, `--size WxH` changes the window | A line per stage, `N frames` (1029 by default), `PAD SMOKE OK`. On failure: `PAD SMOKE FAILED in stage '...'` and exit 1 | 7 s |
@@ -377,7 +377,10 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     posted as a keyboard or mouse event: it becomes an action inside the App
     and the scene. Esc, F3, F12 and the lid's `C` are the App's or the
     menu's own keys, not actions; the pad's Options / Menu button reaches
-    the same Esc entry point (`App.press_escape`).
+    the same Esc entry point (`App.press_escape`): in a flight it pauses
+    (DECISIONS entry 71), and on the lid it asks once before quitting
+    (entry 72). While paused, `game/pause.py` takes every key and button
+    through the `flight_card` actions, and the scene gets none.
 
 ## 6. Checking visual work
 
@@ -704,7 +707,7 @@ most:
   (`game/pause.py`, `app.paused`; DECISIONS entry 71): `scene.update` is
   skipped, so the world and a story's clock wait under the pause plate, and
   nothing reaches the scene; any key carries on (and is used up), R flies
-  again, B goes to the workshop, and a second Esc, however late, goes to the
+  again, B goes to the workshop (free flight only), and a second Esc, however late, goes to the
   menu (a story run is saved and the picker opens). Leaving the window
   pauses a flight too, and the sound. A scripted run pauses only when it
   asks (`AppOptions(pause=True)`, `pause_away=True`), so the smokes keep the

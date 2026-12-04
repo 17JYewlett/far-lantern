@@ -76,8 +76,9 @@ scene (30-60 s) -> flight (60-120 s) -> scene (30-60 s) -> flight or ending (30-
 ```
 
 - **A clock that runs only in flight.** A stencil decal top right counts
-  down. A scene holds it, so lines can be read at any pace; the reading
-  still counts in the run's time on the story card
+  down. A scene holds it, so lines can be read at any pace, and so does a
+  flight's hint card (entry 82); the reading still counts in the run's time
+  on the story card
   (`StoryState.pass_time`). Flights spend it in simulated seconds, so time
   warp spends it faster, unless the flight says otherwise
   (`Flight.warp_spends_clock` False: real seconds, as in the tutorial,
@@ -91,9 +92,13 @@ scene (30-60 s) -> flight (60-120 s) -> scene (30-60 s) -> flight or ending (30-
 - **Running out of time changes the ending, never ends the game.** There is
   always a second-best ending, and nobody dies on screen.
 - **A failed flight is played again** after a kind hint card (`R`, Space or
-  Enter); the clock keeps running. A skippable flight also offers `G`, "Go on
-  without it", and Warm Ground's climb, after two misses, offers `G`, "Let
-  Hale fly it" (`Flight.hand_over`).
+  Enter). The clock holds while the card is up, as it does while people
+  talk ([DECISIONS.md](DECISIONS.md), entry 82): a failure costs only the
+  flying that led to it. A missed abort, or a landing site gone by in orbit
+  (`passed`, entry 83), flies again by itself after 3.5 s
+  (`AUTO_RETRY_REASONS` in `game/scenes/story_director.py`). A skippable
+  flight also offers `G`, "Go on without it", and Warm Ground's climb, after
+  two misses, offers `G`, "Let Hale fly it" (`Flight.hand_over`).
 - **Except where a story routes it.** A flight's `Beat.on_fail` can send
   the n-th failure of one kind somewhere else instead (Frost Morning's second
   missed abort, a crash on Red Dust's or Warm Ground's climb). Then there is
@@ -289,12 +294,12 @@ is down far from the base (the far scene, the hop or the walk), to
 | Beat | Kind | Budget s | What happens | Goes to |
 |---|---|---|---|---|
 | `call` | scene | 30 | Mars from orbit. The narrator: under four minutes; Rhee: three of us and an ascent engine that won't light. Then what to do: when the base is just ahead, `Z` for full power; Juno: the purple line shows the way down, `X` when the touchdown mark reaches the base. STORM IN 03:45 is set; it runs once the lander flies | `down` |
-| `down` | flight | 90 | The Second Wind (legs, Wick engine, tall tank, pod, parachute), tanks at 75 % (`DESCENT_FUEL`), steering help already on retrograde, so the lines only say when to burn and when to stop: leave orbit and land within 100 m of the base under 5 m/s. The way is drawn ([DECISIONS.md](DECISIONS.md), entry 54): a purple beacon on the base with its distance, the ±100 m zone, the touchdown mark and a dashed purple guide down from orbit. As the low point dips into the air, Rhee: keep burning, `X` when the touchdown mark reaches the base; Juno: then `C`, the air is only 90 metres deep. The chute's line says `W` to brake on the engine. **A soft landing more than 100 m from the base ends the flight** (`Beat.on_off_target`, the flow outcome `"off_target"`); a hard landing far away is still a radio line offering a hop or `R`. A crash, or a bump that knocks the engine off (`part_lost`), fails it | `boarding`; `far` when down softly but far |
+| `down` | flight | 90 | The Second Wind (legs, Wick engine, tall tank, pod, parachute), tanks at 75 % (`DESCENT_FUEL`), steering help already on retrograde, so the lines only say when to burn and when to stop: leave orbit and land within 100 m of the base under 5 m/s. The way is drawn ([DECISIONS.md](DECISIONS.md), entry 54): a purple beacon on the base with its distance, the ±100 m zone, the touchdown mark and a dashed purple guide down from orbit. As the low point dips into the air, Rhee: keep burning, `X` when the touchdown mark reaches the base; Juno: then `C`, the air is only 90 metres deep. The chute's line says `W` to brake on the engine. The landing step's plate follows the same plan, one key at a time ([DECISIONS.md](DECISIONS.md), entry 81; `game/content/story/descent.py`): "Burn at 400 m out", `Z` Full power, `X` Engine off just before the mark reaches the base, `C` Parachute, then `W`, `S` or `X` near the ground. **A soft landing more than 100 m from the base ends the flight** (`Beat.on_off_target`, the flow outcome `"off_target"`); a hard landing far away is still a radio line offering a hop or `R`. A crash, or a bump that knocks the engine off (`part_lost`), fails it. So does the base gone by in orbit with no burn (`passed`, entry 83): the card says "Past the base" and flies the run-in again by itself | `boarding`; `far` when down softly but far |
 | `far` | scene | 20 | Rhee: down safe, but past the ridge; the beacon says how far. Juno: hop over to us, or we walk to you. Rhee states the trade: on foot a minute and a half, a hop quicker, if you land it. **Choice**: hop over (`walked` 0) or wait while they walk (`walked` 1). If the storm came the moment you landed, everyone stays put (`far_storm`) | `hop`, or `walk` when `walked`; `ending_apart` if the clock is out |
 | `hop` | flight | 40 | *Hop Over*: from where the lander stands (`Start("landed", ..., where="last")`; `R` starts the hop there again), tanks at 40 % (`HOP_FUEL`), steering on hold: `W` to lift gently, lean towards the beacon, `X` when the touchdown mark reaches the base, `T` to RETRO and `W` to set down soft. The same landing step as the descent; a crash retries | `boarding`; `ending_apart` if the storm comes (it ends the flight) |
 | `walk` | scene | 20 | Three helmets leave the airlock; Pip counts steps, Juno teases. Two `@spend 45` (90 s of storm clock in all, `WALK_S`): a pilot down early sees three dusty helmets wave at the window; a slow one sees the dust come down like a curtain, and Rhee turns them back (`walk_caught`) | `boarding`; `ending_apart` if the clock runs out |
 | `boarding` | scene | 30 | Three small figures run to the lander. Rhee: the lander lifts three of us and one thing more. **Choice** (`cargo`): Juno's engine (so the base flies again next season), Pip's year of samples, or the spare tank. Then Pip asks if their first Mars rock can come (`took_rock`, the free, kind choice). "Three aboard, all counted. Go." | `up`; `ending_snug` if the clock is out |
-| `up` | flight | 60 | Three crew aboard (240 kg, plus 5 kg for Pip's rock): climb back to orbit, above the storm's dust. It starts as `R` would start it, however the landing went: engine off, steering help on hold, tanks at 40 % (`CLIMB_FUEL`). The cargo rides as a loadout (`Flight.loadouts`): Juno's engine adds 400 kg (`ENGINE_KG`; Juno: "Don't waste a drop"), the samples 120 kg (`SAMPLES_KG`), the spare tank fills to 70 % (`TANK_FUEL`). A tip on the ground that knocks the engine off still retries; **a crash is final**: `on_fail=(("crashed", 1, "ending_silence"),)`. Stops the clock | `ending_rescued`; `ending_snug` if the storm comes first; `ending_silence` on a crash |
+| `up` | flight | 60 | Three crew aboard (240 kg, plus 5 kg for Pip's rock): climb back to orbit, above the storm's dust. It starts as `R` would start it, however the landing went: engine off, steering help on hold, tanks at 40 % (`CLIMB_FUEL`). Its first step, "Lift off on full power", shows `Z` Full power on the ground (entry 83); then "Climb back to orbit". The cargo rides as a loadout (`Flight.loadouts`): Juno's engine adds 400 kg (`ENGINE_KG`; Juno: "Don't waste a drop"), the samples 120 kg (`SAMPLES_KG`), the spare tank fills to 70 % (`TANK_FUEL`). A tip on the ground that knocks the engine off still retries; **a crash is final**: `on_fail=(("crashed", 1, "ending_silence"),)`. Stops the clock | `ending_rescued`; `ending_snug` if the storm comes first; `ending_silence` on a crash |
 | `ending_rescued` | scene | 20 | From orbit, the storm tucks the base in below. Earth's message finally warns of a storm. Rhee: "Still four". A line for what came (`rescued_engine`, `rescued_samples` or `rescued_tank`) and, if the rock came, Pip's "And Four Minutes". Records **Rescued** | `card` |
 | `ending_apart` | scene | 20 | The storm came between you. A week of orange dark with the lander alone in it; if they walked, Pip counted every step, both ways. Juno's radio check on day four; Earth, late: "A storm is coming!"; Rhee: "A few hundred metres, and a week. Then we fly together." Nobody is lost. Records **A Week Apart** | `card` |
 | `ending_snug` | scene | 20 | A week of orange dark inside the lander; everyone is safe and flies when it clears. A line for what was aboard, and the rock's if it came. Records **Snug** | `card` |
@@ -552,7 +557,7 @@ the clock ends nothing.
 | Beat | Kind | Budget s | What happens | Goes to |
 |---|---|---|---|---|
 | `call` | scene | 35 | Io from orbit. Lark: the volcano is waking, eruption in three minutes; Hale: three of us, and our ride isn't due till Thursday; Fenn introduces Marmalade; Lark: your gauge reads nearly empty, and on Io nearly empty is plenty; Wren: please, never full power. Hale's plan: at 30 metres out, `W` to 25 %, `X` when the touchdown mark reaches us | `down` |
-| `down` | flight | 90 | *Down to the Camp* (quest `io_down`): a powered landing on the engine alone, steering help already on retrograde. Land within 100 m of the camp under 5 m/s (`IO_CAMP_RADIUS_M`, `IO_MAX_TOUCHDOWN`); the landing step's own call-out asks for a touch of `W` near the ground. Every failure here (crash, engine lost, too far, too fast, drifting off) is a puff of smoke and `R` | `camp`; `ending_sheltered` if the eruption comes (it ends the flight: `radio_erupts`, after Marmalade's waking and a 7 s hold, below) |
+| `down` | flight | 90 | *Down to the Camp* (quest `io_down`): a powered landing on the engine alone, steering help already on retrograde. Land within 100 m of the camp under 5 m/s (`IO_CAMP_RADIUS_M`, `IO_MAX_TOUCHDOWN`). The landing step's plate follows Hale's plan, one key at a time ([DECISIONS.md](DECISIONS.md), entry 81; `game/content/story/descent.py`): "Burn at 30 m out", `W` To 25%, `X` Engine off just before the mark reaches the camp, "Gently down", then `W`, `S` or `X` near the ground. Every failure here (crash, engine lost, too far, too fast, drifting off) is a puff of smoke and `R`. The camp gone by in orbit with no burn (`passed`, entry 83) has its own card, "Past the camp", and flies the run-in again by itself, about 40 s of clock instead of a 110 s lap | `camp`; `ending_sheltered` if the eruption comes (it ends the flight: `radio_erupts` in the air, after Marmalade's waking and a 7 s hold, below; on the ground Lark's "Stay put" instead, `radio_erupts_landed`, and the ending is told from the ground) |
 | `camp` | scene | 45 | Saffron Camp. **Choice 1**, Fenn's data case: "Go, Fenn. Quickly." (`@spend 40`, `case` 1) or "Leave it. We go now." **Choice 2**, the way up: "Straight up through the ash." (`plume` 1: three quarters of a tank, no time spent; with the case too Hale warns it is tight) or "Fill up. Round the plume." (`@spend 30`, a full tank). After each spend, a clock run out goes to `erupts` ("Too late to lift"): Marmalade wakes beside the camp and the backdrop shakes. The boarding demo; Hale: "All aboard. I'll talk you up, one step at a time." and "Just never bring her down hard. With us aboard, there's no second go at that." | `up`; `ending_sheltered` if the clock is out |
 | `up` | flight | 60 | *Up Before She Wakes* (quest `io_up`): from where the descent came to rest (`where="last"`; at the camp instead if that was on Marmalade's cone: `eruption.on_her`, below), three crew aboard (`Flight.crew`), steering on hold, the throttle capped at 25 %. Taught in two burns, five steps, one plate at a time (below): lift off, `W` to 25 %, lean a little, `X` at HIGH 40, then coast and burn sideways at the top. Loadouts: the case adds 120 kg (`IO_CASE_KG`), the ash route fills the tank to 9 % instead of 12 % (`IO_PLUME_FUEL`). A soft landing back, drifting off (Lark fetches them), the engine knocked off or a dry tank short of orbit is a retry with a hint card; after two, the card offers "Let Hale fly it". **A crash is final**: `on_fail=(("crashed", 1, "ending_ash"),)`. If the clock runs out now, Marmalade erupts below (`radio_erupts_below`, or `radio_erupts_below_crew` while Hale flies) and the climb goes on. Stops the clock | `ending_lifted_data` with the case, else `ending_lifted`; `ending_ash` on a crash |
 | `ending_lifted_data` | scene | 20 | Up before she woke, all three aboard, and every tremble she made on the way. From orbit, her gold fountain dome below and the lander beside it (`@backdrop marmalade afternoon`). Wren's last line follows the way up (`wren_round` or `wren_ash`). Records **Every Tremble** | `card` |
@@ -688,8 +693,12 @@ going. Her particles are the `MARMALADE_*` tables in
   the air on a path that comes down, it pulls up by itself during the hold
   (`eruption_flight.PullUp`: the pilot's hands are off), at 1x, and climbs
   away, so it never touches down or crashes on screen. One whose tank cannot
-  lift it clear gets the short hold, 3.5 s (`OUT_HOLD_S`), instead; one
-  standing on the ground stays where it is. Then `ending_sheltered`. The whole dome takes
+  lift it clear gets the short hold, 3.5 s (`OUT_HOLD_S`), instead. One
+  standing on the ground, or touching it, stays where it is, and the radio
+  says so: Lark's "She's going. Stay put, pilot. Engine off."
+  (`radio_erupts_landed`, DECISIONS entry 83), and the ending is told at the
+  camp at dawn ("Marmalade wakes as you touch down.", `sheltered_down`).
+  Then `ending_sheltered`. The whole dome takes
   longer than the hold to form; it is seen whole in the endings and the
   camp scenes.
 - **On the climb** she is quiet: no knock, no shake, no flash, no title and
@@ -710,7 +719,10 @@ going. Her particles are the `MARMALADE_*` tables in
 each story's writer with that story's runs (`--only`), each printing
 `STORY SMOKE OK`; the four modules were not timed together in one run.
 Warm Ground's seven runs were measured again on 2026-12-01, after its climb
-was taught and Marmalade was drawn. The
+was taught and Marmalade was drawn. Red Dust's eight runs and Warm Ground's
+eight were measured again on 2026-12-04 (`--no-shots`), after the descents'
+plates, the `passed` card and the held clock ([DECISIONS.md](DECISIONS.md),
+entries 81 to 83). The
 runs are `RUNS` in `tools/story_runs/<story id>.py`. The scripted player
 spends the lint's reading estimate for every line, and uses the sim's
 autopilots where hands would be, except in the tutorial, Frost Morning's
@@ -727,10 +739,10 @@ over five minutes (`tea_home` and `tea_twice` too).
 | `frost_too_late` | luck to Moss, dawn forced during the cold soak | Pulled Away | 2:58 | forced to 00:00 |
 | `frost_lost` (timed) | test left, meeting lost, both aborts missed (the route) | Remembered | 3:56 | 02:12 |
 | `frost_lost_moss` | the same with Moss | Remembered | 3:56 | 02:12 |
-| `red_rescued` (timed) | the intended way, the samples and the rock | Rescued | 2:55 | 02:34 |
-| `red_heavy` (timed) | Juno's engine and the rock: the heavy climb | Rescued | 2:59 | 02:29 |
+| `red_rescued` (timed) | the intended way, the samples and the rock | Rescued | 2:56 | 02:32 |
+| `red_heavy` (timed) | Juno's engine and the rock: the heavy climb | Rescued | 3:03 | 02:26 |
 | `red_hop` (timed) | down far on purpose, the hop, the spare tank, no rock | Rescued | 3:48 | 01:59 |
-| `red_walk` (timed) | down far, the walk (`@spend 45` twice), the samples and the rock | Rescued | 3:21 | 01:14 |
+| `red_walk` (timed) | down far, the walk (`@spend 45` twice), the samples and the rock | Rescued | 3:23 | 01:12 |
 | `red_apart` | down far with the clock low (a slow pilot), the walk: the storm catches them | A Week Apart | 2:28 | 00:00 |
 | `red_hop_storm` | down far, the storm forced during the hop | A Week Apart | 2:14 | forced to 00:00 |
 | `red_snug` | the storm forced during the descent | Snug | 1:13 | forced to 00:00 |
@@ -738,9 +750,10 @@ over five minutes (`tea_home` and `tea_twice` too).
 | `io_data` (timed) | the case, round the plume | Every Tremble | 2:51 | 00:47 |
 | `io_lifted` (timed) | no case, through the ash | Lifted Clear | 3:04 | 01:45 |
 | `io_tight` (timed) | the case and through the ash: the tight climb | Every Tremble | 2:56 | 01:16 |
-| `io_hale` (timed) | the case, round the plume; the climb missed twice (off past Io's pull, then back down), then "Let Hale fly it" | Every Tremble | 2:56 | 00:42 |
+| `io_hale` (timed) | the case, round the plume; the climb missed twice (off past Io's pull, then back down), then "Let Hale fly it" | Every Tremble | 2:56 | 00:44 |
 | `io_sheltered` | the eruption forced during the descent (its 7 s hold) | Sheltered | 1:12 | forced to 00:00 |
-| `io_late` | a pass skipped and round again at 10x, then the case: the clock runs out at the camp | Sheltered | 3:54 | 00:00 |
+| `io_grounded` | the descent flown as the radio says, the eruption forced as the legs first touch: Lark's "Stay put", told from the ground (`sheltered_down`) | Sheltered | 1:41 | forced to 00:00 |
+| `io_late` (timed) | a slow pilot lets the camp go by three times (three `passed` cards, each flying the run-in again by itself), then lands with the case: Fenn's forty seconds run the clock out at the camp | Sheltered | 4:12 | 00:00 (00:26 at the camp) |
 | `io_ash` | the case and through the ash, the climb crashed on purpose (the route) | A Light Left On | 2:31 | 01:40 |
 | `tea_home` (timed) | the tutorial by its call-outs alone, the dare declined: each plate's key 0.9 s after it shows, a held key let go 0.3 s after its plate changes (no autopilot) | Home for Tea | 1:53 | 02:44 |
 | `tea_twice` (timed) | the dare taken: the lap at 10x | Twice Round | 2:07 | 02:30 |
