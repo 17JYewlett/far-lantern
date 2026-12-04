@@ -76,7 +76,10 @@ CAST = (
     narrator(ID),
 )
 
-STORM = (Trigger("clock:warning", "radio_storm_warning"), Trigger("clock:out", "radio_storm_hits"))
+# The out before the warning: a clock that reaches 00:00 in one frame (a script or a test setting it) plays only the
+# out's line, as Warm Ground's does; the tracker checks its triggers in this order, and drops a warning once the out
+# has been heard (quests.QuestTracker._heard_by_now). Run down second by second, the warning still comes first.
+STORM = (Trigger("clock:out", "radio_storm_hits"), Trigger("clock:warning", "radio_storm_warning"))
 
 
 def _land(quest: str) -> Objective:
@@ -89,7 +92,9 @@ DOWN = Quest("down", Flight(
     SYSTEM, Start("orbit", MARS, altitude=T.DESCENT_ORBIT_ALT_M), "day", design="red_dust_lander",
     objectives=(_land("down"),),
     triggers=(
-        Trigger("deorbit", "radio_deorbit"), Trigger("event:chute_open", "radio_chute_open"),
+        Trigger("deorbit", "radio_deorbit"),
+        Trigger("event:engine_off", "radio_deorbit_chute", airborne=True),     # with the C plate, after the X
+        Trigger("event:chute_open", "radio_chute_open"),
         Trigger("near:base", "radio_near_base"), Trigger("objective:land", "radio_landed_ok"),
         Trigger("off_target", "radio_landed_far", once=False), Trigger("too_fast", "radio_too_fast", once=False),
         Trigger("event:crash", "radio_crashed"),
@@ -162,10 +167,10 @@ STORY = Story(
     sites=frozen(T.RED_SITES),
     endings=("rescued", "apart", "snug", "silence"),      # best first: the picker shows the best one reached
     lost_endings=("silence",),
-    radio_knots=("radio_deorbit", "radio_chute_open", "radio_near_base", "radio_landed_ok", "radio_landed_far",
-                 "radio_too_fast", "radio_crashed", "radio_hop_lift", "radio_hop_lean", "radio_hop_cut",
-                 "radio_hop_far", "radio_liftoff", "radio_orbit", "radio_storm_warning", "radio_storm_hits",
-                 "radio_earth_late"),
+    radio_knots=("radio_deorbit", "radio_deorbit_chute", "radio_chute_open", "radio_near_base", "radio_landed_ok",
+                 "radio_landed_far", "radio_too_fast", "radio_crashed", "radio_hop_lift", "radio_hop_lean",
+                 "radio_hop_cut", "radio_hop_far", "radio_liftoff", "radio_orbit", "radio_storm_warning",
+                 "radio_storm_hits", "radio_earth_late"),
     places=("base", "far", "orbit"),                      # far: the lander alone past the ridge
     demos=("boarding",),
     faces=FaceRule(FACE_WORDS, narration_only=True,

@@ -6,7 +6,7 @@
 #
 # The beats (docs/STORY.md; stories/red_dust.py BEATS) and where the game starts each one:
 #   1. call                 the rescue lander in orbit; the clock is set (it runs only in flight)
-#   2. (down)               radio_deorbit, radio_chute_open, radio_near_base, radio_landed_ok,
+#   2. (down)               radio_deorbit, radio_deorbit_chute, radio_chute_open, radio_near_base, radio_landed_ok,
 #                           radio_landed_far, radio_too_fast (both just lines: hop closer, or
 #                           set down again, or R), radio_crashed. A soft landing away from the base
 #                           ends the flight (Beat.on_off_target) and goes to far
@@ -86,6 +86,11 @@ JUNO: The purple line shows the way down. {key:cut_engine} when the touchdown ma
 # Plays as the low point first dips into the air: the burn has begun, and the mark is far ahead.
 === radio_deorbit
 RHEE: Keep burning. {key:cut_engine} when the touchdown mark reaches the base.
+-> END
+
+# Plays as the engine is first cut on the way down (the X after the burn), as the plate turns to the
+# chute's key; played on the end of radio_deorbit, it came after the chute and with the W plate.
+=== radio_deorbit_chute
 JUNO: Then {key:parachute} for the chute. Thin air, and only 90 metres of it.
 -> END
 

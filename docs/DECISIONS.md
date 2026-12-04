@@ -2570,6 +2570,19 @@ person has not flown either.
 old plates), or take one quest out of it. The `sites=` arguments are
 optional and change nothing for a step not in the table.
 
+**Since** (the review of 2026-12-04, the same aim). Juno's "Then C for the
+chute" was the second line of `radio_deorbit`, so it waited out Rhee's line
+and came about 2.5 s after the C plate, once C had been pressed, and stayed
+up into the W plate. It is now its own knot, `radio_deorbit_chute`, played
+as the engine is first cut in the air (`event:engine_off`, `airborne=True`):
+with the C plate, within the radio's 0.8 s cut. The line still runs about
+2 s into the W plate for a quick pilot (it is 5 s long; the C plate's turn
+is about 4 s), and a pilot who cuts the engine in orbit before the burn
+hears it early. And Red Dust's card for a bump that knocks the engine off
+said Z ("Start braking sooner: Z is full power") while the plate and Juno
+say W near the ground; it now says "Start braking sooner: W as soon as the
+call-out asks." (`{key:throttle_up}`, `tests/test_story_descent.py`).
+
 ## 82. The hint card holds the story clock
 
 **Decision.** While a story flight has failed and its hint card is up (the
@@ -2617,7 +2630,9 @@ round again: at 30 metres out, W to 25%." and "Past the base. ...: Z when
 the base is just ahead.", and, like Frost Morning's missed abort, flies the
 flight again by itself `AUTO_RETRY_AFTER_S` after the failure (3.5 s, shown by the card's
 countdown bar; R sooner): `AUTO_RETRY_REASONS = ("missed", "passed")`, so a
-pad's player is never stuck on it.
+pad's player is never stuck on it. (Amended by entry 85: the card now stays
+up for its reading time, 7 s, and the flight restarts 8 s after the failure;
+`AUTO_RETRY_AFTER_S` became `AUTO_RETRY_READ_S`.)
 
 Alongside, in the same change:
 
@@ -2628,12 +2643,24 @@ Alongside, in the same change:
   Engine off.") instead of `radio_erupts`'s "Pull up, pilot", and sets
   `grounded`, which turns `sheltered_air` to `sheltered_down`, told at the
   camp at dawn ("Marmalade wakes as you touch down."). The pull-up (entry
-  70) already left a lander on the ground alone; now the words agree.
+  70) already left a lander on the ground alone; now the words agree. Since
+  the review of 2026-12-04 the game also does what she says: the engine is
+  cut and the steering help turns to UP (`eruption_flight.stay_put`), for
+  the pilot's hands are off through the hold. Before, a lander that touched
+  down with 4 % of throttle still on, on RETRO, lifted 2.8 m and cartwheeled
+  twice in the 7 s hold; even with the engine off it bobbed and leaned 16
+  degrees. The smoke's `io_grounded` now touches down with the pilot's W
+  still on and checks every frame of the hold.
 - **No warning after the eruption.** The tracker drops a clock moment's
-  trigger once a later moment has been announced, so a clock that jumps
-  to 00:00 in one frame (a test, a script) says only `out`; before,
+  trigger once a later moment has been announced, and it checks a flight's
+  triggers in the order they are listed, so a clock that jumps to 00:00 in
+  one frame (a test, a script) says only `out` in a flight that lists its
+  `clock:out` before its `clock:warning`: Warm Ground's, and Red Dust's since
+  2026-12-04 (`STORM` listed the warning first, so Rhee's "Under a minute"
+  played and Juno's "That's the storm" cut it 0.8 s later). Before,
   `radio_warning` arrived in the same frame and cut the eruption's line to
-  0.8 s.
+  0.8 s. Round Before Tea still lists its warning first; its clock runs in
+  real seconds (warp never spends it), so only a script can make it jump.
 - **Red Dust's climb shows a key on the ground.** Its first step is
   "Lift off on full power" (`up.lift`, a `liftoff` objective) whose plate
   is "Z  Full power" (`callout="full"`, the descent's Z); then "Climb back
@@ -2691,6 +2718,19 @@ left, as before. A place behind the HUD's bottom strip (Red Dust's base at
 leader striking through the radio line (the tutorial's `tea_home`), and on
 the descents the landing place's plate on the lander's side, its leader
 through the lander or across the lander's own.
+
+**Since** (the review of 2026-12-04). At 1024x576 Marmalade's waking title,
+"MARMALADE is awake", went low on the left (the objectives and the radio
+line had the left spot, the landing ruler the right), over her erupting
+cone, and her plate's leader ran through its letters. While she erupts the
+title card now keeps off her (`Hud.keep_title_off`, which the title's
+placement treats as a reserved panel but toasts and labels do not see: her
+cone, the column over it to twice her height and 12 logical pixels round
+her caldera, `eruption_flight.her_box`), and her plate takes the first spot
+whose leader crosses nothing drawn, the title card included. Looked at in
+every clock-out at 1024x576, 1280x720, 1600x900 and 1920x1080: the title
+goes right, under the clock column. To reverse: drop the `_keep_title_off`
+call in `eruption_flight.draw_marks`.
 
 **To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
 drawn over the decals again), and in `_site_callout` pass `left=True` and

@@ -6,26 +6,31 @@ drives it), no window and no GL.
 from __future__ import annotations
 
 import math
+import os
+from types import SimpleNamespace
 
-import numpy as np
-import pytest
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")    # the overlay's frames below: never a window
 
-from game import theme
-from game.content.story import flow as engine
-from game.content.story import stories, text
-from game.content.story import tuning as T
-from game.content.story.clock import Clock
-from game.content.story.script import load
-from game.render import particles as P
-from game.saves import SaveStore
-from game.scenes import eruption, eruption_flight, io_volcano, mars_base
-from game.scenes import story_director as sd
-from game.scenes import story_stage
-from game.scenes import tuning as scene_tuning
-from game.scenes.flight_effects import ScreenFeel
-from game.scenes.session import Session
-from game.scenes.story_flow import StoryFlow
-from game.sim import generate_system, missions
+import numpy as np  # noqa: E402
+import pygame  # noqa: E402
+import pytest  # noqa: E402
+
+from game import theme  # noqa: E402
+from game.content.story import flow as engine  # noqa: E402
+from game.content.story import stories, text  # noqa: E402
+from game.content.story import tuning as T  # noqa: E402
+from game.content.story.clock import Clock  # noqa: E402
+from game.content.story.script import load  # noqa: E402
+from game.render import particles as P  # noqa: E402
+from game.saves import SaveStore  # noqa: E402
+from game.scenes import eruption, eruption_flight, io_volcano, mars_base  # noqa: E402
+from game.scenes import story_director as sd  # noqa: E402
+from game.scenes import story_stage  # noqa: E402
+from game.scenes import tuning as scene_tuning  # noqa: E402
+from game.scenes.flight_effects import ScreenFeel  # noqa: E402
+from game.scenes.session import Session  # noqa: E402
+from game.scenes.story_flow import StoryFlow  # noqa: E402
+from game.sim import generate_system, missions  # noqa: E402
 
 DT = 1.0 / 60.0
 STORY = "io_eruption"
@@ -462,6 +467,115 @@ def test_a_lander_in_orbit_or_standing_when_she_wakes_is_left_as_it_is():
     assert scene.autopilot is None                       # standing: it stays where it stands, as before
     fly(d, scene, 6.0, watch)
     assert scene.world.vessel.landed and not (watch.lost or watch.crashed)
+
+
+class Stand:
+    """Every frame of the hold: how high the lander's base rose and how far its nose tipped from straight up."""
+
+    def __init__(self, world) -> None:
+        self.parts = len(world.vessel.design.parts)
+        self.highest = self.tilt = 0.0
+        self.crashed = self.lost = self.burned = False
+
+    def __call__(self, world) -> None:
+        v = world.vessel
+        self.crashed |= v.destroyed
+        self.lost |= len(v.design.parts) < self.parts
+        self.burned |= v.input_throttle > 0.0
+        self.highest = max(self.highest, v.altitude())
+        self.tilt = max(self.tilt, abs(math.degrees(math.remainder(v.angle - v.up_angle(), 2.0 * math.pi))))
+
+
+@pytest.mark.parametrize("throttle", [0.0, 0.04, 0.06])
+def test_a_lander_touching_down_when_she_wakes_stays_put_with_its_engine_off(throttle):
+    """Lark's "Stay put, pilot. Engine off.": a lander whose legs touch as the clock runs out, the pilot's touch
+    of W still on and RETRO as the descent flies it, has its engine cut and stands through the whole hold (the
+    pilot's hands are off): it never lifts off or tips. 4 % left on lifted it 2.8 m and cartwheeled it twice."""
+    d, scene = at("down")
+    falling(scene.world, 0.5, 0.8)                       # just above the ground, sinking
+    scene.throttle = throttle
+    v = scene.world.vessel
+    for _ in range(int(3.0 / DT)):
+        if v.in_contact:
+            break
+        fly(d, scene, DT)
+    assert v.in_contact and not v.landed and d.phase == "flying"
+    d.state.clock.left = 0.001                           # she goes as the legs touch
+    stand = Stand(scene.world)
+    assert not fly(d, scene, DT, stand)
+    assert d.phase == "leaving" and d.outcome == "interrupted"
+    assert d.hold == pytest.approx(T.OUT_HOLD_BY_STORY_S[STORY])
+    assert scene.autopilot is None and scene.throttle == 0.0 and v.input_throttle == 0.0
+    assert v.sas_mode == eruption_flight.STAY_PUT_STEERING
+    stand = Stand(scene.world)
+    assert not fly(d, scene, d.hold - 0.3, stand)
+    assert not (stand.crashed or stand.lost or stand.burned)
+    assert stand.highest < 0.3 and stand.tilt < 8.0, (stand.highest, stand.tilt)
+    assert v.landed                                      # standing on its legs as the cut comes
+    assert fly(d, scene, 1.0)
+
+
+def _marks_frame(size, told: list):
+    """The descent standing beside the camp, its camera on the lander, and an overlay that tells the stand-in HUD
+    what to keep its title card off (Hud.keep_title_off): into `told`, a list a frame."""
+    from game.scenes import story_overlay as so
+    from game.scenes.flight_camera import FlightCamera
+    from game.ui import kit
+    pygame.init()
+    kit.set_window(size)
+    d, scene = at("down")
+    scene.world.place_landed("io", T.IO_SITES["camp"].angle)
+    scene.cam = FlightCamera(size)
+    scene.cam.update(0.0, scene.world)
+    scene.cam.snap()
+    scene.hud.keep_title_off = lambda rects: told.append(list(rects))
+    return d, scene, so.Overlay(d), pygame.Surface(size, pygame.SRCALPHA)
+
+
+@pytest.mark.parametrize("size", [(1024, 576), (1280, 720), (1600, 900), (1920, 1080)])
+def test_erupting_she_is_kept_clear_of_the_title_card(size):
+    """At 1024x576 the "MARMALADE is awake" card went low on the left, over her cone. Each frame the overlay tells
+    the HUD where she is while she erupts: her cone, the column over it and her caldera (eruption_flight.her_box);
+    nothing while she sleeps."""
+    from game.ui import kit
+    told: list = []
+    d, scene, ov, ui = _marks_frame(size, told)
+    ov.draw(ui)
+    assert told == [[]]                                   # asleep: nothing to keep the card off
+    m = d.eruption.volcano
+    m.wake()
+    ov.draw(ui)
+    (box,) = told[-1]
+    pen = kit.Pen(ui)
+    caldera = ov._screen(pen, *m.caldera_point(scene.world.time))
+    foot = ov._screen(pen, *m.ground_point(scene.world.time))
+    assert box.collidepoint(caldera) and box.collidepoint(foot)
+    assert box.h >= 2 * eruption_flight.TITLE_CLEAR_PX and 0 <= box.x and box.right <= pen.w
+
+
+def test_her_plates_leader_goes_round_a_title_card_in_its_way():
+    """Her plate takes the first spot whose leader to her caldera crosses nothing drawn (the HUD's title card is
+    among the edge pieces it keeps clear of), not merely the first spot clear of them."""
+    from game.scenes import story_overlay as so
+    from game.scenes import story_plates
+    from game.ui import kit
+    pygame.init()
+    kit.set_window((1024, 576))
+    pen = kit.Pen(pygame.Surface((1024, 576), pygame.SRCALPHA))
+    ov = so.Overlay(SimpleNamespace(scene=SimpleNamespace(cam=SimpleNamespace(map_mode=False))))
+    ov._taken, ov._avoid, ov._lines = [], [], []
+    target = (120, 180)
+    size = eruption_flight.plate_size()
+    first = eruption_flight._spot(ov, pen, target, size, True)
+    sx, sy = story_plates.edge_start(*first, size, target)
+    mid = ((sx + target[0]) // 2, (sy + target[1]) // 2)
+    card = pygame.Rect(mid[0] - 3, mid[1] - 3, 7, 7)       # across that leader, clear of the plate and of her
+    assert not card.colliderect(pygame.Rect(*first, *size)) and not card.collidepoint(target)
+    ov._avoid = [card]
+    second = eruption_flight._spot(ov, pen, target, size, True)
+    assert second != first
+    seg = (*story_plates.edge_start(*second, size, target), *target)
+    assert not card.clipline(*seg) and not card.colliderect(pygame.Rect(*second, *size))
 
 
 def test_the_climb_is_not_pulled_up_when_she_wakes():

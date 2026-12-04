@@ -585,6 +585,30 @@ def test_the_eruption_says_pull_up_to_a_lander_in_the_air():
     assert "radio_warning" not in kinds(later.observe([], io_orbit(200.0)))
 
 
+@pytest.mark.parametrize("quest_id", ["down", "hop", "up"])
+def test_red_dusts_storm_jumping_to_zero_says_only_that_it_has_come(quest_id):
+    """As Warm Ground's eruption (DECISIONS entry 83): a clock that runs out in one frame (a script, a test) plays
+    the out's line alone, never "Under a minute to the storm" a moment after it (it cut the storm's line short)."""
+    from game.sim import mission_world
+    tracker = tracker_for(RED, quest_id, Clock.for_story("red_dust"))
+    said = _out_now(tracker, mission_world("red_dust_lander"))
+    assert "radio_storm_hits" in said and "radio_storm_warning" not in said
+    assert tracker.clock.announced == ["out"]
+
+
+def test_red_dusts_storm_run_down_still_warns_first():
+    from game.sim import mission_world
+    tracker = tracker_for(RED, "down", Clock.for_story("red_dust"))
+    world = mission_world("red_dust_lander")
+    clock = tracker.clock
+    clock.spend(clock.left - tuning.CLOCK_WARN_S["red_dust"] - 1.0)       # a second before a minute is left
+    assert kinds(tracker.observe([], world)) == []
+    clock.spend(2.0)                                                   # under a minute
+    assert "radio_storm_warning" in kinds(tracker.observe([], world))
+    clock.spend(clock.left)
+    assert "radio_storm_hits" in kinds(tracker.observe([], world)) and clock.announced[0] == "warning"
+
+
 @pytest.mark.parametrize("touching", ["landed", "in_contact"])
 def test_the_eruption_says_stay_put_to_a_lander_on_the_ground_and_only_once(touching):
     from game.sim import mission_world

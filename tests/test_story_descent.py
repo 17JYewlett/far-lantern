@@ -12,6 +12,8 @@ from __future__ import annotations
 import itertools
 import math
 import os
+import re
+from pathlib import Path
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
@@ -294,6 +296,67 @@ def test_on_mars_the_w_comes_before_the_air_and_its_chute():
     assert step_until(world, lambda: descent.key_now(o, world, sites) == descent.SOFTER, 20.0)
     assert world.vessel.altitude() > world.vessel.body.atmosphere_height + 10.0, world.vessel.altitude()
     assert world.chute_state() != "open"
+
+
+def _knot_text(story_id: str, knot: str) -> str:
+    """A knot's lines as the script writes them (key words and all)."""
+    path = Path(stories.__file__).parent.parent / "scripts" / f"{story_id}.story"
+    block = path.read_text(encoding="utf-8").split(f"=== {knot}\n", 1)[1]
+    return block.split("-> END", 1)[0]
+
+
+@pytest.mark.parametrize("story_id, quest, radio", [("io_eruption", "io_down", "radio_burn"),
+                                                    ("red_dust", "down", "radio_chute_open")])
+def test_a_bump_that_knocks_the_engine_off_names_the_key_its_plate_and_radio_ask_for(story_id, quest, radio):
+    """Red Dust's card said "Start braking sooner: Z is full power" while its plate near the ground ("W  A touch
+    more") and Juno ("W to brake on the engine") said W. The card names the plate's key there, as a key word, and
+    fits three lines of the card at 1024x576."""
+    import pygame
+    from game.content.key_words import keyboard as said_on_keys
+    from game.input.defaults import CAP_ACTIONS
+    from game.ui import fonts, kit
+    hint = text.QUEST_FAIL_HINTS[quest]["part_lost"]
+    (action,) = CAP_ACTIONS["flight"][text.CALLOUTS[descent.SOFTER][0]]
+    assert re.findall(r"\{key:(\w+)\}", hint) == [action]
+    assert "{key:" + action + "}" in _knot_text(story_id, radio)
+    pygame.init()
+    kit.set_window((1024, 576))
+    assert len(fonts.pixel_face(1).wrap(said_on_keys(hint), so.CARD_W - 2 * so.CARD_PAD_X)) <= 3
+
+
+def test_on_mars_juno_asks_for_the_chute_as_the_plate_does():
+    """Juno's "Then C for the chute" played after Rhee's line in radio_deorbit: 2.5 s after the C plate, once C
+    had been pressed, and on into the W plate. Now its own knot, played as the engine is cut after the burn, it
+    comes with the C plate (within the radio's cut, RADIO_CUT_S, of the engine going off) and before the plate
+    asks for W."""
+    from test_story_director import fly
+    d, scene, world, o, sites = descent_at("red_dust")
+    burn = tuning.DESCENTS[o.quest]
+    seen: dict[str, float] = {}
+
+    def pilot(scene, d):                                  # does what the plate says, at once
+        now = world.time
+        key = descent.key_now(o, world, sites)
+        cap = text.CALLOUTS[key][0] if key is not None else None
+        seen.setdefault(f"plate:{cap}", now)
+        if cap == "Z" and "cut" not in seen:
+            scene.throttle = burn.throttle
+        elif cap == "X" and "cut" not in seen:
+            scene.throttle = 0.0
+            seen["cut"] = now
+        elif cap == "C":
+            world.deploy_parachutes()                     # C: armed, it opens itself in the air
+        line = d.radio.line
+        if line is not None and "for the chute" in line.text:
+            seen.setdefault("juno", now)
+
+    for _ in range(int(150.0 / 0.5)):
+        fly(d, scene, 0.5, pilot)
+        if "juno" in seen and "plate:W" in seen:
+            break
+    assert _knot_text("red_dust", "radio_deorbit").count(":") == 2          # Rhee alone (and his key word)
+    assert seen["cut"] <= seen["juno"] <= seen["cut"] + sd.RADIO_CUT_S + 0.5, seen     # (the engine spools down)
+    assert seen["plate:C"] <= seen["juno"] < seen["plate:W"], seen
 
 
 def test_the_burns_key_waits_while_the_tank_is_dry():

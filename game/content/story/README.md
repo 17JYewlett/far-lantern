@@ -524,18 +524,24 @@ shown empty (`game/scenes/story_stage.py`'s `EMPTY_AT` lists
 
 **Radio knots.** The landing: `radio_deorbit` (the low point first dips into
 the air, so the burn is under way: keep burning, X when the touchdown mark
-reaches the base, then C; the air is only 90 metres deep), `radio_chute_open`
-(the thin air's chute needs the engine: W to brake on it), `radio_near_base`,
+reaches the base), `radio_deorbit_chute` (the engine first cut on the way
+down, `event:engine_off` in the air, as the plate turns to C: then C; the
+air is only 90 metres deep; it was radio_deorbit's second line, which came
+after the chute and on into the W plate), `radio_chute_open` (the thin
+air's chute needs the engine: W to brake on it), `radio_near_base`,
 `radio_landed_ok`, `radio_landed_far`, `radio_too_fast`, `radio_crashed`.
 Landing far or a little hard is not a failure in Red Dust, so those two lines
 offer a hop as well as R ("Hop closer, or R to try again", "Hop up and land
 softer, or R to try again"); a soft far landing goes on to `far`. A bump that
 knocks the engine off is a failure (`fail_on` and `keep_parts` in
 `stories/red_dust.py`): the hint card speaks for it, from
-`text.QUEST_FAIL_HINTS` (the hop has its own), and no radio knot is needed.
+`text.QUEST_FAIL_HINTS` (the hop has its own), and no radio knot is needed;
+it names the key the plate and Juno ask for near the ground, W.
 The hop's radio is above. The climb: `radio_liftoff` (and
 `radio_liftoff_heavy`), `radio_orbit`. Every flight: `radio_storm_warning`,
-`radio_storm_hits` (then the story goes to the beat's `on_out`),
+`radio_storm_hits` (then the story goes to the beat's `on_out`; listed
+before the warning in `STORM`, so a clock that reaches 00:00 in one frame
+says only that the storm has come),
 `radio_earth_late` (in the descent and the climb; a counter, `earth_late`,
 picks the message, and `call` resets it).
 
@@ -1049,6 +1055,12 @@ dry to climb clear gets the director's short hold instead (`OUT_HOLD_S`,
 radio says so: `radio_erupts_landed` (Lark, "Stay put, pilot. Engine off.")
 plays instead of `radio_erupts` (`Trigger(..., airborne=False)` and
 `airborne=True`), and the ending is told from the ground (`sheltered_down`).
+The game does what Lark says (`eruption_flight.stay_put`): the engine is
+cut and the steering help turns to UP, so a lander that touched down with a
+touch of W still on stands through the hold and never lifts or tips. The
+title card keeps off her while she erupts (`Hud.keep_title_off`, her cone
+and the column over it: `eruption_flight.her_box`), and her plate takes a
+spot whose leader crosses nothing drawn, the title card included.
 On the climb she erupts quietly behind the pilot: no
 knock, no shake, no flash, no title. The escape endings and `sheltered_air`
 see her from orbit (`@backdrop marmalade`); `ending_ash` keeps `io_orbit` at

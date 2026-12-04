@@ -7,8 +7,10 @@
                      flown well: Every Tremble. Timed.
     io_sheltered     the eruption forced during the descent: Sheltered (from the air).
     io_grounded      the descent flown as the radio says, and the eruption forced the moment the lander first
-                     touches the ground (before it comes to rest): Lark's "Stay put", and Sheltered told from
-                     the ground (sheltered_down).
+                     touches the ground (before it comes to rest), the pilot's touch of W still on: Lark's "Stay
+                     put, pilot. Engine off.", and the lander must stand through the hold with its engine off
+                     (checked every frame: never STAND_LIFT_M up, never STAND_TILT_DEG over), then Sheltered told
+                     from the ground (sheltered_down).
     io_late          a slow pilot: lets the camp go by with no burn while the clock has more than LATE_LAND_AT_S
                      left as a run-in begins (three passes: each time the hint card says "Past the camp" and
                      flies the run-in again by itself, about 40 s of clock a pass, the card itself none), then
@@ -34,6 +36,7 @@ until the orbit ticks (the engine stops by itself).
 from __future__ import annotations
 
 import math
+import sys
 
 import pygame
 
@@ -49,6 +52,8 @@ LATE_RUNS = ("io_late",)         # runs whose pilot lets the camp go by (no burn
 LATE_LAND_AT_S = 75.0            # ... until a run-in begins with this little clock left: then it lands, with about
                                  # 28 s left, so Fenn's forty run it out at the camp (a pass costs 39 s of clock)
 GROUNDED_RUNS = ("io_grounded",)   # runs whose clock is run out the moment the lander first touches the ground
+STAND_LIFT_M = 0.3               # ... and whose lander then stays on its legs through the hold: never this high (a
+STAND_TILT_DEG = 8.0             # 4 % throttle left on lifted it 2.8 m and cartwheeled it), nor tipped this far
 
 RUNS = {
     "io_data": Run(ending="lifted_data", choices="careful", timed=True),
@@ -87,7 +92,10 @@ def fly_down(p, scene, d, f, t) -> None:
         return                                            # no burn: past the camp, and the card's run-in again
     if p.name in GROUNDED_RUNS and v.in_contact and not v.landed and not f.get("grounded"):
         f["grounded"] = True
-        d.state.clock.left = 0.0                          # she goes as the legs touch: "Stay put, pilot"
+        scene.autopilot = None                            # the pilot's own hands: the touch of W stays on ...
+        scene.throttle = v.input_throttle
+        d.state.clock.left = 0.0                          # ... as she goes with the legs touching: "Stay put, pilot"
+        _stays_put(p, scene, d)
         p.shot("down_touch")
         return
     if not f.get("burn") and 0.0 < ahead_m <= BURN_AT_M:
@@ -107,6 +115,24 @@ def fly_down(p, scene, d, f, t) -> None:
     if f.get("pilot") and not f.get("low") and v.altitude() < 15.0:
         f["low"] = True
         p.shot("down_low")
+
+
+def _stays_put(p, scene, d) -> None:
+    """Watch every frame of the eruption's hold that follows: the lander keeps its engine off and stands on its
+    legs, as Lark says (eruption_flight.stay_put). A frame that breaks it stops the smoke."""
+    update = d.update
+
+    def watched(dt, sim_dt, events):
+        left = update(dt, sim_dt, events)
+        if d.phase == "leaving":
+            v = scene.world.vessel
+            tilt = abs(math.degrees(wrap_angle(v.angle - v.up_angle())))
+            if v.destroyed or v.input_throttle > 0.0 or v.altitude() > STAND_LIFT_M or tilt > STAND_TILT_DEG:
+                failure = getattr(sys.modules.get(type(p).__module__), "SmokeFailure", AssertionError)
+                raise failure(f"{p.name}: the lander did not stay put in the eruption's hold (height "
+                              f"{v.altitude():.2f} m, tilt {tilt:.0f} deg, throttle {v.input_throttle:.2f})")
+        return left
+    d.update = watched                                    # the flight scene calls this every frame
 
 
 def fly_up(p, scene, d, f, t) -> None:

@@ -3,7 +3,8 @@
     flight = attach(director, scene)   # None for a story without her (eruption.VOLCANO_SITES); her cone is
                                        # drawn beside the camp's base, behind the rocket (SpriteCache.beside)
     flight.update(dt)                  # every frame, in every phase: she keeps erupting while the flight holds
-    hold = flight.clock_out(hold, short)   # the clock out: a low lander pulls up through the hold (PullUp)
+    hold = flight.clock_out(hold, short)   # the clock out: a low lander pulls up through the hold (PullUp), one on
+                                       # the ground stays put with its engine off (stay_put)
     flight.draw(renderer)              # her particles over the world (the director's draw_world)
     draw_marks(overlay, pen)           # her plate, or an edge tag pointing at her (story_overlay.Overlay.draw)
     draw_box_plate(dest, k, target, bounds, blocks)   # her plate on the story picker's box art (menu.py)
@@ -17,7 +18,9 @@ out she wakes, and what the flight does then depends on who is flying:
                                 all of it is seen. The pilot's hands are off in the hold, so a lander in the
                                 air on its way down pulls up by itself (PullUp, as Lark asks) and climbs
                                 away: it never comes down in the hold. One whose tank cannot lift it clear
-                                gets the director's short hold (OUT_HOLD_S); one standing on the ground stays
+                                gets the director's short hold (OUT_HOLD_S). One touching the ground or standing
+                                on it stays put, as Lark says ("Engine off"): its engine is cut and its steering
+                                help holds the nose up (stay_put), so it never lifts or tips in the hold
     the climb (any other)       she erupts behind the pilot with no knock, no shake, no flash and no title
                                 (the pilot is flying), and without the first blast, whose tall jet would
                                 hide a rocket climbing past her; a quieter rumble, and her tag turns hot
@@ -37,7 +40,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 from game.content.story import text
-from game.scenes import eruption
+from game.scenes import eruption, io_volcano, story_plates
 from game.ui import callouts, kit
 
 if TYPE_CHECKING:
@@ -71,10 +74,16 @@ PULL_UP_MARGIN_MS = 1.0        # the long hold when its delta-v covers its fall,
                                # while the tank lasts and coasts on up (hovering instead kept it up for less time)
 PULL_UP_DRIFT_COST = 0.5       # ... and this much a m/s of sideways drift (its nose starts along its retrograde, so the
                                # first of the burn goes sideways: 1 % of a tank, 4 m/s sideways, ran dry and set down)
+STAY_PUT_STEERING = "up"       # the clock out with the lander on the ground: its steering help (the nose straight up;
+                               # on its legs the sim lets go, so it settles onto them). RETRO, as the descent flies,
+                               # turned it nose-down on a bounce: 4 % of throttle at the touch cartwheeled it twice
 PLATE_APART = 40               # logical px: her plate shows once she is this far from the camp on screen
 PLATE_PAD = (4, 3, 4)          # her plate: sides, above its capitals, below them (the camp's plate's)
 TAG_PAD = 3                    # inside her edge tag
 TAG_BOTTOM = 58                # the edge tag stays this far above the window's bottom (the strip)
+TITLE_CLEAR_UP = 2.0           # erupting, the title card keeps off her cone and the column over it up to this many
+                               # times her height above her foot (her_box: at 1024x576 the title stood on her) ...
+TITLE_CLEAR_PX = 12            # ... and at least this many logical px round her caldera (she is small zoomed out)
 
 
 def attach(director: "StoryDirector", scene) -> "EruptionFlight | None":
@@ -134,11 +143,17 @@ class EruptionFlight:
     def clock_out(self, hold: float, short: float) -> float:
         """The clock ran out mid-flight and the director holds the flight `hold` seconds before the cut. In a
         loud flight an airborne lander whose path dips under the low orbit pulls up and climbs away through the
-        hold (PullUp: the pilot's hands are off then). Returns the hold to use: `short` when its tank cannot
+        hold (PullUp: the pilot's hands are off then), and one touching the ground or standing on it stays put
+        with its engine off, as Lark says (stay_put). Returns the hold to use: `short` when its tank cannot
         lift it clear (PullUp.can_climb), so a lander that will come down anyway is not watched coming down."""
         scene = self.scene
         world = scene.world
-        if not self.loud or not needs_pull_up(world):
+        if not self.loud:
+            return hold
+        if on_the_ground(world):
+            stay_put(scene)
+            return hold
+        if not needs_pull_up(world):
             return hold
         world.set_warp(0)                             # the hold is seen at 1x (and the pull-up flown at it)
         clear = PullUp.can_climb(world, hold)
@@ -150,6 +165,27 @@ class EruptionFlight:
 
     def draw(self, renderer) -> None:
         self.volcano.draw(renderer, self.scene.world.time)
+
+
+def on_the_ground(world) -> bool:
+    """Is the lander, in one piece, touching the ground or standing on it (where a Trigger with airborne=False
+    plays: Lark's "Stay put, pilot. Engine off.")?"""
+    v = world.vessel
+    return not v.destroyed and (v.landed or v.in_contact)
+
+
+def stay_put(scene) -> None:
+    """Lark's "Stay put, pilot. Engine off." for a lander on the ground as she wakes: the engine cut (the pilot's
+    hands are off through the hold, so it stays cut) and the steering help on STAY_PUT_STEERING, so a leg's
+    bounce turns the nose up, never over: it stands where it touched down until the cut. A landing autopilot
+    (a scripted run's) lets go too."""
+    world = scene.world
+    v = world.vessel
+    scene.autopilot = None
+    scene.throttle = 0.0
+    v.input_throttle = 0.0
+    v.sas_mode = STAY_PUT_STEERING
+    world.set_warp(0)
 
 
 def needs_pull_up(world) -> bool:
@@ -233,6 +269,7 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
     m = flight.volcano
     world = d.scene.world
     point = overlay._screen(pen, *m.caldera_point(world.time))
+    _keep_title_off(d.scene, her_box(overlay, pen, m, world) if m.awake else None)
     label = text.MARMALADE_NAME.upper()
     if not overlay._on_screen(pen, point, so.MARGIN):
         rect = _edge_tag(overlay, pen, point, label, m.awake)
@@ -250,6 +287,31 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
     plate = pygame.Rect(x, y, w, h)
     draw_plate(pen.dest, pen.k, plate, point, hot=m.awake)
     overlay._taken.append(plate)
+
+
+def her_box(overlay, pen: kit.Pen, m: "eruption.Marmalade", world) -> pygame.Rect | None:
+    """Her on screen, logical: her cone (io_volcano.CONE_M wide), the column over it up to TITLE_CLEAR_UP times
+    her height above her foot, and at least TITLE_CLEAR_PX round her caldera; clipped to the window. None when
+    none of it is on screen. The HUD's title card keeps off it while she erupts (Hud.keep_title_off)."""
+    half, tall = io_volcano.CONE_M[0] / 2.0, io_volcano.CONE_M[1] * TITLE_CLEAR_UP
+    (fx, fy), (ux, uy) = m.ground_point(world.time), m.up
+    corners = [overlay._screen(pen, fx + s * half * -uy + up * ux, fy + s * half * ux + up * uy)
+               for s in (-1.0, 1.0) for up in (0.0, tall)]
+    cx, cy = overlay._screen(pen, *m.caldera_point(world.time))
+    p = TITLE_CLEAR_PX
+    box = pygame.Rect(cx - p, cy - p, 2 * p + 1, 2 * p + 1)
+    xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+    box.union_ip(pygame.Rect(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1))
+    box = box.clip(pygame.Rect(0, 0, pen.w, pen.h))
+    return box if box.w > 0 and box.h > 0 else None
+
+
+def _keep_title_off(scene, box: pygame.Rect | None) -> None:
+    """Tell the HUD where she is this frame, so its title card ("MARMALADE is awake") never covers her (an
+    empty list when she is not erupting on screen). A HUD without Hud.keep_title_off is left alone."""
+    keep = getattr(getattr(scene, "hud", None), "keep_title_off", None)
+    if keep is not None:
+        keep([box] if box is not None else [])
 
 
 def plate_size() -> tuple[int, int]:
@@ -293,11 +355,13 @@ def draw_box_plate(dest: pygame.Surface, k: int, target: tuple[int, int], bounds
 
 def _spot(overlay, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool) -> tuple[int, int]:
     """Where her plate goes: on one side of her only (above, then below, further out step by step), clear
-    of what the overlay has drawn and the HUD's edge pieces; failing that, the overlay's own choice."""
+    of what the overlay has drawn and the HUD's edge pieces (the title card among them), the first whose
+    leader to her crosses none of them either; else the first clear; failing that, the overlay's own choice."""
     from game.scenes import story_overlay as so
     dx, dy = so.CALLOUT_OFFSET
     w, h = size
     blocks = [r for r in overlay._taken + overlay._avoid if r.w and r.h]
+    clear = []
     for step in so.CALLOUT_STEPS:
         for up in (True, False):
             x = target[0] - dx - w if left else target[0] + dx
@@ -305,8 +369,12 @@ def _spot(overlay, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int],
             y = target[1] + dy - step * (h + 2) if up else target[1] - dy - h + step * (h + 2)
             y = max(so.CALLOUT_TOP, min(pen.h - so.CALLOUT_BOTTOM, y))
             if pygame.Rect(x, y, w, h).collidelist(blocks) < 0:
-                return x, y
-    return overlay._near(pen, target, size, left=left)
+                clear.append((x, y))
+    for x, y in clear:
+        sx, sy = story_plates.edge_start(x, y, (w, h), target)     # where draw_plate starts its leader
+        if not any(r.clipline(sx, sy, *target) for r in blocks):
+            return x, y
+    return clear[0] if clear else overlay._near(pen, target, size, left=left)
 
 
 def _edge_tag(overlay, pen: kit.Pen, target: tuple[int, int], label: str, hot: bool) -> pygame.Rect | None:
