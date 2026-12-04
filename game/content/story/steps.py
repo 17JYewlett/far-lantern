@@ -44,6 +44,11 @@ mode was changed again before the burn it was for, so its call-out can show
 again. `adrift(world)` is the "adrift" failure: leaving the world, or stuck in
 orbit with an empty tank.
 
+A descent from orbit (tuning.DESCENTS, by quest: Warm Ground's and Red Dust's
+landing from orbit) has its own plates, in descent.py: callout_now, key_pressed,
+key_due and wait_label hand its landing step there when given the story's
+`sites` (story_overlay passes them), and keep their own rules without.
+
 `check_quest(quest, sites)` lists what is wrong with a quest's objectives and
 triggers as sentences: unknown kinds and moments, a steering step with no mode,
 a call-out text.py does not have, a moment that names a step the flight lacks,
@@ -214,11 +219,14 @@ def done(obj, world, *, lifted: bool, map_view: bool | None) -> bool:
 
 
 # ============================================================================ when a key is due
-def key_pressed(obj, world) -> bool:
+def key_pressed(obj, world, sites=None) -> bool:
     """Is this step's key pressed and at work (Z at full power for a burn, or any throttle with fuel left for a W
     burn: THROTTLE_BURNS; A or D held for a lean, W opening the throttle under the canopy)? Its call-out shows the
     key pressed then, and no helper line counts the time. A "throttle" step is never drawn pressed: until
-    the throttle reaches its mark W is still to press (and then the step ticks)."""
+    the throttle reaches its mark W is still to press (and then the step ticks). A descent's (given `sites`):
+    descent.pressed."""
+    if _descent_of(obj, sites):
+        return _descent().pressed(obj, world, sites)
     v = world.vessel
     kind = obj.kind
     if kind in BURN_KINDS:
@@ -232,10 +240,13 @@ def key_pressed(obj, world) -> bool:
     return False
 
 
-def key_due(obj, world) -> bool:
+def key_due(obj, world, sites=None) -> bool:
     """Is this step's key due now (rather than waiting on the world: a high point to reach, a nose to
     come round, a canopy to open), and not already pressed (key_pressed)? Kinds with nothing to wait
-    for: always, until pressed."""
+    for: always, until pressed. A descent's (given `sites`): its plate has a key (descent.key_now)."""
+    if _descent_of(obj, sites):
+        d = _descent()
+        return d.key_now(obj, world, sites) is not None and not d.pressed(obj, world, sites)
     v = world.vessel
     if v.destroyed or key_pressed(obj, world):
         return False
@@ -275,10 +286,13 @@ def landing_key(world, max_speed: float) -> str | None:
     return None
 
 
-def callout_now(obj, world) -> str | None:
+def callout_now(obj, world, sites=None) -> str | None:
     """The text.CALLOUTS key a step that names its own call-out shows now (due, or pressed and at work:
     key_pressed), or None while it waits (its plate then reads text.CALLOUT_WAITS[obj.callout], with no
-    key)."""
+    key). A descent's landing step (given the story's `sites`): descent.key_now, with or without a
+    call-out of its own."""
+    if _descent_of(obj, sites):
+        return _descent().key_now(obj, world, sites)
     own = getattr(obj, "callout", None)
     if own is None:
         return None
@@ -287,14 +301,28 @@ def callout_now(obj, world) -> str | None:
     return own if key_due(obj, world) or key_pressed(obj, world) else None
 
 
-def wait_label(obj, world) -> str:
+def wait_label(obj, world, sites=None) -> str:
     """What a step's own call-out says while it waits (text.CALLOUT_WAITS), its numbers filled in: {high}
     the high point the X waits for (engine_off_high), {alt} tuning.EASE_ALT_M, {air} the top of the air,
-    {soak} tuning.SOAK_S."""
+    {soak} tuning.SOAK_S, {burn} a descent's burn distance. A descent's (given `sites`): descent.wait_label."""
+    if _descent_of(obj, sites):
+        return _descent().wait_label(obj, world, sites)
     body = world.vessel.body
     air = air_floor(body)
+    own = getattr(tuning, "DESCENTS", {}).get(getattr(obj, "quest", None))
     return text.CALLOUT_WAITS.get(obj.callout, "").format(
-        high=engine_off_high(body), alt=tuning.EASE_ALT_M, air=air, soak=tuning.SOAK_S)
+        high=engine_off_high(body), alt=tuning.EASE_ALT_M, air=air, soak=tuning.SOAK_S,
+        burn=own.burn_at_m if own is not None else 0.0)
+
+
+def _descent():
+    from game.content.story import descent                # descent imports this module
+    return descent
+
+
+def _descent_of(obj, sites) -> bool:
+    """Is `obj` a descent's landing step whose place is in `sites` (descent.plan)?"""
+    return sites is not None and _descent().plan(obj, sites) is not None
 
 
 def steering_lost(objectives, active, vessel):

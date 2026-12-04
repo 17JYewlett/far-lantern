@@ -297,6 +297,49 @@ EASE_MAX_THROTTLE = 0.45           # ... and past this, about a hover for the tu
 CLIMB_MS = 0.5                     # a landing step's own call-out: climbing faster than this (m/s) on the engine: S
 
 # ==========================================================================
+# The descents from orbit, taught on the landing step's plate (descent.py): the burn's key at the burn point,
+# X as the touchdown mark reaches the place, the chute, then W and S near the ground, as the radio says.
+# Chosen by quest id, so Red Dust's hop, the tutorial and Frost Morning keep their own plates.
+# Measured 2026-12-04 through the real plates (story_overlay.step_callout) and the director, seed 7, by a
+# scripted pilot who does only what the plate says (a key 0.3, 0.6 or 1.0 s after it shows, a held key let go
+# 0.1, 0.3 or 0.6 s after its plate changes, W and S at the flight scene's rate; the steering help on RETRO
+# throughout): Warm Ground 9 landings in 9, within 66 m of the camp at 1.1 to 4.9 m/s. Red Dust lands that
+# pilot too hard in most of the 9 (a part lost at 5.0 to 5.4 m/s): after the X at the mark the lander still
+# slides at 20 m/s and more, and W from a closed throttle in 90 m of thin air comes late. The smoke lands it
+# with the autopilot; a person has not flown it.
+# ==========================================================================
+@dataclass(frozen=True)
+class Descent:
+    """How one descent from orbit is taught (DESCENTS)."""
+
+    burn_at_m: float     # the burn's key shows once the place is this far ahead along the ground ...
+    burn: str            # ... this text.CALLOUTS key ...
+    throttle: float      # ... drawn pressed once the throttle is up to this
+    land_below_m: float  # below this height above the ground, the landing's W and S take over from the burn's keys
+
+
+DESCENTS: dict[str, Descent] = {   # by quest id
+    "io_down": Descent(30.0, "quarter", IO_CLIMB_MAX_THROTTLE, 25.0),
+                                   # Hale: "At 30 metres out, W to 25%" (radio_near_camp; io_eruption.story's
+                                   # header: a burn begun 15 to 50 m out lands). The X comes about 33 m up; the
+                                   # landing's W is due about 20 m up, so 25 m keeps them apart
+    "down": Descent(400.0, "full", 1.0, 90.0),
+                                   # Rhee: "When the base is just ahead, Z for full power" (red_dust.story's
+                                   # header: 200 to 600 m on the base's plate lands). Below 90 m, Mars's air
+                                   # (atmo_height): the chute is open there, and Juno says W to brake
+}
+DESCENT_X_LEAD_S = 0.7             # X shows this long before the touchdown mark reaches the place, at the thrust now:
+                                   # a person's reaction. Warm Ground's burn lasts about 1.5 s, and an X 1 s late
+                                   # turned the lander back 100 m and more; with 0.7 the scripted pilots above
+                                   # landed 66 m short to 2 m past (in the pure sim, 0.5: up to 160 m short;
+                                   # 0.9: 20 m past at best)
+DESCENT_EARLY = 2.0                # a burn begun more than this many times the burn distance out: X (not yet)
+DESCENT_FALL_HIGH = 0.7            # near the ground: W while it falls faster than this share of the step's
+DESCENT_FALL_LOW = 0.3             # touchdown speed; S while the engine holds a fall slower than this share (or
+                                   # it climbs on the engine: CLIMB_MS). Both worlds: W over 3.5 m/s, S under 1.5.
+                                   # 0.8 (W over 4): the slowest pilot above came down on Io at 5.0 m/s, too hard
+
+# ==========================================================================
 # Round Before Tea (the tutorial: stories/round_before_tea.py). Earth, the sim's "sol" system.
 # Flown by a scripted novice in the pure sim (135 mixes of early and late) before they were set.
 # ==========================================================================
