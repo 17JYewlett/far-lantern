@@ -164,4 +164,5 @@ STEP_CALLOUT_SETTLE_S = 0.3       # a plate that has just taken a spot stays the
 STEP_CALLOUT_SIDE_S = 1.0         # a plate that has changed side of the rocket keeps to that side this long: moving
                                   # again, it takes the best spot there, or the one that covers least (no hop and back)
 COAST_HINT_SECONDS = 8.0          # a safe coast at normal time this long (an orbit, a moon met ahead): ". hurries
-                                  # time, , slows it", once a flight, while the key hints are on
+                                  # time, , slows it", once a flight, while the key hints are on ...
+COAST_HINT_TOAST_S = 6.0          # ... on a toast up this many seconds
