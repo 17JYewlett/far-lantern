@@ -39,7 +39,8 @@ HUD_LABELS: dict[str, str] = {}
 # Key hints, shown for the first few flights of a run (HINT_FLIGHTS in game/scenes/tuning.py) on a strip of
 # instruction sheet riding on the bottom strip: (key cap, what it does). Keep the words short: the strip is
 # one to three rows (the fewest that fit), and the flight keys should stay two rows deep at 1024 x 576.
-# The F1 entry is how the player hides them, and F1 brings them back. The story's call-outs borrow the
+# The K entry is how the player hides them, and K brings them back (F1 works too, but on a Mac F1 dims the
+# screen unless Fn is held, so the strip names K). The story's call-outs borrow the
 # A, W and Z entries of HINTS_FLIGHT (game/scenes/story_overlay.py).
 HINTS_PAD: list[tuple[str, str]] = [
     ("Space", "Light the engine"),
@@ -47,7 +48,7 @@ HINTS_PAD: list[tuple[str, str]] = [
     ("W  S", "Throttle"),
     ("T", "Steer help"),
     ("M", "Map"),
-    ("F1", "Hide keys"),
+    ("K", "Hide keys"),
 ]
 HINTS_FLIGHT: list[tuple[str, str]] = [
     ("A  D", "Steer"),
@@ -59,13 +60,13 @@ HINTS_FLIGHT: list[tuple[str, str]] = [
     ("M", "Map"),
     ("R", "Retry"),
     ("B", "Workshop"),
-    ("F1", "Hide keys"),
+    ("K", "Hide keys"),
 ]
 HINTS_CRASHED: list[tuple[str, str]] = [
     ("R", "Strike a match, try again"),
     ("B", "Workshop"),
     ("M", "Map"),
-    ("F1", "Hide keys"),
+    ("K", "Hide keys"),
 ]
 # The very first thing a new player sees: one key, pulsing, in the middle of the screen.
 OPENING_HINT: tuple[str, str] = ("Space", "Light the engine")
@@ -471,7 +472,7 @@ GOAL_EPITHETS: dict[str, tuple[str, str, str]] = {
     "land_mars": ("the Long Hauler", "the Red Rover", "the Planet Hopper"),
 }
 GOAL_EPITHET_SLOW = "the Scenic Route"     # met, but slower than par
-# One real tip per goal for getting there sooner (shown when it was over par, or not met).
+# One real tip per goal for getting there sooner (shown on the card when it was met, but over par).
 GOAL_HINTS: dict[str, str] = {
     "orbit": "Two short burns: up until the high point clears the air, {key:cut_engine}, then flat at the top.",
     "home": "Go straight up, only just past the air, and keep the fuel for the way down.",
@@ -740,3 +741,12 @@ CRASH_NO_GL = ("Far Lantern could not open its window. It needs graphics that ca
                "and this computer did not offer it.")
 CRASH_NOTE_SAVED = "A note about what happened is saved here:\n{path}\nSending it to whoever shared the game helps them mend it."
 CRASH_NOTE_TERMINAL = "The details are in the terminal."
+
+# --- hud-goals-keys ---
+# Be Fast in free flight (game/scenes/flight_goals.py). {goal} is a goal's name (GOAL_NAMES), {blurb} its
+# line (GOAL_BLURBS, which ends with a full stop), {par} and {time} clock readings ("01:00").
+GOAL_SPLITS = "On the way: {goals} in {time}."     # two or more goals met on the way, in the same moment
+GOAL_SPLITS_JOIN = " and "                          # ... their names joined with this
+GOAL_LIFTOFF = "The goal: {blurb}"                  # under "Liftoff.", while the goal has no best yet ...
+GOAL_LIFTOFF_PAR = "Par {par}."                     # ... and its par, said next (a line of its own)
+GOAL_NEXT = "Next: {goal}. {blurb}"                 # once the goal is met: the one the next flight will time

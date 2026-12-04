@@ -29,9 +29,11 @@ same. The "adrift" card can be put away the same way, to keep watching the view.
 
 Be Fast: this class also owns the flight's `GoalTracker` (game/content/goals.py),
 which runs the clock from the liftoff off the pad, times every goal met, keeps
-the personal bests in `session.records` and says so in a toast. The card is
-told which goal it is about (`goal` in the report dict). The scene reads the
-clock with `clock_face()` and the candle with `candle`. Story mode shows its
+the personal bests in `session.records` and says so in a toast (the goal at
+liftoff, the splits, "made it" and the next goal: game/scenes/flight_goals.py,
+`self.words`). The card is told which goal it is about (`goal` in the report
+dict). The scene reads the clock with `clock_face()` and the candle with
+`candle`. Story mode shows its
 countdown instead with `use_clock(clock, label)`: the goals stand down and the
 face and the candle are the countdown's. The story director spends that clock
 itself (it needs the moments `spend` returns).
@@ -49,16 +51,16 @@ import pygame
 
 from game import config
 from game.content import FlightRecorder, build_report, strings
-from game.content import tuning as content_tuning
-from game.content.goals import ClockFace, GoalResult, GoalTracker, countdown_face, fmt_clock
+from game.content.goals import ClockFace, GoalResult, GoalTracker, countdown_face
 from game.input import bindings as input_bindings
 from game.input import device as input_device
 from game.input import pad as input_pad
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.scenes import hud_feed, key_text, tuning
-from game.scenes.flight_effects import say
+from game.scenes.flight_goals import GoalToasts
 from game.sim.events import SimEvent
 from game.ui import ReportCard
+from game.ui import style as ui_style
 
 if TYPE_CHECKING:
     from game.scenes.flight import FlightScene
@@ -95,6 +97,7 @@ class FlightReport:
         self._open = False                    # is there a flight the logbook has not been told about?
         self._adrift = 0.0                    # real seconds spent leaving for good with nothing to burn
         self._adrift_told = False             # the adrift card has had its turn this flight
+        self.words = GoalToasts(self)         # what the goals say in toasts (flight_goals.py)
         self.begin()
 
     # ------------------------------------------------------------------ flights
@@ -116,6 +119,7 @@ class FlightReport:
         self._open = False
         self._adrift = 0.0
         self._adrift_told = False
+        self.words.begin()
 
     def close(self) -> None:
         """The flight is being abandoned: let the logbook keep what it achieved (no card)."""
@@ -132,10 +136,14 @@ class FlightReport:
 
     def use_clock(self, clock: object | None, label: str = "") -> None:
         """Story mode: show this countdown (labelled "DAWN IN", say) instead of timing goals. The caller
-        spends it. None hands back to the goals from the next `begin()` (the next rocket on the pad)."""
+        spends it. None hands back to the goals from the next `begin()` (the next rocket on the pad). A story
+        lets through only toasts that answer keys: each newer one replaces the one up at once (`Hud.read_s`)."""
         self.story_clock, self.story_label = clock, label
         if clock is not None:
             self.goals.begin(armed=False)
+        hud = getattr(self.scene, "hud", None)
+        if hasattr(hud, "read_s"):
+            hud.read_s = 0.0 if clock is not None else ui_style.TOAST_MIN_READ_S
 
     def clock_face(self) -> ClockFace:
         """What the clock decal shows this frame (empty when this flight is not timed)."""
@@ -149,22 +157,10 @@ class FlightReport:
         return self.clock_face().candle if self.story_clock is not None else self.goals.candle
 
     def _timed(self, results: list[GoalResult]) -> None:
-        """Goals were met: say so, and keep the bests."""
+        """Goals were met: say so (flight_goals.GoalToasts.timed), and keep the bests."""
         if not results:
             return
-        scene = self.scene
-        seconds = content_tuning.GOAL_TOAST_SECONDS
-        for r in results:
-            fill = {"goal": r.name, "time": fmt_clock(r.time), "par": fmt_clock(r.par),
-                    "tier": strings.GOAL_TIER_NAMES[r.tier]}
-            if r.goal_id == self.goals.goal_id:
-                say(scene, "goal", (strings.GOAL_MET if r.tier > 0 else strings.GOAL_MET_SLOW).format(**fill), "good",
-                    seconds)
-                self.scene.audio.play("toast")
-            else:
-                say(scene, "goal", strings.GOAL_SPLIT.format(**fill), "info", seconds)
-            if r.new_best and r.best_before is not None:
-                say(scene, "goal", strings.GOAL_NEW_BEST_TOAST.format(**fill), "good", seconds)
+        self.words.timed(results)
         self.scene.session.save_progress()
 
     def _number(self) -> int:
@@ -213,6 +209,7 @@ class FlightReport:
             session.mark_opening_seen()
             session.save_progress()
         self._open = True
+        self.words.liftoff()                  # the goal, said at the first liftoff while it has no best
         if self.phase in ("wait", "card") and (self.report is None or self.report.get("kind") == "landed"):
             self.dismiss()                    # the player chose to fly on
 
@@ -263,6 +260,7 @@ class FlightReport:
         world = scene.world
         v = world.vessel
         self._timed(self.goals.update(world.time))
+        self.words.update(dt)
         if not v.destroyed:
             sample = hud_feed.telemetry_sample(world)
             self.recorder.record(sample)
@@ -370,7 +368,15 @@ class FlightReport:
     def handle_event(self, event: pygame.event.Event) -> bool:
         """An event while the card may be up. Returns True if the card used it up (the flight must not see it)."""
         action = self._bindings().pressed(event, "flight_card")
-        return self.act(action) if action is not None else False
+        if action is not None and self.act(action):
+            return True
+        if self._bindings().pressed(event, "flight") is not None:
+            self._answer()                    # the flight answers this press: its toast comes up at once
+        return False
+
+    def _answer(self) -> None:
+        """The player pressed something: what is said now answers it and comes up at once (Hud.answering)."""
+        getattr(getattr(self.scene, "hud", None), "answering", lambda: None)()
 
     def key_down(self, key: int) -> bool:
         """A key press. Returns True if the card used it up (the flight controls must not see it)."""
@@ -403,6 +409,7 @@ class FlightReport:
         there is nothing to go back to but the workshop.
         """
         if not self.showing or self.report is None:
+            self._answer()                    # the App says "Esc again for the menu": it comes up at once
             return False
         if self.report.get("kind") == "crash":
             self.scene.to_workshop()

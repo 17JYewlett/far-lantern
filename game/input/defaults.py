@@ -44,8 +44,8 @@ KEYBOARD: dict[str, tuple[int, ...]] = {
     "stage": (pygame.K_SPACE,),
     "steer_left": (pygame.K_a, pygame.K_LEFT),
     "steer_right": (pygame.K_d, pygame.K_RIGHT),
-    "throttle_up": (pygame.K_w, pygame.K_LSHIFT, pygame.K_RSHIFT),
-    "throttle_down": (pygame.K_s, pygame.K_LCTRL, pygame.K_RCTRL),
+    "throttle_up": (pygame.K_w, pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_UP),   # the arrows last: caps stay W, S
+    "throttle_down": (pygame.K_s, pygame.K_LCTRL, pygame.K_RCTRL, pygame.K_DOWN),
     "full_throttle": (pygame.K_z,),
     "cut_engine": (pygame.K_x,),
     "sas": (pygame.K_t,),
@@ -57,7 +57,7 @@ KEYBOARD: dict[str, tuple[int, ...]] = {
     "escape_tower": (pygame.K_e,),
     "parachute": (pygame.K_c,),
     "hide_hud": (pygame.K_h,),
-    "hide_hints": (pygame.K_F1,),
+    "hide_hints": (pygame.K_k, pygame.K_F1),     # K first: a Mac's F1 dims the screen unless Fn is held
     "restart": (pygame.K_r,),
     "to_workshop": (pygame.K_b,),
     # the flight card: R and B are the flight's own keys, so they also work in the slow motion before it
@@ -92,8 +92,8 @@ KEYBOARD: dict[str, tuple[int, ...]] = {
     # a story's talking scene
     "story_next": (pygame.K_SPACE,) + _ENTER,
     **{f"choice_{n}": _digit(n) for n in range(1, 10)},
-    "choice_up": (),
-    "choice_down": (),
+    "choice_up": (pygame.K_UP,),                  # then Space or Enter picks the highlighted choice
+    "choice_down": (pygame.K_DOWN,),
     # the Controls page (Stage 7.5c): its rows move with the menu's keys
     "tab_prev": (pygame.K_LEFT,),
     "tab_next": (pygame.K_RIGHT,),
@@ -125,7 +125,8 @@ PAD: dict[str, tuple[str, ...]] = {
     "map": ("back",),
     "escape_tower": ("dpad_up",),
     "parachute": ("dpad_down",),
-    "hide_hud": ("r3",),
+    "hide_hud": (),                                # not set: R3 is the zoom stick's click, too easy to press by
+                                                   # accident mid-flight; the Controls page can bind it
     "hide_hints": ("l3",),
     "restart": (),                                 # not set: the cards have it; the Controls page can bind it
     "to_workshop": (),
@@ -190,7 +191,8 @@ CAP_ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
         "E": ("escape_tower",),
         "C": ("parachute",),
         "H": ("hide_hud",),                # the note left after H hid the HUD (FlightScene._draw_hud_note)
-        "F1": ("hide_hints",),
+        "K": ("hide_hints",),
+        "F1": ("hide_hints",),             # the old cap, still a key of hide_hints
         "R": ("restart",),
         "B": ("to_workshop",),
     },
