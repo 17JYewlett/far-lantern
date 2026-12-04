@@ -158,5 +158,10 @@ STEP_CALLOUT_PATIENCE_S = 0.5     # the plate keeps its spot while it is clear; 
 STEP_CALLOUT_ROOM = 8             # logical pixels: when the plate moves, a spot with this much clear room round it ...
 STEP_CALLOUT_AHEAD_S = 0.3        # ... now and over this many real seconds more of the rocket's motion on screen ...
 STEP_CALLOUT_LOOKS = 6            # ... (looked at this many times) beats one that is only just clear: it stays there
+STEP_CALLOUT_SETTLE_S = 0.3       # a plate that has just taken a spot stays there this many real seconds whatever runs
+                                  # into it (a toast pressed on, or sent to the bottom by the rocket): it never moves
+                                  # on two frames in a row, and never chases a toast still finding its place
+STEP_CALLOUT_SIDE_S = 1.0         # a plate that has changed side of the rocket keeps to that side this long: moving
+                                  # again, it takes the best spot there, or the one that covers least (no hop and back)
 COAST_HINT_SECONDS = 8.0          # a safe coast at normal time this long (an orbit, a moon met ahead): ". hurries
                                   # time, , slows it", once a flight, while the key hints are on

@@ -68,18 +68,24 @@ class Step(NamedTuple):
 class PlateSpot:
     """Where the step's plate sat last frame, round the rocket, so it stays put (flight_labels._callout_spot reads
     and writes it): which of its spots (`key`, None for none yet), and since when (the scene's clock, real seconds)
-    a spot with a clearer leader has been on offer (`since`, None while none is). And where the rocket was then
-    (`target`, logical pixels, at `at` on the clock): a plate that must move looks where the rocket is going."""
+    a spot with a clearer leader has been on offer (`since`, None while none is). When it last took a new spot
+    (`moved`: it settles there for tuning.STEP_CALLOUT_SETTLE_S) and last changed side of the rocket (`turned`:
+    it keeps to that side for tuning.STEP_CALLOUT_SIDE_S). And where the rocket was then (`target`, logical
+    pixels, at `at` on the clock): a plate that must move looks where the rocket is going."""
 
     key: tuple[int, int, int] | None = None
     since: float | None = None
     target: tuple[int, int] | None = None
     at: float | None = None
+    moved: float | None = None
+    turned: float | None = None
 
     def forget(self) -> None:
         """A new step: the plate picks its place afresh (where the rocket is going still counts)."""
         self.key = None
         self.since = None
+        self.moved = None
+        self.turned = None
 
 
 @dataclass
