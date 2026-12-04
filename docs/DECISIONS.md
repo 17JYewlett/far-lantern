@@ -2022,14 +2022,28 @@ one key at a time (`game/content/story/descent.py`, the table
 - Burning: "X Engine off" 0.7 s before the touchdown mark reaches the place
   (`DESCENT_X_LEAD_S`, the mark predicted from the state 0.7 s on at the
   thrust now: a person's reaction; Io's burn lasts about 1.5 s, so an X
-  shown on the mark itself came too late). X at once for a burn begun more
-  than twice the burn distance out (`DESCENT_EARLY`) or past the place.
+  shown on the mark itself came too late). On Mars it aims 40 m past the
+  base (`Descent.aim_past_m`): the canopy and the brake on RETRO shorten the
+  slide after the X. X at once for a burn begun more than twice the burn
+  distance out (`DESCENT_EARLY`) or past the place. The mark is measured
+  from under the rocket, the way it is going: one more than a quarter of the
+  way round behind it is far ahead (a gentle burn's first moment meets the
+  ground about half-way round), never "short of the place".
 - Coming down: "C Parachute" while a chute is packed on a world with air
   (Mars), else "Gently down".
-- Below `Descent.land_below_m` (25 m on Io, 90 m on Mars, its air): "W A
-  touch more" while it falls faster than 3.5 m/s (`DESCENT_FALL_HIGH` of
-  the step's 5 m/s), "S Less throttle" while it climbs on the engine or the
-  engine holds a fall under 1.5 m/s (`DESCENT_FALL_LOW`).
+- Below `Descent.land_below_m` (25 m on Io; 120 m on Mars, above its 90 m
+  of air, so W can come before the canopy opens), `descent.landing_key`
+  judges the fall 2 s on at the push the rocket feels now (engine, canopy
+  and air: `descent.braking`, `DESCENT_LOOK_S`): "W A touch more" when it
+  would meet the ground faster than 3.5 m/s (`DESCENT_FALL_HIGH` of the
+  step's 5 m/s), or will be falling faster than a steady 1.2 m/s² brake
+  could still land softly (`DESCENT_BRAKE`); "S Less throttle" while it
+  climbs on the engine, or will fall slower than 2 m/s with the engine
+  holding it up (`DESCENT_FALL_LOW`, `DESCENT_HOLD`: coming to a stop above
+  the ground, or hovering); "X Engine off" with the engine on, touching or
+  within 1 m of the ground, when a drop from there is soft
+  (`DESCENT_GROUND_M`: it settles, never hovers there, and a bounce keeps
+  one key).
 
 The phases are read from the World each frame (height, throttle, whether
 the low point dips), so nothing is remembered and a retry starts clean.
@@ -2048,14 +2062,22 @@ burn goes on while the mark is still past the place and X comes as it
 reaches it.
 
 **Measured** on 2026-12-04 through `step_callout` and the director, by a
-scripted pilot who does only what the plate says (a key 0.3, 0.6 or 1.0 s
-after it shows, a held key let go 0.1, 0.3 or 0.6 s after its plate
-changes): Warm Ground 9 landings in 9, within 66 m of the camp at 1.1 to
-4.9 m/s. Red Dust lands that pilot too hard in most of 9 starts (a part lost
-at 5.0 to 5.4 m/s): after the X at the mark the lander still slides at
-20 m/s and more, and W from a closed throttle in 90 m of thin air comes late.
-That is the landing's physics and Juno's plan, not the plate; it is left for
-a person (the story smoke lands Red Dust with the autopilot, as before).
+scripted pilot who does only what the plate says (a key 0.3 to 1.0 s after
+it shows, a held key let go 0.1 to 0.6 s after its plate changes, W and S
+at the flight scene's rate). The first version judged W and S on the fall
+speed alone (W over 3.5 m/s, S under 1.5 m/s with the engine holding it),
+from 90 m on Mars: the review found Red Dust landed that pilot cleanly once
+in 9 (a part lost at 4.5 to 5.4 m/s, or 120 m off), the pilot climbing 5 to
+16 m after a W and falling again, or hovering a metre up for a minute under
+"Gently down"; and X flashed for a frame as a gentle burn began. With the
+look-ahead: 25 mixes a world in the pure sim, Warm Ground 25 landings in 25
+and Red Dust 24 (the slowest pilot, 1.0 s and 0.6 s, loses a part: a
+moment's climb turns its nose down on RETRO), none climbing more than 3 m
+after a W; through the real App (hidden, 1024x576, 9 mixes) Warm Ground 9 in
+9 within 69 m of the camp, Red Dust 8 in 9 within 68 m of the base, at 1.9
+to 4.2 m/s. `tests/test_story_descent.py` flies three of those pilots on
+each world. The story smoke lands Red Dust with the autopilot, as before; a
+person has not flown either.
 
 **To reverse.** Empty `tuning.DESCENTS` (both descents fall back to their
 old plates), or take one quest out of it. The `sites=` arguments are
@@ -2067,7 +2089,8 @@ optional and change nothing for a step not in the table.
 objectives or the radio line (`Overlay._near` still tries every spot first)
 now passes under them: `story_plates.Keep` saves their pixels as drawn and
 `Overlay.draw` puts them back once the call-outs and Marmalade's marks are
-drawn, so a leader never strikes through a line of the radio. The landing
+drawn, so a leader never strikes through a line of the radio. A plate drawn
+since (one that found no clear spot) stays on top: only leaders pass under. The landing
 place's label plate goes on the far side of the place from the lander
 (`story_plates.site_left`), its leader starts at the plate's nearest point
 (`edge_start`), and a spot is taken first only if that leader keeps out of a

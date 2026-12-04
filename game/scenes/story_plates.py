@@ -6,9 +6,10 @@
                                 so its leader never runs through the lander or meets the lander's own in an X
     lander_box(vessel)          the box round the lander that a landing place's leader keeps out of (LANDER_BOX)
     stop_above(start, end, floor)   a leader to a place behind the HUD's bottom strip stops at the strip's top
-    Keep(pen, rects)            the decals' pixels as first drawn (the objectives, the radio line); restore() puts
-                                them back once the call-outs are drawn, so a leader that had to cross one passes
-                                under it and never strikes through its words
+    Keep(pen, rects)            the decals' pixels as first drawn (the objectives, the radio line); restore(over)
+                                puts them back once the call-outs are drawn, so a leader that had to cross one
+                                passes under it and never strikes through its words. A plate drawn since (`over`:
+                                one with nowhere clear to go) stays on top: only leaders pass under
 
 Logical pixels on the kit's grid (game/ui/kit.py) throughout.
 """
@@ -69,11 +70,34 @@ def stop_above(start: tuple[int, int], end: tuple[int, int], floor: int) -> tupl
     return int(round(sx + (ex - sx) * t)), floor
 
 
+def minus(box: pygame.Rect, holes) -> list[pygame.Rect]:
+    """`box` less the `holes` (rects in the same space), as rects that do not overlap."""
+    pieces = [pygame.Rect(box)]
+    for hole in holes:
+        out = []
+        for p in pieces:
+            c = p.clip(hole)
+            if not (c.w and c.h):
+                out.append(p)
+                continue
+            if c.top > p.top:
+                out.append(pygame.Rect(p.left, p.top, p.w, c.top - p.top))
+            if c.bottom < p.bottom:
+                out.append(pygame.Rect(p.left, c.bottom, p.w, p.bottom - c.bottom))
+            if c.left > p.left:
+                out.append(pygame.Rect(p.left, c.top, c.left - p.left, c.h))
+            if c.right < p.right:
+                out.append(pygame.Rect(c.right, c.top, p.right - c.right, c.h))
+        pieces = out
+    return pieces
+
+
 class Keep:
     """The pixels of some decals as drawn, to put back over anything drawn across them since."""
 
     def __init__(self, pen: kit.Pen, rects) -> None:
         self.dest = pen.dest
+        self.k = pen.k
         self.saved: list[tuple[pygame.Rect, pygame.Surface]] = []
         bounds = self.dest.get_rect()
         for r in rects:
@@ -83,7 +107,11 @@ class Keep:
             if box.w and box.h:
                 self.saved.append((box, self.dest.subsurface(box).copy()))
 
-    def restore(self) -> None:
-        """Put the decals back as they were drawn: a leader across one now passes under it."""
+    def restore(self, over=()) -> None:
+        """Put the decals back as they were drawn: a leader across one now passes under it. The plates in
+        `over` (logical rects drawn since: a plate that found no clear spot covers part of a decal) stay
+        on top of it."""
+        holes = [kit.rect_to_screen(r, self.k) for r in over if r.w and r.h]
         for box, pixels in self.saved:
-            self.dest.blit(pixels, box.topleft)       # the decal is opaque: its notched corners keep what is under
+            for piece in minus(box, holes):           # the decal is opaque: its notched corners keep what is under
+                self.dest.blit(pixels, piece.topleft, piece.move(-box.x, -box.y))

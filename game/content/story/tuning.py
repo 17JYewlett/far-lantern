@@ -298,15 +298,16 @@ CLIMB_MS = 0.5                     # a landing step's own call-out: climbing fas
 
 # ==========================================================================
 # The descents from orbit, taught on the landing step's plate (descent.py): the burn's key at the burn point,
-# X as the touchdown mark reaches the place, the chute, then W and S near the ground, as the radio says.
+# X as the touchdown mark reaches the place, the chute, then W, S and X near the ground, as the radio says.
 # Chosen by quest id, so Red Dust's hop, the tutorial and Frost Morning keep their own plates.
 # Measured 2026-12-04 through the real plates (story_overlay.step_callout) and the director, seed 7, by a
-# scripted pilot who does only what the plate says (a key 0.3, 0.6 or 1.0 s after it shows, a held key let go
-# 0.1, 0.3 or 0.6 s after its plate changes, W and S at the flight scene's rate; the steering help on RETRO
-# throughout): Warm Ground 9 landings in 9, within 66 m of the camp at 1.1 to 4.9 m/s. Red Dust lands that
-# pilot too hard in most of the 9 (a part lost at 5.0 to 5.4 m/s): after the X at the mark the lander still
-# slides at 20 m/s and more, and W from a closed throttle in 90 m of thin air comes late. The smoke lands it
-# with the autopilot; a person has not flown it.
+# scripted pilot who does only what the plate says (a key 0.3 to 1.0 s after it shows, a held key let go 0.1
+# to 0.6 s after its plate changes, W and S at the flight scene's rate; the steering help on RETRO
+# throughout), 25 mixes a world: Warm Ground 25 landings in 25, Red Dust 24 (the slowest, 1.0 s and 0.6 s,
+# loses a part: a moment's climb turns its nose down on RETRO), none climbing more than 3 m after a W. In the
+# real App (hidden, 1024x576, 9 of those mixes): Warm Ground 9 in 9, Red Dust 8 in 9. (Before, with W and S
+# on raw fall speeds and Red Dust's W from 90 m: Red Dust 1 in 9, the pilot climbing 5 to 16 m again.)
+# The smoke lands both with the autopilot; a person has not flown them.
 # ==========================================================================
 @dataclass(frozen=True)
 class Descent:
@@ -315,18 +316,25 @@ class Descent:
     burn_at_m: float     # the burn's key shows once the place is this far ahead along the ground ...
     burn: str            # ... this text.CALLOUTS key ...
     throttle: float      # ... drawn pressed once the throttle is up to this
-    land_below_m: float  # below this height above the ground, the landing's W and S take over from the burn's keys
+    land_below_m: float  # below this height above the ground, the landing's W, S and X take over from the burn's
+    aim_past_m: float = 0.0   # X once the touchdown mark (DESCENT_X_LEAD_S on) is this far past the place
 
 
 DESCENTS: dict[str, Descent] = {   # by quest id
     "io_down": Descent(30.0, "quarter", IO_CLIMB_MAX_THROTTLE, 25.0),
                                    # Hale: "At 30 metres out, W to 25%" (radio_near_camp; io_eruption.story's
                                    # header: a burn begun 15 to 50 m out lands). The X comes about 33 m up; the
-                                   # landing's W is due about 20 m up, so 25 m keeps them apart
-    "down": Descent(400.0, "full", 1.0, 90.0),
+                                   # landing's W is due about 20 m up, so 25 m keeps them apart. The pilots
+                                   # above came down 69 m short of the camp to 21 m past it
+    "down": Descent(400.0, "full", 1.0, 120.0, 40.0),
                                    # Rhee: "When the base is just ahead, Z for full power" (red_dust.story's
-                                   # header: 200 to 600 m on the base's plate lands). Below 90 m, Mars's air
-                                   # (atmo_height): the chute is open there, and Juno says W to brake
+                                   # header: 200 to 600 m on the base's plate lands). Below 120 m (Mars's air
+                                   # starts at 90, where the armed chute opens) the landing's keys judge the fall
+                                   # from there: W comes at about 105 to 115 m, before Juno's "W to brake" at
+                                   # the chute (it was 90 m: W from a closed throttle in thin air came too late
+                                   # for a slow pilot). The canopy and the brake on RETRO shorten the slide after
+                                   # the X, so it aims 40 m past the base: the pilots above came down 68 to 24 m
+                                   # short of it (at 0: 93 to 54 m short, near the zone's 100 m)
 }
 DESCENT_X_LEAD_S = 0.7             # X shows this long before the touchdown mark reaches the place, at the thrust now:
                                    # a person's reaction. Warm Ground's burn lasts about 1.5 s, and an X 1 s late
@@ -334,10 +342,17 @@ DESCENT_X_LEAD_S = 0.7             # X shows this long before the touchdown mark
                                    # landed 66 m short to 2 m past (in the pure sim, 0.5: up to 160 m short;
                                    # 0.9: 20 m past at best)
 DESCENT_EARLY = 2.0                # a burn begun more than this many times the burn distance out: X (not yet)
-DESCENT_FALL_HIGH = 0.7            # near the ground: W while it falls faster than this share of the step's
-DESCENT_FALL_LOW = 0.3             # touchdown speed; S while the engine holds a fall slower than this share (or
-                                   # it climbs on the engine: CLIMB_MS). Both worlds: W over 3.5 m/s, S under 1.5.
-                                   # 0.8 (W over 4): the slowest pilot above came down on Io at 5.0 m/s, too hard
+# Near the ground (descent.landing_key), judged DESCENT_LOOK_S on at the push now. Both worlds: W when it would
+# come down over 3.5 m/s, S when it will fall slower than 2 m/s with the engine holding it up.
+DESCENT_FALL_HIGH = 0.7            # share of the step's touchdown speed: W over it ...
+DESCENT_FALL_LOW = 0.4             # ... S under it. 0.3: the Red Dust pilots above stopped higher and climbed more
+DESCENT_LOOK_S = 2.0               # s ahead. 1.0 and 1.5: the S came too late to stop a climb (5 to 11 m); 2.5: Red
+                                   # Dust's W and S chased each other (a climb of 13 m)
+DESCENT_BRAKE = 1.2                # m/s^2: W once, a moment on, a steady brake this hard could no longer bring it
+                                   # down softly. Below 1.1 Red Dust's W came late (6 m/s); over 1.3 it chased the S
+DESCENT_GROUND_M = 1.0             # the engine on this close to the ground (or touching), and a drop from here soft:
+                                   # X, so it settles and never hovers there
+DESCENT_HOLD = 0.1                 # "the engine holds it up": its push is no more than this share of its weight short
 
 # ==========================================================================
 # Round Before Tea (the tutorial: stories/round_before_tea.py). Earth, the sim's "sol" system.

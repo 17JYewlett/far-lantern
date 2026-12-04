@@ -10,13 +10,15 @@ step here when they are given the story's sites; story_overlay passes them.
                                 Warm Ground's "W  To 25%", Red Dust's "Z  Full power"
     burning                     the burn's key, drawn pressed once the throttle is up to Descent.throttle,
                                 while the touchdown mark is still past the place; "X  Engine off" from
-                                tuning.DESCENT_X_LEAD_S before the mark reaches it (a person's reaction), or
-                                at once for a burn begun far too early (tuning.DESCENT_EARLY) or past the place
+                                tuning.DESCENT_X_LEAD_S before the mark reaches it (a person's reaction; on
+                                Mars Descent.aim_past_m past it, as the canopy and the brake shorten the
+                                rest), or at once for a burn begun far too early (tuning.DESCENT_EARLY) or
+                                past the place
     coming down                 "C  Parachute" while a chute is still packed on a world with air (Red Dust:
                                 it opens by itself in the air), else "Gently down"
-    near the ground             below Descent.land_below_m: W while it falls faster than tuning.DESCENT_FALL_HIGH
-                                of the step's touchdown speed, S while it climbs on the engine or the engine
-                                holds a slow fall (DESCENT_FALL_LOW), else "Gently down"
+    near the ground             below Descent.land_below_m: W while it would come down too fast, S while it
+                                would stop above the ground or hover, X at the ground with the engine on
+                                (landing_key), else "Gently down"
 
 One rule throughout (docs/DECISIONS.md, entry 47): a key on a plate means
 press it now, and drawn pressed it means it is at work. Everything is read from
@@ -64,7 +66,12 @@ def ahead_m(world, site_angle: float) -> float:
 def mark_past(world, site_angle: float, lead_s: float = 0.0) -> float | None:
     """Metres the touchdown mark lies past the place, the way the rocket is going (negative: short of it),
     or None while the path meets no ground. With `lead_s`, where the mark will be that many seconds on at
-    the thrust now (the engine pushing along the nose)."""
+    the thrust now (the engine pushing along the nose).
+
+    The mark is measured from under the rocket, the way it is going, and the place as ahead_m. A mark more
+    than a quarter of the way round behind the rocket is ahead of it, most of the way round (the first
+    moment of a gentle burn meets the ground about half-way round): far past the place, never "short of
+    it" by wrapping round the back. Only a mark just behind (the burn has turned the rocket back) is short."""
     v = world.vessel
     body = v.body
     if lead_s > 0.0 and v.thrust_now > 0.0 and v.mass > 0.0:
@@ -75,11 +82,14 @@ def mark_past(world, site_angle: float, lead_s: float = 0.0) -> float | None:
         patches = prediction.predict(world.system, body, state, world.time, 1, LEAD_SAMPLES)
     else:
         patches = world.predict()
+    way = 1.0 if v.tangential_speed() >= 0.0 else -1.0
     for patch in patches:
         if patch.body_id == body.id and patch.end == "impact" and patch.end_point is not None:
             angle = math.atan2(patch.end_point[1], patch.end_point[0])
-            way = 1.0 if v.tangential_speed() >= 0.0 else -1.0
-            return wrap_angle(angle - site_angle) * body.radius * way
+            mark = wrap_angle(angle - v.up_angle()) * way
+            if mark < -0.5 * math.pi:
+                mark += 2.0 * math.pi
+            return mark * body.radius - ahead_m(world, site_angle)
     return None
 
 
@@ -109,23 +119,62 @@ def _chute(world) -> str | None:
     return CHUTE if world.chute_state() == "packed" and body.atmosphere_density0 > 0.0 else None
 
 
-def landing_key(world, max_speed: float) -> str | None:
-    """Near the ground: W while it falls faster than DESCENT_FALL_HIGH of `max_speed`, S while it climbs on
-    the engine or the engine holds a fall slower than DESCENT_FALL_LOW of it (it would stop and climb), else
-    None. Nothing with the tank dry. (The tutorial's landing under its canopy has its own: steps.landing_key.)"""
+def braking(world) -> float:
+    """The rocket's push upward now, less its weight (m/s^2; positive: a fall is slowing). Read from what it
+    feels (the engine, the canopy and the air together: Vessel.felt_acceleration), along straight up."""
     v = world.vessel
-    if v.destroyed or v.landed or v.in_contact or v.fuel_fraction <= steps.FUEL_EMPTY:
+    fwd, left = v.felt_acceleration()
+    ca, sa = math.cos(v.angle), math.sin(v.angle)
+    ax, ay = fwd * ca - left * sa, fwd * sa + left * ca
+    r2 = v.x * v.x + v.y * v.y
+    r = math.sqrt(r2)
+    return (ax * v.x + ay * v.y) / r - v.body.mu / r2 if r > 0.0 else 0.0
+
+
+def landing_key(world, max_speed: float) -> str | None:
+    """Near the ground, the throttle key due, or None ("Gently down"). Judged from where the fall will be
+    tuning.DESCENT_LOOK_S on at the push now (braking), so a key comes while there is still time to act on
+    it, and in fall speeds, which change slowly, so a key let go of a moment late does not call for the
+    other at once (2026-12-04 review: raw speed bands made a pilot who follows the plate climb and fall
+    again, and hover just above the ground under "Gently down"):
+
+        X  the engine on, touching or within DESCENT_GROUND_M of the ground, and a drop from here (the engine
+           off) comes down no faster than DESCENT_FALL_HIGH of `max_speed`: it settles, never hovers there
+           (and a bounce keeps one key, not a flicker)
+        S  climbing on the engine; or a moment on it will fall slower than DESCENT_FALL_LOW of `max_speed`
+           while the engine holds it up (its push no more than DESCENT_HOLD of its weight short): it is
+           coming to a stop above the ground, or hovering
+        W  it would meet the ground faster than DESCENT_FALL_HIGH of `max_speed` within the look-ahead, or a
+           moment on it will be falling faster than a steady DESCENT_BRAKE could still bring down that softly
+
+    Nothing with the tank dry. (The tutorial's landing under its canopy has its own: steps.landing_key.)"""
+    v = world.vessel
+    if v.destroyed or v.landed or v.fuel_fraction <= steps.FUEL_EMPTY:
         return None
+    on = v.input_throttle > 0.0
     vs = v.vertical_speed()
-    t = v.input_throttle
-    if t > 0.0 and vs > tuning.CLIMB_MS:
-        return SLOWER
     fall = -vs
-    if fall > max_speed * tuning.DESCENT_FALL_HIGH:
-        return SOFTER
-    weight = v.mass * v.body.mu / (v.x * v.x + v.y * v.y)
-    if t > 0.0 and fall < max_speed * tuning.DESCENT_FALL_LOW and v.thrust_now > weight:
+    height = max(0.0, v.altitude())
+    g = v.body.mu / (v.x * v.x + v.y * v.y)
+    soft = max_speed * tuning.DESCENT_FALL_HIGH
+    if on and (v.in_contact or height < tuning.DESCENT_GROUND_M) and \
+            math.sqrt(max(0.0, fall) ** 2 + 2.0 * g * height) <= soft:
+        return ENGINE_OFF                                 # down, or nearly: the engine off lets it settle
+    if v.in_contact:
+        return None
+    if on and vs > tuning.CLIMB_MS:
         return SLOWER
+    push = braking(world)
+    look = tuning.DESCENT_LOOK_S
+    later = fall - push * look                            # the fall a moment on, at the push now ...
+    left = height - fall * look + 0.5 * push * look * look     # ... and the height then
+    if left <= 0.0:                                       # the ground sooner: how fast it meets it
+        if max(0.0, fall) ** 2 - 2.0 * push * height > soft * soft:
+            return SOFTER
+    elif later > math.sqrt(soft * soft + 2.0 * tuning.DESCENT_BRAKE * left):
+        return SOFTER                                     # faster than a steady brake could still land softly
+    if on and later < max_speed * tuning.DESCENT_FALL_LOW and push > -tuning.DESCENT_HOLD * g:
+        return SLOWER                                     # slowing to a stop, or held up: it would hover or climb
     return None
 
 
@@ -147,7 +196,7 @@ def key_now(obj, world, sites) -> str | None:
     if ahead <= 0.0 or (not steps.low_point_dips(world) and ahead > tuning.DESCENT_EARLY * d.burn_at_m):
         return ENGINE_OFF                                 # past the place, or far too early: not this way
     past = mark_past(world, site.angle, tuning.DESCENT_X_LEAD_S)
-    return d.burn if past is None or past > 0.0 else ENGINE_OFF
+    return d.burn if past is None or past > d.aim_past_m else ENGINE_OFF
 
 
 def pressed(obj, world, sites) -> bool:

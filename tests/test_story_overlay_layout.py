@@ -76,6 +76,38 @@ def test_keep_puts_the_decals_back_over_a_leader():
     assert not np.array_equal(after, before)                             # the line is there elsewhere
 
 
+def test_minus_cuts_holes_out_of_a_box():
+    box = pygame.Rect(0, 0, 10, 10)
+    pieces = story_plates.minus(box, [pygame.Rect(3, 3, 4, 4), pygame.Rect(20, 20, 5, 5)])
+    assert sum(p.w * p.h for p in pieces) == 100 - 16
+    assert all(box.contains(p) and not p.colliderect(pygame.Rect(3, 3, 4, 4)) for p in pieces)
+    assert all(not a.colliderect(b) for i, a in enumerate(pieces) for b in pieces[i + 1:])
+    assert story_plates.minus(box, [pygame.Rect(-5, -5, 30, 30)]) == []
+    assert story_plates.minus(box, []) == [box]
+
+
+def test_keep_leaves_a_plate_drawn_since_on_top_of_the_decal():
+    """The review of 2026-12-04: a plate with no clear spot (Overlay._near's least-covered one) partly covers a
+    decal; putting the whole decal back would hide part of the plate, its key perhaps. Only leaders pass under."""
+    pygame.init()
+    kit.set_window((1024, 576))
+    pen = kit.Pen(pygame.Surface((1024, 576)))
+    decal = pygame.Rect(8, 300, 200, 14)
+    pen.decal(decal.x, decal.y, decal.w, decal.h)
+    before = pygame.surfarray.array3d(pen.dest).copy()
+    keep = story_plates.Keep(pen, [decal])
+    plate = pygame.Rect(150, 290, 40, 20)                                # over the decal's right end
+    pen.dest.fill((0, 200, 0), kit.rect_to_screen(plate, pen.k))
+    pygame.draw.line(pen.dest, (255, 0, 0), (0, 600), (500, 640), 4)    # a leader through the decal's left end
+    keep.restore([plate])
+    after = pygame.surfarray.array3d(pen.dest)
+    p = kit.rect_to_screen(plate, pen.k)
+    assert (after[p.left:p.right, p.top:p.bottom] == (0, 200, 0)).all()     # the plate is whole
+    left = kit.rect_to_screen(pygame.Rect(decal.x, decal.y, plate.x - decal.x, decal.h), pen.k)
+    assert np.array_equal(after[left.left:left.right, left.top:left.bottom],
+                          before[left.left:left.right, left.top:left.bottom])   # the leader passes under the rest
+
+
 # ============================================================================ the radio line stays whole
 def _overlay_frame(story_id: str, size, callouts):
     """One overlay frame of a story flight with the radio talking. `callouts` replaces the overlay's own

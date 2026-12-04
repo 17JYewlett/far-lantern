@@ -9,6 +9,7 @@ director's stand-in scene, no window.
 """
 from __future__ import annotations
 
+import itertools
 import math
 import os
 
@@ -49,16 +50,24 @@ def to_the_burn(world, o, sites) -> None:
     assert step_until(world, lambda: descent.key_now(o, world, sites) is not None, 120.0)
 
 
-def falling(world, altitude: float, speed: float) -> None:
-    """Just above the ground at `altitude`, falling straight down at `speed` (negative: climbing), with C
-    pressed where there is air (so the chute's key is not asked for)."""
+def falling(world, altitude: float, speed: float, throttle: float | None = 0.0) -> None:
+    """About `altitude` above the ground below, falling straight down at `speed` (negative: climbing) with
+    the throttle at `throttle` (None: the throttle that holds its weight), and C pressed where there is air
+    (so the chute's key is not asked for). The speed is held for a quarter of a second, so what the rocket
+    feels (descent.braking) has settled."""
     world.place_in_orbit(world.vessel.body.id, altitude)
     v = world.vessel
-    up = v.up_angle()
-    v.vx, v.vy = -math.cos(up) * speed, -math.sin(up) * speed
-    v.angle = up
+    lift = altitude - v.altitude()                                 # from the base radius to the hills below
+    v.x += math.cos(v.up_angle()) * lift
+    v.y += math.sin(v.up_angle()) * lift
+    v.angle = v.up_angle()
+    v.input_throttle = weight_throttle(world) if throttle is None else throttle
     if v.body.atmosphere_density0 > 0.0:
         world.deploy_parachutes()
+    for _ in range(15):
+        up = v.up_angle()
+        v.vx, v.vy = -math.cos(up) * speed, -math.sin(up) * speed
+        world.step(DT)
     world.invalidate_prediction()
     world.drain_events()
 
@@ -133,11 +142,47 @@ def test_x_shows_just_before_the_touchdown_mark_reaches_the_place(story_id, ques
     assert step_until(world, lambda: descent.key_now(o, world, sites) == descent.ENGINE_OFF, 20.0)
     assert so.step_callout(d)[1] == text.CALLOUTS["engine_off"]
     past = descent.mark_past(world, site.angle)
-    assert past is not None and past > 0.0                         # the mark is still past the place ...
-    assert descent.mark_past(world, site.angle, tuning.DESCENT_X_LEAD_S) <= 0.0   # ... and nearly there
+    assert past is not None and past > burn.aim_past_m             # the mark is still past its aim ...
+    assert descent.mark_past(world, site.angle, tuning.DESCENT_X_LEAD_S) <= burn.aim_past_m   # ... and nearly there
     world.vessel.input_throttle = 0.0                              # X at once: down past the place, inside it
     world.step(DT)
-    assert 0.0 < descent.mark_past(world, site.angle) < 100.0      # the camp's and the base's 100 m
+    assert 0.0 < descent.mark_past(world, site.angle) < 100.0 + burn.aim_past_m   # the camp's and base's 100 m
+
+
+@pytest.mark.parametrize("story_id, quest, cap, words, waiting", STORIES)
+@pytest.mark.parametrize("rate", [1.0, 0.25])
+def test_the_first_moment_of_the_burn_never_flashes_x(story_id, quest, cap, words, waiting, rate):
+    """The 2026-12-04 review: at the very start of a gentle burn the touchdown mark first meets the ground
+    about half-way round the world, and measured round the back it read as short of the place, so X showed
+    for a frame or three just as the burn began. The throttle opened from nothing at the burn point, at W's
+    rate (game/scenes/tuning.py THROTTLE_RATE and THROTTLE_FINE_FLOOR) and at a quarter of it (a trigger
+    half pressed): the burn's key until the first X, and that X only once the place is passed, or the mark
+    (DESCENT_X_LEAD_S on) has reached its aim with the mark itself near the place, the throttle well open."""
+    d, scene, world, o, sites = descent_at(story_id)
+    burn = tuning.DESCENTS[quest]
+    site = sites[o.site]
+    to_the_burn(world, o, sites)
+    v = world.vessel
+    quarter = v.body.radius * math.pi / 2.0                        # a quarter of the way round
+    throttle = 0.0
+    for _ in range(int(12.0 / DT)):
+        throttle = min(burn.throttle, throttle + 0.9 * rate * max(0.15, throttle) * DT)
+        v.input_throttle = throttle
+        world.step(DT)
+        key = descent.key_now(o, world, sites)
+        if key == burn.burn:
+            continue
+        assert key == descent.ENGINE_OFF
+        if descent.ahead_m(world, site.angle) <= 0.0:
+            break                                                  # a slow burn that passed the place
+        past = descent.mark_past(world, site.angle)
+        lead = descent.mark_past(world, site.angle, tuning.DESCENT_X_LEAD_S)
+        assert past is not None and abs(past) < quarter, (round(throttle, 3), past)
+        assert lead is not None and lead <= burn.aim_past_m
+        assert throttle >= burn.throttle / 2.0, (round(throttle, 3), past, lead)
+        break
+    else:
+        raise AssertionError("no X in the burn")
 
 
 @pytest.mark.parametrize("story_id, quest, cap, words, waiting", STORIES)
@@ -175,6 +220,12 @@ def test_on_mars_the_chute_comes_after_the_burn_and_on_io_there_is_none():
             assert so.step_callout(d)[1] == (None, text.CALLOUT_WAITS["land"])
 
 
+def weight_throttle(world) -> float:
+    """The throttle at which the engine holds the rocket's weight."""
+    v = world.vessel
+    return v.mass * v.body.mu / (v.x * v.x + v.y * v.y) / v.max_thrust
+
+
 @pytest.mark.parametrize("story_id", ["io_eruption", "red_dust"])
 def test_near_the_ground_w_softens_a_fast_fall_and_s_stops_a_climb(story_id):
     d, scene, world, o, sites = descent_at(story_id)
@@ -192,12 +243,57 @@ def test_near_the_ground_w_softens_a_fast_fall_and_s_stops_a_climb(story_id):
     world.step(DT)
     assert world.vessel.vertical_speed() > tuning.CLIMB_MS
     assert descent.key_now(o, world, sites) == descent.SLOWER
-    falling(world, low, o.max_speed * 0.1)                         # the engine holds a slow fall: it would climb
-    world.vessel.input_throttle = 1.0
+    falling(world, low, o.max_speed * 0.1, throttle=1.0)          # the engine holds a slow fall: it would climb
     v = world.vessel
-    assert step_until(world, lambda: v.thrust_now > v.mass * v.body.mu / (v.x * v.x + v.y * v.y), 1.0)  # spooled up
     assert -v.vertical_speed() < o.max_speed * tuning.DESCENT_FALL_LOW
     assert descent.key_now(o, world, sites) == descent.SLOWER
+
+
+@pytest.mark.parametrize("story_id", ["io_eruption", "red_dust"])
+def test_s_comes_before_a_hard_brake_stops_the_fall_above_the_ground(story_id):
+    """At full power, falling at the touchdown speed well above the ground: it will stop and climb within
+    the look-ahead, so S shows now, while it is still falling (DESCENT_LOOK_S)."""
+    d, scene, world, o, sites = descent_at(story_id)
+    falling(world, 15.0, o.max_speed, throttle=1.0)
+    v = world.vessel
+    assert -v.vertical_speed() > o.max_speed * tuning.DESCENT_FALL_LOW       # still falling, not slowly yet
+    assert descent.key_now(o, world, sites) == descent.SLOWER
+
+
+@pytest.mark.parametrize("story_id", ["io_eruption", "red_dust"])
+def test_held_up_just_above_the_ground_the_plate_asks_for_s_or_x(story_id):
+    """The 2026-12-04 review: hovering a metre or two up with the engine holding the lander, the plate said
+    "Gently down" for a minute. Now S just above the ground, X within DESCENT_GROUND_M of it and touching, and
+    the one key through a bounce (in contact or not)."""
+    d, scene, world, o, sites = descent_at(story_id)
+    falling(world, 2.0 * tuning.DESCENT_GROUND_M, 0.2, throttle=None)
+    assert descent.key_now(o, world, sites) == descent.SLOWER
+    falling(world, 0.5 * tuning.DESCENT_GROUND_M, 0.2, throttle=None)
+    assert descent.key_now(o, world, sites) == descent.ENGINE_OFF
+    v = world.vessel
+    v.in_contact = True                                            # a bounce: touching, then not
+    assert descent.key_now(o, world, sites) == descent.ENGINE_OFF
+    v.in_contact = False
+    assert descent.key_now(o, world, sites) == descent.ENGINE_OFF
+    v.input_throttle = 0.0                                         # X pressed: nothing more to do
+    v.in_contact = True
+    assert descent.key_now(o, world, sites) is None
+    assert so.step_callout(d)[1] == (None, text.CALLOUT_WAITS["land"])
+
+
+def test_on_mars_the_w_comes_before_the_air_and_its_chute():
+    """Red Dust's lander falls from the X into Mars's air (90 m) at about 14 m/s; from a closed throttle W
+    takes seconds to bite, so the plate asks for it above the air (Descent.land_below_m, 120 m)."""
+    d, scene, world, o, sites = descent_at("red_dust")
+    burn = tuning.DESCENTS[o.quest]
+    to_the_burn(world, o, sites)
+    world.vessel.input_throttle = burn.throttle
+    assert step_until(world, lambda: descent.key_now(o, world, sites) == descent.ENGINE_OFF, 20.0)
+    world.vessel.input_throttle = 0.0
+    world.deploy_parachutes()
+    assert step_until(world, lambda: descent.key_now(o, world, sites) == descent.SOFTER, 20.0)
+    assert world.vessel.altitude() > world.vessel.body.atmosphere_height + 10.0, world.vessel.altitude()
+    assert world.chute_state() != "open"
 
 
 def test_the_burns_key_waits_while_the_tank_is_dry():
@@ -227,9 +323,9 @@ def test_other_steps_ignore_the_sites(story_id, beat):
         assert steps.callout_now(o, world, sites) == steps.callout_now(o, world)
         assert steps.key_pressed(o, world, sites) == steps.key_pressed(o, world)
         assert steps.wait_label(o, world, sites) == steps.wait_label(o, world)
-        for lifted in (False, True):
-            assert so.callout_for(o, world.vessel, crewed=True, lifted=lifted, world=world, sites=sites) == \
-                so.callout_for(o, world.vessel, crewed=True, lifted=lifted, world=world)
+        for crewed, lifted in itertools.product((False, True), (False, True)):
+            assert so.callout_for(o, world.vessel, crewed=crewed, lifted=lifted, world=world, sites=sites) == \
+                so.callout_for(o, world.vessel, crewed=crewed, lifted=lifted, world=world)
 
 
 def test_once_down_the_plate_goes():
@@ -249,3 +345,72 @@ def test_the_waiting_plate_is_no_wider_than_the_opening_one():
     for b in tuning.DESCENTS.values():
         label = text.CALLOUT_WAITS["descend"].format(burn=b.burn_at_m)
         assert callouts.plate_size(None, label)[0] <= widest, label
+
+
+# ============================================================================ a pilot who follows the plate
+W_RATE, W_FLOOR = 0.9, 0.15         # W and S at the flight scene's rate (game/scenes/tuning.py THROTTLE_RATE, ..._FLOOR)
+
+
+def plate_pilot(story_id: str, react: float, let_go: float, limit: float = 150.0) -> dict:
+    """Fly a descent doing only what its plate says (story_overlay.step_callout): a key `react` seconds after
+    it shows (Z, X and C pressed; W and S held), a held key let go of `let_go` seconds after its plate
+    changes. What happened: landed, the land step ticked, metres past the place, the most it climbed after
+    the first W, and the longest "Gently down" under 2 m with the throttle up and fuel left."""
+    d = sd.StoryDirector(run_at(story_id, "down"))
+    scene = FakeScene(d)
+    world, v = scene.world, scene.world.vessel
+    o = next(o for o in d.flight.objectives if o.kind == "land_near")
+    site = d.story.sites[o.site]
+    plate, plate_t, held, release_t, t = None, 0.0, None, None, 0.0
+    lowest, climb, idle, idle_most = None, 0.0, 0.0, 0.0
+    for _ in range(int(limit / DT)):
+        shown = so.step_callout(d)
+        cap = shown[1][0] if shown else None
+        now = shown[1] if shown else None
+        if now != plate:
+            plate, plate_t = now, t
+            if held is not None:
+                release_t = t + let_go
+        if cap == "W" or lowest is not None:
+            lowest = v.altitude() if lowest is None else min(lowest, v.altitude())
+            climb = max(climb, v.altitude() - lowest)
+        idle = idle + DT if (shown and cap is None and v.altitude() < 2.0 and scene.throttle > 0.0
+                             and v.fuel_fraction > steps.FUEL_EMPTY) else 0.0
+        idle_most = max(idle_most, idle)
+        if release_t is not None and t >= release_t:
+            held, release_t = None, None
+        if cap is not None and t - plate_t >= react:
+            if cap in ("W", "S"):
+                held, release_t = cap, None
+            else:
+                scene.throttle = {"Z": 1.0, "X": 0.0}.get(cap, scene.throttle)
+                if cap == "C":
+                    world.deploy_parachutes()
+                plate_t = t
+        step = W_RATE * max(W_FLOOR, scene.throttle) * DT
+        if held == "W":
+            scene.throttle = min(1.0, scene.throttle + step)
+        elif held == "S":
+            scene.throttle = max(0.0, scene.throttle - step)
+        v.input_throttle = scene.throttle
+        world.step(DT)
+        d.update(DT, DT, world.drain_events())
+        t += DT
+        if d.fail_reason is not None or v.destroyed or v.landed:
+            break
+    return {"landed": v.landed and d.fail_reason is None, "ticked": "land" in d.tracker.done,
+            "past": -descent.ahead_m(world, site.angle), "climb": climb, "idle": idle_most}
+
+
+@pytest.mark.parametrize("story_id", ["io_eruption", "red_dust"])
+@pytest.mark.parametrize("react, let_go", [(0.3, 0.1), (0.6, 0.3), (1.0, 0.3)])
+def test_a_pilot_who_does_what_the_plate_says_lands(story_id, react, let_go):
+    """The 2026-12-04 review: following the plate on Red Dust's descent mostly lost a part, the pilot
+    climbing 5 to 16 m after a W and falling again, or hovering just above the ground for a minute under
+    "Gently down". Quick, middling and slow pilots now land in the zone, gently, never climbing more than
+    3 m after a W, never left hovering low without a key."""
+    r = plate_pilot(story_id, react, let_go)
+    assert r["landed"] and r["ticked"], r
+    assert abs(r["past"]) < 100.0, r
+    assert r["climb"] < 3.0, r
+    assert r["idle"] < 2.0, r

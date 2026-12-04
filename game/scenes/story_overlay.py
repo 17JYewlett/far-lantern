@@ -316,12 +316,13 @@ class Overlay:
         self._taken = [obj, radio]                    # call-outs keep clear of these
         self._lines = [r for r in (obj, radio) if r.w]     # ... and their leaders of these, where they can
         decals = story_plates.Keep(pen, self._lines)  # ... and where one cannot, it passes under them
+        kept = len(self._taken)
         self._storm_map(pen)
         self._callouts(pen)
         if d.card_up:
             self._taken.append(self._card(pen))
         eruption_flight.draw_marks(self, pen)         # Marmalade's plate or edge tag (Warm Ground), after the rest
-        decals.restore()
+        decals.restore(self._taken[kept:])            # leaders under the decals; any plate drawn since stays on top
         if hud is not None and hasattr(hud, "occupied") and hasattr(hud, "reserve"):
             hud.reserve(self._taken)                  # toasts and the labels on the world keep clear of them too
             self._reserved = [pygame.Rect(r) for r in self._taken if r.w > 0 and r.h > 0]
