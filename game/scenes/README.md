@@ -148,7 +148,9 @@ to the page instead, which refuses them with a note.
 scene does not use it, `App.escape()` decides:
 
 - On the lid (and with no menu scene at all) the first Esc says
-  `strings.MENU_QUIT_AGAIN` ("Esc again to quit. Your progress is saved.")
+  `strings.MENU_QUIT_AGAIN` ("Esc again to quit. Your progress is saved.";
+  `MENU_QUIT_AGAIN_UNSAVED`, "Esc again to quit.", in a `--fresh` or
+  scripted run, whose saves are kept in memory)
   and a second within `ESC_AGAIN_S` (2.5 s) quits. The lid's Quit row quits
   at once.
 - In a flight (free or a story's) it pauses (`game/pause.py`, `app.paused`,
@@ -722,7 +724,11 @@ Story flights say none of this. On the card, the goal's `QUICKER` hint
   `STEP_CALLOUT_PATIENCE_S` (0.5 s) when only its leader is crossed. When
   it moves, it goes where it stays clear longest as the rocket goes on
   moving across the screen (`STEP_CALLOUT_AHEAD_S`), then where it has
-  `STEP_CALLOUT_ROOM` round it. It gives way to the toasts, which keep
+  `STEP_CALLOUT_ROOM` round it. Where it goes it settles for
+  `STEP_CALLOUT_SETTLE_S` (0.3 s) whatever runs into it (never a move on two
+  frames in a row, never chasing a toast still finding its place), and a
+  plate that has changed side keeps to that side for `STEP_CALLOUT_SIDE_S`
+  (1 s). It gives way to the toasts, which keep
   their place; the toasts are unchanged. A pilot who does only what the
   plates say reaches orbit in the Starter
   (`tests/test_scenes_flight_callouts.py`).

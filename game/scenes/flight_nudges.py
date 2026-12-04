@@ -79,5 +79,5 @@ class CoastNudge:
         if self.coasted < tuning.COAST_HINT_SECONDS:
             return False
         self.said = True
-        say(scene, TOPIC, strings.COAST_HINT, "info", 6.0)
+        say(scene, TOPIC, strings.COAST_HINT, "info", tuning.COAST_HINT_TOAST_S)
         return True

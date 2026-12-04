@@ -359,12 +359,33 @@ def _retire_stale(app: Any, np_ui: Any) -> None:
         np_ui.t = max(np_ui.t, now_playing.SLIDE_S + now_playing.HOLD_S)
 
 
+class _NoticeRect(pygame.Rect):
+    """The notice's place on the flight HUD's reserved list (Hud._reserved), marked as the notice's own."""
+
+
+def _reserve_notice(app: Any, rect: pygame.Rect | None) -> None:
+    """Reserve the notice's logical `rect` on a flight's HUD, so its toasts, the labels on the world and the
+    pause plate keep clear of it: in place of last frame's (its place changes as the HUD round it does, gliding
+    8 px a step, and every place it took would stay reserved for good where no other layer resets the list).
+    None takes it away. At most one notice place is ever reserved."""
+    if getattr(app, "scene_name", "") not in ("flight", "story_flight"):
+        return
+    hud = getattr(getattr(app, "scene", None), "hud", None)
+    reserved = getattr(hud, "_reserved", None)
+    if not isinstance(reserved, list):
+        return
+    reserved[:] = [r for r in reserved if not isinstance(r, _NoticeRect)]
+    if rect is not None:
+        reserved.append(_NoticeRect(rect))
+
+
 def draw_now_playing(app: Any, ui: pygame.Surface) -> None:
     """Draw `app.now_playing` in the top right clear of the scene's own UI, and reserve it on the HUD."""
     from game.ui import kit
 
     np_ui = getattr(app, "now_playing", None)
     if np_ui is None or not np_ui.active:
+        _reserve_notice(app, None)
         return
     _retire_stale(app, np_ui)
     k = kit.current_k()
@@ -372,11 +393,8 @@ def draw_now_playing(app: Any, ui: pygame.Surface) -> None:
     space = now_playing_space(app, lw, lh, k)
     if space is None:
         np_ui.last_rect = None
+        _reserve_notice(app, None)
         return
     bounds, avoid, clip_top = space
     rect = np_ui.draw(ui, bounds=bounds, avoid=avoid, clip_top=clip_top)
-    if rect is not None and getattr(app, "scene_name", "") in ("flight", "story_flight"):
-        hud = getattr(getattr(app, "scene", None), "hud", None)
-        reserved = getattr(hud, "_reserved", None)
-        if isinstance(reserved, list) and rect not in reserved:
-            reserved.append(pygame.Rect(rect))
+    _reserve_notice(app, rect)

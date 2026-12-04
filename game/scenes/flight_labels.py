@@ -212,7 +212,11 @@ def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: l
     (the labels, toasts and title round it move a little every frame, and a plate that hopped with them could
     not be read). It moves at once when its plate is covered and another's is not; when only its leader is
     crossed, after a clearer spot has been on offer for tuning.STEP_CALLOUT_PATIENCE_S (real seconds of
-    ``clock``)."""
+    ``clock``). But a plate that has just taken its spot (a move or a fresh pick) stays there for
+    tuning.STEP_CALLOUT_SETTLE_S whatever runs into it, so it never moves on two frames in a row and never
+    chases a toast still finding its place (pressed on, or sent down to the bottom by the rocket); and one that
+    has just changed side of the rocket keeps to that side for tuning.STEP_CALLOUT_SIDE_S (the best spot on that
+    side, or the one there that covers least), so it never hops from side to side and back."""
     crossed = [r for r in avoid if not r.collidepoint(tx, ty)]     # the rocket's own box goes where it goes
     room = 2 * max(0, int(getattr(tuning, "STEP_CALLOUT_ROOM", 0)))
     ahead = _ahead(lw, lh, tx, ty, sw, sh, place, clock)
@@ -240,12 +244,17 @@ def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: l
                 cross += math.hypot(x1 - x0, y1 - y0) + 1.0
         return (1 if cross else 0), soon(key), tight, cross
 
+    def order(item) -> tuple:
+        return item[0][0] == 2, item[0][1], item[0], item[1]          # soon covered: worst
+
     scored = [(score(key, spot), i, key, spot) for i, (key, spot) in enumerate(_spots(lw, lh, tx, ty, sw, sh))]
-    best = min(scored, key=lambda item: (item[0][0] == 2, item[0][1], item[0], item[1]))   # soon covered: worst
+    best = min(scored, key=order)
     if place is None:
         return best[3]
     mine = next((item for item in scored if item[2] == place.key), None)
     if mine is not None:
+        if place.moved is not None and 0.0 <= clock - place.moved < getattr(tuning, "STEP_CALLOUT_SETTLE_S", 0.0):
+            return mine[3]                    # it has only just taken this spot: it settles there first
         rank, best_rank = mine[0][0], best[0][0]
         if rank <= best_rank:
             place.since = None
@@ -255,7 +264,13 @@ def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: l
                 place.since = clock
             if clock - place.since < getattr(tuning, "STEP_CALLOUT_PATIENCE_S", 0.0):
                 return mine[3]
-    place.key, place.since = best[2], None
+        if place.turned is not None and 0.0 <= clock - place.turned < getattr(tuning, "STEP_CALLOUT_SIDE_S", 0.0):
+            best = min((item for item in scored if item[2][0] == place.key[0]), key=order)   # it keeps to this side
+        if best[2] == place.key:
+            return mine[3]                    # nowhere better on its side: it stays
+    if place.key is not None and best[2][0] != place.key[0]:
+        place.turned = clock
+    place.key, place.since, place.moved = best[2], None, clock
     return best[3]
 
 

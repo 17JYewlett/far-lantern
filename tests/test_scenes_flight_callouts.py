@@ -225,7 +225,8 @@ def test_the_plate_keeps_its_spot_while_the_things_round_it_move():
     assert moved == fresh
     # then the label going away does not bring it back: the new spot is as clear as any
     assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [], place, clock) == moved
-    # a plate covered moves at once (a toast sliding in), and stays where it went
+    # a plate covered moves at once (a toast sliding in), once it has settled where it went, and stays there
+    clock += tuning.STEP_CALLOUT_SETTLE_S
     cover = pygame.Rect(moved[0], moved[1], sw, sh)
     away = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [cover], place, clock)
     assert not cover.colliderect(pygame.Rect(away[0], away[1], sw, sh))
@@ -253,7 +254,9 @@ def test_a_plate_that_must_move_goes_where_it_can_stay():
 
     def move(avoid, steps, dy):
         place, clock, keys, y = fc.PlateSpot(), 0.0, [], ty
-        assert flight_labels._callout_spot(lw, lh, tx, y, sw, sh, [], place, clock) == up_right
+        while clock <= tuning.STEP_CALLOUT_SETTLE_S:              # placed afresh, it settles there first
+            assert flight_labels._callout_spot(lw, lh, tx, y, sw, sh, [], place, clock) == up_right
+            clock += DT
         for _ in range(steps):
             y, clock = y + dy, clock + DT
             flight_labels._callout_spot(lw, lh, tx, y, sw, sh, avoid, place, clock)
@@ -267,6 +270,60 @@ def test_a_plate_that_must_move_goes_where_it_can_stay():
     # standing still, a spot with room round it beats one a sliding label would touch
     assert move([cover, below], 1, 0) == [(-1, -1, 0)]
     assert move([cover], 1, 0) == [(1, 1, 0)]
+
+
+def test_a_plate_never_moves_on_two_frames_in_a_row_nor_chases_a_toast():
+    """A toast still finding its place (sent from the top edge to the bottom by the rocket, at 1024x576) can land
+    on the spot the plate has just moved to. The plate settles where it went for STEP_CALLOUT_SETTLE_S first:
+    even a toast that lands on it every frame moves it once a settle at most, never on two frames in a row."""
+    import pygame
+    from game.scenes import flight_labels
+
+    lw, lh, sw, sh = 512, 288, 120, 19
+    tx, ty = 256, 144
+    settle = round(tuning.STEP_CALLOUT_SETTLE_S / DT)
+    assert settle >= 2
+    place, clock, last, moves = fc.PlateSpot(), 0.0, None, []
+    for frame in range(240):
+        cover = [] if last is None else [pygame.Rect(last[0], last[1], sw, sh)]    # the toast lands on the plate
+        spot = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, cover, place, clock)
+        if last is not None and spot != last:
+            moves.append(frame)
+        last, clock = spot, clock + DT
+    assert len(moves) >= 3                                       # it does give way to the toast ...
+    gaps = [b - a for a, b in zip(moves, moves[1:])]
+    assert moves[0] >= settle and min(gaps) >= settle, moves    # ... once a settle at most (a fresh pick too)
+
+
+def test_a_plate_that_changed_side_keeps_to_it_for_a_while():
+    """A plate sent round to the rocket's other side stays on that side for STEP_CALLOUT_SIDE_S, on the spot there
+    that covers least, though the side it left is clear again: it never hops from side to side and back."""
+    import pygame
+    from game.scenes import flight_labels
+
+    lw, lh, sw, sh = 512, 288, 120, 19
+    tx, ty = 256, 144
+    right = pygame.Rect(tx + 8, 0, lw - tx - 8, lh)            # decals over every spot on the right ...
+    left = pygame.Rect(0, 0, tx - 8, lh)                        # ... or on the left
+    place, clock = fc.PlateSpot(), 0.0
+
+    def frame(avoid):
+        nonlocal clock
+        spot = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, avoid, place, clock)
+        clock += DT
+        return spot
+
+    assert frame([])[0] > tx                                   # up and right first
+    clock += tuning.STEP_CALLOUT_SETTLE_S
+    assert frame([right])[0] < tx and place.key[0] == -1       # covered on the right: round to the left
+    turned = place.turned
+    assert turned is not None
+    sides = []
+    while clock < turned + tuning.STEP_CALLOUT_SIDE_S + 0.2:
+        frame([left])                                          # now the left is covered and the right clear
+        sides.append((clock - DT - turned, place.key[0]))
+    assert all(side == -1 for at, side in sides if at < tuning.STEP_CALLOUT_SIDE_S), sides
+    assert sides[-1][1] == 1                                   # after that, back to the clear side
 
 
 # ============================================================================ what a flight remembers

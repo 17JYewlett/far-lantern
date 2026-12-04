@@ -388,7 +388,8 @@ class App:
                 self.quit()
             else:
                 self.esc_offered = ESC_AGAIN_S
-                self._notify(strings.MENU_QUIT_AGAIN)
+                saved = getattr(getattr(self.session, "store", None), "persistent", False)   # --fresh, scripted: no
+                self._notify(strings.MENU_QUIT_AGAIN if saved else strings.MENU_QUIT_AGAIN_UNSAVED)
         elif pause is not None and pause.on and pause.hold(self):
             self.esc_offered = ESC_AGAIN_S            # (kept as it was, for tools that read it)
         elif self.esc_offered > 0.0:

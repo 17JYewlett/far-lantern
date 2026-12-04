@@ -213,8 +213,9 @@ class FlightScene(BaseScene):
 
     def notify(self, text: str, kind: str = "info") -> None:
         """A message from the App (for example "screenshot saved"), shown as a toast; its key words are the
-        device's."""
-        self.hud.toast(key_text.fill(self.app, text), kind, 3.0)
+        device's. It answers something the player just did (Esc, F12, plugging a pad in), so it comes up at
+        once, ahead of any toast waiting its turn."""
+        self.hud.toast(key_text.fill(self.app, text), kind, 3.0, now=True)
 
     # ------------------------------------------------------------------- input
     def handle_event(self, event: pygame.event.Event) -> None:
@@ -506,7 +507,7 @@ class FlightScene(BaseScene):
             self.director.draw(ui)                    # story mode: radio strip, objectives, call-outs, hint card
         else:
             self.hud.reserve([])                      # free flight reserves nothing: only the now-playing card, drawn
-                                                      # after this, adds its place (its old places would stay for good)
+                                                      # after this, puts back its one place (music._reserve_notice)
         self.report.draw(ui)
         renderer.end_frame(ui)
 

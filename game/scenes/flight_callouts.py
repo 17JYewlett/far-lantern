@@ -36,8 +36,9 @@ Pure: no pygame. `StepState` holds the few numbers the rule reads; `next_step(st
 plain numbers. `FlightSteps` keeps what a flight remembers (when it lifted off, how long the pilot has steered,
 which steps are done), reads a StepState from the scene each frame (`update`), and `step` is the plate to
 draw (FlightScene._draw_opening_hint draws it, with the device's cap). `FlightSteps.spot` is where the plate
-sat last frame (`PlateSpot`): flight_labels keeps the plate there while it stays clear, so it does not hop
-from one side of the rocket to the other as the labels and toasts round it move; a new step forgets it.
+sat last frame (`PlateSpot`): flight_labels keeps the plate there while it stays clear (and, just after it
+moves, for tuning.STEP_CALLOUT_SETTLE_S whatever runs into it), so it does not hop from one side of the rocket
+to the other as the labels and toasts round it move; a new step forgets it.
 """
 from __future__ import annotations
 
@@ -68,18 +69,24 @@ class Step(NamedTuple):
 class PlateSpot:
     """Where the step's plate sat last frame, round the rocket, so it stays put (flight_labels._callout_spot reads
     and writes it): which of its spots (`key`, None for none yet), and since when (the scene's clock, real seconds)
-    a spot with a clearer leader has been on offer (`since`, None while none is). And where the rocket was then
-    (`target`, logical pixels, at `at` on the clock): a plate that must move looks where the rocket is going."""
+    a spot with a clearer leader has been on offer (`since`, None while none is). When it last took a new spot
+    (`moved`: it settles there for tuning.STEP_CALLOUT_SETTLE_S) and last changed side of the rocket (`turned`:
+    it keeps to that side for tuning.STEP_CALLOUT_SIDE_S). And where the rocket was then (`target`, logical
+    pixels, at `at` on the clock): a plate that must move looks where the rocket is going."""
 
     key: tuple[int, int, int] | None = None
     since: float | None = None
     target: tuple[int, int] | None = None
     at: float | None = None
+    moved: float | None = None
+    turned: float | None = None
 
     def forget(self) -> None:
         """A new step: the plate picks its place afresh (where the rocket is going still counts)."""
         self.key = None
         self.since = None
+        self.moved = None
+        self.turned = None
 
 
 @dataclass

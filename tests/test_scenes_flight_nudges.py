@@ -62,6 +62,13 @@ def test_a_restart_rearms_it(orbiting):
     assert len(coast(scene, nudge)) == 2
 
 
+def test_the_nudge_stays_up_for_its_tuned_time(orbiting):
+    said = []
+    scene = stub(orbiting, hud=SimpleNamespace(toast=lambda text, kind, seconds: said.append((kind, seconds))))
+    coast(scene, CoastNudge())
+    assert said == [("info", tuning.COAST_HINT_TOAST_S)]
+
+
 def test_a_coast_up_to_the_high_point_says_nothing(make_world):
     world = make_world("Starter")
     home = world.system.home
