@@ -619,12 +619,17 @@ lantern. Meeting a goal toasts its time and tier and saves a new best in
 
 **What the goals say** (`flight_goals.GoalToasts`, one per `FlightReport`).
 The HUD shows one toast at a time, and a newer one waits until the one up
-has been read for `style.TOAST_MIN_READ_S` (2.5 s), so the order matters:
+has been read for `style.TOAST_MIN_READ_S` (2.5 s). A waiting toast with
+news (`style.TOAST_KEEP`: the waking line, "made it") keeps its turn; a
+plain note waiting gives way to a newer toast (`Hud.toast`). So the order
+matters:
 
 - At the first liftoff of a timed free flight whose goal has no best yet,
-  `strings.GOAL_LIFTOFF` ("The goal: Get into orbit round Earth." and "Par
-  01:00." on its own line) joins the "Liftoff." toast: a first-time player
-  starts on the pad and has not seen the workshop's goal sheet.
+  `strings.GOAL_LIFTOFF` ("The goal: Get into orbit round Earth.") and then
+  `GOAL_LIFTOFF_PAR` ("Par 01:00.", a line of its own) join the "Liftoff."
+  toast: a first-time player starts on the pad and has not seen the
+  workshop's goal sheet. Where the goal wraps to three lines the par does
+  not fit, and comes up next by itself.
 - Goals met on the way in the same moment are one line,
   `strings.GOAL_SPLITS` ("On the way: Land on the Moon and wake a world in
   01:42."), in the goals' table order; a goal alone keeps `GOAL_SPLIT`.

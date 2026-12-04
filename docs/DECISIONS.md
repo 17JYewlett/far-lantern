@@ -2056,15 +2056,24 @@ action now clashes, and that context falls back to its defaults when loaded
 
 - A newer toast waits until the one up has been shown for
   `style.TOAST_MIN_READ_S` (2.5 s), or its own time is up, before it takes
-  its place (`Hud.toast`); a still newer one replaces it in the queue.
-  Toasts arriving within `TOAST_JOIN_S` still join one decal.
+  its place (`Hud.toast`). While it waits, a toast with news
+  (`style.TOAST_KEEP`: good, discovery, danger) keeps its turn however many
+  come after it; a plain note (info, warn) waiting gives its place to any
+  newer toast, as before. At most `style.TOAST_QUEUE` (3) wait, and a plain
+  one goes first when there are more. Toasts arriving within `TOAST_JOIN_S`
+  of the first one's arrival (`_Toast.born`, whether it is up or waiting)
+  join one decal; those that do not fit wait in turn and never push each
+  other out. While others wait, a repeat of the toast up does not restart
+  its clock.
 - Goals met on the way in the same moment are one line,
   `strings.GOAL_SPLITS` ("On the way: Land on the Moon and wake a world in
   01:42."), in the goals' table order. The active goal's "made it" is said
   last.
 - At the first liftoff of a timed free flight whose goal has no best,
-  `strings.GOAL_LIFTOFF` ("The goal: Get into orbit round Earth.", then
-  "Par 01:00.") joins the "Liftoff." toast.
+  `strings.GOAL_LIFTOFF` ("The goal: Get into orbit round Earth.") and then
+  `GOAL_LIFTOFF_PAR` ("Par 01:00.") join the "Liftoff." toast. The par is
+  said on its own so it is a line of its own; where the goal wraps to three
+  lines (a narrow window) it does not fit and comes up next, by itself.
 - `GOAL_NEXT_AFTER_S` (3 s) after the active goal is met,
   `strings.GOAL_NEXT` names the goal the next flight will time
   (`goals.next_goal`), but only when the player has not picked a goal in
@@ -2079,7 +2088,12 @@ action now clashes, and that context falls back to its defaults when loaded
 **Why.** With one toast up at a time, a landing that woke the Moon said
 "Land on the Moon", then "Wake a world", then the waking line, each pushing
 the one before off early, so the waking line, the one that matters, could
-not be read. A first-time player starts on the pad and never sees the
+not be read. Once toasts were read for 2.5 s they waited longer, and a
+newer note replacing the one waiting lost the waking line after a firm
+touchdown (parts and "Oof" first) and the goal's "made it" behind "In orbit"
+(the autopilot's note took its place), so news now keeps its turn. A toast
+that waited kept age 0, so joining by time on screen let later notes join
+a waiting decal and take its kind; joining now counts from arrival. A first-time player starts on the pad and never sees the
 workshop's goal sheet, so Be Fast had no goal to be fast at until one was
 met by luck. Once it was met, nothing said what to try next. A card telling
 a player who had not managed the goal at all to be "QUICKER" read as a
@@ -2088,7 +2102,8 @@ scolding; its recommendation already says how to get there. The ruler's
 sheets saved their keyed pieces at alpha 0, so the cards were invisible in
 the PNGs.
 
-**To reverse.** Set `TOAST_MIN_READ_S` to 0 for the old superseding. In
+**To reverse.** Set `TOAST_MIN_READ_S` to 0 for the old superseding, and
+`TOAST_KEEP` to `()` with `TOAST_QUEUE` 1 for the old queue of one. In
 `FlightReport`, drop `words.liftoff()` in `_on_liftoff` and `words.update(dt)`
 in `update`, and the liftoff and next lines go; `flight_goals.split_lines`
 can return one line per goal. In `report.goal_card`, give the hint whenever

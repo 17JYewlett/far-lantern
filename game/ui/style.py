@@ -54,6 +54,8 @@ TOAST_OUT = 0.35              # seconds to fade out
 TOAST_MAX = 1                 # toasts up at once: a newer one waits for the one before to peel off
 TOAST_JOIN_S = 0.25           # toasts arriving within this of the last one join it in one decal
 TOAST_MIN_READ_S = 2.5        # a newer toast waits until the one up has been read this long (or its time is up)
+TOAST_KEEP = ("good", "discovery", "danger")   # news: while one waits, no newer toast takes its place
+TOAST_QUEUE = 3               # toasts that may wait behind the one up (a plain one gives way first)
 ANGLE_STEPS = 240             # attitude sprites are cached at this many rotations
 
 # --------------------------------------------------------------------------

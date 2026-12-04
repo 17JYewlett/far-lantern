@@ -725,5 +725,6 @@ KEY_WORD_UNSET = "its key"                       # an action with no key or butt
 # line (GOAL_BLURBS, which ends with a full stop), {par} and {time} clock readings ("01:00").
 GOAL_SPLITS = "On the way: {goals} in {time}."     # two or more goals met on the way, in the same moment
 GOAL_SPLITS_JOIN = " and "                          # ... their names joined with this
-GOAL_LIFTOFF = "The goal: {blurb}\nPar {par}."      # under "Liftoff.", while the goal has no best yet
+GOAL_LIFTOFF = "The goal: {blurb}"                  # under "Liftoff.", while the goal has no best yet ...
+GOAL_LIFTOFF_PAR = "Par {par}."                     # ... and its par, said next (a line of its own)
 GOAL_NEXT = "Next: {goal}. {blurb}"                 # once the goal is met: the one the next flight will time

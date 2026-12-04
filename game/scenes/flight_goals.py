@@ -8,18 +8,22 @@
     split_lines(splits)     the "on the way" lines for goals met in one moment (pure)
 
 The order matters, because the HUD shows one toast at a time and a newer one
-waits until the one up has been read (game/ui/style.TOAST_MIN_READ_S):
+waits until the one up has been read (game/ui/style.TOAST_MIN_READ_S). A
+waiting toast with news ("good", "discovery") keeps its turn; a plain "info"
+note waiting gives way to a newer toast (game/ui/hud.Hud.toast):
 
 - The goals met on the way in one moment (a landing that wakes the Moon meets
   "Land on the Moon" and "Wake a world" at once) are one line, "On the way:
-  Land on the Moon and wake a world in 01:42.", so they cannot push the
-  waking line off in two steps.
+  Land on the Moon and wake a world in 01:42.", one note after the waking
+  line rather than two.
 - The active goal's "made it" (and its new best) is said last, so it is the
   toast left up.
 - At the first liftoff of a timed free flight whose goal has no best yet,
-  "The goal: Get into orbit round Earth." and "Par 01:00." (two lines) join
-  the "Liftoff." toast (the workshop's sheet says it too, but a first-time
-  player starts on the pad and has not seen it).
+  "The goal: Get into orbit round Earth." and then "Par 01:00." join the
+  "Liftoff." toast (the workshop's sheet says it too, but a first-time player
+  starts on the pad and has not seen it). The par is said on its own, so it
+  is a line of its own; where the decal has no room for it (a narrow window
+  wraps the goal to three lines) it comes up next, as a toast of its own.
 - Once the active goal is met, the goal the next flight will time is said
   GOAL_NEXT_AFTER_S later ("Next: Home again. Up above the air, then back down
   by the pad."), after the "made it" toast has had its read. Only when that is
@@ -53,7 +57,7 @@ def _join(names: list[str]) -> str:
     """Goal names in one sentence: "Land on the Moon and wake a world" (a name after the first starts small;
     what keeps its capital in a name is a world's name)."""
     words = [n if i == 0 else n[:1].lower() + n[1:] for i, n in enumerate(names)]
-    return getattr(strings, "GOAL_SPLITS_JOIN", " and ").join(words)
+    return strings.GOAL_SPLITS_JOIN.join(words)
 
 
 def _in_order(results: list[GoalResult]) -> list[GoalResult]:
@@ -73,8 +77,7 @@ def split_lines(splits: list[GoalResult]) -> list[str]:
         if len(names) == 1:
             lines.append(strings.GOAL_SPLIT.format(goal=names[0], time=time))
         else:
-            words = getattr(strings, "GOAL_SPLITS", "On the way: {goals} in {time}.")
-            lines.append(words.format(goals=_join(names), time=time))
+            lines.append(strings.GOAL_SPLITS.format(goals=_join(names), time=time))
     return lines
 
 
@@ -124,9 +127,10 @@ class GoalToasts:
             return
         self.said_goal = True
         home = report.scene.system.home.id
-        words = getattr(strings, "GOAL_LIFTOFF", "The goal: {blurb}\nPar {par}.")
-        say(report.scene, "goal", words.format(blurb=goals.goal_blurb(tracker.goal_id, report.names, home),
-                                               par=fmt_clock(tracker.par)), "info", content_tuning.GOAL_TOAST_SECONDS)
+        seconds = content_tuning.GOAL_TOAST_SECONDS
+        say(report.scene, "goal", strings.GOAL_LIFTOFF.format(blurb=goals.goal_blurb(tracker.goal_id, report.names,
+                                                                                   home)), "info", seconds)
+        say(report.scene, "goal", strings.GOAL_LIFTOFF_PAR.format(par=fmt_clock(tracker.par)), "info", seconds)
 
     def _plan_next(self) -> None:
         """The active goal is met: plan the line about the goal the next flight will time, if that is new."""
@@ -139,9 +143,8 @@ class GoalToasts:
         if goal_id is None or goals.default_goal(session.records, asleep, session.goal_id) != goal_id:
             return
         home = report.scene.system.home.id
-        words = getattr(strings, "GOAL_NEXT", "Next: {goal}. {blurb}")
-        line = words.format(goal=goals.goal_name(goal_id, report.names, home),
-                            blurb=goals.goal_blurb(goal_id, report.names, home))
+        line = strings.GOAL_NEXT.format(goal=goals.goal_name(goal_id, report.names, home),
+                                        blurb=goals.goal_blurb(goal_id, report.names, home))
         self.next = (line, GOAL_NEXT_AFTER_S)
 
     def update(self, dt: float) -> None:

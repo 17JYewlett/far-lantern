@@ -115,8 +115,8 @@ def test_a_later_toast_waits_for_the_one_before_to_peel_off(hud_size):
 
 def test_a_toast_is_read_for_its_minimum_before_a_newer_one_takes_its_place(hud_size):
     """2026-12-03: the world-waking line was wiped after a third of a second by the goal split timed on the
-    same landing. A toast now stays TOAST_MIN_READ_S before a newer one replaces it, and a still newer one
-    replaces the one waiting."""
+    same landing. A toast now stays TOAST_MIN_READ_S before a newer one replaces it, and a plain note waiting
+    gives way to a still newer one (joining counts from a toast's arrival, not its time on screen)."""
     hud = Hud(hud_size)
     dt = 1.0 / 60.0
     hud.toast("The Moon stirs. Dust glitters where you landed.", "discovery", 6.0)
@@ -137,11 +137,110 @@ def test_a_toast_is_read_for_its_minimum_before_a_newer_one_takes_its_place(hud_
     assert hud._toasts[0].seconds <= 5.0                            # ... never gains time from the minimum
     newest = Hud(hud_size)
     newest.toast("Up.", "info", 3.0)
-    newest.update(0.5)
+    for _ in range(30):
+        newest.update(dt)
     newest.toast("Waiting.", "info", 3.0)
-    newest.update(0.5)
-    newest.toast("Newer still.", "info", 3.0)                       # supersedes the one waiting, not the one up
-    assert [t.lines[0] for t in newest._toasts] == ["Up.", "Newer still."]
+    waiting = newest._toasts[1]
+    for _ in range(30):
+        newest.update(dt)
+    assert newest._toasts[1] is waiting and waiting.age == 0.0      # it really waits, half a second now
+    newest.toast("Newer still.", "warn", 3.0)                       # not the same moment: it does not join ...
+    assert [(t.lines, t.kind) for t in newest._toasts] == [(("Up.",), "info"), (("Newer still.",), "warn")]
+    # ... and it takes the place of the plain note waiting, not of the one up
+
+
+def _fronts(hud: Hud, seconds: float) -> list[tuple[str, float]]:
+    """Run the HUD at 60 frames a second: each toast that came to the front, and the seconds it was up."""
+    fronts: list = []
+    for _ in range(int(seconds * 60)):
+        hud.update(1.0 / 60.0)
+        if hud._toasts:
+            t = hud._toasts[0]
+            if not fronts or fronts[-1][0] is not t:
+                fronts.append([t, 0.0])
+            fronts[-1][1] = t.age
+    return [(" ".join(t.lines), up) for t, up in fronts]
+
+
+def test_a_waiting_toast_with_news_is_never_pushed_out(hud_size):
+    """2026-12-04 (the verifier's firm landing): parts broke off, then a firm touchdown woke the Moon. The
+    waking line waited behind the parts toast and the goal split, arriving with it, took its place. News
+    (style.TOAST_KEEP) now keeps its turn; a plain note waiting gives way."""
+    dt = 1.0 / 60.0
+    hud = Hud(hud_size)
+    hud.toast("3 parts have left us. We press on.", "warn", 3.0)
+    for _ in range(24):
+        hud.update(dt)
+    hud.toast("Oof. That was firm.", "warn", 2.5)                   # waits: a plain note
+    for _ in range(24):                                             # the parts line has been up 0.8 s
+        hud.update(dt)
+    wake = "The Moon stirs.\nDust glitters where you landed.\nThe Moon is awake."
+    split = "On the way: Land on the Moon\nand wake a world in 00:07."
+    hud.toast(wake, "discovery", 6.0)                               # in one frame: three lines ...
+    hud.toast(split, "info", 5.0)                                   # ... and two, too many for one decal
+    assert [len(t.lines) for t in hud._toasts] == [1, 3, 2]         # the plain note gave way; both wait
+    for _ in range(24):
+        hud.update(dt)
+    hud.toast("This is already normal time.", "warn", 3.0)          # a later plain note: the split gives way,
+    assert [t.lines[0] for t in hud._toasts] == ["3 parts have left us. We press on.", "The Moon stirs.",
+                                                 "This is already normal time."]     # the waking line does not
+    fronts = _fronts(hud, 12.0)
+    assert [line.split(".")[0] for line, _ in fronts] == ["3 parts have left us", "The Moon stirs",
+                                                          "This is already normal time"]
+    assert fronts[1][1] >= style.TOAST_MIN_READ_S                   # the waking line is read
+
+
+def test_a_goal_made_waits_its_turn_behind_the_orbit_and_is_read(hud_size):
+    """2026-12-04 (the verifier's autopilot orbit at 1024 x 576): "In orbit" was up, "Round Earth in 00:37"
+    waited, and the autopilot's "done" took its place. The goal made now comes to the front, then the next
+    goal; the autopilot's plain note gives way to that."""
+    dt = 1.0 / 60.0
+    hud = Hud(hud_size)
+    hud.toast("In orbit around Earth! X, engine off, and enjoy the view.", "good", 5.0)
+    for _ in range(18):
+        hud.update(dt)
+    hud.toast("Round Earth in 00:37. Nippy!", "good", 5.0)
+    for _ in range(23):
+        hud.update(dt)
+    hud.toast("Autopilot done. She is yours.", "info", 3.0)
+    for _ in range(120):
+        hud.update(dt)
+    hud.toast("Next: Home again. Up above the air, then back down by the pad.", "info", 5.0)
+    fronts = [line for line, _ in _fronts(hud, 15.0)]
+    assert fronts == ["In orbit around Earth! X, engine off, and enjoy the view.", "Round Earth in 00:37. Nippy!",
+                      "Next: Home again. Up above the air, then back down by the pad."]
+
+
+def test_a_full_queue_lets_a_plain_note_go_first(hud_size):
+    hud = Hud(hud_size)
+    hud.toast("Up.", "info", 3.0)
+    for i in range(style.TOAST_QUEUE):
+        for _ in range(30):
+            hud.update(1.0 / 60.0)
+        hud.toast(f"News {i}.", "good", 3.0)
+    for _ in range(30):
+        hud.update(1.0 / 60.0)
+    hud.toast("A plain note.", "info", 3.0)                         # no room: the plain note is the one to go
+    assert [t.lines[0] for t in hud._toasts] == ["Up."] + [f"News {i}." for i in range(style.TOAST_QUEUE)]
+    hud.toast("More news.", "danger", 3.0)                          # all news: the oldest waiting goes
+    assert [t.lines[0] for t in hud._toasts][1:] == [f"News {i}." for i in range(1, style.TOAST_QUEUE)] + \
+        ["More news."]
+
+
+def test_a_toast_up_is_not_held_by_its_own_repeats_while_another_waits(hud_size):
+    hud = Hud(hud_size)
+    hud.toast("Time will not go any faster than that.", "warn", 3.0)
+    for _ in range(30):
+        hud.update(1.0 / 60.0)
+    hud.toast("Steering: free.", "info", 2.0)
+    for frame in range(60 * 4):                                     # pressed again and again, every few frames
+        hud.update(1.0 / 60.0)
+        if frame % 7 == 0:
+            hud.toast("Time will not go any faster than that.", "warn", 3.0)
+        if hud._toasts[0].lines[0].startswith("Steering"):
+            break
+    assert hud._toasts[0].lines[0] == "Steering: free."             # it came up, after the first had its read
+    assert hud._toasts[0].age < 0.5 and frame / 60.0 < style.TOAST_MIN_READ_S + style.TOAST_OUT
 
 
 def test_reserved_rects_push_toasts_aside_and_count_as_occupied(hud_size):

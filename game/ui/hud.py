@@ -61,6 +61,12 @@ class _Toast:
     lines: tuple[str, ...] = ()   # what it says, wrapped (a toast in the same moment joins these)
     kind: str = "info"
     keys: tuple[tuple[str, str], ...] = ()   # every (text, kind) it carries
+    born: float = 0.0             # Hud._time when it arrived (waiting or not): toasts in one moment join
+
+    @property
+    def news(self) -> bool:
+        """It carries news (style.TOAST_KEEP): while it waits, no newer toast takes its place."""
+        return any(kind in style.TOAST_KEEP for _, kind in self.keys)
 
 
 @dataclass
@@ -240,24 +246,31 @@ class Hud(HudDrawMixin):
         """Show a short message at top centre, pressed on like a decal. kind is one
         of "info", "good", "warn", "danger", "discovery" (see style.TOAST_KINDS).
 
-        One toast at a time (style.TOAST_MAX): a new one presses on and the one
-        before peels off early, once it has been up style.TOAST_MIN_READ_S (2.5 s);
-        until then the new one waits, and a still newer one takes its place in
-        the queue. Toasts that arrive in the same moment
-        (style.TOAST_JOIN_S) join into one decal, so a world waking and the count
-        of worlds awake read as one note. The same text and kind as a toast that is
-        still up (and not yet peeling off) restarts that toast's clock instead of
-        adding a second copy."""
+        One toast at a time (style.TOAST_MAX). A newer one waits its turn, and the
+        one up peels off early, once it has been up style.TOAST_MIN_READ_S (2.5 s)
+        or its own time is up. Toasts with news (style.TOAST_KEEP: good, discovery,
+        danger) wait their turn however many come after them, so a world waking or
+        a goal made is always read; a plain note (info, warn) waiting gives its
+        place to any newer toast. At most style.TOAST_QUEUE wait (plain ones go
+        first). Toasts that arrive in the same moment (within style.TOAST_JOIN_S of
+        the first one's arrival, up or waiting) join into one decal, so a world
+        waking and the count of worlds awake read as one note; when they do not fit
+        (style.HUD_TOAST_MAX_LINES) they wait in turn, and never push each other
+        out. The same text and kind as a toast that is still up (and not yet
+        peeling off) restarts that toast's clock instead of adding a second copy;
+        while others wait behind it, a repeat of the one up changes nothing."""
         key = (str(text), kind)
         seconds = max(0.5, float(seconds))
-        for old in self._toasts:
+        for i, old in enumerate(self._toasts):
+            if key in old.keys and i < style.TOAST_MAX < len(self._toasts):
+                return                                      # up already, and others wait: it does not hold them
             if key in old.keys and old.age < old.seconds - style.TOAST_OUT:
                 old.age = min(old.age, style.TOAST_IN)      # it stays where it is: only its clock restarts
                 old.seconds = seconds
                 return
         kind = kind if kind in style.TOAST_KINDS else "info"
         last = self._toasts[-1] if self._toasts else None
-        joining = last is not None and last.age <= style.TOAST_JOIN_S
+        joining = last is not None and self._time - last.born <= style.TOAST_JOIN_S
         lines = parts.toast_lines(str(text), self._toast_text_w(last.kind if joining else kind))
         if joining and len(last.lines) + len(lines) <= style.HUD_TOAST_MAX_LINES:
             last.lines = last.lines + lines             # the same moment: one decal says both
@@ -265,15 +278,23 @@ class Hud(HudDrawMixin):
             last.surf = parts.toast_decal(last.lines, last.kind, self.k)
             last.seconds = max(last.seconds, seconds)
             return
-        surf = parts.toast_decal(lines, kind, self.k)
-        waiting = self._toasts[style.TOAST_MAX:]        # queued behind the one up: this newer note supersedes them
-        self._toasts = [t for t in self._toasts if t not in waiting]
-        self._toasts.append(_Toast(surf=surf, seconds=seconds, key=key, lines=lines, kind=kind, keys=(key,)))
-        # too many at once: the one up leaves early, peeling off before this one presses on, but not before it
-        # has been read (style.TOAST_MIN_READ_S): a world waking is not wiped by the split timed on that landing
-        extra = len(self._toasts) - style.TOAST_MAX
-        for old in self._toasts[:max(0, extra)]:
-            old.seconds = min(old.seconds, max(old.age, style.TOAST_MIN_READ_S) + style.TOAST_OUT)
+        new = _Toast(surf=parts.toast_decal(lines, kind, self.k), seconds=seconds, key=key, lines=lines,
+                     kind=kind, keys=(key,), born=self._time)
+        up, waiting = self._toasts[:style.TOAST_MAX], self._toasts[style.TOAST_MAX:]
+        # a plain note waiting gives way to this newer toast; news, and toasts of this same moment, keep their turn
+        waiting = [t for t in waiting if t.news or self._time - t.born <= style.TOAST_JOIN_S] + [new]
+        while len(waiting) > style.TOAST_QUEUE:                 # too many waiting: a plain one goes first
+            del waiting[next((i for i, t in enumerate(waiting) if not t.news), 0)]
+        self._toasts = up + waiting
+        self._hurry()
+
+    def _hurry(self) -> None:
+        """While a toast waits, the one up leaves early, peeling off before the next presses on, but not
+        before it has been read (style.TOAST_MIN_READ_S): a world waking is not wiped by the split timed on
+        that landing. A toast never gains time from this."""
+        if len(self._toasts) > style.TOAST_MAX:
+            for old in self._toasts[:style.TOAST_MAX]:
+                old.seconds = min(old.seconds, max(old.age, style.TOAST_MIN_READ_S) + style.TOAST_OUT)
 
     def _toast_text_w(self, kind: str) -> int:
         """Logical width a toast's text may wrap to, between the corners (and anything reserved)."""
@@ -336,6 +357,7 @@ class Hud(HudDrawMixin):
                 t.y += (slot - t.y) * kt
                 slot += t.surf.get_height() // self.k + style.HUD_GAP
             self._toasts = [t for t in self._toasts if t.age < t.seconds]
+            self._hurry()                                 # the next one up leaves once read, if others wait
 
     def clear_toasts(self) -> None:
         """Drop every toast immediately (for scene changes)."""

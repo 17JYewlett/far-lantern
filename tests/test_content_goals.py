@@ -525,10 +525,13 @@ def test_the_liftoff_says_the_goal_and_meeting_it_says_the_next():
         _to_orbit(world, report, 5.0)
         assert not toasts or all(not t.startswith(("The goal", "Next")) for t, _ in toasts)
         return
-    said = strings.GOAL_LIFTOFF.format(blurb=G.goal_blurb("orbit"), par="01:00")
-    assert said == "The goal: Get into orbit round Earth.\nPar 01:00."        # the par on a line of its own
+    said = strings.GOAL_LIFTOFF.format(blurb=G.goal_blurb("orbit"))
+    par = strings.GOAL_LIFTOFF_PAR.format(par="01:00")
+    assert (said, par) == ("The goal: Get into orbit round Earth.", "Par 01:00.")
     _to_orbit(world, report)
     assert (said, "info") in toasts and [t for t, _ in toasts].count(said) == 1
+    at = toasts.index((said, "info"))
+    assert toasts[at + 1] == (par, "info")                          # the par next: a line of its own
     nxt = strings.GOAL_NEXT.format(goal=G.goal_name("home"), blurb=G.goal_blurb("home"))
     assert not any(t == nxt for t, _ in toasts)                     # not yet: the "made it" toast is read first
     met_at = next(i for i, (t, kind) in enumerate(toasts) if kind == "good" and "Round Earth" in t)
@@ -542,8 +545,9 @@ def test_the_liftoff_says_the_goal_and_meeting_it_says_the_next():
     before = len(toasts)
     _to_orbit(world, report, flight_goals.GOAL_NEXT_AFTER_S + 0.5)
     assert report.goals.goal_id == "home"
-    assert (strings.GOAL_LIFTOFF.format(blurb=G.goal_blurb("home"), par=G.fmt_clock(report.goals.par)), "info") \
-        in toasts[before:]                                          # "home" was never done: said at its liftoff
+    assert (strings.GOAL_LIFTOFF.format(blurb=G.goal_blurb("home")), "info") in toasts[before:]
+    assert (strings.GOAL_LIFTOFF_PAR.format(par=G.fmt_clock(report.goals.par)), "info") in toasts[before:]
+    # "home" was never done: said at its liftoff
 
 
 def test_no_next_goal_line_when_the_player_picked_the_goal():
