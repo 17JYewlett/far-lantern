@@ -1723,11 +1723,14 @@ column and a gold fountain dome that keeps going.
 | after 00:00 | a scene or flight that opens later finds her erupting already. Every Tremble, Lifted Clear and Sheltered from the air show her dome from orbit (the `marmalade` place); A Light Left On keeps its empty orbit at night, as before |
 
 **How long it takes.** The story smoke's scripted pilot flies the climb by
-its plates. Measured on 2026-12-01: 2:51 to Every Tremble round the plume,
-3:04 to Lifted Clear through the ash, 2:56 to Every Tremble through the ash
-(the tight climb), and 2:56 to Every Tremble with two missed climbs and Hale
-flying the third; a slow pilot whose clock runs out at the camp, 3:54 to
-Sheltered. The picker plans 4:00, and the climb's reading budget is 60 s
+its plates. Measured on 2026-12-01 and again on 2026-12-04: 2:51 to Every
+Tremble round the plume, 3:04 to Lifted Clear through the ash, 2:56 to Every
+Tremble through the ash (the tight climb), and 2:56 to Every Tremble with two
+missed climbs and Hale flying the third. A slow pilot who lets the camp go
+by three times (three "Past the camp" cards, each flying the run-in again by
+itself) and lands with 00:26 left, so Fenn's case runs the clock out at the
+camp, takes 4:12 to Sheltered (`io_late`); the eruption forced as the legs
+first touch, 1:41 (`io_grounded`). The picker plans 4:00, and the climb's reading budget is 60 s
 (`BEAT_BUDGET_S`). The person played the old climb and failed it five
 times; nobody has flown the taught climb by hand.
 
@@ -2110,9 +2113,9 @@ every run's path, ending, run time and clock left, is in
 the lint's reading estimate for each line, counted into the run time but not
 on the clock, which a scene holds. A run time is the run's elapsed time plus
 10 s for reading the card (`CARD_S`); the TIME on the story card itself
-leaves those 10 s out. Measured on 2026-11-30, Red Dust's intended run
-(`red_rescued`) took 2:55 (2:40 before the cargo and the longer boarding),
-the heavy climb 2:59, the hop 3:48 and the walk 3:21; Frost Morning's
+leaves those 10 s out. Measured again on 2026-12-04, Red Dust's intended run
+(`red_rescued`) took 2:56 (2:40 before the cargo and the longer boarding),
+the heavy climb 3:03, the hop 3:48 and the walk 3:23; on 2026-11-30, Frost Morning's
 intended run 4:00 and the tutorial's 1:53 (2:07 with the dare). Every timed
 run passed inside the five-minute rule. A real first run is slower than a
 script, which is why the planned run times are 4:30, 4:00, 4:00 and 3:00.

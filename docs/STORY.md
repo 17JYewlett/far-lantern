@@ -719,7 +719,10 @@ going. Her particles are the `MARMALADE_*` tables in
 each story's writer with that story's runs (`--only`), each printing
 `STORY SMOKE OK`; the four modules were not timed together in one run.
 Warm Ground's seven runs were measured again on 2026-12-01, after its climb
-was taught and Marmalade was drawn. The
+was taught and Marmalade was drawn. Red Dust's eight runs and Warm Ground's
+eight were measured again on 2026-12-04 (`--no-shots`), after the descents'
+plates, the `passed` card and the held clock ([DECISIONS.md](DECISIONS.md),
+entries 81 to 83). The
 runs are `RUNS` in `tools/story_runs/<story id>.py`. The scripted player
 spends the lint's reading estimate for every line, and uses the sim's
 autopilots where hands would be, except in the tutorial, Frost Morning's
@@ -736,10 +739,10 @@ over five minutes (`tea_home` and `tea_twice` too).
 | `frost_too_late` | luck to Moss, dawn forced during the cold soak | Pulled Away | 2:58 | forced to 00:00 |
 | `frost_lost` (timed) | test left, meeting lost, both aborts missed (the route) | Remembered | 3:56 | 02:12 |
 | `frost_lost_moss` | the same with Moss | Remembered | 3:56 | 02:12 |
-| `red_rescued` (timed) | the intended way, the samples and the rock | Rescued | 2:55 | 02:34 |
-| `red_heavy` (timed) | Juno's engine and the rock: the heavy climb | Rescued | 2:59 | 02:29 |
+| `red_rescued` (timed) | the intended way, the samples and the rock | Rescued | 2:56 | 02:32 |
+| `red_heavy` (timed) | Juno's engine and the rock: the heavy climb | Rescued | 3:03 | 02:26 |
 | `red_hop` (timed) | down far on purpose, the hop, the spare tank, no rock | Rescued | 3:48 | 01:59 |
-| `red_walk` (timed) | down far, the walk (`@spend 45` twice), the samples and the rock | Rescued | 3:21 | 01:14 |
+| `red_walk` (timed) | down far, the walk (`@spend 45` twice), the samples and the rock | Rescued | 3:23 | 01:12 |
 | `red_apart` | down far with the clock low (a slow pilot), the walk: the storm catches them | A Week Apart | 2:28 | 00:00 |
 | `red_hop_storm` | down far, the storm forced during the hop | A Week Apart | 2:14 | forced to 00:00 |
 | `red_snug` | the storm forced during the descent | Snug | 1:13 | forced to 00:00 |
@@ -747,9 +750,10 @@ over five minutes (`tea_home` and `tea_twice` too).
 | `io_data` (timed) | the case, round the plume | Every Tremble | 2:51 | 00:47 |
 | `io_lifted` (timed) | no case, through the ash | Lifted Clear | 3:04 | 01:45 |
 | `io_tight` (timed) | the case and through the ash: the tight climb | Every Tremble | 2:56 | 01:16 |
-| `io_hale` (timed) | the case, round the plume; the climb missed twice (off past Io's pull, then back down), then "Let Hale fly it" | Every Tremble | 2:56 | 00:42 |
+| `io_hale` (timed) | the case, round the plume; the climb missed twice (off past Io's pull, then back down), then "Let Hale fly it" | Every Tremble | 2:56 | 00:44 |
 | `io_sheltered` | the eruption forced during the descent (its 7 s hold) | Sheltered | 1:12 | forced to 00:00 |
-| `io_late` | a pass skipped and round again at 10x, then the case: the clock runs out at the camp | Sheltered | 3:54 | 00:00 |
+| `io_grounded` | the descent flown as the radio says, the eruption forced as the legs first touch: Lark's "Stay put", told from the ground (`sheltered_down`) | Sheltered | 1:41 | forced to 00:00 |
+| `io_late` (timed) | a slow pilot lets the camp go by three times (three `passed` cards, each flying the run-in again by itself), then lands with the case: Fenn's forty seconds run the clock out at the camp | Sheltered | 4:12 | 00:00 (00:26 at the camp) |
 | `io_ash` | the case and through the ash, the climb crashed on purpose (the route) | A Light Left On | 2:31 | 01:40 |
 | `tea_home` (timed) | the tutorial by its call-outs alone, the dare declined: each plate's key 0.9 s after it shows, a held key let go 0.3 s after its plate changes (no autopilot) | Home for Tea | 1:53 | 02:44 |
 | `tea_twice` (timed) | the dare taken: the lap at 10x | Twice Round | 2:07 | 02:30 |
