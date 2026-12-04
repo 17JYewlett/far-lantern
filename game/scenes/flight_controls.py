@@ -162,7 +162,8 @@ class FlightControls:
             scene.audio.play("error")
 
     def parachute(self) -> None:
-        """C: open the parachute now if falling through air, otherwise arm it (the sim decides which)."""
+        """C: open the parachute now if falling through air, otherwise arm it (the sim decides which). An
+        opening is heard from its "chute_open" event (flight_effects); arming clicks; a tear or no chute errs."""
         scene = self.scene
         world = scene.world
         safe = world.chute_safe_speed()
@@ -171,7 +172,10 @@ class FlightControls:
             2.5)
         if result == "torn" and safe != float("inf"):
             say(scene, "chute_torn", strings.CHUTE_TORN_HINT.format(speed=safe), "info", 4.0)
-        scene.audio.play("error" if result in ("torn", "none") else "click")
+        if result in ("torn", "none"):
+            scene.audio.play("error")
+        elif result == "armed":
+            scene.audio.play("click")
 
     def escape(self) -> None:
         """E: fire the escape tower; the "escape_fired" event does the rest (particles, sound)."""
@@ -179,7 +183,6 @@ class FlightControls:
         if scene.world.fire_escape():
             scene.throttle = 0.0                          # the pod has no engine; the stack it left is debris
             say(scene, "escape_fired", strings.ESCAPE_FIRED, "warn", 2.5)
-            scene.audio.play("stage")
         else:
             say(scene, "escape_none", strings.ESCAPE_NONE, "info", 2.0)
             scene.audio.play("error")

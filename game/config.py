@@ -224,7 +224,7 @@ SIM_TIME_OF_DAY = {
 AUDIO_MASTER_VOLUME = 0.6         # default master volume, 0..1
 AUDIO_ORBIT_RESOLVE = True        # the uneasy interval that resolves into a chord once the orbit clears
 AUDIO_LANDING_TICK = False        # optional soft proximity tick while descending (untested by ear; off)
-AUDIO_ROOT_HZ = 146.83            # D3: every pitched sound is tuned from this one note
+AUDIO_ROOT_HZ = 155.56            # E flat 3, the key the six music tracks share (146.83 is D3, the old root)
 AUDIO_ORBIT_FAR_M = 1000.0        # a periapsis this far below the atmosphere top plays the most uneasy interval
 
 # --------------------------------------------------------------------------

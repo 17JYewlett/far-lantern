@@ -206,7 +206,8 @@ class EventReactions:
         self._burst("dust", foot[0], foot[1], 1.6, up=v.up_angle(), tint=self._dust_tint())
 
     def on_fuel_out(self, e: SimEvent) -> None:
-        """The running stage is dry: say so, and remind the player of Space if there is a stage left."""
+        """The running stage is dry: three dull pops, and remind the player of Space if there is a stage left."""
+        self.scene.audio.play("fuel_out")
         left = int(e.data.get("stages_left", 0))
         say(self.scene, "fuel", strings.FUEL_OUT_STAGE if left > 0 else strings.FUEL_OUT, "warn", 4.0)
 
@@ -228,6 +229,42 @@ class EventReactions:
             self._burst("puff", e.data["x"], e.data["y"], 1.0, moving=True)
         if e.data.get("side", 1) > 0:                 # one toast for the pair
             say(scene, "staged", strings.BOOSTERS_AWAY, "info", 2.5)
+
+    # ------------------------------------------------- parachute, escape tower, failures
+    def on_chute_open(self, e: SimEvent) -> None:
+        """A canopy caught the air. Opened by C, the key's own toast said so; opened by itself, say it here
+        (free flight only: the topic is not one a story lets through)."""
+        scene = self.scene
+        scene.audio.play("chute_open")
+        scene.feel.kick(0.12)
+        if e.data.get("auto", False):
+            say(scene, "chute_auto", strings.CHUTE_AUTO_OPEN, "info", 2.5)
+
+    def on_escape_fired(self, e: SimEvent) -> None:
+        """The escape motor lit: a crack and a rush, a knock, and a puff where the tower is."""
+        scene = self.scene
+        scene.audio.play("escape_fire")
+        scene.feel.kick(0.3)
+        if self._here(e) and "x" in e.data:
+            self._burst("puff", e.data["x"], e.data["y"], 1.0, moving=True)
+
+    def on_escape_jettisoned(self, e: SimEvent) -> None:
+        """The spent tower let go. When the pod still has a parachute to open, say that it is free now."""
+        scene = self.scene
+        scene.audio.play("escape_jettison")
+        chute = getattr(scene.world, "chute_state", None)
+        if callable(chute) and chute() in ("packed", "armed"):
+            say(scene, "escape_jettisoned", strings.ESCAPE_JETTISONED, "info", 2.5)
+
+    def on_failure(self, e: SimEvent) -> None:
+        """An injected failure (a story's seal leak): the hiss that grows until the stack comes apart."""
+        self.scene.audio.play("leak")
+
+    def on_breakup(self, e: SimEvent) -> None:
+        """A leaking stack came apart. The rocket's own break-up is a crash (its sound is the crash's); an
+        abandoned stack's is a thud in the distance."""
+        if not e.data.get("on_vessel", True):
+            self.scene.audio.play("touchdown_hard", 0.6)
 
     def on_atmo_exit(self, e: SimEvent) -> None:
         """Out of the air. The first time, the game's title fades in."""

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from game import config  # noqa: E402
 from game.audio import SOUND_NAMES, analysis, build_bank, dsp, tuning  # noqa: E402
 from game.audio.loops import root_hz  # noqa: E402
 
@@ -104,6 +105,17 @@ def test_spectral_balance(stats):
     for name in ("toast", "tick", "click", "awaken", "touchdown_soft", "error", "place"):
         assert stats[name].above_4k < 0.05, f"{name} is piercing"
     assert stats["crash"].below_400 > 0.70 and stats["crash"].above_4k < 0.01   # a dull thud, not a bang
+
+
+def test_the_flight_moments_are_soft_edged(stats):
+    # the parachute, the escape tower, a dry tank and a leak (oneshots_flight.py): nothing piercing, a dull dry tank
+    for name in ("chute_open", "escape_fire", "escape_jettison", "fuel_out", "leak"):
+        assert stats[name].above_4k < 0.02, f"{name} is piercing"
+    assert stats["fuel_out"].below_400 > 0.80                       # three dull pops
+    assert stats["leak"].centroid_hz < 2500.0                       # a hiss, not a whistle
+    assert stats["leak"].duration == pytest.approx(tuning.LEAK_S, abs=0.01)
+    assert stats["leak"].duration >= config.SIM_LEAK_BREAKUP_S       # it lasts until the stack comes apart
+    assert stats["escape_fire"].duration >= tuning.ESCAPE_RUSH_S     # and the rush through the burn
 
 
 def _strongest_hz(samples: np.ndarray, sr: int, lo: float, hi: float) -> float:
