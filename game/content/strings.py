@@ -734,6 +734,7 @@ PAUSE_ROWS: dict[str, tuple[str, str]] = {
 }
 # Esc or Options / Menu on the lid asks once before quitting (App.escape; DECISIONS entry 72)
 MENU_QUIT_AGAIN = "{key:esc} again to quit. Your progress is saved."
+MENU_QUIT_AGAIN_UNSAVED = "{key:esc} again to quit."     # ... in a run that keeps its saves in memory (--fresh, scripted)
 # The box a crash leaves (main.py; DECISIONS entry 74). CRASH_NOTE_SAVED follows the body when a note was written.
 CRASH_TITLE = "Far Lantern had to stop"
 CRASH_BODY = "Something went wrong and the game had to stop. Sorry about that."

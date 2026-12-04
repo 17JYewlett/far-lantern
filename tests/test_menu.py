@@ -177,14 +177,31 @@ def test_esc_on_the_lid_asks_once_before_quitting():
         seen.clear()
         app.scene_name, app.esc_offered = name, 0.0
         app.escape()
-        assert seen == [("note", strings.MENU_QUIT_AGAIN)] and app.esc_offered > 0.0
+        assert seen == [("note", strings.MENU_QUIT_AGAIN_UNSAVED)] and app.esc_offered > 0.0
         app.escape()                               # a second within ESC_AGAIN_S quits
         assert seen[-1] == ("quit",)
     seen.clear()
     app.esc_offered = 0.0                          # too late: asked again, not quit
     app.escape()
-    assert seen == [("note", strings.MENU_QUIT_AGAIN)]
+    assert seen == [("note", strings.MENU_QUIT_AGAIN_UNSAVED)]
     assert strings.MENU_QUIT_AGAIN.startswith("{key:esc} again to quit")
+    assert strings.MENU_QUIT_AGAIN_UNSAVED.startswith("{key:esc} again to quit")
+
+
+def test_the_quit_note_says_the_progress_is_saved_only_when_it_is(tmp_path):
+    from game import saves
+
+    app = bare_app()                               # --fresh and scripted runs keep their saves in memory
+    notes: list = []
+    app._notify = lambda text, kind="info": notes.append(text)
+    app.scene_name = "menu"
+    assert not app.session.store.persistent
+    app.escape()
+    assert notes == [strings.MENU_QUIT_AGAIN_UNSAVED] and "saved" not in notes[0]
+    app.session = Session.start(saves.SaveStore(tmp_path), seed=1)     # a run that writes its saves
+    app.esc_offered = 0.0
+    app.escape()
+    assert notes[-1] == strings.MENU_QUIT_AGAIN and "saved" in notes[-1]
 
 
 def test_three_quick_escs_from_a_flight_never_quit(monkeypatch):
