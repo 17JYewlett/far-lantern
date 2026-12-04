@@ -563,8 +563,8 @@ class FlightScene(BaseScene):
         own cap. The plate gives way to a toast, not the toast to it: toasts keep their place on the top
         edge, and the plate moves round them."""
         step = self.steps.step if self._opening_alpha <= 0.5 else None
-        if self._opening_alpha <= 0.5 and step is None:
-            return
+        if (self._opening_alpha <= 0.5 and step is None) or getattr(self.app, "paused", False):
+            return                                  # held: the pause plate's rows say what to do (game/pause.py)
         target = view.vessel_screen_point(self.cam.camera, self.world, self.icon_anchor, self.icon_scale)
         if step is None:
             cap, words = input_device.swap_cap(self.app, strings.OPENING_HINT, "flight") or strings.OPENING_HINT

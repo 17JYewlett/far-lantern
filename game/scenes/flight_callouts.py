@@ -27,10 +27,11 @@ One rule, as in the stories (DECISIONS entry 47): a key on a plate means press i
 work. A plate with no key says what it waits for.
 
 Steps 2 to 4 are taught only on the run's first free flight, flown from the pad (Session.flights still 0 when
-it begins); step 5 on any free flight. Every plate needs the key hints on (F1 hides them, and they go after
-tuning.HINT_FLIGHTS flights), no story director (a story has its own call-outs), no autopilot, no flight card
-and an unbroken rocket. The toasts stay as they were ("High enough! X now, ..."): the plate is where the eye
-is, the toast is the sentence.
+it begins), and only while the rocket can still burn (an engine with fuel, or a stage still to light: after
+the escape tower has pulled the pod clear, only step 5 is left); step 5 on any free flight. Every plate needs
+the key hints on (K hides them, F1 too, and they go after tuning.HINT_FLIGHTS flights), no story director (a
+story has its own call-outs), no autopilot, no flight card and an unbroken rocket. The toasts stay as they
+were ("High enough! X now, ..."): the plate is where the eye is, the toast is the sentence.
 
 Pure: no pygame. `StepState` holds the few numbers the rule reads; `next_step(state)` is the rule, tested with
 plain numbers. `FlightSteps` keeps what a flight remembers (when it lifted off, how long the pilot has steered,
@@ -38,7 +39,8 @@ which steps are done), reads a StepState from the scene each frame (`update`), a
 draw (FlightScene._draw_opening_hint draws it, with the device's cap). `FlightSteps.spot` is where the plate
 sat last frame (`PlateSpot`): flight_labels keeps the plate there while it stays clear (and, just after it
 moves, for tuning.STEP_CALLOUT_SETTLE_S whatever runs into it), so it does not hop from one side of the rocket
-to the other as the labels and toasts round it move; a new step forgets it.
+to the other as the labels and toasts round it move; a new step forgets it. While a flight is held (Esc) no
+plate is drawn: the pause plate's rows say what to do, and at 1024x576 there is no room for both.
 """
 from __future__ import annotations
 
@@ -112,6 +114,7 @@ class StepState:
     speed: float = 0.0
     chute_safe_speed: float = math.inf
     chute: str = "none"              # World.chute_state(): "none" | "packed" | "armed" | "open" | "spent"
+    can_burn: bool = True            # an engine with fuel in this stage, or a stage still to light
     # what the flight remembers (FlightSteps keeps it)
     cut_done: bool = False           # step 3 is over: the engine was cut after "High enough!" (or it is escaping)
     top_started: bool = False        # step 4 has been shown
@@ -170,10 +173,11 @@ def _chute_due(s: StepState) -> bool:
 
 def next_step(s: StepState) -> Step | None:
     """The plate for this frame, or None. One at a time: the engine off first, then the top, the parachute
-    and the lean."""
+    and the lean. A rocket with nothing left to burn (a pod the escape tower pulled clear, the last tank dry) is
+    taught the parachute only."""
     if not s.hints:
         return None
-    if s.teach and s.lifted is not None:
+    if s.teach and s.lifted is not None and s.can_burn:
         if s.high_enough and not s.cut_done and s.burning and s.situation != "escaping":
             return _step(3, "engine_off")
         top = _top_step(s)
@@ -181,7 +185,7 @@ def next_step(s: StepState) -> Step | None:
             return top
     if _chute_due(s):
         return _step(5, "chute")
-    if (s.teach and s.lifted is not None and not s.high_enough
+    if (s.teach and s.lifted is not None and not s.high_enough and s.can_burn
             and tuning.STEP_LEAN_FROM_S <= s.lifted < tuning.STEP_LEAN_UNTIL_S
             and s.steered < tuning.STEP_LEAN_STEER_S):
         return _step(2, "lean", pressed=s.steering)
@@ -294,6 +298,7 @@ class FlightSteps:
         s.situation = world.situation()
         s.vertical_speed = v.vertical_speed()
         s.speed = v.speed()
+        s.can_burn = (v.max_thrust > 0.0 and v.stage_fuel > 0.0) or v.stages_left > 0
         if s.situation == "landed":
             return s
         body = v.body

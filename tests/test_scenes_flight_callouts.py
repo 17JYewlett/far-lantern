@@ -145,6 +145,29 @@ def test_a_later_flight_shows_only_the_parachute():
     assert ids(falling(teach=False)) == (5, "chute")
 
 
+def test_no_climb_plate_once_the_rocket_cannot_burn():
+    """2026-12-04 review: the escape tower pulled the pod off, and "X cuts the engine" and "Burn flat at the
+    top" went on asking for an engine that had gone. With no engine and fuel, and no stage to light, only the
+    parachute is taught."""
+    for state in (climbing(), climbing(lifted=8.0, high_enough=True), at_top(), at_top(to_top=2.0),
+                  at_top(top_started=True, burning=True, situation="orbiting", low_in_air=False)):
+        assert next_step(state) is not None
+        state.can_burn = False
+        assert next_step(state) is None
+    assert ids(falling(teach=True, can_burn=False)) == (5, "chute")
+
+
+def test_the_flight_reads_no_burn_after_the_escape_tower_fires(make_world):
+    from game.sim.missions import mission_designs
+    world = make_world(design=mission_designs()["long_lantern"])
+    scene = scene_stub(world)
+    steps = FlightSteps()
+    steps.begin(scene)
+    assert steps.read(scene, DT).can_burn                        # on the pad, the core stage full
+    assert world.fire_escape()
+    assert not steps.read(scene, DT).can_burn                    # the pod and its parachute, nothing to light
+
+
 def test_every_plate_names_a_flight_key_and_fits_a_small_window():
     from game.ui import callouts
 

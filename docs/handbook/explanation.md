@@ -272,7 +272,9 @@ Esc is handled first by the scene's `on_escape()`, then by `App.escape()`:
 flight or a story flight the first Esc holds the game: nothing reaches the
 scene's update, so the rocket, the world, the candle and a story's clock all
 stop, and the engine's sounds fade (`AudioState(paused=True)`, `DUCK_PAUSED`)
-while the music track plays on. A small paper plate titled PAUSED
+while the music track plays on; a hiss or a rush already playing waits, and
+goes on with the flight. Free flight's numbered call-out steps aside while
+the game is held. A small paper plate titled PAUSED
 (`game/ui/pause_plate.py`) sits in a clear spot as near the top of the frame
 as it can, away from the HUD strips, the story's call-outs and their leaders,
 and the rocket, a gap from each, with one row per choice

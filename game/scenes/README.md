@@ -162,9 +162,13 @@ scene does not use it, `App.escape()` decides:
   (`restart()`, or the director's `retry()`; not while the crew fly), B /
   Circle / B goes to the workshop (free flight only), and Esc or Options /
   Menu, however late, goes to the menu (a story run is saved and the picker
-  opens). A click on a row does what it says. Leaving the window
-  (WINDOWFOCUSLOST, WINDOWMINIMIZED) pauses a flight and pauses the mixer
-  and the music until the window comes back. A free flight with its report
+  opens). A click on a row does what it says. While held, the sound
+  engine's one-shots wait with the world (`game/pause_sound.py`) and the
+  music plays on; the HUD's toasts finish moving but are not read on
+  (`Hud.settle`), and free flight's step call-out is not drawn. Leaving the
+  window (WINDOWFOCUSLOST, WINDOWMINIMIZED) pauses a flight and pauses the
+  mixer and the music until the window comes back, with no new sound
+  started meanwhile. A free flight with its report
   card up is not paused (Esc is the card's). A scripted run pauses only when
   it asks: `AppOptions(pause=True)` for Esc, `pause_away=True` for the
   window.
@@ -763,9 +767,11 @@ rules in `FlightScene.update`:
 | The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
 
 A toast with the same text and kind as one still showing restarts that
-toast's clock instead of stacking a copy (`Hud.toast`). A toast that
-answers the player's own press comes up at once, ahead of any toast
-waiting: `FlightReport` sees every flight press first and marks the HUD
+toast's clock instead of stacking a copy (`Hud.toast`). A line that names
+a key ("High enough! X now", "You are leaving Earth for good. X cuts the
+engine.") is a call to act: `flight_effects.say` sends it to `Hud.urge`,
+and it is up on the frame it is said. A toast that answers the player's
+own press comes up at once, ahead of any toast waiting: `FlightReport` sees every flight press first and marks the HUD
 (`Hud.answering`) when the flight will answer it, and when Esc is not used
 by a card, so "Esc again for the menu" and the steering help's mode are
 read at once (the queue's rules: `game/ui/hud_toasts.py`). In a story
