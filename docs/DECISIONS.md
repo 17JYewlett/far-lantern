@@ -2462,3 +2462,108 @@ and the keys are the news.
 **To reverse.** Delete the `self.coast.update(...)` line in
 `FlightScene.update` (and its `reset` in `restart`), or set
 `COAST_HINT_SECONDS` very high.
+
+## 81. The descents from orbit are taught on their plate, key by key, as the radio says
+
+**Decision.** Warm Ground's descent (quest `io_down`) and Red Dust's (`down`)
+no longer show the generic landing plate the whole way down (Warm Ground's
+"W A touch more" from 40 m; Red Dust's throttle plate, "Z X Full / off" when
+low and falling fast). Their landing step's plate follows the radio's plan,
+one key at a time (`game/content/story/descent.py`, the table
+`tuning.DESCENTS`, by quest id):
+
+- In orbit, no key: "Burn at 30 m out" or "Burn at 400 m out"
+  (`text.CALLOUT_WAITS["descend"]`), until the place is that far ahead
+  along the ground; then the burn's key, "W To 25%" on Io (Hale's "At 30
+  metres out, W to 25%"), "Z Full power" on Mars (Rhee's "When the base is
+  just ahead"). It is drawn pressed once the throttle is up to 25% or full.
+- Burning: "X Engine off" 0.7 s before the touchdown mark reaches the place
+  (`DESCENT_X_LEAD_S`, the mark predicted from the state 0.7 s on at the
+  thrust now: a person's reaction; Io's burn lasts about 1.5 s, so an X
+  shown on the mark itself came too late). On Mars it aims 40 m past the
+  base (`Descent.aim_past_m`): the canopy and the brake on RETRO shorten the
+  slide after the X. X at once for a burn begun more than twice the burn
+  distance out (`DESCENT_EARLY`) or past the place. The mark is measured
+  from under the rocket, the way it is going: one more than a quarter of the
+  way round behind it is far ahead (a gentle burn's first moment meets the
+  ground about half-way round), never "short of the place".
+- Coming down: "C Parachute" while a chute is packed on a world with air
+  (Mars), else "Gently down".
+- Below `Descent.land_below_m` (25 m on Io; 120 m on Mars, above its 90 m
+  of air, so W can come before the canopy opens), `descent.landing_key`
+  judges the fall 2 s on at the push the rocket feels now (engine, canopy
+  and air: `descent.braking`, `DESCENT_LOOK_S`): "W A touch more" when it
+  would meet the ground faster than 3.5 m/s (`DESCENT_FALL_HIGH` of the
+  step's 5 m/s), or will be falling faster than a steady 1.2 m/s² brake
+  could still land softly (`DESCENT_BRAKE`); "S Less throttle" while it
+  climbs on the engine, or will fall slower than 2 m/s with the engine
+  holding it up (`DESCENT_FALL_LOW`, `DESCENT_HOLD`: coming to a stop above
+  the ground, or hovering); "X Engine off" with the engine on, touching or
+  within 1 m of the ground, when a drop from there is soft
+  (`DESCENT_GROUND_M`: it settles, never hovers there, and a bounce keeps
+  one key).
+
+The phases are read from the World each frame (height, throttle, whether
+the low point dips), so nothing is remembered and a retry starts clean.
+Entry 47 holds throughout: a key on a plate means press it now. Red Dust's
+hop, the tutorial and Frost Morning keep their plates: `steps.callout_now`,
+`key_due`, `key_pressed` and `wait_label` hand a step to `descent.py` only
+when given the story's sites (`story_overlay.step_callout` passes them) and
+the step's quest is in `DESCENTS`.
+
+**Why.** The radio said "W to 25% at 30 metres out" and "X when the mark
+reaches us" while the plate under the lander said something else (or a key
+that was not due). A first pilot who reads only the plate now does what the
+radio says. The survey's draft had the mark backwards: during a retrograde
+burn the touchdown mark sweeps from far ahead back towards the lander, so the
+burn goes on while the mark is still past the place and X comes as it
+reaches it.
+
+**Measured** on 2026-12-04 through `step_callout` and the director, by a
+scripted pilot who does only what the plate says (a key 0.3 to 1.0 s after
+it shows, a held key let go 0.1 to 0.6 s after its plate changes, W and S
+at the flight scene's rate). The first version judged W and S on the fall
+speed alone (W over 3.5 m/s, S under 1.5 m/s with the engine holding it),
+from 90 m on Mars: the review found Red Dust landed that pilot cleanly once
+in 9 (a part lost at 4.5 to 5.4 m/s, or 120 m off), the pilot climbing 5 to
+16 m after a W and falling again, or hovering a metre up for a minute under
+"Gently down"; and X flashed for a frame as a gentle burn began. With the
+look-ahead: 25 mixes a world in the pure sim, Warm Ground 25 landings in 25
+and Red Dust 24 (the slowest pilot, 1.0 s and 0.6 s, loses a part: a
+moment's climb turns its nose down on RETRO), none climbing more than 3 m
+after a W; through the real App (hidden, 1024x576, 9 mixes) Warm Ground 9 in
+9 within 69 m of the camp, Red Dust 8 in 9 within 68 m of the base, at 1.9
+to 4.2 m/s. `tests/test_story_descent.py` flies three of those pilots on
+each world. The story smoke lands Red Dust with the autopilot, as before; a
+person has not flown either.
+
+**To reverse.** Empty `tuning.DESCENTS` (both descents fall back to their
+old plates), or take one quest out of it. The `sites=` arguments are
+optional and change nothing for a step not in the table.
+
+## 82. Leaders pass under the radio line; the landing place's plate goes on the far side
+
+**Decision.** A call-out's leader that cannot find a way clear of the
+objectives or the radio line (`Overlay._near` still tries every spot first)
+now passes under them: `story_plates.Keep` saves their pixels as drawn and
+`Overlay.draw` puts them back once the call-outs and Marmalade's marks are
+drawn, so a leader never strikes through a line of the radio. A plate drawn
+since (one that found no clear spot) stays on top: only leaders pass under. The landing
+place's label plate goes on the far side of the place from the lander
+(`story_plates.site_left`), its leader starts at the plate's nearest point
+(`edge_start`), and a spot is taken first only if that leader keeps out of a
+box round the lander (`lander_box`, 8 logical pixels each way) and does not
+cross the lander's own leader (`crosses`). With no lander on screen it goes
+left, as before. A place behind the HUD's bottom strip (Red Dust's base at
+1024x576, low down) has its leader stop at the strip's top (`stop_above`,
+`GUIDE_STRIP_CLEAR`), as the guide's marks do; its beacon stands above.
+
+**Why.** The survey of the story frames found, at 1024x576, a call-out's
+leader striking through the radio line (the tutorial's `tea_home`), and on
+the descents the landing place's plate on the lander's side, its leader
+through the lander or across the lander's own.
+
+**To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
+drawn over the decals again), and in `_site_callout` pass `left=True` and
+drop `edge`, `cross` and the lander box (the old placement), and draw the
+leader to the place itself instead of `stop_above`'s end.

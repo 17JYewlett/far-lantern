@@ -24,7 +24,11 @@ clock, HIGH/LOW and warp decals, the strip, the jar, the key strip) and of the
 radio strip, leaders included where a spot allows.
 A step's own call-out shows its key only once the key is due (steps.callout_now);
 until then the plate has no key and says what it waits for, so a key on a plate
-always means "press it now".
+always means "press it now". A descent from orbit (tuning.DESCENTS: Warm Ground's
+and Red Dust's) is taught on its landing plate the radio's way, key by key
+(game/content/story/descent.py). A leader that has to cross the objectives or the
+radio line passes under it (story_plates.Keep), and the landing place's plate sits
+on its far side from the lander, its leader clear of the lander's (story_plates).
 Colours are theme roles; hot red only for what is acting now (the open abort
 window).
 """
@@ -37,9 +41,9 @@ import numpy as np
 import pygame
 
 from game.content import strings
-from game.content.story import steps, text
+from game.content.story import descent, steps, text
 from game.input import device as input_device
-from game.scenes import key_text
+from game.scenes import key_text, story_plates
 from game.scenes import eruption_flight     # Marmalade's plate and edge tag (Warm Ground)
 from game.render.particles import SHAPE_PUFF, STORM_DUST, ParticleSystem
 from game.sim.orbit import wrap_angle
@@ -125,13 +129,19 @@ def _hint(key_start: str) -> tuple[str, str] | None:
     return next((h for h in strings.HINTS_FLIGHT if h[0].startswith(key_start)), None)
 
 
-def callout_for(o, v, *, crewed: bool, lifted: bool, world=None) -> tuple[str | None, str] | None:
+def callout_for(o, v, *, crewed: bool, lifted: bool, world=None, sites=None) -> tuple[str | None, str] | None:
     """The call-out (key cap, what it does) for the step in hand, or None. A step that names its own
     (Objective.callout) shows it: its key once due (steps.callout_now, given the `world`), before that a
     plate with no key (None) and what it waits for (text.CALLOUT_WAITS). Otherwise it is picked by kind:
     E for the tower, C for the chute once flying, the throttle for a landing (Z X when low and falling
     fast) and steering for a climb to orbit, while the player flies with fuel left. `lifted`: the flight
-    has lifted off. Without a world, a step's own call-out shows its key."""
+    has lifted off. Without a world, a step's own call-out shows its key. A descent's landing step (the
+    story's `sites` given: descent.plan) is taught the radio's way down, key by key, until it is down."""
+    if world is not None and descent.plan(o, sites) is not None:
+        if v.landed or v.destroyed:
+            return None
+        key = steps.callout_now(o, world, sites)
+        return text.CALLOUTS[key] if key in text.CALLOUTS else (None, steps.wait_label(o, world, sites))
     own_id = getattr(o, "callout", None)
     if own_id is not None and (own_id in text.CALLOUTS or own_id in text.CALLOUT_WAITS):
         if world is None:
@@ -167,10 +177,12 @@ def step_callout(d: "StoryDirector") -> tuple[int, tuple[str | None, str], bool]
     if o is None:
         return None
     shown = steps.steering_lost(objectives, o, v) or o
-    hint = callout_for(shown, v, crewed=d.crewed, lifted=d.liftoff_time is not None, world=world)
+    sites = getattr(getattr(d, "story", None), "sites", None)
+    hint = callout_for(shown, v, crewed=d.crewed, lifted=d.liftoff_time is not None, world=world, sites=sites)
     if hint is None:
         return None
-    pressed = hint[0] is not None and shown.callout is not None and steps.key_pressed(shown, world)
+    own = shown.callout is not None or descent.plan(shown, sites) is not None
+    pressed = hint[0] is not None and own and steps.key_pressed(shown, world, sites)
     return OBJ_FIRST_NUMBER + objectives.index(shown), hint, pressed
 
 
@@ -248,6 +260,7 @@ class Overlay:
         self._avoid: list[pygame.Rect] = []       # the HUD's edge pieces this frame (call-outs keep clear)
         self._lines: list[pygame.Rect] = []       # what a call-out's leader should not cross (the decals)
         self._reserved: list[pygame.Rect] = []    # what was passed to Hud.reserve last frame
+        self._leader: tuple[int, int, int, int] | None = None    # the step's plate's leader this frame
 
     # ------------------------------------------------------------------ helpers
     @property
@@ -302,11 +315,14 @@ class Overlay:
         radio = self._radio(pen, obj) if not d.card_up else pygame.Rect(0, 0, 0, 0)   # the card speaks instead
         self._taken = [obj, radio]                    # call-outs keep clear of these
         self._lines = [r for r in (obj, radio) if r.w]     # ... and their leaders of these, where they can
+        decals = story_plates.Keep(pen, self._lines)  # ... and where one cannot, it passes under them
+        kept = len(self._taken)
         self._storm_map(pen)
         self._callouts(pen)
         if d.card_up:
             self._taken.append(self._card(pen))
         eruption_flight.draw_marks(self, pen)         # Marmalade's plate or edge tag (Warm Ground), after the rest
+        decals.restore(self._taken[kept:])            # leaders under the decals; any plate drawn since stays on top
         if hud is not None and hasattr(hud, "occupied") and hasattr(hud, "reserve"):
             hud.reserve(self._taken)                  # toasts and the labels on the world keep clear of them too
             self._reserved = [pygame.Rect(r) for r in self._taken if r.w > 0 and r.h > 0]
@@ -403,19 +419,22 @@ class Overlay:
                 hint = (hint[0], key_text.fill(self._app, hint[1]))
             target = self._vessel(pen)
             drawn = False
+            self._leader = None
             if hint is not None and target is not None:
                 drawn = True
                 left = d.abort_left() if o.kind == "escape_fired" else None
                 color = _role("hot") if left is not None else None
                 size = callouts.plate_size(hint[0], hint[1])
                 x, y = self._near(pen, target, size, pips=left is not None, leader=True)
+                cx, cy = callouts.circle_centre(x, y)
+                self._leader = (int(cx), int(cy), int(target[0]), int(target[1]))   # the place's keeps clear
                 rect = callouts.draw_plate_callout(pen.dest, x, y, n, hint[0], hint[1], pen.k, target=target,
                                                    color=color, pressed=pressed)
                 self._taken.append(rect)
                 if left is not None:
                     self._pips(pen, rect.x + callouts.PLATE_PAD, rect.bottom + 2, left)
             if o.kind == "land_near" and o.site:
-                self._site_callout(pen, o.site, target if drawn else None)
+                self._site_callout(pen, o.site, target if drawn else None, lander=target)
             return
 
     def _site_distance_label(self, site_name: str, base_label: str) -> str:
@@ -578,11 +597,13 @@ class Overlay:
                             self._draw_diamond(pen, ip[0], ip[1], r + 2, purple)
                 break
 
-    def _site_callout(self, pen: kit.Pen, site_name: str, vessel: tuple[int, int] | None) -> None:
+    def _site_callout(self, pen: kit.Pen, site_name: str, vessel: tuple[int, int] | None,
+                      lander: tuple[int, int] | None = None) -> None:
         """Where to land: a label on a paper plate with its leader (no step number: the vessel's call-out
         has it) and live ground distance. Off screen, an edge tag points the way, so a landing short of
         the place can hop over. Beside the vessel's own call-out, close up, the plate stays out of the way
-        (the surface beacon and brackets remain); on the map it always shows."""
+        (the surface beacon and brackets remain); on the map it always shows. It goes on the far side of the
+        place from the `lander` (on screen), its leader clear of the lander and of the lander's own leader."""
         point = self._site_point(pen, site_name)
         if point is None:
             return
@@ -598,21 +619,27 @@ class Overlay:
             return
         side, above, below = SITE_PLATE_PAD
         w, h = kit.text_width(label) - 1 + 2 * side, above + kit.CAP + below
-        x, y = self._near(pen, point, (w, h), left=True)
+        lines = self._lines
+        if lander is not None:
+            self._lines = lines + [story_plates.lander_box(lander)]
+        x, y = self._near(pen, point, (w, h), left=story_plates.site_left(point, lander), leader=True, edge=True,
+                          cross=[self._leader] if self._leader is not None else [])
+        self._lines = lines
         plate = pygame.Rect(x, y, w, h)
-        sx = max(plate.left, min(plate.right - 1, point[0]))
-        sy = max(plate.top, min(plate.bottom - 1, point[1]))
-        if abs(point[0] - sx) + abs(point[1] - sy) > kit.ARROW_LEN + 2:
-            callouts.draw_cased_arrow(pen.dest, sx, sy, point[0], point[1], pen.k)
+        sx, sy = story_plates.edge_start(x, y, (w, h), point)
+        ex, ey = story_plates.stop_above((sx, sy), point, pen.h - GUIDE_STRIP_CLEAR - 1)   # not into the strip
+        if abs(ex - sx) + abs(ey - sy) > kit.ARROW_LEN + 2:
+            callouts.draw_cased_arrow(pen.dest, sx, sy, ex, ey, pen.k)
         callouts.draw_plate_text(pen.dest, x + side, y + above, label, pen.k)
         self._taken.append(plate)
 
     def _near(self, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool = False,
-              pips: bool = False, leader: bool = False) -> tuple[int, int]:
+              pips: bool = False, leader: bool = False, edge: bool = False, cross=()) -> tuple[int, int]:
         """Where a call-out's plate (``size``) goes for a target: up and to the right of it (left of it with
         `left`), else below it, then those spots moved further away (CALLOUT_STEPS), kept clear of the decals
         already drawn, the HUD's edge pieces, the top row, the strip and the edges. With `leader`, a spot
-        whose leader crosses no decal comes first. If nothing is clear, the spot that covers least."""
+        whose leader crosses no decal (nor a leader in `cross`) comes first: from the circled number, or from
+        the plate's nearest edge (`edge`: a label plate). If nothing is clear, the spot that covers least."""
         dx, dy = CALLOUT_OFFSET
         w, h = size[0], size[1] + (PIP_ROOM if pips else 0)
         sides = (-1, 1) if left else (1, -1)
@@ -631,9 +658,10 @@ class Overlay:
         if clear:
             if leader:
                 for x, y in clear:
-                    cx, cy = callouts.circle_centre(x, y)
+                    cx, cy = story_plates.edge_start(x, y, (w, h), target) if edge else callouts.circle_centre(x, y)
                     seg = (int(cx), int(cy), int(target[0]), int(target[1]))
-                    if not any(r.clipline(*seg) for r in self._lines):
+                    if not any(r.clipline(*seg) for r in self._lines) and \
+                            not any(story_plates.crosses(seg, c) for c in cross):
                         return x, y
             return clear[0]
 

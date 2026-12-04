@@ -421,6 +421,7 @@ CALLOUT_WAITS: dict[str, str] = {
     "chute": "Opens in the air",
     "ease": "Wait for {alt:.0f} m",
     "land": "Gently down",                          # steps.LANDING_CALLOUT: S or W only when one is due
+    "descend": "Burn at {burn:.0f} m out",          # a descent from orbit before its burn (tuning.DESCENTS: descent.py)
     "climb": "Up past {air:.0f} m",                 # Frost Morning's climb above the air: no key (steps.NO_KEY_KINDS)
     "soak": "Soaking in the cold",                 # ... and its cold soak, while Gauge pulses the joint
     "lap": "Once more round",                       # a "lap" step: no key (steps.NO_KEY_KINDS)
