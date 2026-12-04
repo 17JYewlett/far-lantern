@@ -159,7 +159,7 @@ def test_options_on_the_lid_asks_once_before_quitting():
     app.scene_name, app.esc_offered, app.running = "menu", 0.0, True
     app._classes = {}
     App._handle_event(app, button("start", iid=5))
-    assert app.running and notes == ["The Menu button again to quit. Your progress is saved."]
+    assert app.running and notes == ["The Menu button again to quit."]     # (a scripted run saves nothing)
     App._handle_event(app, button("start", down=False, iid=5))
     App._handle_event(app, button("start", iid=5))
     assert not app.running

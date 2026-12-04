@@ -2270,7 +2270,12 @@ is crossed, and a new step number picks afresh. When it moves, it goes
 where it will stay clear longest if the rocket keeps moving across the
 screen as it did last frame (looked at 6 times over
 `STEP_CALLOUT_AHEAD_S`, 0.3 s), then where it has `STEP_CALLOUT_ROOM`
-(8 logical pixels) clear all round. It gives way to the toasts, not they
+(8 logical pixels) clear all round. Once it has taken a spot (a move or a
+fresh pick) it settles there for `STEP_CALLOUT_SETTLE_S` (0.3 s) whatever
+runs into it, so it never moves on two frames in a row and never chases a
+toast still finding its place; once it has changed side of the rocket it
+keeps to that side for `STEP_CALLOUT_SIDE_S` (1 s), on the best spot there
+or the one there that covers least. It gives way to the toasts, not they
 to it: a toast keeps its place on the top edge, so a plate never pushes
 one down into the middle of the frame. The caps are ones
 `CAP_ACTIONS["flight"]` already has, swapped for the device in use like the
@@ -2294,10 +2299,18 @@ C only arms a canopy that never opens. Picked afresh every frame, the
 plate hopped from side to side as the labels and toasts round it slid; a
 verifier's pilot counted three moves in three frames at 1600x900 with the
 memory alone, because a covered plate took a spot that was clear only that
-frame. With the look ahead, the same pilot (2026-12-04) moved the plate 1
-time in the climb at 1600x900, 3 at 1280x720 and 1920x1080 and 7 at
-1024x576 (where the top of the frame is crowded), never on two frames in a
-row. Measured 2026-12-04 with a scripted pilot that does only what each
+frame. The look ahead alone was not enough at 1024x576: with a slower
+pilot (1.0 s to react) or a pad, the plate took 3 or 4 places in 6 frames,
+swapping sides, while the rocket sent the "High enough!" toast from the
+top edge down to the bottom centre (a covered plate moved at once, and the
+look ahead foresees the rocket, not a toast). With the settle and the side
+rule, a pilot that counts every move of more than 12 logical px of a plate
+with the same words (2026-12-04: the keyboard reacting in 0.4 s and 1.0 s,
+and a posted PlayStation and Xbox pad at 1024x576) saw the plate move 1
+time in the climb at 1600x900, 3 at 1280x720 and 1920x1080 and 6 to 9 at
+1024x576 (where the top of the frame is crowded), never on two frames in
+a row and never back to a side it had left within 1 s. Measured
+2026-12-04 with a scripted pilot that does only what each
 plate says, after a reaction time: 0.4 s, orbit at T+27 s (`1496 x 499 m`,
 20% of the tank left); 1.0 s, orbit at T+41 s (`8831 x 875 m`, 13%). The
 test
