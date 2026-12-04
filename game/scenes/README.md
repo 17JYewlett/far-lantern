@@ -87,12 +87,14 @@ its own (it needs a run): use `--story`.
 | `flight_controls.py` | Keyboard and mouse for flight: looks each press up as a "flight" action in the run's bindings (`game/input`) and carries it out (`act`); the old key tuples are the defaults, kept for tests and the smokes. `throttle_cap(scene)` is the most the pilot's keys open the throttle: a story flight's `Flight.max_throttle`, else all of it |
 | `flight_camera.py` | `FlightCamera`: one continuous zoom from the rocket to the solar system |
 | `flight_view.py` | Sprite cache, worlds, orbit circles, trajectory, pad, canopies, the craft. `SpriteCache.fixed(key, bake)` keeps any sprite that never changes, baked on first use; `SpriteCache.beside` lists what stands beside a site's base, drawn with it behind the rocket (Marmalade beside Io's camp) |
-| `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out |
+| `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out (and free flight's later steps on the same plate, stepping round the HUD) |
+| `flight_callouts.py` | Free flight's numbered call-outs after the opening's Space: the climb's steps 2 to 4 and the parachute's 5 (`next_step`, `FlightSteps`; below). Pure |
+| `flight_nudges.py` | `CoastNudge`: once a flight, a long safe coast at normal time says how to hurry time (below). Pure |
 | `flight_effects.py` | `ScreenFeel` (shake, a quake, flash, the big title), `EventReactions` (one `on_<kind>` per sim event) and `say` (every flight toast). `ScreenFeel.quake(amount)` shakes as the ground itself shakes: slow to die away, and as strong zoomed out as close up (`QUAKE_MAX_PX`, `QUAKE_DECAY`), where a knock's shake fades with the zoom |
 | `flight_report.py` | `FlightReport`: telemetry, slow motion, the report card, the goal clock |
 | `hud_feed.py` | `World` to `HudState`, `AudioState`, `LanternInput` and the report's telemetry `Sample`; a `ClockFace` to `HudState` |
 | `presets.py` | The `--preset` situations |
-| `mars_base.py` | The Mars base sprite, drawn where a system has a `base` site |
+| `mars_base.py` | The Mars base sprite, drawn where a system has a `base` site (and Io's camp). Each feature is painted through its own `Canvas.window`, so the first bake takes about 0.14 s, not most of a second |
 | `story.py` | `StoryScene`: a script knot over a backdrop, against the story's clock; the story card |
 | `story_stage.py` | The backdrops story scenes play on (with Marmalade beside the Io camp, `Look.volcano`), and the boarding animation |
 | `story_flow.py` | `StoryFlow` (one run across scenes), `start_story`, `StoryFlightScene` |
@@ -527,6 +529,26 @@ lantern. Meeting a goal toasts its time and tier and saves a new best in
   one (`EventReactions.on_atmo_exit`, `strings.TITLE` from `config.TITLE`;
   where it goes is in [game/ui/README.md](../ui/README.md#flight-hud)).
 - The first liftoff sets `seen_opening`.
+- After liftoff the same plate carries on, one step at a time, numbered on
+  from the Space call-out (`flight_callouts.py`, words in
+  `strings.FLIGHT_STEPS`, numbers `tuning.STEP_*`): **2** `A D` "Lean over a
+  little" (1.5 s after liftoff, until the pilot has steered 0.5 s or 8 s
+  pass), **3** `X` "Engine off" (from the "High enough!" toast until the
+  engine is cut), **4** at the top of the coast: `A D` "Turn the nose flat",
+  then "Coast to the top" with no key, then `Z` "Burn flat at the top"
+  (3 s before the high point; pressed while it burns), then `X` "In orbit.
+  Engine off". Steps 2 to 4 come only on the run's first free flight from
+  the pad (`session.flights` still 0); **5** `C` "Parachute" on any free
+  flight, falling with a packed parachute where it can open (or above the air
+  on the way down, where C arms it). Never in a story (the director has its
+  own call-outs), with an autopilot, a flight card or the key hints hidden
+  (F1). A key on a plate means press it now. The plate points at the rocket
+  up and to its right, or steps round the HUD, the HIGH and LOW labels and
+  the rocket's path (down and right, then the left, then a plate further
+  out: `STEP_CALLOUT_STEPS`), taking first a spot whose leader crosses no
+  decal. It gives way to the toasts, which keep their place; the toasts
+  are unchanged. A pilot who does only what the plates say reaches orbit
+  in the Starter (`tests/test_scenes_flight_callouts.py`).
 
 ## Flight toasts worth knowing
 
@@ -554,6 +576,7 @@ rules in `FlightScene.update`:
 | "On course to meet the Moon. X keeps it." (`strings.MEET_AHEAD`) | once per moon per flight, burning from an orbit, when the path first enters a moon's pull | `FlightScene._meet_hint` |
 | "This stage is dry. Space lets it go." (`strings.FUEL_OUT_STAGE`) | again every `STAGE_REMINDER_SECONDS` (8) while a dry stage is carried with the throttle open and another stage waits, never while a card is busy | `FlightScene._stage_reminder` |
 | "HUD hidden. H brings it back." (`strings.HUD_HIDDEN`; the key is a key word, so it follows the bindings and the device) | a note for `HUD_HIDDEN_NOTE_SECONDS` (3), then gone (nothing fades) | `FlightControls.key_down`, drawn in `FlightScene.draw` |
+| "A long coast. The full stop key hurries time, the comma key slows it." (`strings.COAST_HINT`, topic `coast`; key words) | once per flight, free flight with the key hints on, after `COAST_HINT_SECONDS` (8) coasting at normal time with the engine off, in orbit or on a path that meets a moon; never on a coast up to a high point, nor once warp has been used that flight | `flight_nudges.CoastNudge` |
 | The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
 
 A toast with the same text and kind as one still showing restarts that

@@ -141,25 +141,76 @@ def draw_markers(ui: pygame.Surface, cam: Camera, markers: list[Marker],
 # ============================================================================
 # The opening call-out and the key note
 # ============================================================================
-def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None, key: str, label: str,
-                         clock: float) -> None:
+def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None, key: str | None, label: str,
+                         clock: float, number: int = 1, pressed: bool | None = None,
+                         avoid: list[pygame.Rect] = ()) -> pygame.Rect:
     """The whole tutorial for the first seconds: call-out No. 1 on a paper plate (the circled
     number, the key in a box, what it does) with a cased leader and a filled arrowhead pointing
     at ``target`` (the rocket, in screen pixels). The key blinks as if pressed. Navy ink on
-    paper reads on the day sky, the night and Mars alike. Without a target it sits below centre."""
+    paper reads on the day sky, the night and Mars alike. Without a target it sits below centre.
+
+    Free flight's later steps use it too (flight_callouts.py): ``number`` is the circled number,
+    ``pressed`` True draws the key pressed and still (at work; None blinks it), ``key`` None is a
+    plate with no key. ``avoid`` (SCREEN rects: the HUD and its toasts, the trajectory's labels, the
+    rocket) moves the plate from up and right of the rocket to the first clear spot round it
+    (``_callout_spot``). Returns the plate's logical rect."""
     k = kit.k_for(ui.get_size())
     lw, lh = kit.logical_size(ui.get_size(), k)
-    pressed = int(clock / style.HUD_BLINK) % 2 == 1
+    if pressed is None:
+        pressed = int(clock / style.HUD_BLINK) % 2 == 1
     sw, sh = callouts.plate_size(key, label)
     if target is None:
         x, y = (lw - sw) // 2, int(lh * tuning.OPENING_HINT_Y) - sh // 2
-        callouts.draw_plate_callout(ui, x, y, 1, key, label, k, pressed=pressed)
-        return
+        return callouts.draw_plate_callout(ui, x, y, number, key, label, k, pressed=pressed)
     tx, ty = int(target[0]) // k, int(target[1]) // k
+    x, y = _callout_spot(lw, lh, tx, ty, sw, sh, [_logical(r, k) for r in avoid])
+    return callouts.draw_plate_callout(ui, x, y, number, key, label, k, target=(tx, ty), pressed=pressed)
+
+
+def _logical(r, k: int) -> pygame.Rect:
+    """The logical rect covering a screen rect."""
+    r = pygame.Rect(r)
+    x0, y0 = r.x // k, r.y // k
+    return pygame.Rect(x0, y0, -(-r.right // k) - x0, -(-r.bottom // k) - y0)
+
+
+def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int,
+                  avoid: list[pygame.Rect]) -> tuple[int, int]:
+    """Top-left (logical) of a call-out plate of size (sw, sh) pointing at (tx, ty): up and right of it
+    (tuning.OPENING_CALLOUT_OFFSET), or mirrored down, left, or both, then those moved a plate further out
+    (tuning.STEP_CALLOUT_STEPS). The first whose plate and leader are both clear of ``avoid`` wins (a rect
+    the target sits in does not count against the leader); then the first whose plate is clear; with none
+    clear, the one that covers least. Each is kept inside the window, under the top edge's room and above
+    the bottom strip."""
     ox, oy = tuning.OPENING_CALLOUT_OFFSET
-    x = max(style.HUD_EDGE, min(lw - style.HUD_EDGE - sw, tx + ox - callouts.PLATE_PAD))
-    y = max(style.HUD_EDGE + 40, min(lh - style.HUD_STRIP_H - style.HUD_GAP - sh, ty + oy - callouts.PLATE_PAD))
-    callouts.draw_plate_callout(ui, x, y, 1, key, label, k, target=(tx, ty), pressed=pressed)
+    pad = callouts.PLATE_PAD
+    x_lo, x_hi = style.HUD_EDGE, lw - style.HUD_EDGE - sw
+    y_lo, y_hi = style.HUD_EDGE + 40, lh - style.HUD_STRIP_H - style.HUD_GAP - sh
+    right, left = tx + ox - pad, tx - ox + pad - sw
+    up, down = ty + oy - pad, ty - oy + pad - sh
+    spots: list[tuple[int, int]] = []
+    for step in range(1 + max(0, int(getattr(tuning, "STEP_CALLOUT_STEPS", 0)))):
+        far = step * (sh + 2)
+        for x, y in ((right, up - far), (right, down + far), (left, up - far), (left, down + far)):
+            spot = (max(x_lo, min(x_hi, x)), max(y_lo, min(y_hi, y)))     # the right first: a short leader
+            if spot not in spots:
+                spots.append(spot)
+    plate_clear = [spot for spot in spots if pygame.Rect(spot[0], spot[1], sw, sh).collidelist(avoid) < 0]
+    crossed = [r for r in avoid if not r.collidepoint(tx, ty)]
+
+    def leader_clear(spot: tuple[int, int]) -> bool:
+        cx, cy = callouts.circle_centre(*spot)
+        return not any(r.clipline((int(cx), int(cy)), (tx, ty)) for r in crossed)
+    for spot in plate_clear:
+        if leader_clear(spot):
+            return spot
+    if plate_clear:
+        return plate_clear[0]
+
+    def covered(spot: tuple[int, int]) -> int:
+        box = pygame.Rect(spot[0], spot[1], sw, sh)
+        return sum(box.clip(r).w * box.clip(r).h for r in avoid)
+    return min(spots, key=covered)
 
 
 @lru_cache(maxsize=8)

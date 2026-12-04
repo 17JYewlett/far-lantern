@@ -32,9 +32,11 @@ from game.render import ParticleSystem, Renderer, sun_shade
 from game.scenes import flight_view as view
 from game.scenes import hud_feed, key_text, presets, tuning
 from game.scenes.base import BaseScene
+from game.scenes.flight_callouts import FlightSteps
 from game.scenes.flight_camera import FlightCamera
 from game.scenes.flight_controls import FlightControls
 from game.scenes.flight_effects import EventReactions, ScreenFeel, say
+from game.scenes.flight_nudges import CoastNudge
 from game.scenes.flight_report import FlightReport
 from game.scenes.session import Session
 from game.sim import RocketDesign, World, generate_system, starter_designs
@@ -142,6 +144,8 @@ class FlightScene(BaseScene):
         self._card_cover = 0.0          # 0..1: the HUD slides off its edges while the flight card is up (the page has the floor)
         self._opening_alpha = 0.0       # the single pulsing "Space" hint before the first liftoff
         self._opening_hint: pygame.Surface | None = None
+        self.steps = FlightSteps()      # ... and free flight's next step after it, on the same plate (flight_callouts.py)
+        self.coast = CoastNudge()       # "A long coast: . hurries time", once a flight (flight_nudges.py)
         self.prime_title(strings.TITLE, strings.TITLE_SUB)
 
         for body in self.system.bodies:
@@ -151,6 +155,7 @@ class FlightScene(BaseScene):
         presets.apply(self, preset)
         if director is not None:
             director.attach(self)       # the story clock, the countdown, the leak (before the record begins)
+        self.steps.begin(self)          # the run's first free flight from the pad teaches the climb
         self.report.begin()             # the preset may have moved the vessel: start the record from here
         if preset == "pad" and director is None and not self._opening():
             # (while the SPACE call-out greets the flight it is the only thing said: the name waits for later)
@@ -254,6 +259,8 @@ class FlightScene(BaseScene):
         self.flights += 1
         if self.session.flights >= tuning.HINT_FLIGHTS:
             self.hints_on = False
+        self.steps.begin(self)
+        self.coast.reset()
         if self.lantern is not None:
             self.lantern.relight()
         self.audio.play("relight")
@@ -295,6 +302,8 @@ class FlightScene(BaseScene):
         self._high_enough_hint()
         self._escape_hint()
         self._meet_hint()
+        self.steps.update(self, dt)     # free flight's next step, on a plate pointed at the rocket
+        self.coast.update(self, dt, say)
         self._stage_reminder(dt)
         self.report.update(dt)
         self.hud_note = max(0.0, self.hud_note - dt)
@@ -490,11 +499,14 @@ class FlightScene(BaseScene):
             self.hud.aside = aside
             self.hud.draw(ui, self._hud_state())
             if settled:
-                self._draw_opening_hint(ui)
+                self._draw_opening_hint(ui, self.hud.occupied() + labels)   # this frame's HUD and toasts
         elif self.hud_note > 0.0 and not self.hud_visible:
             self._draw_hud_note(ui)                   # H just hid everything: say how to get it back
         if self.director is not None:
             self.director.draw(ui)                    # story mode: radio strip, objectives, call-outs, hint card
+        else:
+            self.hud.reserve([])                      # free flight reserves nothing: only the now-playing card, drawn
+                                                      # after this, adds its place (its old places would stay for good)
         self.report.draw(ui)
         renderer.end_frame(ui)
 
@@ -543,13 +555,24 @@ class FlightScene(BaseScene):
             return True
         return not self.cam.map_mode and self.hint_clock < tuning.HINT_FOLD_SECONDS
 
-    def _draw_opening_hint(self, ui: pygame.Surface) -> None:
-        """Call-out No. 1 pointing at the rocket, its key blinking: the whole tutorial for the first seconds."""
-        if self._opening_alpha <= 0.5:
+    def _draw_opening_hint(self, ui: pygame.Surface, avoid: list = ()) -> None:
+        """Call-out No. 1 pointing at the rocket, its key blinking: the whole tutorial for the first seconds.
+        After liftoff, free flight's next step on the same plate (flight_callouts.py), clear of ``avoid``
+        (screen rects: the HUD and its toasts, the trajectory's labels) and of the rocket, in the device's
+        own cap. The plate gives way to a toast, not the toast to it: toasts keep their place on the top
+        edge, and the plate moves round them."""
+        step = self.steps.step if self._opening_alpha <= 0.5 else None
+        if self._opening_alpha <= 0.5 and step is None:
             return
         target = view.vessel_screen_point(self.cam.camera, self.world, self.icon_anchor, self.icon_scale)
-        cap, words = input_device.swap_cap(self.app, strings.OPENING_HINT, "flight") or strings.OPENING_HINT
-        view.draw_opening_callout(ui, target, cap, key_text.fill(self.app, words), self._clock)
+        if step is None:
+            cap, words = input_device.swap_cap(self.app, strings.OPENING_HINT, "flight") or strings.OPENING_HINT
+            view.draw_opening_callout(ui, target, cap, key_text.fill(self.app, words), self._clock)
+            return
+        box = view.vessel_screen_rect(self.cam.camera, self.world, self.icon_anchor, self.icon_scale)
+        view.draw_opening_callout(ui, target, input_device.swap_key(self.app, step.cap, "flight"),
+                                  key_text.fill(self.app, step.words), self._clock, number=step.number,
+                                  pressed=step.pressed or None, avoid=list(avoid) + ([box] if box else []))
 
     def _draw_hud_note(self, ui: pygame.Surface) -> None:
         """The one line left on screen after H hid the HUD, where the opening hint sits, until it runs out."""

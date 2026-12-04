@@ -718,3 +718,22 @@ PAD_WORDS: dict[str, dict[str, str]] = {
 KEY_WORD_ON_KEYBOARD = "{key} on the keyboard"   # an action the pad has no button for ("R on the keyboard")
 KEY_WORD_ON_PAD = "{key} on a controller"        # ... and one only a pad has (no sentence names one today)
 KEY_WORD_UNSET = "its key"                       # an action with no key or button at all
+
+# --- free-flight-teaching ---
+# --------------------------------------------------------------------------
+# Free flight's climb, taught on numbered call-outs after the opening's Space (game/scenes/flight_callouts.py),
+# one plate at a time, pointed at the rocket: (key cap, what it says). The cap is a plain keyboard cap the scene
+# swaps for the device in use; None is a plate with no key (it says what it waits for). A key on a plate means
+# press it now.
+# --------------------------------------------------------------------------
+FLIGHT_STEPS: dict[str, tuple[str | None, str]] = {
+    "lean": ("A  D", "Lean over a little"),          # 2: just after liftoff
+    "engine_off": ("X", "Engine off"),               # 3: from "High enough!"
+    "nose_flat": ("A  D", "Turn the nose flat"),     # 4: coasting up to the high point, the nose not yet flat ...
+    "coast_top": (None, "Coast to the top"),         # ... flat, with the top still a way off
+    "burn_top": ("Z", "Burn flat at the top"),       # ... at the top (drawn pressed while it burns)
+    "in_orbit": ("X", "In orbit. Engine off"),       # ... the low point out of the air, the engine still burning
+    "chute": ("C", "Parachute"),                     # 5: any free flight, falling with a packed parachute
+}
+# A safe coast at normal time (an orbit, or a moon met ahead), once a flight (game/scenes/flight_nudges.py)
+COAST_HINT = "A long coast. {key:warp_faster} hurries time, {key:warp_slower} slows it."

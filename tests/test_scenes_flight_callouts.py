@@ -1,0 +1,315 @@
+"""Free flight's numbered call-outs after the opening's Space (game/scenes/flight_callouts.py): the rule with plain
+numbers, what a flight remembers, and a pilot who does only what each plate says reaching orbit in the Starter."""
+from __future__ import annotations
+
+import math
+import os
+from types import SimpleNamespace
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+
+import pytest
+
+from game.content import strings
+from game.input import defaults
+from game.scenes import flight_callouts as fc
+from game.scenes import tuning
+from game.scenes.flight import FlightScene
+from game.scenes.flight_callouts import FlightSteps, StepState, next_step
+from game.sim import PlacedPart, RocketDesign, World, generate_system
+
+DT = 1.0 / 60.0
+
+
+def climbing(**fields) -> StepState:
+    """The first free flight, just off the pad: hints on, the climb taught."""
+    state = StepState(hints=True, teach=True, lifted=2.0, situation="flying", burning=True, vertical_speed=8.0)
+    for name, value in fields.items():
+        setattr(state, name, value)
+    return state
+
+
+def at_top(**fields) -> StepState:
+    """Coasting up to a high point above the air, the low point still in it, the nose flat."""
+    base = dict(lifted=20.0, steered=1.0, high_enough=True, cut_done=True, burning=False, situation="suborbital",
+                to_top=4.0, vertical_speed=10.0, high_clear=True, low_in_air=True, off_flat_deg=5.0)
+    base.update(fields)
+    return climbing(**base)
+
+
+def falling(**fields) -> StepState:
+    """Any free flight, falling through the air with a packed parachute, slow enough for it to open."""
+    base = dict(teach=False, lifted=30.0, burning=False, situation="flying", vertical_speed=-5.0, in_air=True,
+                speed=12.0, chute_safe_speed=40.0, chute="packed", low_in_air=True)
+    base.update(fields)
+    return climbing(**base)
+
+
+def ids(state: StepState):
+    step = next_step(state)
+    return None if step is None else (step.number, step.id)
+
+
+# ============================================================================ the rule
+def test_no_plate_before_liftoff():
+    assert next_step(StepState(teach=True, lifted=None, situation="landed")) is None
+    assert next_step(climbing(lifted=None, situation="landed", burning=False)) is None
+
+
+def test_lean_from_a_second_and_a_half_after_liftoff_until_half_a_second_of_steering():
+    assert next_step(climbing(lifted=1.0)) is None
+    step = next_step(climbing(lifted=2.0))
+    assert (step.number, step.id, step.cap) == (2, "lean", "A  D") and not step.pressed
+    assert next_step(climbing(lifted=2.0, steering=True, steered=0.2)).pressed      # held: at work
+    assert next_step(climbing(lifted=3.0, steered=tuning.STEP_LEAN_STEER_S)) is None
+    assert next_step(climbing(lifted=tuning.STEP_LEAN_UNTIL_S + 0.1)) is None        # never leant: it goes anyway
+
+
+def test_engine_off_from_high_enough_until_the_throttle_is_shut():
+    step = next_step(climbing(lifted=8.0, high_enough=True))
+    assert (step.number, step.id, step.cap) == (3, "engine_off", "X")
+    assert ids(climbing(lifted=4.0, high_enough=True)) == (3, "engine_off")          # before the lean: X wins
+    assert ids(climbing(lifted=8.0, high_enough=True, burning=False)) != (3, "engine_off")
+    assert next_step(climbing(lifted=8.0, high_enough=True, situation="escaping")) is None
+    assert ids(climbing(lifted=12.0, high_enough=True, cut_done=True)) != (3, "engine_off")   # cut once: done
+
+
+def test_burn_flat_at_the_top():
+    assert ids(at_top()) == (4, "coast_top")                     # four seconds to go, the nose flat: wait
+    assert next_step(at_top()).cap is None                       # ... and a plate that waits has no key
+    step = next_step(at_top(to_top=2.0))
+    assert (step.number, step.id, step.cap, step.pressed) == (4, "burn_top", "Z", False)
+    assert ids(at_top(off_flat_deg=60.0)) == (4, "nose_flat")
+    assert next_step(at_top(off_flat_deg=60.0)).cap == "A  D"
+    assert ids(at_top(to_top=None, vertical_speed=-2.0)) == (4, "burn_top")       # just past the top: still burn
+    assert ids(at_top(to_top=tuning.STEP_TOP_TURN_S + 1.0)) is None                # a long way to the top yet
+    # burning there: Z at work, then X once the low point is out of the air
+    step = next_step(at_top(top_started=True, burning=True, to_top=1.0))
+    assert (step.id, step.pressed) == ("burn_top", True)
+    step = next_step(at_top(top_started=True, burning=True, situation="orbiting", low_in_air=False))
+    assert (step.number, step.id, step.cap) == (4, "in_orbit", "X")
+    # nothing to burn for
+    assert next_step(at_top(top_done=True)) is None
+    assert next_step(at_top(situation="orbiting", low_in_air=False)) is None
+    assert next_step(at_top(high_clear=False, situation="flying")) is None         # the top is in the air
+    assert next_step(at_top(to_top=None, vertical_speed=-20.0, situation="flying")) is None   # back in the air
+
+
+def test_a_flat_nose_stays_flat_within_the_slack():
+    edge = tuning.STEP_FLAT_DEG + tuning.STEP_FLAT_SLACK_DEG * 0.5
+    assert ids(at_top(off_flat_deg=edge)) == (4, "nose_flat")
+    assert ids(at_top(off_flat_deg=edge, flat_held=True)) == (4, "coast_top")
+    assert ids(at_top(off_flat_deg=tuning.STEP_FLAT_DEG + tuning.STEP_FLAT_SLACK_DEG + 1.0,
+                      flat_held=True)) == (4, "nose_flat")
+
+
+def test_the_parachute_on_any_free_flight():
+    step = next_step(falling())
+    assert (step.number, step.id, step.cap) == (5, "chute", "C")
+    assert ids(falling(teach=True)) == (5, "chute")
+    assert next_step(falling(speed=50.0)) is None                # too fast: C would tear it
+    assert next_step(falling(chute="armed")) is None             # pressed: it opens by itself
+    assert next_step(falling(chute="none")) is None
+    assert next_step(falling(vertical_speed=-1.0)) is None       # hardly falling
+    assert next_step(falling(situation="landed")) is None
+    assert ids(falling(in_air=False, situation="suborbital")) == (5, "chute")       # above the air, coming down: C arms it
+    assert next_step(falling(in_air=False, situation="orbiting", low_in_air=False)) is None
+
+
+def test_nothing_with_the_hints_off():
+    for state in (climbing(), climbing(lifted=8.0, high_enough=True), at_top(), at_top(to_top=2.0), falling()):
+        assert next_step(state) is not None
+        state.hints = False
+        assert next_step(state) is None
+
+
+def test_a_later_flight_shows_only_the_parachute():
+    for state in (climbing(), climbing(lifted=8.0, high_enough=True), at_top(), at_top(to_top=2.0)):
+        state.teach = False
+        assert next_step(state) is None
+    assert ids(falling(teach=False)) == (5, "chute")
+
+
+def test_every_plate_names_a_flight_key_and_fits_a_small_window():
+    from game.ui import callouts
+
+    caps = defaults.CAP_ACTIONS["flight"]
+    for step_id, (cap, words) in strings.FLIGHT_STEPS.items():
+        assert cap is None or cap in caps, step_id                # the scene swaps it for the device's own
+        assert words and "{" not in words and len(words) <= 24, step_id
+        assert callouts.plate_size(cap, words)[0] <= 200, step_id   # under half of 1024x576's 512 logical pixels
+
+
+def test_the_plate_steps_round_what_it_must_not_cover():
+    import pygame
+    from game.scenes import flight_labels
+
+    lw, lh, sw, sh = 512, 288, 120, 19
+    tx, ty = 256, 144
+    first = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [])
+    ox, oy = tuning.OPENING_CALLOUT_OFFSET
+    assert first[0] > tx and first[1] < ty                      # up and right, as the opening's
+    block = [pygame.Rect(first[0], first[1], sw, sh)]
+    second = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, block)
+    assert second[0] == first[0] and second[1] > ty             # down and right: the leader stays short
+    block.append(pygame.Rect(second[0], second[1], sw, sh))
+    third = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, block)
+    assert third[0] + sw < tx and third[1] < ty                 # up and left
+    everything = [pygame.Rect(0, 0, lw, lh)]
+    assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, everything) == first   # nowhere clear: the first
+
+
+def test_the_plate_keeps_its_leader_off_a_decal_too():
+    import pygame
+    from game.scenes import flight_labels
+    from game.ui import callouts
+
+    lw, lh, sw, sh = 512, 288, 120, 19
+    tx, ty = 256, 144
+    first = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [])
+    cx, cy = callouts.circle_centre(*first)
+    decal = pygame.Rect(0, 0, 6, 6)
+    decal.center = (int((cx + tx) / 2), int((cy + ty) / 2))      # across the first spot's leader, not its plate
+    assert not decal.colliderect(pygame.Rect(first[0], first[1], sw, sh))
+    moved = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [decal])
+    assert moved != first
+    mx, my = callouts.circle_centre(*moved)
+    assert not decal.clipline((int(mx), int(my)), (tx, ty))
+    under = pygame.Rect(tx - 3, ty - 3, 6, 6)                    # the rocket's own box: a leader must end in it
+    assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [under]) == first
+
+
+# ============================================================================ what a flight remembers
+def scene_stub(world, **fields):
+    """A stand-in FlightScene with what FlightSteps reads (and what _high_enough_hint needs)."""
+    toasts = []
+    scene = SimpleNamespace(world=world, system=world.system, director=None, autopilot=None, hints_on=True,
+                            liftoffs=0, session=SimpleNamespace(flights=0), report=SimpleNamespace(busy=False),
+                            _warned_high=False, _warned_escape=False, app=None, toasts=toasts,
+                            hud=SimpleNamespace(toast=lambda text, kind, seconds: toasts.append(text)))
+    for name, value in fields.items():
+        setattr(scene, name, value)
+    return scene
+
+
+def test_only_the_runs_first_free_flight_from_the_pad_teaches_the_climb(make_world):
+    steps = FlightSteps()
+    world = make_world("Starter")
+    steps.begin(scene_stub(world))
+    assert steps.teach
+    steps.begin(scene_stub(world, session=SimpleNamespace(flights=1)))
+    assert not steps.teach                                       # a restart after a flight, or a later visit
+    steps.begin(scene_stub(world, director=object()))
+    assert not steps.teach                                       # a story teaches its own way
+    world.place_in_orbit(world.system.home.id, 300.0)
+    steps.begin(scene_stub(world))
+    assert not steps.teach                                       # a preset off the pad
+
+
+def test_the_liftoff_clock_starts_at_this_flights_liftoff(make_world):
+    steps = FlightSteps()
+    scene = scene_stub(make_world("Starter"), liftoffs=2)       # a restart in a scene that has flown twice
+    steps.begin(scene)
+    steps.update(scene, DT)
+    assert steps.lifted is None
+    scene.liftoffs = 3
+    steps.update(scene, DT)
+    assert steps.lifted == 0.0
+    steps.update(scene, 0.5)
+    assert steps.lifted == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("change", [dict(director=object()), dict(autopilot=object()), dict(hints_on=False),
+                                    dict(report=SimpleNamespace(busy=True))])
+def test_no_plate_in_a_story_with_an_autopilot_a_card_or_the_hints_hidden(make_world, change):
+    scene = scene_stub(make_world("Starter"))
+    steps = FlightSteps()
+    steps.begin(scene)
+    assert steps.read(scene, DT).hints
+    for name, value in change.items():
+        setattr(scene, name, value)
+    assert not steps.read(scene, DT).hints
+
+
+def test_the_nose_off_the_horizon_ahead(make_world):
+    world = make_world("Starter")
+    world.place_in_orbit(world.system.home.id, 300.0)
+    v = world.vessel
+    ahead = math.atan2(v.vy, v.vx)
+    v.angle = ahead
+    assert fc.off_flat_deg(v) == pytest.approx(0.0, abs=1.0)
+    v.angle = v.up_angle()
+    assert fc.off_flat_deg(v) == pytest.approx(90.0, abs=1.0)
+    v.angle = ahead + math.pi                                    # flat, but backwards: not the way it is going
+    assert fc.off_flat_deg(v) == pytest.approx(180.0, abs=1.0)
+
+
+def test_a_fall_under_a_packed_parachute_shows_c_until_it_is_pressed():
+    world = World(generate_system(), RocketDesign("t", [PlacedPart("pod", 4, 0), PlacedPart("parachute", 4, 2)]))
+    v = world.vessel
+    up = v.up_angle()
+    height = world.system.home.atmosphere_height * 0.5
+    v.x += math.cos(up) * height
+    v.y += math.sin(up) * height
+    v.vx, v.vy = -math.cos(up) * 8.0, -math.sin(up) * 8.0
+    v.landed = v.in_contact = False
+    world.invalidate_prediction()
+    scene = scene_stub(world, session=SimpleNamespace(flights=2), liftoffs=1)
+    steps = FlightSteps()
+    steps.begin(scene)
+    assert steps.update(scene, DT).id == "chute"
+    world.deploy_parachutes()
+    assert steps.update(scene, DT) is None
+
+
+# ============================================================================ a pilot who does as the plates say
+def test_a_pilot_who_only_does_what_the_plates_say_reaches_orbit_in_the_starter(make_world):
+    """Space, then each plate's key after a reaction time: D for a second at the lean, X at "Engine off", the
+    nose round to the horizon at "Turn the nose flat", Z at "Burn flat at the top", X at "In orbit"."""
+    world = make_world("Starter")
+    v = world.vessel
+    scene = scene_stub(world)
+    steps = FlightSteps()
+    steps.begin(scene)
+    assert steps.teach
+    throttle, steer, lean_left, turning = 1.0, 0.0, 0.0, False       # Space: the engine lit
+    react, due, seen = 0.4, None, []
+    for _ in range(int(90.0 / DT)):
+        v.input_throttle, v.input_steer = throttle, steer
+        world.step(DT)
+        scene.liftoffs += sum(1 for e in world.drain_events() if e.kind == "liftoff")
+        FlightScene._high_enough_hint(scene)
+        step = steps.update(scene, DT)
+        sid = step.id if step else None
+        if not seen or seen[-1] != sid:
+            seen.append(sid)
+            due = None if sid is None else react
+        if due is not None:
+            due -= DT
+        acting = due is not None and due <= 0.0
+        if sid == "lean" and acting and lean_left <= 0.0 and steer == 0.0:
+            lean_left, steer = 1.0, -1.0                             # D: lean right for a second
+        elif sid == "engine_off" and acting:
+            throttle = 0.0
+        elif sid == "nose_flat" and acting and not turning:
+            side = 1.0 if v.tangential_speed() > 0.0 else -1.0
+            err = math.remainder(v.up_angle() + side * math.pi / 2.0 - v.angle, math.tau)
+            turning, steer = True, (1.0 if err > 0.0 else -1.0)
+        elif sid == "burn_top" and acting and not step.pressed:
+            throttle = 1.0
+        elif sid == "in_orbit" and acting:
+            throttle = 0.0
+            break
+        if lean_left > 0.0:
+            lean_left -= DT
+            if lean_left <= 0.0:
+                steer = 0.0
+        if turning and fc.off_flat_deg(v) < 4.0:
+            turning, steer = False, 0.0
+        assert not v.destroyed
+    assert world.situation() == "orbiting", (world.situation(), world.apsides(), seen)
+    shown = [s for s in seen if s]
+    assert shown[:2] == ["lean", "engine_off"] and shown[-2:] == ["burn_top", "in_orbit"], shown
+    assert "nose_flat" in shown and set(shown) <= set(strings.FLIGHT_STEPS)
+    assert scene.toasts and "High enough" in scene.toasts[0]          # today's toast stays

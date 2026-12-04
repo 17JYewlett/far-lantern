@@ -2004,3 +2004,84 @@ descent's moment quiet too. Drop the `clock_out` call in
 `_on_volcano` checks to let a climb start on her. The title's new order can
 stay: a title clear at its first spot, with no panel running into it, never
 reaches the rest.
+
+## 77. Free flight's climb is taught on numbered call-outs after the opening's Space
+
+**Decision.** The cold open's call-out No. 1 (Space) carries on after
+liftoff on the same paper plate pointed at the rocket, one step at a time
+(`game/scenes/flight_callouts.py`, words `strings.FLIGHT_STEPS`, numbers
+`tuning.STEP_*`):
+
+2. `A D` *Lean over a little*: 1.5 s after liftoff, until the pilot has
+   steered 0.5 s in all, or 8 s have passed.
+3. `X` *Engine off*: from the moment the "High enough!" toast is said until
+   the engine is cut (or the rocket is leaving for good).
+4. At the top of the coast, with the low point still in the air: `A D`
+   *Turn the nose flat* while the nose is more than 20 degrees off the
+   horizon ahead (once flat it stays flat within 12 more: the horizon turns
+   as the rocket goes round); *Coast to the top*, a plate with no key; `Z`
+   *Burn flat at the top* from 3 s before the high point, drawn pressed
+   while it burns; `X` *In orbit. Engine off* once the low point clears the
+   air with the engine still lit.
+5. `C` *Parachute*: falling faster than 3 m/s with a packed parachute,
+   through air slow enough for it to open, or above the air on the way
+   down (where C arms it).
+
+Steps 2 to 4 are shown only on the run's first free flight, flown from the
+pad; step 5 on any free flight. None shows in a story (the director has its
+own), with an autopilot or a flight card, or with the key hints off (F1, or
+after `HINT_FLIGHTS` flights). The toasts stay as they were. The plate
+steps round the HUD, the HIGH and LOW labels and the rocket's path (up and
+right, then down and right, then the left, then those a plate further out;
+first a spot whose leader crosses no decal either; with none clear, the
+spot that covers least). It gives way to the toasts, not they to it: a
+toast keeps its place on the top edge, so a plate never pushes one down
+into the middle of the frame. The caps are ones `CAP_ACTIONS["flight"]`
+already has, swapped for the device in use like the opening's.
+
+**Why.** The cold open taught only Space. A first-time player then missed
+"High enough! X now, then burn flat at the top." at the top edge (three
+narrow lines at 1024x576) and drifted off for good within 20 s, though
+the Starter makes orbit for anyone who does what the toast says. The
+survey's spec had step 4 as one `Z` plate shown under 6 s from the top; a
+key on a plate means press it now (entry 47), and burning before the nose
+is flat throws the high point away, so the nose comes first. The nose plate
+shows from the cut, not 6 s before the top: turning while coasting costs
+nothing, and it left 9 s with no plate. The `X` once in orbit is there
+because the Starter is light by then: in the survey's runs 0.6 s of extra
+burn took the high point from 660 m to 1476 m. Measured 2026-12-03 with a
+scripted pilot that does only what each plate says, after a reaction time:
+0.4 s, orbit at T+27 s (`1602 x 487 m`, 20% of the tank left); 1.0 s, orbit
+at T+41 s (`10387 x 927 m`, 13%). The test
+`test_a_pilot_who_only_does_what_the_plates_say_reaches_orbit_in_the_starter`
+flies it headless.
+
+**To reverse.** Make `FlightSteps.begin` set `teach` False for no climb
+plates (steps 2 to 4, the parachute's 5 stays); `return None` at the top of
+`flight_callouts.next_step` for none at all. The opening's call-out is
+untouched either way.
+
+## 78. A long safe coast says, once a flight, that time can be hurried
+
+**Decision.** In free flight with the key hints on, after
+`tuning.COAST_HINT_SECONDS` (8 s) of coasting at normal time with the
+engine off, where hurrying is safe (in orbit, on a path whose first arc
+meets a moon, or leaving a world with a meeting ahead), the flight says
+"A long coast. {key:warp_faster} hurries time, {key:warp_slower} slows it."
+once (`strings.COAST_HINT`, topic `coast`; `game/scenes/flight_nudges.py`).
+Never on a suborbital coast, never in a story (`coast` is not in
+`STORY_TOASTS` either), and not once the pilot has used warp that flight.
+A restart says it again.
+
+**Why.** The warp keys are only on the key strip, which folds away 20 s
+after liftoff, before most first orbits (the smoke's autopilot made orbit
+at T+40.7 s); a trip to the Moon is about 11 minutes at normal time.
+Rails warp does not stop at a high point (`game/sim/warp.py`), so a
+beginner told to hurry on the coast up to the burn at the top would sail
+past it: hence the safe-coast rule. It keeps to the key hints' switch (the
+lead's rule for this work: F1 hides it, as it hides the cold open's
+call-out), so it is said in the first `HINT_FLIGHTS` flights of a run.
+
+**To reverse.** Delete the `self.coast.update(...)` line in
+`FlightScene.update` (and its `reset` in `restart`), or set
+`COAST_HINT_SECONDS` very high.
