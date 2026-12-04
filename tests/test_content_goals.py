@@ -574,3 +574,44 @@ def test_splits_met_in_one_moment_read_as_one_line():
     both = split_lines([met("wake", 102.0), met("land_moon", 102.0)])          # met in this order (the tracker's)
     assert both == ["On the way: Land on the Moon and wake a world in 01:42."]  # said in the table's
     assert len(split_lines([met("orbit", 40.0), met("home", 90.0)])) == 2       # two moments: two lines
+
+
+def test_a_press_the_flight_answers_and_an_unused_esc_bring_their_toast_up_at_once():
+    """2026-12-04 (the verifier, round 2): the toast queue held back "Esc again for the menu" and the steering
+    help's answer behind toasts with news. FlightReport, which sees every flight press first, marks the HUD
+    (Hud.answering), so what the flight says to that press, or the App's Esc note, comes up at once. A story
+    flight (use_clock) keeps the old rule: each newer toast replaces the one up at once."""
+    pygame = pytest.importorskip("pygame")
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    from game.ui import Hud, style
+
+    pygame.font.init()
+    _world, report, _toasts, scene = _report_flight()
+    hud = scene.hud = Hud((1024, 576))
+    hud.toast("In orbit around Earth! X, engine off, and enjoy the view.", "good", 5.0)
+    for _ in range(18):
+        hud.update(1.0 / 60.0)
+    assert report.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, mod=0, unicode="")) is False
+    hud.toast(strings.SAS_MODE["prograde"], "info", 2.0)           # what the flight controls say next
+    assert hud._toasts[1].now and hud._toasts[0].seconds == pytest.approx(hud._toasts[0].age + style.TOAST_OUT)
+    for _ in range(30):
+        hud.update(1.0 / 60.0)
+    hud.toast("Out of the air. Stars ahead.", "info", 3.0)          # a later frame: it answers nothing
+    assert not hud._toasts[-1].now
+    for _ in range(30):
+        hud.update(1.0 / 60.0)
+    assert report.on_escape() is False                              # no card to put away: the App's note follows
+    hud.toast(strings.MENU_ESC_AGAIN, "info", 3.0)
+    assert [(t.keys[0][0], t.now) for t in hud._toasts] == [(strings.SAS_MODE["prograde"], True),
+                                                            (strings.MENU_ESC_AGAIN, True)]   # the plain note gave way
+    assert hud._toasts[0].seconds == pytest.approx(hud._toasts[0].age + style.TOAST_OUT)   # an older answer: at once
+    hud.update(1.0 / 60.0)
+    report.handle_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_t, mod=0, unicode=""))
+    report.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(5, 5), rel=(1, 1), buttons=(0, 0, 0)))
+    assert not hud._answering                                       # only a press marks it
+    assert hud.read_s == style.TOAST_MIN_READ_S
+    report.use_clock(Countdown(240.0, 180.0, "calm"), "STORM IN")
+    assert hud.read_s == 0.0
+    report.use_clock(None)
+    assert hud.read_s == style.TOAST_MIN_READ_S

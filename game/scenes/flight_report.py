@@ -60,6 +60,7 @@ from game.scenes import hud_feed, key_text, tuning
 from game.scenes.flight_goals import GoalToasts
 from game.sim.events import SimEvent
 from game.ui import ReportCard
+from game.ui import style as ui_style
 
 if TYPE_CHECKING:
     from game.scenes.flight import FlightScene
@@ -135,10 +136,14 @@ class FlightReport:
 
     def use_clock(self, clock: object | None, label: str = "") -> None:
         """Story mode: show this countdown (labelled "DAWN IN", say) instead of timing goals. The caller
-        spends it. None hands back to the goals from the next `begin()` (the next rocket on the pad)."""
+        spends it. None hands back to the goals from the next `begin()` (the next rocket on the pad). A story
+        lets through only toasts that answer keys: each newer one replaces the one up at once (`Hud.read_s`)."""
         self.story_clock, self.story_label = clock, label
         if clock is not None:
             self.goals.begin(armed=False)
+        hud = getattr(self.scene, "hud", None)
+        if hasattr(hud, "read_s"):
+            hud.read_s = 0.0 if clock is not None else ui_style.TOAST_MIN_READ_S
 
     def clock_face(self) -> ClockFace:
         """What the clock decal shows this frame (empty when this flight is not timed)."""
@@ -363,7 +368,15 @@ class FlightReport:
     def handle_event(self, event: pygame.event.Event) -> bool:
         """An event while the card may be up. Returns True if the card used it up (the flight must not see it)."""
         action = self._bindings().pressed(event, "flight_card")
-        return self.act(action) if action is not None else False
+        if action is not None and self.act(action):
+            return True
+        if self._bindings().pressed(event, "flight") is not None:
+            self._answer()                    # the flight answers this press: its toast comes up at once
+        return False
+
+    def _answer(self) -> None:
+        """The player pressed something: what is said now answers it and comes up at once (Hud.answering)."""
+        getattr(getattr(self.scene, "hud", None), "answering", lambda: None)()
 
     def key_down(self, key: int) -> bool:
         """A key press. Returns True if the card used it up (the flight controls must not see it)."""
@@ -396,6 +409,7 @@ class FlightReport:
         there is nothing to go back to but the workshop.
         """
         if not self.showing or self.report is None:
+            self._answer()                    # the App says "Esc again for the menu": it comes up at once
             return False
         if self.report.get("kind") == "crash":
             self.scene.to_workshop()

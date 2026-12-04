@@ -697,7 +697,14 @@ rules in `FlightScene.update`:
 | The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
 
 A toast with the same text and kind as one still showing restarts that
-toast's clock instead of stacking a copy (`Hud.toast`). `EventReactions` has
+toast's clock instead of stacking a copy (`Hud.toast`). A toast that
+answers the player's own press comes up at once, ahead of any toast
+waiting: `FlightReport` sees every flight press first and marks the HUD
+(`Hud.answering`) when the flight will answer it, and when Esc is not used
+by a card, so "Esc again for the menu" and the steering help's mode are
+read at once (the queue's rules: `game/ui/hud_toasts.py`). In a story
+flight each newer toast replaces the one up at once, as before
+(`FlightReport.use_clock` sets `Hud.read_s` to 0). `EventReactions` has
 no handlers for the parachute, escape, failure and break-up events; their
 feedback comes from the keys' own toasts and, in stories, the director.
 

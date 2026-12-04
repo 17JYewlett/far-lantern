@@ -15,6 +15,7 @@ import pygame  # noqa: E402
 import pytest  # noqa: E402
 
 from game.ui import Hud, HudState, style  # noqa: E402
+from game.ui import hud_parts as parts  # noqa: E402
 from game.ui.hud import brake_height  # noqa: E402
 
 SIZE = (1600, 900)
@@ -241,6 +242,102 @@ def test_a_toast_up_is_not_held_by_its_own_repeats_while_another_waits(hud_size)
             break
     assert hud._toasts[0].lines[0] == "Steering: free."             # it came up, after the first had its read
     assert hud._toasts[0].age < 0.5 and frame / 60.0 < style.TOAST_MIN_READ_S + style.TOAST_OUT
+
+
+ESC_NOTE = "Esc again for the menu. Your rocket will wait."
+
+
+def _up(hud: Hud, text: str) -> bool:
+    return bool(hud._toasts) and any(t == text for t, _ in hud._toasts[0].keys)
+
+
+def test_an_answer_to_a_press_comes_up_at_once_and_a_later_note_does_not_wipe_it(hud_size):
+    """2026-12-04 (the verifier's Esc in orbit, round 2): "Esc again for the menu" waited behind "In orbit" and
+    the goal made for their reads, then a plain note took its place, so it showed after the App's window for the
+    second Esc had closed, or never. An answer (now=True) comes up at once; up or waiting, a later note does not
+    take its place; the news it went ahead of keeps its turn."""
+    dt = 1.0 / 60.0
+    hud = Hud(hud_size)
+    hud.toast("In orbit around Earth! X, engine off, and enjoy the view.", "good", 5.0)
+    for _ in range(18):                                             # up 0.3 s
+        hud.update(dt)
+    hud.toast("Round Earth in 00:37. Nippy!", "good", 5.0)          # news, waiting its turn
+    hud.toast(ESC_NOTE, "info", 3.0, now=True)                      # the same moment: an answer does not join it
+    assert [t.keys[0][0] for t in hud._toasts] == ["In orbit around Earth! X, engine off, and enjoy the view.",
+                                                   ESC_NOTE, "Round Earth in 00:37. Nippy!"]
+    for _ in range(18):                                             # the orbit line peels off ...
+        hud.update(dt)
+    hud.toast("The autopilot has done its bit.", "info", 3.0)       # ... a later plain note: the answer stays
+    frames = 18
+    while not _up(hud, ESC_NOTE):
+        hud.update(dt)
+        frames += 1
+    assert frames <= round((style.TOAST_OUT + dt) / dt)            # up within the peel, and a frame
+    fronts = _fronts(hud, 12.0)
+    assert [line for line, _ in fronts] == [" ".join(parts.toast_lines(text, hud._toast_text_w(kind))) for text, kind
+                                            in ((ESC_NOTE, "info"), ("Round Earth in 00:37. Nippy!", "good"),
+                                                ("The autopilot has done its bit.", "info"))]
+    assert fronts[0][1] >= style.TOAST_MIN_READ_S                   # read: the later notes wait for it
+
+
+def test_a_newer_answer_replaces_the_last_at_once(hud_size):
+    """The steering help pressed three times, 0.3 s apart: the toast names the mode the rocket is in, within a
+    peel of the last press (it named a mode the rocket had left for 1.4 s). An answer still waiting gives way
+    to a newer answer."""
+    dt = 1.0 / 60.0
+    hud = Hud(hud_size)
+    modes = ["Steering help: point the way we are going.", "Steering help: point backwards, for braking.",
+             "Steering help: point straight up."]
+    seen = []
+    for i, line in enumerate(modes):
+        hud.toast(line, "info", 2.0, now=True)
+        for _ in range(18 if i < 2 else 0):
+            hud.update(dt)
+            seen.append(" ".join(hud._toasts[0].lines))
+    frames = 0
+    while not _up(hud, modes[2]):
+        hud.update(dt)
+        frames += 1
+        seen.append(" ".join(hud._toasts[0].lines))
+    assert frames <= round((style.TOAST_OUT + dt) / dt)
+    assert not any(line == modes[1] for line in seen)               # the middle answer was already old: skipped
+
+
+def test_answering_marks_what_is_said_until_the_next_update(hud_size):
+    """The flight marks a press as it hands it on (FlightReport): what is said before the next update answers
+    it. Answers to one press that do not fit one decal are read in turn."""
+    dt = 1.0 / 60.0
+    hud = Hud(hud_size)
+    hud.toast("Out of the air. Stars ahead.", "info", 3.0)
+    for _ in range(30):
+        hud.update(dt)
+    hud.answering()
+    torn, hint = "The chute tore off.\nToo fast for it.\nGone for good.", "Open it slower.\nIt likes a gentle sky."
+    hud.toast(torn, "warn", 3.0)                                    # three lines and two: too many for one decal
+    hud.toast(hint, "info", 4.0)
+    assert [(t.keys[0][0], t.now) for t in hud._toasts] == [("Out of the air. Stars ahead.", False),
+                                                            (torn, True), (hint, True)]
+    for _ in range(30):                                             # a later moment: the mark has gone, and
+        hud.update(dt)                                              # the note before has peeled off
+    hud.toast("This one answers nothing.", "info", 3.0)
+    assert not hud._toasts[-1].now
+    fronts = _fronts(hud, 12.0)
+    assert [line.split(".")[0] for line, _ in fronts] == ["The chute tore off", "Open it slower",
+                                                          "This one answers nothing"]
+    assert fronts[0][1] >= style.TOAST_MIN_READ_S                   # answers to one press are read in turn
+
+
+def test_with_no_read_time_a_newer_toast_replaces_the_one_up_at_once(hud_size):
+    """A story flight (FlightReport.use_clock) sets read_s to 0: its toasts answer the player's keys, so each
+    newer one takes the place of the one up at once, as before."""
+    hud = Hud(hud_size)
+    hud.read_s = 0.0
+    hud.toast("Steering help: point the way we are going.", "info", 2.0)
+    for _ in range(18):
+        hud.update(1.0 / 60.0)
+    hud.toast("Fuel is gone. Coasting now.", "warn", 4.0)
+    up = hud._toasts[0]
+    assert up.seconds == pytest.approx(up.age + style.TOAST_OUT)
 
 
 def test_reserved_rects_push_toasts_aside_and_count_as_occupied(hud_size):

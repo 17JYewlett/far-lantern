@@ -31,6 +31,8 @@ glyph by glyph from the stencil cache. The scene clears the UI surface, calls
 ``update(dt)`` once per frame and then ``draw(surface, state)``. The flame in
 the jar is NOT drawn here: the scene draws it with GPU particles inside
 ``Hud.lantern_rect``; this module draws the frame, the glass and the wax.
+Who is up among the toasts, who waits and for how long is ``hud_toasts.py``
+(``toast``, ``answering``, ``clear_toasts``).
 """
 from __future__ import annotations
 
@@ -44,29 +46,12 @@ from game.ui import kit, lantern, stencil, style
 from game.ui.attitude import AttitudeRing
 from game.ui.draw import blank, upscale
 from game.ui.hud_draw import HudDrawMixin, brake_height  # noqa: F401  (public here, as before)
+from game.ui.hud_toasts import HudToastsMixin, _Toast
 from game.ui.state import HudState
 
 # Values that ease toward their targets (see style.NUMBER_EASE_RATE). HIGH and LOW are not eased: the same
 # numbers are printed on the trajectory's markers, and the two must agree at every moment of a burn.
 _EASED = ("altitude", "speed", "vertical_speed", "horizontal_speed", "fuel_frac", "throttle", "twr", "delta_v")
-
-
-@dataclass
-class _Toast:
-    surf: pygame.Surface
-    seconds: float
-    age: float = 0.0
-    y: float | None = None        # eased slot position (logical pixels from the stack top)
-    key: tuple[str, str] = ("", "")     # (text, kind): a repeat of a live toast refreshes it instead of stacking
-    lines: tuple[str, ...] = ()   # what it says, wrapped (a toast in the same moment joins these)
-    kind: str = "info"
-    keys: tuple[tuple[str, str], ...] = ()   # every (text, kind) it carries
-    born: float = 0.0             # Hud._time when it arrived (waiting or not): toasts in one moment join
-
-    @property
-    def news(self) -> bool:
-        """It carries news (style.TOAST_KEEP): while it waits, no newer toast takes its place."""
-        return any(kind in style.TOAST_KEEP for _, kind in self.keys)
 
 
 @dataclass
@@ -78,7 +63,7 @@ class _Cell:
     w: int
 
 
-class Hud(HudDrawMixin):
+class Hud(HudDrawMixin, HudToastsMixin):
     """Flight heads-up display. See the module docstring for the layout.
 
     Attributes:
@@ -107,7 +92,7 @@ class Hud(HudDrawMixin):
         self._time = 0.0
         self._shown: dict[str, float | None] = {}
         self._target: dict[str, float | None] = {}
-        self._toasts: list[_Toast] = []
+        self._init_toasts()                         # the toast queue (hud_toasts.py)
         self._hint_show = 0.0
         self._hint_target = 1.0
         self._ruler_show = 0.0
@@ -242,66 +227,6 @@ class Hud(HudDrawMixin):
         return surf
 
     # ------------------------------------------------------------------ public
-    def toast(self, text: str, kind: str = "info", seconds: float = 3.0) -> None:
-        """Show a short message at top centre, pressed on like a decal. kind is one
-        of "info", "good", "warn", "danger", "discovery" (see style.TOAST_KINDS).
-
-        One toast at a time (style.TOAST_MAX). A newer one waits its turn, and the
-        one up peels off early, once it has been up style.TOAST_MIN_READ_S (2.5 s)
-        or its own time is up. Toasts with news (style.TOAST_KEEP: good, discovery,
-        danger) wait their turn however many come after them, so a world waking or
-        a goal made is always read; a plain note (info, warn) waiting gives its
-        place to any newer toast. At most style.TOAST_QUEUE wait (plain ones go
-        first). Toasts that arrive in the same moment (within style.TOAST_JOIN_S of
-        the first one's arrival, up or waiting) join into one decal, so a world
-        waking and the count of worlds awake read as one note; when they do not fit
-        (style.HUD_TOAST_MAX_LINES) they wait in turn, and never push each other
-        out. The same text and kind as a toast that is still up (and not yet
-        peeling off) restarts that toast's clock instead of adding a second copy;
-        while others wait behind it, a repeat of the one up changes nothing."""
-        key = (str(text), kind)
-        seconds = max(0.5, float(seconds))
-        for i, old in enumerate(self._toasts):
-            if key in old.keys and i < style.TOAST_MAX < len(self._toasts):
-                return                                      # up already, and others wait: it does not hold them
-            if key in old.keys and old.age < old.seconds - style.TOAST_OUT:
-                old.age = min(old.age, style.TOAST_IN)      # it stays where it is: only its clock restarts
-                old.seconds = seconds
-                return
-        kind = kind if kind in style.TOAST_KINDS else "info"
-        last = self._toasts[-1] if self._toasts else None
-        joining = last is not None and self._time - last.born <= style.TOAST_JOIN_S
-        lines = parts.toast_lines(str(text), self._toast_text_w(last.kind if joining else kind))
-        if joining and len(last.lines) + len(lines) <= style.HUD_TOAST_MAX_LINES:
-            last.lines = last.lines + lines             # the same moment: one decal says both
-            last.keys = last.keys + (key,)
-            last.surf = parts.toast_decal(last.lines, last.kind, self.k)
-            last.seconds = max(last.seconds, seconds)
-            return
-        new = _Toast(surf=parts.toast_decal(lines, kind, self.k), seconds=seconds, key=key, lines=lines,
-                     kind=kind, keys=(key,), born=self._time)
-        up, waiting = self._toasts[:style.TOAST_MAX], self._toasts[style.TOAST_MAX:]
-        # a plain note waiting gives way to this newer toast; news, and toasts of this same moment, keep their turn
-        waiting = [t for t in waiting if t.news or self._time - t.born <= style.TOAST_JOIN_S] + [new]
-        while len(waiting) > style.TOAST_QUEUE:                 # too many waiting: a plain one goes first
-            del waiting[next((i for i, t in enumerate(waiting) if not t.news), 0)]
-        self._toasts = up + waiting
-        self._hurry()
-
-    def _hurry(self) -> None:
-        """While a toast waits, the one up leaves early, peeling off before the next presses on, but not
-        before it has been read (style.TOAST_MIN_READ_S): a world waking is not wiped by the split timed on
-        that landing. A toast never gains time from this."""
-        if len(self._toasts) > style.TOAST_MAX:
-            for old in self._toasts[:style.TOAST_MAX]:
-                old.seconds = min(old.seconds, max(old.age, style.TOAST_MIN_READ_S) + style.TOAST_OUT)
-
-    def _toast_text_w(self, kind: str) -> int:
-        """Logical width a toast's text may wrap to, between the corners (and anything reserved)."""
-        lo, hi = self._toast_lane
-        width = max(120, min(style.HUD_TOAST_MAX_W, hi - lo - 2 * style.HUD_GAP))
-        return width - 2 * style.HUD_PAD - 2 - (kit.TICK + 4 if kind != "info" else 0)
-
     def keep_clear(self, rects: list[pygame.Rect], labels: list[pygame.Rect] = ()) -> None:
         """SCREEN rects of what the player is watching on the world: ``rects`` the vessel and its
         trajectory's markers, ``labels`` the markers' labels. Toasts slide along the top edge out of
@@ -347,21 +272,7 @@ class Hud(HudDrawMixin):
         ks = 1.0 - math.exp(-style.HUD_SLIDE_RATE * dt)
         self._hint_show += (self._hint_target - self._hint_show) * ks
         self._ruler_show += (self._ruler_target - self._ruler_show) * ks
-        if self._toasts:
-            slot = 0.0
-            kt = 1.0 - math.exp(-14.0 * dt)
-            for t in self._toasts[:style.TOAST_MAX]:      # the rest wait their turn (age 0)
-                t.age += dt
-                if t.y is None:
-                    t.y = slot
-                t.y += (slot - t.y) * kt
-                slot += t.surf.get_height() // self.k + style.HUD_GAP
-            self._toasts = [t for t in self._toasts if t.age < t.seconds]
-            self._hurry()                                 # the next one up leaves once read, if others wait
-
-    def clear_toasts(self) -> None:
-        """Drop every toast immediately (for scene changes)."""
-        self._toasts.clear()
+        self._advance_toasts(dt)
 
     def snap(self) -> None:
         """Make the eased numbers jump to their targets on the next draw (use

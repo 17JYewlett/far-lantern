@@ -2065,6 +2065,17 @@ action now clashes, and that context falls back to its defaults when loaded
   join one decal; those that do not fit wait in turn and never push each
   other out. While others wait, a repeat of the toast up does not restart
   its clock.
+- A toast that answers the player's own press comes up at once
+  (`Hud.toast(now=True)`, or any toast said while `Hud.answering()` holds,
+  until the HUD's next update): it goes ahead of every waiting toast that is
+  not an answer, the toast up peels off now, a newer answer takes the place
+  of one still waiting, and up, it is read like any toast. `FlightReport`
+  marks the HUD for every press the flight answers and for an Esc no card
+  used, so "Esc again for the menu" and the steering help's mode come up at
+  once. A story flight sets `Hud.read_s` to 0 (`FlightReport.use_clock`):
+  the toasts a story lets through answer keys, so there each newer one
+  replaces the one up at once, as before. The queue lives in
+  `game/ui/hud_toasts.py`.
 - Goals met on the way in the same moment are one line,
   `strings.GOAL_SPLITS` ("On the way: Land on the Moon and wake a world in
   01:42."), in the goals' table order. The active goal's "made it" is said
@@ -2093,7 +2104,13 @@ newer note replacing the one waiting lost the waking line after a firm
 touchdown (parts and "Oof" first) and the goal's "made it" behind "In orbit"
 (the autopilot's note took its place), so news now keeps its turn. A toast
 that waited kept age 0, so joining by time on screen let later notes join
-a waiting decal and take its kind; joining now counts from arrival. A first-time player starts on the pad and never sees the
+a waiting decal and take its kind; joining now counts from arrival. Then
+the answers to the player's own keys waited too: "Esc again for the menu"
+came up after the App's 2.5 s window for the second Esc had closed (or a
+plain note took its place), and pressing the steering help again named a
+mode the rocket had left, so an answer now comes up at once, as every toast
+did before. A story flight shows only answers and two warnings, so it keeps
+the old rule outright. A first-time player starts on the pad and never sees the
 workshop's goal sheet, so Be Fast had no goal to be fast at until one was
 met by luck. Once it was met, nothing said what to try next. A card telling
 a player who had not managed the goal at all to be "QUICKER" read as a
@@ -2103,7 +2120,9 @@ sheets saved their keyed pieces at alpha 0, so the cards were invisible in
 the PNGs.
 
 **To reverse.** Set `TOAST_MIN_READ_S` to 0 for the old superseding, and
-`TOAST_KEEP` to `()` with `TOAST_QUEUE` 1 for the old queue of one. In
+`TOAST_KEEP` to `()` with `TOAST_QUEUE` 1 for the old queue of one. With
+the minimum kept, take the `_answer()` calls out of `FlightReport` and no
+press is an answer: every toast then waits its turn. In
 `FlightReport`, drop `words.liftoff()` in `_on_liftoff` and `words.update(dt)`
 in `update`, and the liftoff and next lines go; `flight_goals.split_lines`
 can return one line per goal. In `report.goal_card`, give the hint whenever
