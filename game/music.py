@@ -365,8 +365,8 @@ class _NoticeRect(pygame.Rect):
 
 def _reserve_notice(app: Any, rect: pygame.Rect | None) -> None:
     """Reserve the notice's logical `rect` on a flight's HUD, so its toasts, the labels on the world and the
-    pause plate keep clear of it: in place of last frame's (the notice glides in and out a step at a time, and
-    each step's place would stay reserved for good where no other layer resets the list, as in free flight).
+    pause plate keep clear of it: in place of last frame's (its place changes as the HUD round it does, gliding
+    8 px a step, and every place it took would stay reserved for good where no other layer resets the list).
     None takes it away. At most one notice place is ever reserved."""
     if getattr(app, "scene_name", "") not in ("flight", "story_flight"):
         return
