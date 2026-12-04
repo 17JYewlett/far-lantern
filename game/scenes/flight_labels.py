@@ -10,8 +10,10 @@ game/content/strings.py.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 import pygame
 
@@ -143,7 +145,7 @@ def draw_markers(ui: pygame.Surface, cam: Camera, markers: list[Marker],
 # ============================================================================
 def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None, key: str | None, label: str,
                          clock: float, number: int = 1, pressed: bool | None = None,
-                         avoid: list[pygame.Rect] = ()) -> pygame.Rect:
+                         avoid: list[pygame.Rect] = (), place: Any = None) -> pygame.Rect:
     """The whole tutorial for the first seconds: call-out No. 1 on a paper plate (the circled
     number, the key in a box, what it does) with a cased leader and a filled arrowhead pointing
     at ``target`` (the rocket, in screen pixels). The key blinks as if pressed. Navy ink on
@@ -153,7 +155,9 @@ def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None,
     ``pressed`` True draws the key pressed and still (at work; None blinks it), ``key`` None is a
     plate with no key. ``avoid`` (SCREEN rects: the HUD and its toasts, the trajectory's labels, the
     rocket) moves the plate from up and right of the rocket to the first clear spot round it
-    (``_callout_spot``). Returns the plate's logical rect."""
+    (``_callout_spot``). ``place`` (flight_callouts.PlateSpot) is where it sat last frame: it stays
+    there while that spot is as clear as any, so it does not hop as the things round it move.
+    Returns the plate's logical rect."""
     k = kit.k_for(ui.get_size())
     lw, lh = kit.logical_size(ui.get_size(), k)
     if pressed is None:
@@ -163,7 +167,7 @@ def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None,
         x, y = (lw - sw) // 2, int(lh * tuning.OPENING_HINT_Y) - sh // 2
         return callouts.draw_plate_callout(ui, x, y, number, key, label, k, pressed=pressed)
     tx, ty = int(target[0]) // k, int(target[1]) // k
-    x, y = _callout_spot(lw, lh, tx, ty, sw, sh, [_logical(r, k) for r in avoid])
+    x, y = _callout_spot(lw, lh, tx, ty, sw, sh, [_logical(r, k) for r in avoid], place, clock)
     return callouts.draw_plate_callout(ui, x, y, number, key, label, k, target=(tx, ty), pressed=pressed)
 
 
@@ -174,43 +178,103 @@ def _logical(r, k: int) -> pygame.Rect:
     return pygame.Rect(x0, y0, -(-r.right // k) - x0, -(-r.bottom // k) - y0)
 
 
-def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int,
-                  avoid: list[pygame.Rect]) -> tuple[int, int]:
-    """Top-left (logical) of a call-out plate of size (sw, sh) pointing at (tx, ty): up and right of it
+def _spots(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int) -> list[tuple[tuple[int, int, int], tuple[int, int]]]:
+    """Every spot a plate of size (sw, sh) pointing at (tx, ty) may take, in order of preference, with its key
+    (side: 1 right or -1 left; 1 down or -1 up; how many plates further out): up and right of the target
     (tuning.OPENING_CALLOUT_OFFSET), or mirrored down, left, or both, then those moved a plate further out
-    (tuning.STEP_CALLOUT_STEPS). The first whose plate and leader are both clear of ``avoid`` wins (a rect
-    the target sits in does not count against the leader); then the first whose plate is clear; with none
-    clear, the one that covers least. Each is kept inside the window, under the top edge's room and above
-    the bottom strip."""
+    (tuning.STEP_CALLOUT_STEPS). Each is kept inside the window, under the top edge's room and above the
+    bottom strip."""
     ox, oy = tuning.OPENING_CALLOUT_OFFSET
     pad = callouts.PLATE_PAD
     x_lo, x_hi = style.HUD_EDGE, lw - style.HUD_EDGE - sw
     y_lo, y_hi = style.HUD_EDGE + 40, lh - style.HUD_STRIP_H - style.HUD_GAP - sh
-    right, left = tx + ox - pad, tx - ox + pad - sw
-    up, down = ty + oy - pad, ty - oy + pad - sh
-    spots: list[tuple[int, int]] = []
-    for step in range(1 + max(0, int(getattr(tuning, "STEP_CALLOUT_STEPS", 0)))):
-        far = step * (sh + 2)
-        for x, y in ((right, up - far), (right, down + far), (left, up - far), (left, down + far)):
-            spot = (max(x_lo, min(x_hi, x)), max(y_lo, min(y_hi, y)))     # the right first: a short leader
-            if spot not in spots:
-                spots.append(spot)
-    plate_clear = [spot for spot in spots if pygame.Rect(spot[0], spot[1], sw, sh).collidelist(avoid) < 0]
-    crossed = [r for r in avoid if not r.collidepoint(tx, ty)]
+    xs = {1: tx + ox - pad, -1: tx - ox + pad - sw}
+    ys = {-1: ty + oy - pad, 1: ty - oy + pad - sh}
+    out: list[tuple[tuple[int, int, int], tuple[int, int]]] = []
+    for far in range(1 + max(0, int(getattr(tuning, "STEP_CALLOUT_STEPS", 0)))):
+        for side, rise in ((1, -1), (1, 1), (-1, -1), (-1, 1)):           # the right first: a short leader
+            x, y = xs[side], ys[rise] + rise * far * (sh + 2)
+            out.append(((side, rise, far), (max(x_lo, min(x_hi, x)), max(y_lo, min(y_hi, y)))))
+    return out
 
-    def leader_clear(spot: tuple[int, int]) -> bool:
-        cx, cy = callouts.circle_centre(*spot)
-        return not any(r.clipline((int(cx), int(cy)), (tx, ty)) for r in crossed)
-    for spot in plate_clear:
-        if leader_clear(spot):
-            return spot
-    if plate_clear:
-        return plate_clear[0]
 
-    def covered(spot: tuple[int, int]) -> int:
+def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: list[pygame.Rect],
+                  place: Any = None, clock: float = 0.0) -> tuple[int, int]:
+    """Top-left (logical) of a call-out plate of size (sw, sh) pointing at (tx, ty), from ``_spots``.
+
+    The first whose plate and leader are both clear of ``avoid`` wins (a rect the target sits in does not
+    count against the leader); then, of those whose plate is clear, the one whose leader crosses least; with
+    no plate clear, the one that covers least. Among equals, the plate that stays clear longest wins, as the
+    rocket goes on moving for tuning.STEP_CALLOUT_AHEAD_S (``_ahead``), then one with tuning.STEP_CALLOUT_ROOM
+    clear all round: a plate that has to move goes where it can stay, not to a spot the HUD or a label sliding
+    past would cover a few frames on. ``place`` (flight_callouts.PlateSpot, or None for a
+    fresh pick) is where the plate sat last frame: it stays there while that spot is as clear as the best
+    (the labels, toasts and title round it move a little every frame, and a plate that hopped with them could
+    not be read). It moves at once when its plate is covered and another's is not; when only its leader is
+    crossed, after a clearer spot has been on offer for tuning.STEP_CALLOUT_PATIENCE_S (real seconds of
+    ``clock``)."""
+    crossed = [r for r in avoid if not r.collidepoint(tx, ty)]     # the rocket's own box goes where it goes
+    room = 2 * max(0, int(getattr(tuning, "STEP_CALLOUT_ROOM", 0)))
+    ahead = _ahead(lw, lh, tx, ty, sw, sh, place, clock)
+
+    def soon(key: tuple[int, int, int]) -> int:
+        """How many of the looks ahead find the plate covered, from the first that does (0: it stays clear)."""
+        for n, spots in enumerate(ahead):
+            if pygame.Rect(spots[key][0], spots[key][1], sw, sh).collidelist(crossed) >= 0:
+                return len(ahead) - n
+        return 0
+
+    def score(key: tuple[int, int, int], spot: tuple[int, int]) -> tuple[int, int, int, float]:
+        """(how clear: 0 plate and leader, 1 the plate only, 2 neither; how soon it would be covered; 1 if it
+        is only just clear now; how much its leader crosses, or its plate covers)."""
         box = pygame.Rect(spot[0], spot[1], sw, sh)
-        return sum(box.clip(r).w * box.clip(r).h for r in avoid)
-    return min(spots, key=covered)
+        if box.collidelist(avoid) >= 0:
+            return 2, 0, 0, float(sum(box.clip(r).w * box.clip(r).h for r in avoid))
+        tight = int(box.inflate(room, room).collidelist(crossed) >= 0)
+        cx, cy = callouts.circle_centre(*spot)
+        cross = 0.0
+        for r in crossed:
+            seg = r.clipline((int(cx), int(cy)), (tx, ty))
+            if seg:
+                (x0, y0), (x1, y1) = seg
+                cross += math.hypot(x1 - x0, y1 - y0) + 1.0
+        return (1 if cross else 0), soon(key), tight, cross
+
+    scored = [(score(key, spot), i, key, spot) for i, (key, spot) in enumerate(_spots(lw, lh, tx, ty, sw, sh))]
+    best = min(scored, key=lambda item: (item[0][0] == 2, item[0][1], item[0], item[1]))   # soon covered: worst
+    if place is None:
+        return best[3]
+    mine = next((item for item in scored if item[2] == place.key), None)
+    if mine is not None:
+        rank, best_rank = mine[0][0], best[0][0]
+        if rank <= best_rank:
+            place.since = None
+            return mine[3]
+        if rank == 1:                         # only its leader is crossed: move if that lasts
+            if place.since is None:
+                place.since = clock
+            if clock - place.since < getattr(tuning, "STEP_CALLOUT_PATIENCE_S", 0.0):
+                return mine[3]
+    place.key, place.since = best[2], None
+    return best[3]
+
+
+def _ahead(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, place: Any,
+           clock: float) -> list[dict[tuple[int, int, int], tuple[int, int]]]:
+    """The plate's spots (by key) at tuning.STEP_CALLOUT_LOOKS moments over the next STEP_CALLOUT_AHEAD_S,
+    if the target goes on moving as it did since last frame (``place`` remembers where it was, and when).
+    Nothing while it keeps still, without a ``place``, or after a frame longer than that."""
+    if place is None:
+        return []
+    last, at = getattr(place, "target", None), getattr(place, "at", None)
+    place.target, place.at = (tx, ty), clock
+    span = float(getattr(tuning, "STEP_CALLOUT_AHEAD_S", 0.0))
+    looks = max(0, int(getattr(tuning, "STEP_CALLOUT_LOOKS", 0)))
+    if last is None or at is None or not 0.0 < clock - at <= span or looks == 0 or (tx, ty) == last:
+        return []
+    vx, vy = (tx - last[0]) / (clock - at), (ty - last[1]) / (clock - at)
+    return [dict(_spots(lw, lh, round(tx + vx * t), round(ty + vy * t), sw, sh))
+            for t in (span * n / looks for n in range(1, looks + 1))]
 
 
 @lru_cache(maxsize=8)

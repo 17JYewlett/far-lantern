@@ -41,7 +41,7 @@ def at_top(**fields) -> StepState:
 def falling(**fields) -> StepState:
     """Any free flight, falling through the air with a packed parachute, slow enough for it to open."""
     base = dict(teach=False, lifted=30.0, burning=False, situation="flying", vertical_speed=-5.0, in_air=True,
-                speed=12.0, chute_safe_speed=40.0, chute="packed", low_in_air=True)
+                has_air=True, speed=12.0, chute_safe_speed=40.0, chute="packed", low_in_air=True)
     base.update(fields)
     return climbing(**base)
 
@@ -83,12 +83,24 @@ def test_burn_flat_at_the_top():
     assert ids(at_top(off_flat_deg=60.0)) == (4, "nose_flat")
     assert next_step(at_top(off_flat_deg=60.0)).cap == "A  D"
     assert ids(at_top(to_top=None, vertical_speed=-2.0)) == (4, "burn_top")       # just past the top: still burn
-    assert ids(at_top(to_top=tuning.STEP_TOP_TURN_S + 1.0)) is None                # a long way to the top yet
+    # a late cut leaves a long way to the top: the plate is up for all of it (turning while coasting is free)
+    assert ids(at_top(to_top=90.0, off_flat_deg=60.0)) == (4, "nose_flat")
+    assert ids(at_top(to_top=90.0)) == (4, "coast_top")
     # burning there: Z at work, then X once the low point is out of the air
     step = next_step(at_top(top_started=True, burning=True, to_top=1.0))
     assert (step.id, step.pressed) == ("burn_top", True)
+    assert ids(at_top(top_started=True, burning=True, to_top=None, vertical_speed=0.5)) == (4, "burn_top")
+    # Z before the nose is flat (or it wandered off flat): the nose's plate again, not a burn well done
+    step = next_step(at_top(top_started=True, burning=True, to_top=1.0, off_flat_deg=60.0))
+    assert (step.id, step.cap, step.pressed) == ("nose_flat", "A  D", False)
+    # the top missed, falling back into the air and relit: that is no burn at the top
+    assert next_step(at_top(top_started=True, burning=True, to_top=None, vertical_speed=-20.0,
+                            situation="flying", in_air=True)) is None
     step = next_step(at_top(top_started=True, burning=True, situation="orbiting", low_in_air=False))
     assert (step.number, step.id, step.cap) == (4, "in_orbit", "X")
+    # ... and a slow X lets it burn on past orbit onto a path that leaves: X still, until it is cut
+    step = next_step(at_top(top_started=True, burning=True, situation="escaping", low_in_air=False, to_top=None))
+    assert (step.number, step.id, step.cap) == (4, "engine_off", "X")
     # nothing to burn for
     assert next_step(at_top(top_done=True)) is None
     assert next_step(at_top(situation="orbiting", low_in_air=False)) is None
@@ -115,6 +127,8 @@ def test_the_parachute_on_any_free_flight():
     assert next_step(falling(situation="landed")) is None
     assert ids(falling(in_air=False, situation="suborbital")) == (5, "chute")       # above the air, coming down: C arms it
     assert next_step(falling(in_air=False, situation="orbiting", low_in_air=False)) is None
+    # toward a world with no air at all (the Moon, Mercury, Io, Europa) C only arms it, and it never opens
+    assert next_step(falling(in_air=False, has_air=False, situation="suborbital")) is None
 
 
 def test_nothing_with_the_hints_off():
@@ -178,6 +192,81 @@ def test_the_plate_keeps_its_leader_off_a_decal_too():
     assert not decal.clipline((int(mx), int(my)), (tx, ty))
     under = pygame.Rect(tx - 3, ty - 3, 6, 6)                    # the rocket's own box: a leader must end in it
     assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [under]) == first
+
+
+def test_the_plate_keeps_its_spot_while_the_things_round_it_move():
+    """The labels, toasts and title round the rocket move a little every frame: with last frame's spot (a
+    PlateSpot) the plate stays put while that spot is as clear as any, instead of hopping between two."""
+    import pygame
+    from game.scenes import flight_labels
+    from game.ui import callouts
+
+    lw, lh, sw, sh = 512, 288, 120, 19
+    tx, ty = 256, 144
+    first = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [])
+    cx, cy = callouts.circle_centre(*first)
+    across = pygame.Rect(0, 0, 6, 6)
+    across.center = (int((cx + tx) / 2), int((cy + ty) / 2))  # a label across the first spot's leader
+    fresh = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [across])
+    assert fresh != first                                       # picked afresh each frame, it would hop
+    place, clock, seen = fc.PlateSpot(), 0.0, set()
+    for frame in range(60):                                     # the label comes and goes, frame by frame
+        avoid = [across] if frame % 2 else []
+        seen.add(flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, avoid, place, clock))
+        clock += DT
+    assert seen == {first}
+    # a leader crossed for good: it moves, but only after a clearer spot has been on offer a while
+    for _ in range(int(tuning.STEP_CALLOUT_PATIENCE_S / DT) - 2):
+        assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [across], place, clock) == first
+        clock += DT
+    for _ in range(4):
+        moved = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [across], place, clock)
+        clock += DT
+    assert moved == fresh
+    # then the label going away does not bring it back: the new spot is as clear as any
+    assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [], place, clock) == moved
+    # a plate covered moves at once (a toast sliding in), and stays where it went
+    cover = pygame.Rect(moved[0], moved[1], sw, sh)
+    away = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [cover], place, clock)
+    assert not cover.colliderect(pygame.Rect(away[0], away[1], sw, sh))
+    for frame in range(30):
+        assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [cover] if frame % 2 else [], place,
+                                           clock + frame * DT) == away
+    # a new step forgets it: a fresh pick
+    place.forget()
+    assert flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, [], place, clock) == first
+
+
+def test_a_plate_that_must_move_goes_where_it_can_stay():
+    """A covered plate moves at once, but not to a spot that is only just clear: with the rocket running up the
+    screen, not to one it would run into a few frames on; standing still, not to one with no room round it."""
+    import pygame
+    from game.scenes import flight_labels
+
+    lw, lh, sw, sh = 512, 288, 120, 19
+    tx, ty = 256, 160
+    spots = dict(flight_labels._spots(lw, lh, tx, ty, sw, sh))
+    up_right, down_right = spots[(1, -1, 0)], spots[(1, 1, 0)]
+    cover = pygame.Rect(up_right[0], up_right[1] - 12, sw, 30)           # a toast over the plate's first spot
+    above = pygame.Rect(down_right[0], down_right[1] - 20, sw, 6)        # a decal a little above the spot below it
+    below = pygame.Rect(down_right[0], down_right[1] + sh + 2, sw, 6)    # ... or just under it
+
+    def move(avoid, steps, dy):
+        place, clock, keys, y = fc.PlateSpot(), 0.0, [], ty
+        assert flight_labels._callout_spot(lw, lh, tx, y, sw, sh, [], place, clock) == up_right
+        for _ in range(steps):
+            y, clock = y + dy, clock + DT
+            flight_labels._callout_spot(lw, lh, tx, y, sw, sh, avoid, place, clock)
+            keys.append(place.key)
+        return keys
+
+    # the rocket climbing 3 px a frame: below-right would meet the decal in five frames; it goes left, and stays
+    assert move([cover, above], 1, 0) == [(1, 1, 0)]                    # (standing still, below-right was fine)
+    keys = move([cover, above], 12, -3)
+    assert keys[0] == (-1, -1, 0) and set(keys) == {(-1, -1, 0)}, keys
+    # standing still, a spot with room round it beats one a sliding label would touch
+    assert move([cover, below], 1, 0) == [(-1, -1, 0)]
+    assert move([cover], 1, 0) == [(1, 1, 0)]
 
 
 # ============================================================================ what a flight remembers
@@ -261,6 +350,43 @@ def test_a_fall_under_a_packed_parachute_shows_c_until_it_is_pressed():
     assert steps.update(scene, DT).id == "chute"
     world.deploy_parachutes()
     assert steps.update(scene, DT) is None
+
+
+@pytest.mark.parametrize("body_id, plate", [("earth", True), ("mars", True), ("moon", False), ("mercury", False),
+                                             ("io", False), ("europa", False)])
+def test_no_parachute_plate_falling_toward_a_world_with_no_air(body_id, plate):
+    """C over an airless world only arms the canopy ("It opens itself on the way down"), and it never opens."""
+    world = World(generate_system(), RocketDesign("t", [PlacedPart("pod", 4, 0), PlacedPart("parachute", 4, 2)]))
+    body = world.system.get(body_id)
+    air = body.atmosphere_density0 > 0.0
+    world.place_in_orbit(body_id, body.atmosphere_height + 200.0 if air else 200.0)
+    v = world.vessel                                           # (its position is the world's own frame)
+    up = v.up_angle()
+    height = body.radius + max(body.terrain_max, body.atmosphere_height if air else 0.0) + 50.0   # above any air
+    v.x, v.y = math.cos(up) * height, math.sin(up) * height
+    v.vx, v.vy = -math.cos(up) * 10.0, -math.sin(up) * 10.0    # straight down at 10 m/s
+    v.landed = v.in_contact = False
+    world.invalidate_prediction()
+    scene = scene_stub(world, session=SimpleNamespace(flights=1), liftoffs=1)
+    steps = FlightSteps()
+    steps.begin(scene)
+    step = steps.update(scene, DT)
+    assert (step is not None and step.id == "chute") == plate, (body_id, world.situation(), step)
+
+
+def test_a_new_step_forgets_where_the_last_plate_sat(make_world):
+    scene = scene_stub(make_world("Starter"))
+    steps = FlightSteps()
+    steps.begin(scene)
+    steps.spot.key = (1, -1, 0)
+    steps.step, steps._spot_number = None, 2
+    steps.update(scene, DT)                                    # no plate this frame: it remembers
+    assert steps.spot.key == (1, -1, 0)
+    scene.world.vessel.input_throttle = 1.0                    # (a burn: nothing shown, nothing forgotten)
+    steps.update(scene, DT)
+    assert steps.spot.key == (1, -1, 0)
+    steps.begin(scene)                                         # a restart
+    assert steps.spot.key is None
 
 
 # ============================================================================ a pilot who does as the plates say

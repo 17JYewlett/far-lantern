@@ -145,7 +145,7 @@ class FlightScene(BaseScene):
         self._opening_alpha = 0.0       # the single pulsing "Space" hint before the first liftoff
         self._opening_hint: pygame.Surface | None = None
         self.steps = FlightSteps()      # ... and free flight's next step after it, on the same plate (flight_callouts.py)
-        self.coast = CoastNudge()       # "A long coast: . hurries time", once a flight (flight_nudges.py)
+        self.coast = CoastNudge()       # ". hurries time, , slows it", once a flight (flight_nudges.py)
         self.prime_title(strings.TITLE, strings.TITLE_SUB)
 
         for body in self.system.bodies:
@@ -572,7 +572,8 @@ class FlightScene(BaseScene):
         box = view.vessel_screen_rect(self.cam.camera, self.world, self.icon_anchor, self.icon_scale)
         view.draw_opening_callout(ui, target, input_device.swap_key(self.app, step.cap, "flight"),
                                   key_text.fill(self.app, step.words), self._clock, number=step.number,
-                                  pressed=step.pressed or None, avoid=list(avoid) + ([box] if box else []))
+                                  pressed=step.pressed or None, avoid=list(avoid) + ([box] if box else []),
+                                  place=self.steps.spot)      # it keeps last frame's spot while that stays clear
 
     def _draw_hud_note(self, ui: pygame.Surface) -> None:
         """The one line left on screen after H hid the HUD, where the opening hint sits, until it runs out."""

@@ -1,6 +1,6 @@
 """Free flight's nudges: a line said once a flight when the player could use a key they may not know.
 
-    CoastNudge   a long, safe coast at normal time: "A long coast. . hurries time, , slows it."
+    CoastNudge   a long, safe coast at normal time: "The full stop key hurries time, the comma key slows it."
 
 The warp keys are on the key strip, which folds away tuning.HINT_FOLD_SECONDS after liftoff, before most
 first orbits; a trip to the Moon is about eleven minutes at normal time. So after

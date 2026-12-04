@@ -534,21 +534,34 @@ lantern. Meeting a goal toasts its time and tier and saves a new best in
   `strings.FLIGHT_STEPS`, numbers `tuning.STEP_*`): **2** `A D` "Lean over a
   little" (1.5 s after liftoff, until the pilot has steered 0.5 s or 8 s
   pass), **3** `X` "Engine off" (from the "High enough!" toast until the
-  engine is cut), **4** at the top of the coast: `A D` "Turn the nose flat",
-  then "Coast to the top" with no key, then `Z` "Burn flat at the top"
-  (3 s before the high point; pressed while it burns), then `X` "In orbit.
-  Engine off". Steps 2 to 4 come only on the run's first free flight from
-  the pad (`session.flights` still 0); **5** `C` "Parachute" on any free
-  flight, falling with a packed parachute where it can open (or above the air
-  on the way down, where C arms it). Never in a story (the director has its
-  own call-outs), with an autopilot, a flight card or the key hints hidden
+  engine is cut), **4** for the whole coast up to a high point above the
+  air, the low point still in it: `A D` "Turn the nose flat", then "Coast
+  to the top" with no key, then `Z` "Burn flat at the top" (3 s before the
+  high point; pressed while it burns flat above the air, the nose's plate
+  again if the nose wanders off flat, none if it burns back in the air),
+  then `X` "In orbit. Engine off" (or `X` "Engine off" if the burn goes on
+  past orbit onto a path that leaves). Steps 2 to 4 come only on the run's
+  first free flight from the pad (`session.flights` still 0); **5** `C`
+  "Parachute" on any free flight, falling with a packed parachute where it
+  can open (or above the air of a world that has air, on the way down,
+  where C arms it; never toward the Moon, Mercury, Io or Europa, where it
+  would never open). Never in a story (the director has its own
+  call-outs), with an autopilot, a flight card or the key hints hidden
   (F1). A key on a plate means press it now. The plate points at the rocket
   up and to its right, or steps round the HUD, the HIGH and LOW labels and
   the rocket's path (down and right, then the left, then a plate further
   out: `STEP_CALLOUT_STEPS`), taking first a spot whose leader crosses no
-  decal. It gives way to the toasts, which keep their place; the toasts
-  are unchanged. A pilot who does only what the plates say reaches orbit
-  in the Starter (`tests/test_scenes_flight_callouts.py`).
+  decal, else the one whose leader crosses least
+  (`flight_labels._callout_spot`). It keeps its spot while that is as
+  clear as the best (`FlightSteps.spot`, a `PlateSpot`; a new step number
+  forgets it): it moves at once when its plate is covered, and after
+  `STEP_CALLOUT_PATIENCE_S` (0.5 s) when only its leader is crossed. When
+  it moves, it goes where it stays clear longest as the rocket goes on
+  moving across the screen (`STEP_CALLOUT_AHEAD_S`), then where it has
+  `STEP_CALLOUT_ROOM` round it. It gives way to the toasts, which keep
+  their place; the toasts are unchanged. A pilot who does only what the
+  plates say reaches orbit in the Starter
+  (`tests/test_scenes_flight_callouts.py`).
 
 ## Flight toasts worth knowing
 
@@ -576,7 +589,7 @@ rules in `FlightScene.update`:
 | "On course to meet the Moon. X keeps it." (`strings.MEET_AHEAD`) | once per moon per flight, burning from an orbit, when the path first enters a moon's pull | `FlightScene._meet_hint` |
 | "This stage is dry. Space lets it go." (`strings.FUEL_OUT_STAGE`) | again every `STAGE_REMINDER_SECONDS` (8) while a dry stage is carried with the throttle open and another stage waits, never while a card is busy | `FlightScene._stage_reminder` |
 | "HUD hidden. H brings it back." (`strings.HUD_HIDDEN`; the key is a key word, so it follows the bindings and the device) | a note for `HUD_HIDDEN_NOTE_SECONDS` (3), then gone (nothing fades) | `FlightControls.key_down`, drawn in `FlightScene.draw` |
-| "A long coast. The full stop key hurries time, the comma key slows it." (`strings.COAST_HINT`, topic `coast`; key words) | once per flight, free flight with the key hints on, after `COAST_HINT_SECONDS` (8) coasting at normal time with the engine off, in orbit or on a path that meets a moon; never on a coast up to a high point, nor once warp has been used that flight | `flight_nudges.CoastNudge` |
+| "The full stop key hurries time, the comma key slows it." (`strings.COAST_HINT`, topic `coast`; key words) | once per flight, free flight with the key hints on, after `COAST_HINT_SECONDS` (8) coasting at normal time with the engine off, in orbit or on a path that meets a moon; never on a coast up to a high point, nor once warp has been used that flight | `flight_nudges.CoastNudge` |
 | The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
 
 A toast with the same text and kind as one still showing restarts that

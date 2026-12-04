@@ -736,4 +736,4 @@ FLIGHT_STEPS: dict[str, tuple[str | None, str]] = {
     "chute": ("C", "Parachute"),                     # 5: any free flight, falling with a packed parachute
 }
 # A safe coast at normal time (an orbit, or a moon met ahead), once a flight (game/scenes/flight_nudges.py)
-COAST_HINT = "A long coast. {key:warp_faster} hurries time, {key:warp_slower} slows it."
+COAST_HINT = "{key:warp_faster} hurries time, {key:warp_slower} slows it."   # short: three lines at most at 1024x576

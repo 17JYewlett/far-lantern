@@ -8,16 +8,20 @@ words are strings.FLIGHT_STEPS; the numbers are in tuning.py (STEP_*):
                                   STEP_LEAN_STEER_S in all, or STEP_LEAN_UNTIL_S have passed
     3  X    Engine off            from "High enough!" (FlightScene._high_enough_hint) until the engine is cut,
                                   or the rocket is leaving for good (the escape toast says so)
-    4  A D  Turn the nose flat    coasting up to a high point above the air with the low point still in it
-                                  (STEP_TOP_TURN_S or less to go, or past it and still above the air), the nose
-                                  more than STEP_FLAT_DEG off the horizon ahead (once flat, it stays flat until
-                                  it is STEP_FLAT_SLACK_DEG further off: the horizon turns as the rocket goes round)
+    4  A D  Turn the nose flat    the whole coast up to a high point above the air with the low point still
+                                  in it (or past the top and still above the air), the nose more than
+                                  STEP_FLAT_DEG off the horizon ahead (once flat, it stays flat until it is
+                                  STEP_FLAT_SLACK_DEG further off: the horizon turns as the rocket goes round)
        -    Coast to the top      ... the nose flat, the top more than STEP_TOP_BURN_S away: no key yet
-       Z    Burn flat at the top  ... the top STEP_TOP_BURN_S away or less; drawn pressed while it burns
+       Z    Burn flat at the top  ... the top STEP_TOP_BURN_S away or less; drawn pressed while it burns flat
+                                  above the air (burning with the nose off flat: the nose's plate again;
+                                  burning back in the air, the top missed: no plate)
        X    In orbit. Engine off  ... the low point out of the air, the engine still burning
+       X    Engine off            ... the burn went on past orbit onto a path that leaves: cut it now
     5  C    Parachute             any free flight: falling (faster than STEP_CHUTE_FALL_MS) with a packed
-                                  parachute, through air slow enough for it to open; or above the air on the
-                                  way down, where C arms it to open by itself
+                                  parachute, through air slow enough for it to open; or above the air of a
+                                  world that has air, on the way down, where C arms it to open by itself
+                                  (never toward an airless world: there it would never open)
 
 One rule, as in the stories (DECISIONS entry 47): a key on a plate means press it now; drawn pressed, it is at
 work. A plate with no key says what it waits for.
@@ -31,7 +35,9 @@ is, the toast is the sentence.
 Pure: no pygame. `StepState` holds the few numbers the rule reads; `next_step(state)` is the rule, tested with
 plain numbers. `FlightSteps` keeps what a flight remembers (when it lifted off, how long the pilot has steered,
 which steps are done), reads a StepState from the scene each frame (`update`), and `step` is the plate to
-draw (FlightScene._draw_opening_hint draws it, with the device's cap).
+draw (FlightScene._draw_opening_hint draws it, with the device's cap). `FlightSteps.spot` is where the plate
+sat last frame (`PlateSpot`): flight_labels keeps the plate there while it stays clear, so it does not hop
+from one side of the rocket to the other as the labels and toasts round it move; a new step forgets it.
 """
 from __future__ import annotations
 
@@ -59,6 +65,24 @@ class Step(NamedTuple):
 
 
 @dataclass
+class PlateSpot:
+    """Where the step's plate sat last frame, round the rocket, so it stays put (flight_labels._callout_spot reads
+    and writes it): which of its spots (`key`, None for none yet), and since when (the scene's clock, real seconds)
+    a spot with a clearer leader has been on offer (`since`, None while none is). And where the rocket was then
+    (`target`, logical pixels, at `at` on the clock): a plate that must move looks where the rocket is going."""
+
+    key: tuple[int, int, int] | None = None
+    since: float | None = None
+    target: tuple[int, int] | None = None
+    at: float | None = None
+
+    def forget(self) -> None:
+        """A new step: the plate picks its place afresh (where the rocket is going still counts)."""
+        self.key = None
+        self.since = None
+
+
+@dataclass
 class StepState:
     """One frame of the flight, as the steps read it (FlightSteps.read builds it from the scene)."""
 
@@ -77,13 +101,14 @@ class StepState:
     off_flat_deg: float = 90.0       # degrees between the nose and the horizon ahead
     flat_held: bool = False          # the nose was flat last frame (it stays flat within the slack)
     in_air: bool = False             # there is air where the rocket is
+    has_air: bool = False            # the world it is round has air at all (an airless world never opens a canopy)
     speed: float = 0.0
     chute_safe_speed: float = math.inf
     chute: str = "none"              # World.chute_state(): "none" | "packed" | "armed" | "open" | "spent"
     # what the flight remembers (FlightSteps keeps it)
     cut_done: bool = False           # step 3 is over: the engine was cut after "High enough!" (or it is escaping)
     top_started: bool = False        # step 4 has been shown
-    top_done: bool = False           # step 4 is over: in orbit with the engine cut (or escaping, or down)
+    top_done: bool = False           # step 4 is over: in orbit or leaving with the engine cut (or down)
 
 
 def is_flat(s: StepState) -> bool:
@@ -105,13 +130,16 @@ def _top_step(s: StepState) -> Step | None:
     if s.top_started and s.burning:
         if s.situation == "orbiting":
             return _step(4, "in_orbit")
-        if s.situation in ("flying", "suborbital"):
-            return _step(4, "burn_top", pressed=True)
-        return None
+        if s.situation == "escaping":
+            return _step(4, "engine_off")      # burnt on past orbit, onto a path that leaves: X still, now
+        if s.situation not in ("flying", "suborbital") or s.in_air:
+            return None                        # back in the air (the top missed): a burn there is no burn at the top
+        if not is_flat(s):
+            return _step(4, "nose_flat", pressed=s.steering)    # Z before the nose is flat, or it wandered
+        return _step(4, "burn_top", pressed=True)
     if s.burning or not s.low_in_air:
         return None
-    climbing = (s.to_top is not None and s.to_top <= tuning.STEP_TOP_TURN_S and s.high_clear
-                and s.situation in ("flying", "suborbital"))
+    climbing = s.to_top is not None and s.high_clear and s.situation in ("flying", "suborbital")
     past_top = s.to_top is None and s.vertical_speed <= 0.0 and s.situation == "suborbital"
     if not (climbing or past_top):
         return None
@@ -124,12 +152,13 @@ def _top_step(s: StepState) -> Step | None:
 
 def _chute_due(s: StepState) -> bool:
     """Step 5: falling with a packed parachute, where C opens it safely (in air, slow enough) or arms it (above
-    the air, on the way down: it opens by itself once it safely can)."""
+    the air of a world that has air, on the way down: it opens by itself once it safely can). Never toward an
+    airless world (the Moon, Mercury, Io, Europa): C would only arm it, and it would never open."""
     if s.chute != "packed" or s.situation in ("landed", "crashed") or s.vertical_speed >= -tuning.STEP_CHUTE_FALL_MS:
         return False
     if s.in_air:
         return s.speed < s.chute_safe_speed
-    return s.low_in_air
+    return s.has_air and s.low_in_air
 
 
 def next_step(s: StepState) -> Step | None:
@@ -191,6 +220,7 @@ class FlightSteps:
     def __init__(self) -> None:
         self.teach = False
         self.step: Step | None = None
+        self.spot = PlateSpot()         # where the plate sat last frame (flight_labels keeps it there while clear)
         self._start_liftoffs = 0
         self._reset()
 
@@ -202,6 +232,8 @@ class FlightSteps:
         self.top_done = False
         self.flat = False
         self.step = None
+        self._spot_number: int | None = None
+        self.spot.forget()
 
     def begin(self, scene: Any) -> None:
         """A flight begins (the scene's enter, after its preset; and every restart): does it teach the climb?
@@ -217,12 +249,15 @@ class FlightSteps:
         s = self.read(scene, dt)
         self.step = next_step(s)
         self.flat = is_flat(s)
+        if self.step is not None and self.step.number != self._spot_number:
+            self._spot_number = self.step.number      # a new step: its plate picks its place afresh (its faces,
+            self.spot.forget()                        # 4's nose, coast, burn and cut, keep the one it has)
         if s.high_enough and (not s.burning or s.situation == "escaping"):
             self.cut_done = True
         if self.step is not None and self.step.number == 4:
             self.top_started = True
-        if self.top_started and ((s.situation == "orbiting" and not s.burning)
-                                 or s.situation in ("escaping", "landed", "crashed")):
+        if self.top_started and ((s.situation in ("orbiting", "escaping") and not s.burning)
+                                 or s.situation in ("landed", "crashed")):
             self.top_done = True
         return self.step
 
@@ -265,6 +300,7 @@ class FlightSteps:
         s.to_top = to_top(world)
         s.off_flat_deg = off_flat_deg(v)
         s.in_air = body.air_density(v.altitude_asl()) > 0.0
+        s.has_air = body.atmosphere_density0 > 0.0
         s.chute = world.chute_state()
         if s.chute == "packed" and s.in_air:
             s.chute_safe_speed = world.chute_safe_speed()

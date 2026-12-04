@@ -33,7 +33,7 @@ def stub(world, **fields):
 def coast(scene, nudge, steps=STEPS):
     for _ in range(steps):
         nudge.update(scene, DT, say)
-    return [t for t in scene.toasts if "coast" in t]
+    return [t for t in scene.toasts if "hurries time" in t]
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_a_long_coast_in_orbit_says_once_how_to_hurry_time(orbiting):
     said = coast(scene, nudge, 10)
     assert said == [said_on_keys(strings.COAST_HINT)]           # key words filled for the keyboard
     assert "{" not in said[0] and "full stop key" in said[0] and "comma key" in said[0]
-    assert said[0].startswith("A long coast. The full stop key")
+    assert said[0].startswith("The full stop key hurries time")
     assert coast(scene, nudge, STEPS * 3) == said               # once a flight
 
 

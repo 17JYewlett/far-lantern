@@ -146,13 +146,17 @@ BUILD_FLASH = 0.20                # the match-strike flash when the workshop ope
 STEP_LEAN_FROM_S = 1.5            # 2 "Lean over a little" shows this many real seconds after liftoff ...
 STEP_LEAN_UNTIL_S = 8.0           # ... until this many have passed ...
 STEP_LEAN_STEER_S = 0.5           # ... or the pilot has steered this long in all
-STEP_TOP_TURN_S = 30.0            # 4: coasting up, "Turn the nose flat" from this many sim seconds before the high point
-                                  # (the whole coast after the X, for the Starter: turning while coasting is free)
-STEP_TOP_BURN_S = 3.0             # ... and the burn's Z from this many (a short burn, centred on the top)
+STEP_TOP_BURN_S = 3.0             # 4: the whole coast up says "Turn the nose flat" (turning while coasting is free), then
+                                  # the burn's Z from this many sim seconds before the high point (a short burn, centred on it)
 STEP_FLAT_DEG = 20.0              # the nose within this many degrees of the horizon ahead is flat ...
 STEP_FLAT_SLACK_DEG = 12.0        # ... and stays flat until this many more (the horizon turns as the rocket goes round)
 STEP_CHUTE_FALL_MS = 3.0          # 5 "Parachute": falling faster than this (m/s) with a packed parachute
 STEP_CALLOUT_STEPS = 2            # the plate tries its four spots round the rocket, then each this many plates further
                                   # out, before it settles for the spot that covers the HUD least (flight_labels.py)
-COAST_HINT_SECONDS = 8.0          # a safe coast at normal time this long (an orbit, a moon met ahead): "A long coast.
-                                  # . hurries time", once a flight, while the key hints are on
+STEP_CALLOUT_PATIENCE_S = 0.5     # the plate keeps its spot while it is clear; when only its leader is crossed, it moves
+                                  # once a clearer spot has been on offer this many real seconds (a covered plate moves at once)
+STEP_CALLOUT_ROOM = 8             # logical pixels: when the plate moves, a spot with this much clear room round it ...
+STEP_CALLOUT_AHEAD_S = 0.3        # ... now and over this many real seconds more of the rocket's motion on screen ...
+STEP_CALLOUT_LOOKS = 6            # ... (looked at this many times) beats one that is only just clear: it stays there
+COAST_HINT_SECONDS = 8.0          # a safe coast at normal time this long (an orbit, a moon met ahead): ". hurries
+                                  # time, , slows it", once a flight, while the key hints are on
