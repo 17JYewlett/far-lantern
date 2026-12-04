@@ -54,6 +54,12 @@ def test_the_place_plate_goes_on_the_far_side_from_the_lander():
     assert box.collidepoint(40, 30) and box.w == box.h == 2 * story_plates.LANDER_BOX + 1
 
 
+def test_a_leader_to_a_place_behind_the_strip_stops_at_its_top():
+    assert story_plates.stop_above((100, 100), (140, 140), 300) == (140, 140)     # above the strip: as it was
+    assert story_plates.stop_above((100, 100), (200, 300), 200) == (150, 200)     # cut where it meets the strip
+    assert story_plates.stop_above((100, 250), (120, 300), 200) == (120, 300)     # starts below: left alone
+
+
 def test_keep_puts_the_decals_back_over_a_leader():
     pygame.init()
     kit.set_window((1024, 576))

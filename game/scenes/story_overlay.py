@@ -626,8 +626,9 @@ class Overlay:
         self._lines = lines
         plate = pygame.Rect(x, y, w, h)
         sx, sy = story_plates.edge_start(x, y, (w, h), point)
-        if abs(point[0] - sx) + abs(point[1] - sy) > kit.ARROW_LEN + 2:
-            callouts.draw_cased_arrow(pen.dest, sx, sy, point[0], point[1], pen.k)
+        ex, ey = story_plates.stop_above((sx, sy), point, pen.h - GUIDE_STRIP_CLEAR - 1)   # not into the strip
+        if abs(ex - sx) + abs(ey - sy) > kit.ARROW_LEN + 2:
+            callouts.draw_cased_arrow(pen.dest, sx, sy, ex, ey, pen.k)
         callouts.draw_plate_text(pen.dest, x + side, y + above, label, pen.k)
         self._taken.append(plate)
 

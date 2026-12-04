@@ -5,6 +5,7 @@
     site_left(point, vessel)    a landing place's plate goes on its far side from the lander (True: to its left),
                                 so its leader never runs through the lander or meets the lander's own in an X
     lander_box(vessel)          the box round the lander that a landing place's leader keeps out of (LANDER_BOX)
+    stop_above(start, end, floor)   a leader to a place behind the HUD's bottom strip stops at the strip's top
     Keep(pen, rects)            the decals' pixels as first drawn (the objectives, the radio line); restore() puts
                                 them back once the call-outs are drawn, so a leader that had to cross one passes
                                 under it and never strikes through its words
@@ -56,6 +57,16 @@ def site_left(point: tuple[int, int], vessel: tuple[int, int] | None) -> bool:
 def lander_box(vessel: tuple[int, int]) -> pygame.Rect:
     """The box round the lander's point (LANDER_BOX each way) a landing place's leader keeps out of."""
     return pygame.Rect(vessel[0] - LANDER_BOX, vessel[1] - LANDER_BOX, 2 * LANDER_BOX + 1, 2 * LANDER_BOX + 1)
+
+
+def stop_above(start: tuple[int, int], end: tuple[int, int], floor: int) -> tuple[int, int]:
+    """Where a leader from `start` to `end` stops: at `end`, or where it meets the line y = `floor` when `end`
+    is below it (a landing place behind the HUD's bottom strip; its beacon stands above it)."""
+    (sx, sy), (ex, ey) = start, end
+    if ey <= floor or sy >= floor:
+        return end
+    t = (floor - sy) / (ey - sy)
+    return int(round(sx + (ex - sx) * t)), floor
 
 
 class Keep:

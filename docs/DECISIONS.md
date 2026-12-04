@@ -2073,7 +2073,9 @@ place's label plate goes on the far side of the place from the lander
 (`edge_start`), and a spot is taken first only if that leader keeps out of a
 box round the lander (`lander_box`, 8 logical pixels each way) and does not
 cross the lander's own leader (`crosses`). With no lander on screen it goes
-left, as before.
+left, as before. A place behind the HUD's bottom strip (Red Dust's base at
+1024x576, low down) has its leader stop at the strip's top (`stop_above`,
+`GUIDE_STRIP_CLEAR`), as the guide's marks do; its beacon stands above.
 
 **Why.** The survey of the story frames found, at 1024x576, a call-out's
 leader striking through the radio line (the tutorial's `tea_home`), and on
@@ -2082,4 +2084,5 @@ through the lander or across the lander's own.
 
 **To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
 drawn over the decals again), and in `_site_callout` pass `left=True` and
-drop `edge`, `cross` and the lander box (the old placement).
+drop `edge`, `cross` and the lander box (the old placement), and draw the
+leader to the place itself instead of `stop_above`'s end.
