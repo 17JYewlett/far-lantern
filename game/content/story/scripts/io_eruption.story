@@ -68,9 +68,12 @@
 # max_throttle): W, Z and Space all give 25%, and W is the one the plates name. The descent
 # starts with the steering help on retrograde and the climb on hold (Flight.steering); after the
 # climb's X it turns to PROGRADE by itself (game/scenes/story_climb.py), so the burn at the top
-# goes sideways. The descent's call-out is the landing's own (steps.LANDING_CALLOUT: W near the
-# ground when it falls too fast, S when it climbs); the climb's first step is "W  Until it
-# ticks" (the "ease" plate), so nobody reaches for Space.
+# goes sideways. The descent is taught on the camp's plate key by key, as the radio says
+# (game/content/story/descent.py, tuning.DESCENTS["io_down"]): "Burn at 30 m out", W to 25%
+# once the camp is 30 metres ahead, X as the touchdown mark reaches the camp, then below 25 m
+# W when it would come down too fast, S when it would stop above the ground or hover, X at the
+# ground. The climb's first step is "W  Until it ticks" (the "ease" plate), so nobody reaches
+# for Space.
 # The fuel gauge shows its warning colour from the start (12% and 9% of a big tank): the
 # call and radio_up_start say it is enough ("nearly empty is plenty", "the camp's last fuel").
 # The format and the voice guide: game/content/story/README.md ("Io story").
