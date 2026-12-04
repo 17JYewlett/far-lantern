@@ -43,7 +43,7 @@ LANDING_TICK_ENABLED: bool = getattr(config, "AUDIO_LANDING_TICK", False)    # o
 # Pitch
 # --------------------------------------------------------------------------
 SEED = 2026                   # the bank is deterministic for a given seed and sample rate
-ROOT_HZ: float = getattr(config, "AUDIO_ROOT_HZ", 146.83)   # D3. Every pitched sound derives from this.
+ROOT_HZ: float = getattr(config, "AUDIO_ROOT_HZ", 155.56)   # set in config: E flat 3, the music's key (was D3)
 
 # The upper note of each pre-rendered two-note interval, as a ratio to the root.
 # Ordered from "periapsis far below the atmosphere top" (close, uneasy) to "at
@@ -174,7 +174,20 @@ ONESHOT_PEAK: dict[str, float] = {
     "snuff": 0.30,            # the flame going out: a small "pfft"
     "tick": 0.14,             # the landing tick
     "rumble": 0.72,           # Warm Ground's volcano waking (game/scenes/eruption_flight.py, story_stage.py)
+    # the parachute, the escape tower, a dry tank and a leak (oneshots_flight.py; flight_effects.EventReactions)
+    "chute_open": 0.45,       # a canopy catching the air
+    "escape_fire": 0.65,      # the escape motor firing
+    "escape_jettison": 0.35,  # the spent tower letting go
+    "fuel_out": 0.35,         # an engine running dry: three dull pops
+    "leak": 0.30,             # Frost Morning's seal leak: a hiss that grows to the break-up
 }
+
+# Lengths of the flight one-shots that follow the sim (seconds). game/audio reads only game.config, so the escape
+# tower's burn is copied here from its part row (game/sim/parts.py escape_burn, 1.5 s; tests/test_audio_bank.py
+# checks the two agree); the leak follows config.
+ESCAPE_RUSH_S = 1.5
+LEAK_RAMP_S: float = getattr(config, "SIM_LEAK_RAMP_S", 1.0)                  # the hiss grows as the leak does
+LEAK_S: float = min(3.9, getattr(config, "SIM_LEAK_BREAKUP_S", 3.5) + 0.1)    # ...to the break-up (one-shots <= 4 s)
 
 # A suggested default mapping from sim event kinds to one-shot names, used by
 # AudioEngine.play_event(). Scenes are free to ignore it and call play().
@@ -186,4 +199,9 @@ EVENT_SOUNDS: dict[str, str] = {
     "crash": "crash",
     "part_destroyed": "touchdown_hard",
     "tipped_over": "touchdown_hard",
+    "chute_open": "chute_open",
+    "escape_fired": "escape_fire",
+    "escape_jettisoned": "escape_jettison",
+    "fuel_out": "fuel_out",
+    "failure": "leak",
 }

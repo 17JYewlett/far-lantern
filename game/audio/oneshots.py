@@ -4,12 +4,14 @@ Each builder returns a float32 stereo array (n, 2) normalised to its peak in
 tuning.ONESHOT_PEAK, with both ends faded to zero and no DC.
 
 House style: soft attacks, low-passed noise, pitches taken from the same root
-as the ambient layers (D major, just intonation) so nothing ever clashes with
-the pad. Failure sounds drop in pitch and stay dull rather than sharp: gentle
+as the ambient layers (config.AUDIO_ROOT_HZ, E flat 3, the key the six music
+tracks share; major, just intonation) so nothing clashes with the pad or the
+music. Failure sounds drop in pitch and stay dull rather than sharp: gentle
 and a little funny, never harsh.
 
 To add a sound: write a builder, add it to `builders()` and give it a peak in
-tuning.ONESHOT_PEAK. AudioEngine.play() picks it up by name.
+tuning.ONESHOT_PEAK. AudioEngine.play() picks it up by name. The parachute,
+escape tower, dry tank and leak are in oneshots_flight.py, merged in below.
 """
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ from typing import Callable
 
 import numpy as np
 
-from . import dsp, tuning
+from . import dsp, oneshots_flight, tuning
 from .loops import root_hz
 
 Builder = Callable[[int, np.random.Generator], np.ndarray]
@@ -257,4 +259,5 @@ def builders() -> dict[str, Builder]:
         "snuff": snuff,
         "tick": tick,
         "rumble": rumble,
+        **oneshots_flight.builders(),
     }

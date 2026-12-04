@@ -131,3 +131,56 @@ def test_now_playing_avoids_flight_hud_pieces_and_reserves_toast_space(size):
         if occ != rect:
             assert not rect.colliderect(occ), (size, rect, occ)
     assert rect in hud._reserved
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_now_playing_in_the_workshop_stays_off_the_sheet_and_the_mat(size):
+    # BuildScene keeps its BuilderUI as `builder`; the plate used to miss it and sit over WET MASS and DELTA-V
+    from game import art
+    from game.scenes.build_info import part_infos
+    from game.ui import BuilderState, BuilderUI
+
+    k = kit.set_window(size)
+    bui = BuilderUI(size, art.part_icon)
+    bui.set_parts(part_infos())
+    bui.menu_enabled = True
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    bui.draw(ui, BuilderState(design_name="Patient Kettle Mk II", wet_mass=2150.0, twr=1.29, delta_v=256.0,
+                              height_m=8.0, stage_count=1, launch_ok=True, designs=["Starter"]))
+
+    fake_scene = type("FakeBuild", (), {"builder": bui})()
+    fake_app = type("FakeApp", (), {"scene": fake_scene, "scene_name": "build", "now_playing": NowPlaying()})()
+    lw, lh = kit.logical_size(size, k)
+    space = music.now_playing_space(fake_app, lw, lh, k)
+    assert space is not None and space[0] is not None, "the workshop gives the notice a space"
+    assert any(r == bui.sheet.rect for r in space[1]), "and the sheet is in its avoid list"
+
+    fake_app.now_playing.show("Lanterns in the Drift", music.ALBUM, music.ART_DIR / "Lanterns_in_the_Drift.png")
+    fake_app.now_playing.update(0.5)
+    music.draw_now_playing(fake_app, ui)
+    rect = fake_app.now_playing.last_rect      # None: no room at this size, and no notice (better than a cover)
+    if rect is not None:
+        for piece in (bui.sheet.rect, bui._sprue.rect, bui._mat, bui.faces.label_rect, bui._menu.lrect):
+            assert not rect.colliderect(piece), (size, rect, piece)
+        assert rect.bottom <= bui._strip_y
+
+
+def test_a_notice_for_a_track_that_stopped_slides_away():
+    # the background resumed unannounced after a crash: the failure track's notice must not linger over it
+    from game.ui import now_playing
+
+    kit.set_window((1280, 720))
+    np_ui = NowPlaying()
+    np_ui.show(music.title_of(music.FAILURE), music.ALBUM, None)
+    np_ui.update(1.0)
+    fake_app = type("FakeApp", (), {"scene": None, "scene_name": "flight", "now_playing": np_ui,
+                                    "music": type("P", (), {"track": music.BACKGROUND})()})()
+    music.draw_now_playing(fake_app, pygame.Surface((1280, 720), pygame.SRCALPHA))
+    assert np_ui.t >= now_playing.SLIDE_S + now_playing.HOLD_S        # sliding out now
+    np_ui.update(now_playing.SLIDE_S + 0.01)
+    assert not np_ui.active
+    # the playing track's own notice stays
+    np_ui.show(music.title_of(music.BACKGROUND), music.ALBUM, None)
+    np_ui.update(1.0)
+    music.draw_now_playing(fake_app, pygame.Surface((1280, 720), pygame.SRCALPHA))
+    assert np_ui.t == pytest.approx(1.0)

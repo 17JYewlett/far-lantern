@@ -1,11 +1,12 @@
 # Audio
 
-Every sound in the game is synthesised with numpy when the game starts. There
-are no audio files. Building the whole bank takes about 0.3 seconds. Story
-mode adds a murmur: quick syllable chirps per character while a line of
-dialogue types out ([The murmur](#the-murmur)). There is no music yet; the
-plan for music, track-change notices and more sound effects is in
-[docs/handbook/tocome.md](../../docs/handbook/tocome.md) sections 7 to 9.
+Every sound effect in the game is synthesised with numpy when the game starts.
+There are no sound-effect files. Building the whole bank takes about 0.3 to 0.5
+seconds. Story mode adds a murmur: quick syllable chirps per character while a
+line of dialogue types out ([The murmur](#the-murmur)). The music is separate:
+six streamed tracks in `assets/music`, chosen and played by `game/music.py` and
+`game/music_player.py`, not by this module. Everything pitched here is tuned to
+the key those tracks share, E flat ([Tuning](#tuning)).
 
 **Nobody has heard these sounds yet.** They were designed and checked by
 numbers and spectrograms, because the agent that wrote them cannot listen. They
@@ -109,9 +110,9 @@ changes.
 | `engine` | Open-air rumble. Brown-ish noise, 88% of its energy below 400 Hz, with a slow crackle. | `throttle`, fading out as `air` thins |
 | `engine_hull` | The same engine heard through the structure: muffled, nearly mono. | `throttle`, fading in as `air` thins |
 | `wind` | Three bands of noise that gust independently. A whoosh, not a hiss. | `dynamic_pressure` |
-| `pad` | Quiet warm ambience: stacked fifths (D A D A D E A) with slow chorus. | Full in space, faint (30%) in thick air |
+| `pad` | Quiet warm ambience: stacked fifths (E flat, B flat, E flat, B flat, E flat, F, B flat) with slow chorus. | Full in space, faint (30%) in thick air |
 | `orbit_root` + `orbit_upper_0..4` | A drone and the upper note of five intervals. | `periapsis_clearance` (see below) |
-| `orbit_chord` | A soft D major chord. | Fades in when the orbit clears |
+| `orbit_chord` | A soft E flat major chord. | Fades in when the orbit clears |
 
 The two engine layers are cross-faded at equal power, so the loudness stays
 even as the character changes. Pause silences engine and wind and drops the
@@ -129,8 +130,8 @@ interval              minor 2nd   major 2nd   minor 3rd   4th    5th  |  major c
 character             uneasy, wobbling ............. open, still      |  resolved
 ```
 
-As a burn raises the periapsis, the upper note climbs step by step (E flat, E,
-F, G, A over a D drone). The moment the periapsis clears the atmosphere the
+As a burn raises the periapsis, the upper note climbs step by step (E, F,
+G flat, A flat, B flat over an E flat drone). The moment the periapsis clears the atmosphere the
 drone and the fifth melt into a full major chord, which swells, holds for a
 couple of seconds and then settles to a quiet sustain for as long as the orbit
 stays clear. A flight coasts on whichever interval its periapsis has reached
@@ -179,16 +180,35 @@ run it again for today's shape.
 | `snuff` | Extra. A small "pfft" | The flame going out |
 | `tick` | Extra. A very small "tok" | Used by the optional landing tick |
 | `rumble` | Extra. A volcano waking: a deep thump, then a long low rumble that trembles and rolls away, with a little soft gravel in it. Big but round, with no crack or hiss. 3.6 s, almost all of it below 400 Hz | Warm Ground's volcano, Marmalade, erupting: at full volume in the descent and 0.55 on the climb (`game/scenes/eruption_flight.py`), 0.9 when she wakes in a story scene (`game/scenes/story_stage.py`) |
+| `chute_open` | Extra. A canopy catching the air: a cloth "fwump" (200 to 1200 Hz), a soft 140 to 70 Hz thump as the lines take the weight, and a flutter that slows from 12 to 5 Hz and settles. 0.9 s | `chute_open`, whether `C` opened it or it opened by itself (an armed chute on the way down). A knock of 0.12; an opening by itself also toasts "The parachute caught the air." in free flight |
+| `escape_fire` | Extra. The escape motor: a quick 1400 to 500 Hz crack, a low kick, and a bright 400 to 2000 Hz rush that holds through the burn (`tuning.ESCAPE_RUSH_S`, 1.5 s) and dulls. 1.6 s | `escape_fired`, with a knock of 0.3 and a puff where the tower is |
+| `escape_jettison` | Extra. The spent tower letting go: a light latch tick, a small downward pop and a whoosh falling away. 0.6 s | `escape_jettisoned`; in free flight, when the pod still carries a parachute, it toasts "Tower away. The parachute is free." |
+| `fuel_out` | Extra. An engine running dry: three dull pops, each softer, lower and later than the last ("putt, putt... putt"), on the root, a minor third and a fourth below. 1.0 s, 95% below 400 Hz | `fuel_out`, with its toast |
+| `leak` | Extra. Hot gas past a seal: a 700 to 2200 Hz hiss with a low body, growing over the leak's ramp (`config.SIM_LEAK_RAMP_S`) and sputtering at 6 to 14 Hz until the stack comes apart (`SIM_LEAK_BREAKUP_S`). 3.6 s. Urgent but soft-edged: no whistle, no alarm | `failure` (Frost Morning's seal leak, the moment its abort window opens). It plays to the end even when the pod escapes: the abandoned stack is still leaking |
+
+A leaking stack's `breakup` is the crash's sound when it is the rocket itself
+(`on_vessel`); an abandoned stack's is `touchdown_hard` at 0.6, a thud in the
+distance. The five flight extras live in `oneshots_flight.py`, merged into
+`oneshots.builders()`.
 
 Everything pitched (pad, drone, chord, `place`, `toast`, `error`, `awaken`,
-`touchdown_soft`, the low hum under `rumble`) is tuned from one root note, D3,
-in just intonation. No sound can clash with another.
+`touchdown_soft`, `fuel_out`, the low hum under `rumble`) is tuned from one root
+note, E flat 3 (`config.AUDIO_ROOT_HZ` = 155.56 Hz, snapped to 155.44 Hz on the
+loops' FFT bins), in just intonation. No sound can clash with another, and the
+pad's notes (E flat, B flat, F) belong to the keys of all six music tracks.
+Until 2026-12-03 the root was D3 (146.83 Hz), a semitone under most of the
+music; [docs/DECISIONS.md](../../docs/DECISIONS.md) entry 75 has the measured
+clash table and the one line that reverses it.
 
-The parts story mode added have no sounds of their own yet: `C` answers with
-`click` (or `error` when the parachute tore or there is none), `E` with
-`stage` (or `error`), from `FlightControls.parachute` and `.escape`
-(`game/scenes/flight_controls.py`). The parachute, escape, failure and
-break-up sim events have no reaction in `EventReactions`.
+The keys answer as the events do: `C` clicks when it arms the parachute and
+errs when the chute tore or there is none; when it opens the chute, the
+`chute_open` event plays the canopy. `E` errs when there is no tower; when it
+fires, the `escape_fired` event plays the motor (it no longer borrows the
+decoupler's `stage`). Both are in `FlightControls.parachute` and `.escape`
+(`game/scenes/flight_controls.py`); the reactions are `EventReactions` in
+`game/scenes/flight_effects.py`. A story flight plays every sound but lets
+through only its own toasts (`STORY_TOASTS`), so the new "chute_auto" and
+"escape_jettisoned" toasts are free flight's.
 
 ### The murmur
 
@@ -220,6 +240,7 @@ synthesis (`Murmur.enabled`). `tests/test_audio_murmur.py` covers it;
 | `dsp.py` | The numpy toolbox: spectral loop synthesis, envelopes, sweeps, plucks, noise bursts, limiter. |
 | `loops.py` | One builder per continuous layer. |
 | `oneshots.py` | One builder per one-shot. |
+| `oneshots_flight.py` | The parachute, the escape tower, a dry tank and a leak, merged into `oneshots.builders()`. |
 | `bank.py` | `build_bank()` runs all builders and returns plain arrays. No pygame. |
 | `mixing.py` | `AudioState` and `LayerMixer`: state in, a gain per layer out. Pure Python, unit-tested. |
 | `engine.py` | `AudioEngine`: the only file that touches `pygame.mixer`. |
@@ -262,7 +283,7 @@ The five headline knobs are in the Audio section at the end of
 | One one-shot too loud or too quiet | `ONESHOT_PEAK` |
 | Turn the orbit tones off | `AUDIO_ORBIT_RESOLVE = False` in config |
 | The uneasy end is too grating | Lower `LOOP_RMS["orbit_upper"]`, or drop the first entry of `ORBIT_INTERVALS` |
-| The key | `AUDIO_ROOT_HZ` in config. Everything pitched follows. |
+| The key | `AUDIO_ROOT_HZ` in config (E flat 3, the music's key; 146.83 for the old D3). Everything pitched follows. |
 | The intervals | `ORBIT_INTERVALS` (any number of entries; layers and channels follow) |
 | How fast the engine responds | `LAYER_EASE["engine"]` |
 | How much wind an ascent has | `Q_REFERENCE_PA` |
@@ -302,6 +323,14 @@ hard checks passed." Earlier runs measured no clip above 0.85, DC below
 "every build under 1 s" check can fail on a machine busy with other work;
 run it again alone before believing it.
 
+On 2026-12-03, with the root at E flat and the five flight extras added:
+synthesis 453 to 465 ms (other agents were running), scripted flight peak 0.614
+at master 0.6, `update()` 13 microseconds a frame, "All hard checks passed."
+The extras measured: `chute_open` 0.90 s, 0.26% of its energy above 4 kHz;
+`escape_fire` 1.60 s, 1.07%; `escape_jettison` 0.60 s, 0.72%; `fuel_out`
+1.00 s, 95% below 400 Hz; `leak` 3.60 s, centroid 1520 Hz, 1.32% above 4 kHz.
+Every one peaks at its table level, has no DC and starts and ends at zero.
+
 ## The listening pass
 
 Run the tool, open the output folder, and listen on headphones and on laptop
@@ -322,6 +351,13 @@ the speakers. Things only ears can judge:
    level under the engine?
 8. `rumble.wav`: big but warm, never harsh? It is very low (most of it under
    150 Hz): is it still felt on laptop speakers?
+9. `chute_open.wav`, `escape_fire.wav`, `escape_jettison.wav`, `fuel_out.wav`,
+   `leak.wav`: does each read as what it is (a canopy, a motor, a tower letting
+   go, an engine running dry, a hiss past a seal)? Is the leak urgent without
+   being an alarm?
+10. The retune: does the pad (in the workshop or the menu, under Lanterns in
+   the Drift) sit with the music now? The measurement says E flat fits all six
+   tracks better than D; only ears can say whether it is pleasant.
 
 Then adjust `tuning.py` and run the tool again.
 
@@ -333,7 +369,7 @@ Then adjust `tuning.py` and run the tool again.
 | Drop the orbit sound | `AUDIO_ORBIT_RESOLVE = False` | Everything else |
 | Go arcade, with no real orbits | Pass `periapsis_clearance=None`, or feed it any "progress" number with a matching `clearance_scale` | The engine |
 | Use recorded audio after all | Replace `build_bank()` with a loader that returns the same `SoundBank` | `mixing.py`, `engine.py` |
-| Add music | The plan is [docs/handbook/tocome.md](../../docs/handbook/tocome.md) section 7. The smallest step: a new loop in `loops.py`, a name in `tuning.LAYERS`, a gain rule in `LayerMixer.targets` | One-shots |
+| Add or change a music track | Music is streamed, not synthesised: `game/music.py` (which track plays where) and `game/music_player.py` (`LENGTH_S`, resuming). Check the new track's key against `AUDIO_ROOT_HZ` (DECISIONS entry 75 says how it was measured) | Everything here |
 
 ## Known limits
 

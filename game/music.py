@@ -15,23 +15,31 @@ The plan (the person's, 2026-11-29; Warm Ground's track added 2026-11-30):
     a story with no track of its own   Lanterns in the Drift (STORY_TRACKS has no entry, or its file is
                                        missing)
 
-`MusicPlayer` streams one track at a time with pygame.mixer.music (the synthesised
-sound bank keeps its own channels). Every call is safe without a mixer: a scripted
-or silent run simply plays nothing. The App asks `pick_track(app)` every frame and
-tells the player; a change of track raises the notice (game/ui/now_playing.py).
+Frost Morning's ending is decided by the run's beat, not the dialogue's knot: from the
+ending beat to the end of the run (the dedication, the card) Drift Toward Stillness
+plays and holds, however the ending's knots divert (AFTER_ENDING_FAILURE).
+
+`MusicPlayer` (game/music_player.py, imported here) streams one track at a time with
+pygame.mixer.music. Every call is safe without a mixer: a scripted or silent run simply
+plays nothing. The App asks `pick_track(app)` every frame and tells the player; a new
+track raises the notice (game/ui/now_playing.py). Coming back to a track left less than
+RESUME_S ago (the background after a crash and R) carries on where it was left, with no
+fresh notice. A story run that starts at its first beat (a new run, or one picked up at
+its very start, which replays that scene) tells the player to forget the track it left, so
+a story replayed soon after its ending starts its track from the top, announced, while a
+paused run picked up again at a later beat carries on.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
+from functools import lru_cache
 from typing import Any
 
 import pygame
 
-from game import paths
+from game.music_player import (  # noqa: F401 - the player and its numbers, read here by the App and tests
+    FADE_IN_MS, LENGTH_S, MUSIC_DIR, RESUME_END_S, RESUME_S, ROOT, VOLUME, MusicPlayer)
 
-ROOT = paths.bundle_root()        # the project folder, or the PyInstaller bundle (game/paths.py)
-MUSIC_DIR = ROOT / "assets" / "music"
 ART_DIR = MUSIC_DIR / "art"
 
 BACKGROUND = "Lanterns_in_the_Drift"
@@ -52,10 +60,9 @@ TITLES = {
 }
 ALBUM = "Far Lantern"
 
-# tuning
-VOLUME = 0.55                 # music under the synthesised sound effects
-FADE_IN_MS = 1200
+# tuning (the player's own, VOLUME, FADE_IN_MS, LENGTH_S and RESUME_S, are in game/music_player.py)
 FAILED_KINDS = ("crash", "adrift")
+AFTER_ENDING_FAILURE = ("frost_morning",)   # stories whose endings, dedication and card play FAILURE
 
 
 def title_of(track: str) -> str:
@@ -134,8 +141,68 @@ def _lost(app: Any, sid: str | None) -> bool:
         return False
 
 
+@lru_cache(maxsize=None)
+def _ending_beats(sid: str) -> frozenset[str]:
+    """Every beat at or after an ending beat (Beat.ending): the endings, the dedication, the card."""
+    from game.content.story import stories
+    story = stories.find(sid)
+    if story is None:
+        return frozenset()
+    seen: set[str] = set()
+    todo = [b.id for b in story.beats if b.ending]
+    while todo:
+        bid = todo.pop()
+        if bid not in seen:
+            seen.add(bid)
+            todo.extend(story.beat(bid).targets())
+    return frozenset(seen)
+
+
+def _at_ending(app: Any, sid: str | None) -> bool | None:
+    """Is the run at its ending or past it? None when there is no run to ask."""
+    state = _run_state(app)
+    if not sid or state is None or getattr(state, "story", None) != sid:
+        return None
+    try:
+        return str(state.beat) in _ending_beats(sid)
+    except Exception:
+        return None
+
+
+def _run_starts(app: Any, track: str) -> bool:
+    """Is a story run entering its first beat (a talking scene in every story) with a track the App's player
+    is not playing yet? That is a new run, or a paused one picked up at its very start, which replays that
+    scene from the top. A run picked up at a later beat, or a track coming back within a beat, is not."""
+    if getattr(app, "scene_name", "") != "story":
+        return False
+    player = getattr(app, "music", None)
+    if player is None or getattr(player, "track", None) == track:
+        return False
+    sid = _story_id(app)
+    state = _run_state(app)
+    if not sid or state is None or getattr(state, "story", None) != sid:
+        return False
+    try:
+        from game.content.story import stories
+        return str(state.beat) == stories.find(sid).first_beat.id
+    except Exception:
+        return False
+
+
 def pick_track(app: Any) -> str:
-    """The track the game should be playing now."""
+    """The track the game should be playing now.
+
+    One side effect: when a story run starts at its first beat it tells the App's player to forget the
+    track it left (MusicPlayer.forget), so a replay starts its track from the top, with its notice."""
+    track = _pick(app)
+    if _run_starts(app, track):
+        forget = getattr(getattr(app, "music", None), "forget", None)
+        if callable(forget):
+            forget()
+    return track
+
+
+def _pick(app: Any) -> str:
     scene = getattr(app, "scene", None)
     name = getattr(app, "scene_name", "")
     if _failed(scene):
@@ -144,63 +211,15 @@ def pick_track(app: Any) -> str:
         sid = _story_id(app)
         if _lost(app, sid):
             return _playable(FAILURE)              # a crew lost: from its ending to the end of the run
-        if sid == "frost_morning" and name == "story":
-            knot = _knot(scene)
-            if knot.startswith("ending") or knot == "credits":
+        if sid in AFTER_ENDING_FAILURE and name == "story":
+            ending = _at_ending(app, sid)
+            if ending is None:                     # no run state: the old test, by the dialogue's knot
+                knot = _knot(scene)
+                ending = knot.startswith("ending") or knot == "credits"
+            if ending:
                 return _playable(FAILURE)          # the endings and the dedication: Drift Toward Stillness
         return _playable(STORY_TRACKS.get(sid or ""))
     return BACKGROUND
-
-
-class MusicPlayer:
-    """One streamed track at a time. `want(track)` returns True when the track changed."""
-
-    def __init__(self, on: bool = True, enabled: bool = True) -> None:
-        self.on = bool(on)
-        self.enabled = bool(enabled)
-        self.track: str | None = None        # what is playing (or would be, with music off)
-
-    def _ready(self) -> bool:
-        return self.enabled and pygame.mixer.get_init() is not None
-
-    def want(self, track: str) -> bool:
-        if track == self.track:
-            return False
-        self.track = track
-        if self.on:
-            self._play(track)
-        return self.on
-
-    def _play(self, track: str) -> None:
-        if not self._ready():
-            return
-        path = MUSIC_DIR / f"{track}.mp3"
-        try:
-            pygame.mixer.music.load(str(path))         # (fadeout can block in pygame: load stops the old one)
-            pygame.mixer.music.set_volume(VOLUME)
-            pygame.mixer.music.play(loops=-1, fade_ms=FADE_IN_MS)
-        except Exception as exc:                     # a missing file or codec: stay silent
-            print(f"music: cannot play {path.name}: {exc}")
-
-    def set_on(self, on: bool) -> None:
-        """Music on or off (the lid's Music row and the M key)."""
-        self.on = bool(on)
-        if not self._ready():
-            return
-        try:
-            if self.on and self.track:
-                self._play(self.track)
-            else:
-                pygame.mixer.music.stop()
-        except Exception:
-            pass
-
-    def stop(self) -> None:
-        if self._ready():
-            try:
-                pygame.mixer.music.stop()
-            except Exception:
-                pass
 
 
 # ------------------------------------------------------------------ placement
@@ -307,7 +326,7 @@ def now_playing_space(app: Any, lw: int, lh: int, k: int) -> tuple[pygame.Rect |
         return pygame.Rect(e, e, lw - 2 * e, lh - 2 * e), avoid, 0
 
     if name == "build":
-        bui = getattr(scene, "ui", None)
+        bui = getattr(scene, "builder", None) or getattr(scene, "ui", None)     # BuildScene.builder (BuilderUI)
         if bui is not None:
             m = style.WS_MARGIN
             avoid = [
@@ -331,6 +350,15 @@ def now_playing_space(app: Any, lw: int, lh: int, k: int) -> tuple[pygame.Rect |
     return None, [], 0
 
 
+def _retire_stale(app: Any, np_ui: Any) -> None:
+    """A notice for a track that has stopped (a track resumed unannounced took its place) slides away now."""
+    from game.ui import now_playing
+
+    track = getattr(getattr(app, "music", None), "track", None)
+    if track and np_ui.title != title_of(track):
+        np_ui.t = max(np_ui.t, now_playing.SLIDE_S + now_playing.HOLD_S)
+
+
 def draw_now_playing(app: Any, ui: pygame.Surface) -> None:
     """Draw `app.now_playing` in the top right clear of the scene's own UI, and reserve it on the HUD."""
     from game.ui import kit
@@ -338,6 +366,7 @@ def draw_now_playing(app: Any, ui: pygame.Surface) -> None:
     np_ui = getattr(app, "now_playing", None)
     if np_ui is None or not np_ui.active:
         return
+    _retire_stale(app, np_ui)
     k = kit.current_k()
     lw, lh = ui.get_width() // k, ui.get_height() // k
     space = now_playing_space(app, lw, lh, k)
