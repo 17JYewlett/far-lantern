@@ -14,9 +14,13 @@ The first mockup's sheets, drawn with the restyled shared widgets:
 
 Files for sizes other than 1600x900 get the size as a suffix. Default sizes:
 1600x900, 1280x720, 1024x576 and 1920x1080 (K = 2, 2, 2, 3). --bench measures Hud.draw.
+Every sheet is saved opaque (24-bit, `opaque`): the cards and the HUD show on their sky in any viewer.
 
-No window is shown: the script only needs a 1x1 hidden display. Output goes to
---out, else $FAR_LANTERN_UI_OUT, else <system temp dir>/far_lantern/build/ui.
+No window is shown: the script only needs a 1x1 display, on SDL's dummy video
+driver (as the tests are). On macOS's own driver a plain Surface takes the
+window's ARGB format, so the cards' colour-keyed pieces (card_parts.keyed) land
+on the UI layer with alpha 0 and the card vanishes from the sheet. Output goes
+to --out, else $FAR_LANTERN_UI_OUT, else <system temp dir>/far_lantern/build/ui.
 """
 from __future__ import annotations
 
@@ -29,7 +33,9 @@ import tempfile
 import time
 from pathlib import Path
 
-import pygame
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")      # no window, and plain Surfaces without an alpha channel
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+import pygame  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -63,8 +69,15 @@ def fake_sky(size: tuple[int, int], planet: str = "low", seed: int = 3) -> pygam
         disc = disc_mask(2 * r)
         paint(sky, disc, th.trim_alt, lw // 2 - r, cy - r)
         paint(sky, disc[2:, 2:], th.metal_dark, lw // 2 - r + 1, cy - r + 2)
-    out = pygame.Surface(size)
+    out = pygame.Surface(size, 0, 24)     # 24-bit: an SRCALPHA blit onto a plain Surface can save with alpha 0
     out.blit(kit.upscale(sky, k), (0, 0))
+    return out
+
+
+def opaque(surf: pygame.Surface) -> pygame.Surface:
+    """The sheet as it will be saved: 24-bit, so the PNG has no alpha and opens as drawn (alpha 255 everywhere)."""
+    out = pygame.Surface(surf.get_size(), 0, 24)
+    out.blit(surf, (0, 0))
     return out
 
 
@@ -496,7 +509,7 @@ def main() -> int:
             shots["report_good"] = render_report(size, REPORT_GOOD, 3.0)
         for name, surf in shots.items():
             path = out / f"{name}{suffix}.png"
-            pygame.image.save(surf, str(path))
+            pygame.image.save(opaque(surf), str(path))
             print("saved", path)
         if args.bench:
             ms = bench_hud(size)

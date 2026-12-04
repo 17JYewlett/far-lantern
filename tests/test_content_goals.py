@@ -117,6 +117,21 @@ def test_the_default_goal_is_the_first_not_yet_done():
     assert G.default_goal(records, (), chosen="wake") == "home"          # nothing left asleep to wake
 
 
+def test_the_next_goal_is_the_first_never_done_and_not_met_this_flight():
+    records = Records()
+    assert G.next_goal(records, ("moon", "mars")) == "orbit"                 # fresh: the first goal
+    assert G.next_goal(None, ("moon",)) == "orbit"
+    records.note_goal("orbit", 50.0)
+    assert G.next_goal(records, ("moon", "mars")) == "home"                  # orbit done: the next in order
+    assert G.next_goal(records, ("moon", "mars"), met=("home",)) == "land_moon"     # met this flight: skipped
+    for goal_id in ("home", "land_moon", "land_mars"):
+        records.note_goal(goal_id, 100.0)
+    assert G.next_goal(records, ("mars",)) == "wake"
+    assert G.next_goal(records, ()) is None                                  # nothing left asleep: no wake
+    records.note_goal("wake", 100.0)
+    assert G.next_goal(records, ("mars",)) is None                           # every goal done: nothing to say
+
+
 # ----------------------------------------------------------------------------
 # the clock
 # ----------------------------------------------------------------------------
@@ -362,6 +377,8 @@ def test_the_card_tells_the_time_the_par_the_best_and_the_tier():
     unmet = goal_of(result(met=False, tier=0, new_best=False, time=12.0))
     assert unmet["line"] == strings.GOAL_CARD_NOT_YET.format(goal="Round Earth", time="00:12")
     assert unmet["epithet"] == "" and unmet["tier_name"] == "" and len(unmet["rows"]) == 3
+    assert unmet["hint"] == ""                  # no QUICKER on an unmet goal: the recommendation says how to get there
+    assert goal_of(result(tier=1))["hint"] == ""                                 # met within par: nothing to add
     plain = build_report(FlightSummary(), name="X", flight_no=1)
     assert plain["goal"] is None and plain["speed_epithet"] == ""
 
@@ -467,3 +484,89 @@ def test_the_flight_report_runs_the_clock_and_keeps_the_best():
     report.use_clock(None)
     report.begin()
     assert report.clock_face().label == strings.CLOCK_LABEL
+
+
+def _report_flight(session: Session | None = None, design: str = "Starter"):
+    """A FlightReport on a stand-in scene (as above), with the toasts it says."""
+    from types import SimpleNamespace
+
+    from game.scenes.flight_report import FlightReport
+
+    world = World(generate_system(), starter_designs()[design])
+    toasts: list[tuple[str, str]] = []
+    hud = SimpleNamespace(toast=lambda text, kind="info", seconds=3.0: toasts.append((text, kind)),
+                          clear_toasts=lambda: None)
+    session = session or Session.start(SaveStore(None), seed=5)
+    scene = SimpleNamespace(system=world.system, app=None, world=world, session=session, hud=hud,
+                            audio=SimpleNamespace(play=lambda *a, **k: None), design=world.vessel.design,
+                            discoveries=Discoveries(world.system))
+    return world, FlightReport(scene), toasts, scene
+
+
+def _to_orbit(world, report, seconds_after: float = 0.0) -> None:
+    pilot = GravityTurnAutopilot(world, 200.0, turn_end=105.0)
+    while not pilot.done and world.time < 120.0:
+        pilot.update(DT)
+        world.simulate(DT)
+        report.handle(world.drain_events())
+        report.update(DT)
+    for _ in range(int(seconds_after / DT)):
+        report.update(DT)
+
+
+def test_the_liftoff_says_the_goal_and_meeting_it_says_the_next():
+    """2026-12-03: a first-time player starts on the pad and never sees the workshop's goal sheet, and once the
+    goal was met nothing said what to try next."""
+    pytest.importorskip("pygame")
+    from game.scenes import flight_goals
+
+    world, report, toasts, _scene = _report_flight()
+    if not getattr(config, "FLIGHT_CLOCK", True):
+        _to_orbit(world, report, 5.0)
+        assert not toasts or all(not t.startswith(("The goal", "Next")) for t, _ in toasts)
+        return
+    said = strings.GOAL_LIFTOFF.format(blurb=G.goal_blurb("orbit"), par="01:00")
+    assert said == "The goal: Get into orbit round Earth.\nPar 01:00."        # the par on a line of its own
+    _to_orbit(world, report)
+    assert (said, "info") in toasts and [t for t, _ in toasts].count(said) == 1
+    nxt = strings.GOAL_NEXT.format(goal=G.goal_name("home"), blurb=G.goal_blurb("home"))
+    assert not any(t == nxt for t, _ in toasts)                     # not yet: the "made it" toast is read first
+    met_at = next(i for i, (t, kind) in enumerate(toasts) if kind == "good" and "Round Earth" in t)
+    for _ in range(int(flight_goals.GOAL_NEXT_AFTER_S / DT) + 2):
+        report.update(DT)
+    assert toasts[-1] == (nxt, "info") and toasts.index((nxt, "info")) > met_at
+    assert nxt == "Next: Home again. Up above the air, then back down by the pad."
+    # the next flight: the goal now has a best, so the liftoff says nothing more about it
+    world.load_design(starter_designs()["Starter"])
+    report.begin()
+    before = len(toasts)
+    _to_orbit(world, report, flight_goals.GOAL_NEXT_AFTER_S + 0.5)
+    assert report.goals.goal_id == "home"
+    assert (strings.GOAL_LIFTOFF.format(blurb=G.goal_blurb("home"), par=G.fmt_clock(report.goals.par)), "info") \
+        in toasts[before:]                                          # "home" was never done: said at its liftoff
+
+
+def test_no_next_goal_line_when_the_player_picked_the_goal():
+    """A goal picked in the workshop stays picked (goals.default_goal), so the next flight times it again."""
+    pytest.importorskip("pygame")
+    if not getattr(config, "FLIGHT_CLOCK", True):
+        return
+    session = Session.start(SaveStore(None), seed=5)
+    session.goal_id = "orbit"
+    world, report, toasts, _scene = _report_flight(session)
+    _to_orbit(world, report, 5.0)
+    assert any(kind == "good" and "Round Earth" in t for t, kind in toasts)
+    assert not any(t.startswith("Next") for t, _ in toasts)
+
+
+def test_splits_met_in_one_moment_read_as_one_line():
+    from game.scenes.flight_goals import split_lines
+
+    def met(goal_id: str, time: float) -> G.GoalResult:
+        return result(goal_id=goal_id, name=G.goal_name(goal_id), time=time)
+
+    assert split_lines([]) == []
+    assert split_lines([met("land_moon", 102.0)]) == [strings.GOAL_SPLIT.format(goal="Land on the Moon", time="01:42")]
+    both = split_lines([met("wake", 102.0), met("land_moon", 102.0)])          # met in this order (the tracker's)
+    assert both == ["On the way: Land on the Moon and wake a world in 01:42."]  # said in the table's
+    assert len(split_lines([met("orbit", 40.0), met("home", 90.0)])) == 2       # two moments: two lines

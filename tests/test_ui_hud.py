@@ -95,18 +95,53 @@ def test_a_later_toast_waits_for_the_one_before_to_peel_off(hud_size):
         hud.update(1.0 / 60.0)
     hud.toast("Out of the air. Stars ahead.", "info", 3.0)
     first, second = hud._toasts
-    assert first.seconds <= first.age + style.TOAST_OUT + 1e-9     # the first leaves early ...
+    leaves = style.TOAST_MIN_READ_S + style.TOAST_OUT
+    assert first.seconds == pytest.approx(leaves)                   # the first leaves early, once it has been read
     hud.update(1.0 / 60.0)
     assert second.age == 0.0                                        # ... and the second waits its turn
     hud.draw(ui, _flying())
     sizes = [(t.surf.get_width() // hud.k, t.surf.get_height() // hud.k) for t in (first, second)]
     assert [(r.w, r.h) for r in hud._occ if (r.w, r.h) in sizes] == [sizes[0]]     # one toast on screen
+    while first.age < leaves - 0.05:
+        hud.update(1.0 / 60.0)
+        assert first in hud._toasts and second.age == 0.0          # still up, still waiting
     for _ in range(40):
         hud.update(1.0 / 60.0)
     assert hud._toasts == [second] and second.age > 0.0
     hud.toast("Stage away.", "info")
     hud.toast("Back into the air.", "warn")         # a third in the same moment joins the waiting one
     assert len(hud._toasts) == 2
+
+
+def test_a_toast_is_read_for_its_minimum_before_a_newer_one_takes_its_place(hud_size):
+    """2026-12-03: the world-waking line was wiped after a third of a second by the goal split timed on the
+    same landing. A toast now stays TOAST_MIN_READ_S before a newer one replaces it, and a still newer one
+    replaces the one waiting."""
+    hud = Hud(hud_size)
+    dt = 1.0 / 60.0
+    hud.toast("The Moon stirs. Dust glitters where you landed.", "discovery", 6.0)
+    for _ in range(18):                                             # 0.3 s: past the moment toasts join in
+        hud.update(dt)
+    hud.toast("On the way: Land on the Moon in 01:42.", "info", 5.0)
+    first, second = hud._toasts
+    frames = 18
+    while first in hud._toasts:
+        hud.update(dt)
+        frames += 1
+    assert frames * dt >= style.TOAST_MIN_READ_S                    # read, then it peels off
+    hud.update(dt)
+    assert hud._toasts == [second] and second.age > 0.0             # ... and the second shows after it
+    hud.toast("A short note.", "info", 1.0)                         # a toast whose own time is shorter ...
+    hud.update(0.5)
+    hud.toast("Another note.", "info", 3.0)
+    assert hud._toasts[0].seconds <= 5.0                            # ... never gains time from the minimum
+    newest = Hud(hud_size)
+    newest.toast("Up.", "info", 3.0)
+    newest.update(0.5)
+    newest.toast("Waiting.", "info", 3.0)
+    newest.update(0.5)
+    newest.toast("Newer still.", "info", 3.0)                       # supersedes the one waiting, not the one up
+    assert [t.lines[0] for t in newest._toasts] == ["Up.", "Newer still."]
 
 
 def test_reserved_rects_push_toasts_aside_and_count_as_occupied(hud_size):

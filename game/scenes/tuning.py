@@ -67,10 +67,10 @@ THROTTLE_RATE = 0.9               # throttle per second while W / S is held, at 
 THROTTLE_FINE_FLOOR = 0.15        # ... W / S move the throttle at THROTTLE_RATE times max(this, the current setting):
                                   # fine control near a moon hover (about 5 to 15 % throttle)
 SAS_CYCLE = ("hold", "prograde", "retrograde", "up", "off")
-HINT_FLIGHTS = 3                  # key hints stay up for this many flights of a run; F1 (listed in the hints) hides
-                                  # them sooner or brings them back later
+HINT_FLIGHTS = 3                  # key hints stay up for this many flights of a run; K (listed in the hints; F1 too)
+                                  # hides them sooner or brings them back later
 HINT_FOLD_SECONDS = 20.0          # ... and in each of those flights they fold away this long after liftoff (and never
-                                  # cover the map); F1 brings them back to stay
+                                  # cover the map); K (or F1) brings them back to stay
 HIGH_ENOUGH_ORBITS = 2.0          # free flight: still burning with the high point past this many low-orbit heights
                                   # (the low point still in the air): "X now, then burn flat at the top", once
 STAGE_REMINDER_SECONDS = 8.0      # a dry stage with another waiting and the throttle open: say "Space" again this often

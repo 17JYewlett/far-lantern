@@ -2004,3 +2004,93 @@ descent's moment quiet too. Drop the `clock_out` call in
 `_on_volcano` checks to let a climb start on her. The title's new order can
 stay: a title clear at its first spot, with no panel running into it, never
 reaches the rest.
+
+## 79. Keys that suit a Mac: K hides the key hints, the arrows throttle and light story choices; R3 is unset
+
+**Decision.** (2026-12-04, `game/input/defaults.py`, `game/scenes/story.py`)
+
+- `hide_hints` is `K` first, with `F1` kept: `(K_k, K_F1)`. The key strip
+  (`strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`) says `K Hide keys`,
+  `key_words.DEFAULT_CAPS["hide_hints"]` is `K`, and `CAP_ACTIONS["flight"]`
+  maps both `K` and `F1` to it.
+- `Up` and `Down` are added last to `throttle_up` and `throttle_down`, after
+  `W` / `Shift` and `S` / `Ctrl`, so the caps and the old key tuples still
+  start with `W` and `S`.
+- In a story scene `choice_up` and `choice_down` are `Up` and `Down` (they
+  were the pad's D-pad only). With nothing lit, `Down` lights the first
+  choice and `Up` the last; `Space` or `Enter` then picks the lit choice,
+  but only when the arrows lit it (`StoryScene._key_hover`). A choice the
+  mouse is resting on is never picked by `Space`, and moving the mouse
+  takes the highlight back.
+- A pad's `hide_hud` is not set (it was R3, the zoom stick's click). `H`
+  still hides the HUD, and the Controls page can give it a button.
+
+**Why.** On a Mac the top row is brightness and media keys unless Fn is held,
+so the strip's `F1` dimmed the screen instead of hiding the keys. `K` (for
+keys) is free in flight, on the flight card and on a story flight's hint
+card. A player who steers with `Left` and `Right` had to reach across for
+`W` and `S`. Story choices took only the digits or the mouse, unlike the lid
+and the Controls page, where the arrows and `Enter` work. Lighting nothing
+at first means a player tapping `Space` through the lines never answers by
+accident. R3 is easy to press while zooming hard, and the whole HUD
+vanishing mid-flight is a fright.
+
+The survey asked for `Down` then `Enter` to answer choice 2, as if the first
+choice were lit from the start. Lighting nothing until an arrow is pressed
+was chosen instead, for the `Space`-tapping reason above, so `Down` then
+`Enter` answers choice 1.
+
+**To reverse.** In `game/input/defaults.py`: `hide_hints` back to
+`(K_F1,)`, the arrows out of the two throttle rows, `choice_up` and
+`choice_down` back to `()`, and `PAD["hide_hud"]` back to `("r3",)`. Put
+`F1` back in the three hint lists, `DEFAULT_CAPS` and `CAP_ACTIONS`. Remove
+the `_key_hover` branch in `StoryScene.act`. Note for both directions: a
+player's `controls.json` that gave `K`, `Up` or `Down` to another flight
+action now clashes, and that context falls back to its defaults when loaded
+(`Bindings.from_dict`).
+
+## 80. A toast is read before the next takes its place; free flight says its goal at liftoff and the next one after
+
+**Decision.** (2026-12-04, `game/ui/hud.py`, `game/scenes/flight_goals.py`,
+`game/content/goals.py`, `game/content/report.py`)
+
+- A newer toast waits until the one up has been shown for
+  `style.TOAST_MIN_READ_S` (2.5 s), or its own time is up, before it takes
+  its place (`Hud.toast`); a still newer one replaces it in the queue.
+  Toasts arriving within `TOAST_JOIN_S` still join one decal.
+- Goals met on the way in the same moment are one line,
+  `strings.GOAL_SPLITS` ("On the way: Land on the Moon and wake a world in
+  01:42."), in the goals' table order. The active goal's "made it" is said
+  last.
+- At the first liftoff of a timed free flight whose goal has no best,
+  `strings.GOAL_LIFTOFF` ("The goal: Get into orbit round Earth.", then
+  "Par 01:00.") joins the "Liftoff." toast.
+- `GOAL_NEXT_AFTER_S` (3 s) after the active goal is met,
+  `strings.GOAL_NEXT` names the goal the next flight will time
+  (`goals.next_goal`), but only when the player has not picked a goal in
+  the workshop.
+- The card's `QUICKER` hint shows only when the goal was met over par
+  (`met and tier == 0`); an unmet goal's card says nothing about speed.
+- The landing ruler is 34 logical pixels wide (`style.HUD_RULER_W`, was 30),
+  so `LAND` sits inside its decal (`tests/test_ui_hud_pixels.py`).
+- `tools/ui_sheet.py` draws on SDL's dummy driver and saves every sheet
+  opaque.
+
+**Why.** With one toast up at a time, a landing that woke the Moon said
+"Land on the Moon", then "Wake a world", then the waking line, each pushing
+the one before off early, so the waking line, the one that matters, could
+not be read. A first-time player starts on the pad and never sees the
+workshop's goal sheet, so Be Fast had no goal to be fast at until one was
+met by luck. Once it was met, nothing said what to try next. A card telling
+a player who had not managed the goal at all to be "QUICKER" read as a
+scolding; its recommendation already says how to get there. The ruler's
+`LAND` touched its decal's edge. Under the cocoa driver the tool's card
+sheets saved their keyed pieces at alpha 0, so the cards were invisible in
+the PNGs.
+
+**To reverse.** Set `TOAST_MIN_READ_S` to 0 for the old superseding. In
+`FlightReport`, drop `words.liftoff()` in `_on_liftoff` and `words.update(dt)`
+in `update`, and the liftoff and next lines go; `flight_goals.split_lines`
+can return one line per goal. In `report.goal_card`, give the hint whenever
+the goal is not met within par. Put `HUD_RULER_W` back to 30. Remove the
+`SDL_VIDEODRIVER` line and `opaque()` from `tools/ui_sheet.py`.

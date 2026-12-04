@@ -241,7 +241,9 @@ class Hud(HudDrawMixin):
         of "info", "good", "warn", "danger", "discovery" (see style.TOAST_KINDS).
 
         One toast at a time (style.TOAST_MAX): a new one presses on and the one
-        before peels off early. Toasts that arrive in the same moment
+        before peels off early, once it has been up style.TOAST_MIN_READ_S (2.5 s);
+        until then the new one waits, and a still newer one takes its place in
+        the queue. Toasts that arrive in the same moment
         (style.TOAST_JOIN_S) join into one decal, so a world waking and the count
         of worlds awake read as one note. The same text and kind as a toast that is
         still up (and not yet peeling off) restarts that toast's clock instead of
@@ -267,10 +269,11 @@ class Hud(HudDrawMixin):
         waiting = self._toasts[style.TOAST_MAX:]        # queued behind the one up: this newer note supersedes them
         self._toasts = [t for t in self._toasts if t not in waiting]
         self._toasts.append(_Toast(surf=surf, seconds=seconds, key=key, lines=lines, kind=kind, keys=(key,)))
-        # too many at once: the one up leaves early, peeling off before this one presses on
+        # too many at once: the one up leaves early, peeling off before this one presses on, but not before it
+        # has been read (style.TOAST_MIN_READ_S): a world waking is not wiped by the split timed on that landing
         extra = len(self._toasts) - style.TOAST_MAX
         for old in self._toasts[:max(0, extra)]:
-            old.seconds = min(old.seconds, old.age + style.TOAST_OUT)
+            old.seconds = min(old.seconds, max(old.age, style.TOAST_MIN_READ_S) + style.TOAST_OUT)
 
     def _toast_text_w(self, kind: str) -> int:
         """Logical width a toast's text may wrap to, between the corners (and anything reserved)."""

@@ -90,6 +90,7 @@ its own (it needs a run): use `--story`.
 | `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out |
 | `flight_effects.py` | `ScreenFeel` (shake, a quake, flash, the big title), `EventReactions` (one `on_<kind>` per sim event) and `say` (every flight toast). `ScreenFeel.quake(amount)` shakes as the ground itself shakes: slow to die away, and as strong zoomed out as close up (`QUAKE_MAX_PX`, `QUAKE_DECAY`), where a knock's shake fades with the zoom |
 | `flight_report.py` | `FlightReport`: telemetry, slow motion, the report card, the goal clock |
+| `flight_goals.py` | `GoalToasts`: what free flight's goals say in toasts, and in what order (the goal at liftoff, the splits as one line, the active goal last, the next goal after it) |
 | `hud_feed.py` | `World` to `HudState`, `AudioState`, `LanternInput` and the report's telemetry `Sample`; a `ClockFace` to `HudState` |
 | `presets.py` | The `--preset` situations |
 | `mars_base.py` | The Mars base sprite, drawn where a system has a `base` site |
@@ -120,7 +121,8 @@ scene). Scenes ask the run's bindings, `bindings.of(app)` (that is
 first: the flight card (`FlightReport.handle_event`) before the flight, a
 story flight's hint card in `StoryDirector.handle_event`. The default keys
 are `game/input/defaults.py`; `tools/controls_table.py --markdown` prints
-these tables from it. Esc, F3 and F12 stay the App's (`App._handle_event`).
+every default, keyboard and pads, from it (pasted at the end of this
+section, [All the defaults](#all-the-defaults)). Esc, F3 and F12 stay the App's (`App._handle_event`).
 
 Since Stage 7.5b a PlayStation or Xbox pad works too (`app.pads`,
 `game/input/pad.py`), and the last device used decides which pictures every
@@ -200,7 +202,7 @@ number row) picks from the second sprue. Tab (`rename`) is caught by
 | Key | Does |
 |---|---|
 | `A` `D` or `Left` `Right` | Steer (A turns the nose to the left) |
-| `W` `S` or `Shift` `Ctrl` | Throttle up, throttle down (hold). Slow near zero for hovering: the rate is `THROTTLE_RATE` times `max(THROTTLE_FINE_FLOOR, throttle)`, about 3.25 s from off to full |
+| `W` `S`, `Shift` `Ctrl` or `Up` `Down` | Throttle up, throttle down (hold). Slow near zero for hovering: the rate is `THROTTLE_RATE` times `max(THROTTLE_FINE_FLOOR, throttle)`, about 3.25 s from off to full |
 | `Z`, `X` | Full throttle, engine off |
 | `Space` | Light the engine when standing on the ground; otherwise let go of a stage |
 | `T` | Cycle the steering help: hold, prograde, retrograde, up, off (`tuning.SAS_CYCLE`) |
@@ -211,7 +213,7 @@ number row) picks from the second sprue. Tab (`rename`) is caught by
 | mouse wheel, `-` `=` (also `+`, keypad `+` `-`) | Zoom |
 | `R` | Strike a match: back to the pad with the same rocket |
 | `H` | Hide or show the HUD (a note says "H brings it back" for `HUD_HIDDEN_NOTE_SECONDS`, 3 s) |
-| `F1` | Hide or show the key strip. It shows by itself in the first `tuning.HINT_FLIGHTS` (3) flights of a run and folds away `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, never over the map or a card; F1 brings it back and pins it, map view included (`FlightScene.toggle_hints`, `_hints_showing`) |
+| `K` (or `F1`) | Hide or show the key strip. It shows by itself in the first `tuning.HINT_FLIGHTS` (3) flights of a run and folds away `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, never over the map or a card; K brings it back and pins it, map view included (`FlightScene.toggle_hints`, `_hints_showing`). The strip names K, because on a Mac F1 dims the screen unless Fn is held |
 | `B` | Back to the workshop with the rocket that was launched |
 
 The keys are the "flight" actions' (`game/input/defaults.py`); the tuples at
@@ -227,7 +229,7 @@ off"). Which list shows is the scene's choice (`FlightScene._hud_state`):
 the pad keys before the first liftoff, the flight keys after it, and after
 a crash the crash keys, which show in every free flight (not only the
 first three) until the card comes up, and all the time with
-`FLIGHT_REPORT` off. `F1` after a crash puts the crash keys away and
+`FLIGHT_REPORT` off. `K` (or `F1`) after a crash puts the crash keys away and
 brings them back (`FlightScene.crash_keys_hidden`). A story flight shows
 none (`StoryDirector.fill_hud`).
 
@@ -244,6 +246,7 @@ keyboard they also work in the slow motion before the card. The card ignores key
 |---|---|---|
 | Story scene | `Space`, `Enter`, keypad Enter, a click | Finish typing the line, then go on (and skip a `@wait`) |
 | Story scene | `1`-`9` (and the keypad), a click | Pick a choice |
+| Story scene | `Up` `Down`, then `Space` or `Enter` | Light a choice, then pick it. With nothing lit, `Down` lights the first and `Up` the last. Space or Enter picks only a choice the arrows lit (`StoryScene._key_hover`), never one the mouse is resting on; moving the mouse takes the highlight back |
 | Story card | `Enter`, `Space` | Back to the story picker |
 | Story card | `R` | The same story again from its first beat |
 | Story flight | the flight keys | As in free flight, except `B` (swallowed: no workshop) |
@@ -251,6 +254,114 @@ keyboard they also work in the slow motion before the card. The card ignores key
 | Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again; a missed abort also restarts by itself after `AUTO_RETRY_AFTER_S` (3.5 s) |
 | Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight. Where the crew can fly the flight instead (`Flight.hand_over`: Warm Ground's climb, after two failed climbs), the card shows `G` with "Let Hale fly it" beside `R` "Fly it again", and `G` hands it over (`story_climb.py`) |
 | Story flight, countdown or watched | the pilot keys | Swallowed (the crew fly) |
+
+### All the defaults
+
+Every action's default keys and its PlayStation and Xbox buttons, pasted
+from `tools/controls_table.py --markdown` (2026-12-04; paste it again when
+a default changes). A player's own changes on the Controls page win over
+these.
+
+#### Everywhere (the App)
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Esc` | Options | Menu | A scene uses it first (a held part, a card, the picker). On the menu: quit. In flight or the workshop: twice within 2.5 s for the menu |
+| `F3` | - | - | Frame times |
+| `F12` | - | - | Save a PNG into the project's captures/ |
+
+#### Flying
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space` | Cross | A | On the ground with the engine idle: light the engine. Otherwise: let go of a stage |
+| `A`, `Left` | Left stick left, D-pad left | Left stick left, D-pad left | Steer left (the nose turns to the left) |
+| `D`, `Right` | Left stick right, D-pad right | Left stick right, D-pad right | Steer right |
+| `W`, `Left Shift`, `Right Shift`, `Up` | R2 | RT | Throttle up (hold; slow near zero) |
+| `S`, `Left Ctrl`, `Right Ctrl`, `Down` | L2 | LT | Throttle down (hold) |
+| `Z` | Triangle | Y | Full throttle |
+| `X` | Circle | B | Engine off |
+| `T` | Square | X | Cycle the steering help: hold, prograde, retrograde, up, off |
+| `,` | L1 | LB | Slower time |
+| `.` | R1 | RB | Faster time (a refusal says why) |
+| `=`, `+`, `keypad +` | Right stick up | Right stick up | Zoom in (also the mouse wheel) |
+| `-`, `keypad -` | Right stick down | Right stick down | Zoom out |
+| `M` | Create | View | Map view on and off |
+| `E` | D-pad up | D-pad up | Fire the escape tower |
+| `C` | D-pad down | D-pad down | Parachute: opens now if falling through air, otherwise opens itself on the way down |
+| `H` | not set | not set | Hide or show the HUD |
+| `K`, `F1` | L3 | LS | Hide or show the key strip |
+| `R` | not set | not set | Strike a match: back to the pad with the same rocket (in a story: this flight again) |
+| `B` | not set | not set | Back to the workshop with the rocket that was launched (nothing in a story) |
+
+#### The flight card (asked first while it is up)
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space`, `Enter`, `keypad Enter` | Cross | A | After a landing, or adrift: put the card away and carry on |
+| `R` | Triangle | Y | Fly the same rocket again |
+| `B` | Circle | B | Back to the workshop |
+
+#### A story flight's hint card (asked first while it is up)
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `R`, `Space`, `Enter`, `keypad Enter` | Cross | A | Try the flight again |
+| `G` | Square | X | Go on without it (a skippable flight), or let the crew fly it (Warm Ground's climb, after two misses) |
+
+#### The story card
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Enter`, `keypad Enter`, `Space` | Cross | A | Back to the story picker |
+| `R` | Triangle | Y | Play the story again from the top |
+
+#### The workshop
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `1`-`9`, `0` (number row or keypad) | not set | not set | Pick a part on the first sprue (Shift with the number row: the second sprue) |
+| not set | L1 | LB | The previous part on the sprue |
+| not set | R1 | RB | The next part on the sprue |
+| not set | Left stick | Left stick | Move the pointer |
+| not set | Cross | A | Click; hold to drag |
+| not set | Circle | B | Remove the part under the pointer, or put the held part away |
+| `M` | Square | X | Mirror symmetry on and off |
+| `Tab` | Triangle | Y | Roll a new name |
+| `G` | Create | View | The next free-flight goal to be timed against |
+| `Enter`, `keypad Enter` | R2 | RT | LAUNCH, if the design can fly; otherwise the reason shakes |
+
+#### The menu and the story picker
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `0`-`9` (number row or keypad) | not set | not set | Pick the kit with that number (0: LEARN TO FLY, 1: FREE FLIGHT, 2: STORY; on the picker, a story) |
+| `Up`, `W`, `Left` | D-pad up, Left stick up | D-pad up, Left stick up | Move the selection up |
+| `Down`, `S`, `Right`, `Tab` | D-pad down, Left stick down | D-pad down, Left stick down | Move the selection down |
+| `Enter`, `keypad Enter`, `Space` | Cross | A | Do the selected item |
+| `Backspace` | Circle | B | On the picker: back to the lid |
+
+#### The story picker
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `R` | Triangle | Y | When a run is paused: start that story over |
+
+#### Story scenes
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space`, `Enter`, `keypad Enter` | Cross | A | Show the whole line, then go on |
+| `1`-`9` (number row or keypad) | not set | not set | Pick a choice |
+| `Up` | D-pad up | D-pad up | Highlight the choice above |
+| `Down` | D-pad down | D-pad down | Highlight the choice below |
+
+#### The Controls page
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Left` | L1 | LB | The tab to the left |
+| `Right` | R1 | RB | The tab to the right |
 
 ## One frame
 
@@ -505,6 +616,30 @@ if one was set with `use_clock`, else the goal's stopwatch);
 `hud_feed.fill_clock` copies it into `HudState`; `candle` feeds the
 lantern. Meeting a goal toasts its time and tier and saves a new best in
 `session.records`.
+
+**What the goals say** (`flight_goals.GoalToasts`, one per `FlightReport`).
+The HUD shows one toast at a time, and a newer one waits until the one up
+has been read for `style.TOAST_MIN_READ_S` (2.5 s), so the order matters:
+
+- At the first liftoff of a timed free flight whose goal has no best yet,
+  `strings.GOAL_LIFTOFF` ("The goal: Get into orbit round Earth." and "Par
+  01:00." on its own line) joins the "Liftoff." toast: a first-time player
+  starts on the pad and has not seen the workshop's goal sheet.
+- Goals met on the way in the same moment are one line,
+  `strings.GOAL_SPLITS` ("On the way: Land on the Moon and wake a world in
+  01:42."), in the goals' table order; a goal alone keeps `GOAL_SPLIT`.
+- The active goal's "made it" (and its new best) is said last, so it is the
+  toast left up.
+- `GOAL_NEXT_AFTER_S` (3 s) after the active goal is met,
+  `strings.GOAL_NEXT` names the goal the next flight will time ("Next: Home
+  again. Up above the air, then back down by the pad."; `goals.next_goal`).
+  Only when that is a new goal: a goal picked in the workshop with `G` stays
+  picked, so then nothing is said. It waits while a card is up and is
+  forgotten when a new flight begins.
+
+Story flights say none of this. On the card, the goal's `QUICKER` hint
+(`strings.GOAL_HINTS`) shows only when the goal was met over par
+(`report.goal_card`); an unmet goal's card says nothing about speed.
 
 ## The opening
 
@@ -790,8 +925,8 @@ app.shutdown()
   folder>` to test real save files. Never let a script reach the project's
   `saves/`.
 - Posted events work for the one-shot keys (Space, Z, X, T, C, E, `,` `.`,
-  M, R, B, H, F1, Enter, Tab, Esc, the digits) and for mouse clicks. Held
-  keys (A/D, W/S, the zoom keys) need the `get_pressed` stand-in above;
+  M, R, B, H, K, F1, Enter, Tab, Esc, the digits) and for mouse clicks. Held
+  keys (A/D, W/S or Up/Down, the zoom keys) need the `get_pressed` stand-in above;
   writing `scene.steer` does not work, because the controls overwrite it
   every frame. Writing `scene.throttle` does work. To fly a course instead,
   set `vessel.sas_mode = "hold"` and `vessel.hold_angle`, or give the scene

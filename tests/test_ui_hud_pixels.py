@@ -21,7 +21,7 @@ from game.ui import Hud, HudState, kit, style  # noqa: E402
 
 SIZES = [(1600, 900), (1280, 720), (1024, 576), (1920, 1080)]
 HINTS = [("A  D", "Steer"), ("W  S", "Throttle"), ("Z  X", "Full power, off"), ("Space", "Next stage"),
-         ("T", "Steer help"), (",  .", "Time"), ("M", "Map"), ("R", "Retry"), ("B", "Workshop"), ("F1", "Hide keys")]
+         ("T", "Steer help"), (",  .", "Time"), ("M", "Map"), ("R", "Retry"), ("B", "Workshop"), ("K", "Hide keys")]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -452,6 +452,29 @@ def test_every_toast_glyph_sits_inside_its_decal(size, toasts):
     assert min(ys) >= 2 and max(ys) <= h - 3, (min(ys), max(ys), h)          # and top and bottom (descenders)
     assert h == style.HUD_TOAST_H + style.HUD_TOAST_LINE * (len(t.lines) - 1)   # as tall as the lines drawn
     assert all(kit.text_width(line) - 1 <= w - 2 * style.HUD_PAD for line in t.lines)
+
+
+# ------------------------------------------------------------------------- the landing ruler's label
+def test_the_rulers_label_fits_inside_its_decal():
+    """2026-12-03: LAND (31 logical px wide) was printed over both edges of a 30 px ruler. Now every column of
+    the edge and of the decal beside it is as it is with no label, and the label's ink keeps inside them."""
+    from game.content import strings
+    hud_parts = parts_mod()
+    labels = {style.LABELS["landing"], strings.HUD_LABELS.get("landing", style.LABELS["landing"])}
+    w = style.HUD_RULER_W
+    for label in labels:
+        assert kit.text_width(label) - 1 + 2 * 2 <= w, label       # the ink, a pixel of decal and the edge each side
+        face = hud_parts.ruler_face(style.HUD_RULER_H[0], label, 1)
+        bare = hud_parts.ruler_face(style.HUD_RULER_H[0], "", 1)
+        ink = kit.role("ink")
+        xs = [x for y in range(kit.CAP + style.HUD_PAD + 2) for x in range(w)
+              if tuple(face.get_at((x, y)))[:3] == ink and tuple(bare.get_at((x, y)))[:3] != ink]
+        assert xs, f"{label!r} drew nothing"
+        assert min(xs) >= 2 and max(xs) <= w - 3, (label, min(xs), max(xs), w)
+        for x in (0, 1, w - 2, w - 1):                              # the edge, unbroken, and decal blue inside it
+            for y in range(face.get_height()):
+                assert face.get_at((x, y)) == bare.get_at((x, y)), (label, x, y)
+        assert bare.get_at((1, 4)) != bare.get_at((0, 4))           # (the decal is not all one colour)
 
 
 # ------------------------------------------------------------------------- empty fuel: a warning, not a fire

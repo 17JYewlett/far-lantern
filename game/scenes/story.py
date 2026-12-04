@@ -22,7 +22,10 @@ text.CLOCK_SPENT). If it runs the clock out, the scene still plays its knot
 (`@if clock_out -> knot` can turn it) and the flow then takes the beat's on_out.
 
 Keys: Space or Enter (or a click) shows the whole line, then goes on; 1-9 (or
-a click) pick a choice; Esc saves the run as this scene began (it resumes
+a click) pick a choice, and so do Up / Down then Space or Enter (the arrows
+light a choice, `_key_hover`; Space picks a lit choice only when an arrow lit
+it, never one the mouse is merely resting on, and moving the mouse puts the
+arrows' light out); Esc saves the run as this scene began (it resumes
 from the scene's start, so no @spend or @set in it counts twice) and goes to
 the menu. On the card (no BEST for a lost ending, Story.lost_endings), Enter
 goes to the menu and R plays the story again. They are the "story" and
@@ -236,6 +239,7 @@ class StoryScene(BaseScene):
         self.lay = dialogue.Layout.for_canvas(*kit.logical_size(app.size))
         self.cast_order = list(self.story.cast)
         self.hover: int | None = None
+        self._key_hover = False                         # the hover was lit by Up / Down: Space or Enter picks it
         self.choice_rects: list[pygame.Rect] = []
         self.handoff = False
         self._cut_beat: str | None = None              # the beat whose clock-out jump has been made
@@ -362,6 +366,7 @@ class StoryScene(BaseScene):
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.MOUSEMOTION:
             self.hover = self._choice_at(event.pos)
+            self._key_hover = False                     # the mouse has the highlight now: Space will not pick it
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             i = self._choice_at(event.pos)
             if i is not None:
@@ -384,13 +389,15 @@ class StoryScene(BaseScene):
         return 0 if self._on_pad() and self.player is not None and self.player.menu is not None else None
 
     def _step_hover(self, step: int) -> None:
-        """The D-pad: the highlighted choice up or down (round the ends)."""
+        """The D-pad, or Up / Down: the highlighted choice up or down (round the ends). With none lit yet
+        (the keyboard), Down lights the first choice and Up the last."""
         p = self.player
         if p is None or p.menu is None or not p.menu.choices:
             return
         n = len(p.menu.choices)
         now = self._highlight()
-        self.hover = 0 if now is None else (now + step) % n
+        self.hover = (0 if step > 0 else n - 1) if now is None else (now + step) % n
+        self._key_hover = not self._on_pad()            # lit by a key: Space or Enter picks it now
         self.audio.play("click", 0.5)
 
     def _choice_at(self, pos) -> int | None:
@@ -405,6 +412,7 @@ class StoryScene(BaseScene):
         if self.player is not None and self.player.choose(i):
             self.audio.play("click")
             self.hover = None
+            self._key_hover = False
             self._sync()
 
     def act(self, action: str) -> None:
@@ -429,6 +437,8 @@ class StoryScene(BaseScene):
         elif action == "story_next":
             if p.menu is not None and self._on_pad():
                 self._choose(self._highlight() or 0)    # on a pad the south button picks the highlighted choice
+            elif p.menu is not None and self._key_hover and self.hover is not None:
+                self._choose(self.hover)                # the choice Up / Down lit (never one the mouse rests on)
             elif p.wait > 0.0:
                 p.skip_wait()
                 self._sync()
@@ -486,6 +496,7 @@ class StoryScene(BaseScene):
         self._cut_beat = beat.id
         p.cut_to(beat.out_knot)
         self.hover = None
+        self._key_hover = False
         self._sync()
 
     def _shows_clock(self) -> bool:

@@ -53,6 +53,7 @@ TOAST_IN = 0.28               # seconds to slide in
 TOAST_OUT = 0.35              # seconds to fade out
 TOAST_MAX = 1                 # toasts up at once: a newer one waits for the one before to peel off
 TOAST_JOIN_S = 0.25           # toasts arriving within this of the last one join it in one decal
+TOAST_MIN_READ_S = 2.5        # a newer toast waits until the one up has been read this long (or its time is up)
 ANGLE_STEPS = 240             # attitude sprites are cached at this many rotations
 
 # --------------------------------------------------------------------------
@@ -99,7 +100,7 @@ HUD_TOAST_MAX_LINES = 4       # lines one toast decal may carry (toasts in the s
 HUD_TOAST_DROP = 2            # pixels a toast drops as it is pressed on (style.TOAST_IN)
 HUD_TITLE_PAD = (12, 7)       # inside the title card: sides, top and bottom (it sits on an edge: see hud_draw._draw_title)
 HUD_CLEAR_PAD = 4             # toasts and the title keep this far from the vessel and its markers (hud.keep_clear)
-HUD_RULER_W = 30              # the landing ruler on the right edge
+HUD_RULER_W = 34              # the landing ruler on the right edge (LAND and a pixel of decal each side)
 HUD_RULER_H = (70, 150)       # its height: least, most
 HUD_RULER_MARKS = (10, 25, 50, 100, 200)    # metres ticked on it (the scale is a square root)
 HUD_CLOCK_NEAR = 0.8          # a free-flight clock turns hazard yellow at this fraction of par, hot red past par
