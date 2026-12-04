@@ -13,7 +13,10 @@ art: the rocket FREE FLIGHT will fly, on its pad; on the picker, the
 highlighted story's last flight with its clock decal. Keys: the number on a
 kit, Up / Down and Enter, the mouse; C opens the Controls page (a small row
 over Quit, when the App has the "controls" scene); Esc goes back from the
-picker and quits from the lid. A story run put down with Esc carries on when
+picker; on the lid the first Esc (or Options / Menu) only says "again to quit"
+in the caption strip (strings.MENU_QUIT_AGAIN, through `notify`) and a second
+within ESC_AGAIN_S quits (App.escape), while the Quit row (Enter, Cross / A, a
+click) quits at once. A story run put down with Esc carries on when
 its story is picked; while there is one, the picker also offers "Start over" (R), which
 begins that story again from the top. Picking a kit opens the box: the lid slides off and, for free
 flight, the camera eases onto the framing the flight scene starts with, so a
@@ -444,7 +447,7 @@ class MenuScene(BaseScene):
                 self.activate()
 
     def on_escape(self) -> bool:
-        """Esc on the picker goes back to the lid; on the lid it is the App's (quit)."""
+        """Esc on the picker goes back to the lid; on the lid it is the App's (asked once, then quit)."""
         if self._leaving is not None:
             return True
         if self.page == "stories":

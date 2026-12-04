@@ -124,7 +124,7 @@ flowchart TD
     menu[Menu: the kit-box lid] -- "1 Free flight" --> ff{launched before?}
     menu -- "0 Learn to fly" --> storyrun
     menu -- "2 Story" --> picker[Story picker]
-    menu -- "Esc Quit" --> quit([quit])
+    menu -- "Esc twice, or Quit" --> quit([quit])
     menu -- "C Controls" --> controls[Controls page]
     controls -- "Esc or Backspace" --> menu
     picker -- "0 / 1 / 2" --> storyrun[Story run: beats in order]
@@ -145,9 +145,9 @@ flowchart TD
     scard -- "Enter" --> picker
     scard -- "R" --> storyrun
 
-    flight -- "Esc twice" --> menu
+    flight -- "Esc (pause), then Esc" --> menu
     workshop -- "Esc twice, or MENU" --> menu
-    scenes -- "Esc (once in a scene, twice in a flight)" --> picker
+    scenes -- "Esc (once in a scene; in a flight it pauses, then Esc)" --> picker
 ```
 
 ### 2.2 Boot
@@ -185,7 +185,7 @@ free flight will fly, standing on its pad (`MenuScene._make_art`).
 | Up / `W` / Left, Down / `S` / Right / Tab | move the selection |
 | Enter, keypad Enter, Space | do the selected item |
 | `C`, or click Controls | open the Controls page (a small row above Quit; section 5.1) |
-| Esc | quit |
+| Esc | "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`); a second Esc within 2.5 s quits. Enter on the Quit row quits at once |
 
 On a controller the D-pad or the left stick moves the selection, Cross (A on
 Xbox) does the item, Circle (B) goes back from the picker and Options (Menu)
@@ -254,16 +254,42 @@ Esc is handled first by the scene's `on_escape()`, then by `App.escape()`:
 
 | Where | First Esc | Second Esc |
 |---|---|---|
-| Menu lid | quit | - |
-| Story picker | back to the lid | quit |
+| Menu lid | the note "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): quit |
+| Story picker | back to the lid | as for the lid |
 | Workshop holding a part | put the part away | as below |
-| Workshop, flight | a note (a toast in flight, a line under the name in the workshop): "Esc again for the menu. Your rocket will wait." (`strings.MENU_ESC_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): the menu, session kept |
+| Workshop | a line under the name: "Esc again for the menu. Your rocket will wait." (`strings.MENU_ESC_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): the menu, session kept |
+| Flight | the game pauses (below) | the menu, session kept, however long the pause was |
 | Flight with a crash card up | to the workshop | - |
 | Flight with a landing or adrift card up | put the card away | as for a flight |
 | Story scene (dialogue) | save the run and go to the story picker | - |
-| Story flight | the toast "Esc again for the menu. The story waits here." (`strings.MENU_ESC_AGAIN_STORY`) | the run is saved (`StoryFlow.to_menu`) and the picker opens |
+| Story flight | the game pauses, the story clock with it | the run is saved (`StoryFlow.to_menu`) and the picker opens |
 | Story card | to the story picker | - |
 | Controls page | cancel a row that waits for a key; otherwise back to the lid, its Controls row chosen | - |
+
+**The pause** (`game/pause.py`, `config.PAUSE`; DECISIONS entry 71). In a
+flight or a story flight the first Esc holds the game: nothing reaches the
+scene's update, so the rocket, the world, the candle and a story's clock all
+stop, and the sound and music are ducked. A small paper plate titled PAUSED
+(`game/ui/pause_plate.py`) sits in a clear spot near the top of the frame,
+away from the HUD strips and the rocket, with one row per choice
+(`strings.PAUSE_ROWS`):
+
+| Key (pad) | Does |
+|---|---|
+| Space or Enter (Cross / A), or any other key | carry on |
+| `R` (Triangle / Y) | fly again: `restart()`, or in a story `director.retry()`; not offered while a story flight is being watched or is leaving |
+| `B` (Circle / B) | back to the workshop; free flight only |
+| Esc (Options / Menu) | the menu, as in the table above |
+
+A click on a row does the same. A modifier on its own, a system shortcut
+(Cmd or Ctrl with a key), a click off the plate and the mouse wheel do not
+carry on. Leaving the window (it loses focus or is minimised) pauses too,
+and coming back keeps the plate up until a key is pressed. No pause is
+offered while a free flight's report card is up (the card has its own
+keys), in the workshop, or in a story's talking scene, where no clock runs.
+Scripted runs (`--frames`, `--hidden`, the smokes) never pause unless a
+test asks with `AppOptions(pause=True)`; with `config.PAUSE` off, Esc in a
+flight shows the old note and a second Esc goes to the menu.
 
 A controller's Options (PlayStation) or Menu (Xbox) button is Esc: the key
 and the button both call `App.press_escape`.
@@ -316,7 +342,7 @@ whatever is burning or acting now (`.impeccable/surfaces/game-ui.md`).
 | FAR LANTERN, "a model rocket kit" | the title (`strings.TITLE`, `MENU_TAGLINE`) |
 | Kit cards, numbered 0, 1 and 2 | LEARN TO FLY ("First flight, by radio", "About 3 min"), FREE FLIGHT ("Kit No. 1") and STORY ("Kit No. 2"); the selected one is filled. Without the tutorial (`config.TUTORIAL` off) only 1 and 2 |
 | `C` Controls | a small row above Quit: the Controls page (only when the App has the `controls` scene) |
-| `ESC` Quit | quit |
+| `ESC` Quit | quit (choosing the row quits at once; the Esc key asks once first, section 2.5) |
 | "In the box:" | `14 parts, 7 worlds` (counted from `parts.PALETTE_ORDER` and the non-star bodies of the home system) and "1 small flame (keep lit)" when `HOOK_LANTERN` is on. Left out when the kits leave no room for it: with three kits it was absent at all three window sizes (a first-launch lid, 2026-11-28) |
 | Box-art window | the free-flight rocket on its pad at sim time 0, with a call-out naming it ("Tidy Button Mk I"); while LEARN TO FLY is highlighted, the tutorial's box instead: the Teaspoon on Earth's pad by day, a call-out circled 0, the TEA IN 03:30 decal and the story's blurb as the caption |
 | 1:72 badge, "Ages 8 to 108 / Batteries not included" | box-lid jokes (`MENU_SCALE`, `MENU_STICKER`; the sticker gives way to the blurb on the tutorial's box) |
@@ -407,7 +433,8 @@ nothing fades.
 
 `H` hides the whole HUD; a single pill says "HUD hidden. H brings it back." for
 3 s. `F3` draws a frame-time line; `F12` saves a PNG into the project's
-`captures/` folder.
+`captures/` folder (in a packaged build, the `captures` folder beside the
+saves, section 15.4).
 
 ### 3.5 In the world (captures `free/ascent.png`, `free/orbit.png`, `free/map.png`)
 
@@ -2187,7 +2214,7 @@ dust, the storm a week indoors).
 
 `game/saves.py` keeps three JSON documents in `saves/` in the project folder
 (`config.SAVES_DIR`; the `FAR_LANTERN_SAVES` environment variable overrides
-it). Writes are atomic (written to `.json.tmp`, then replaced); a missing,
+it; a packaged build keeps them in the player's own folder, section 15.4). Writes are atomic (written to `.json.tmp`, then replaced); a missing,
 unreadable or wrongly shaped file is treated as absent and never stops the
 game.
 
@@ -2238,6 +2265,32 @@ player edits it), and `story` (the run being played).
 
 To start over as a player, delete the `saves/` folder. There is no in-game
 reset, and no save slot choice.
+
+### 15.4 The packaged build's folder
+
+A packaged build (PyInstaller, `paths.is_frozen()`) never writes inside the
+app. Everything it writes goes to one per-user folder, `paths.user_data_dir()`:
+
+| Computer | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/Far Lantern/` |
+| Windows | `%APPDATA%\Far Lantern\` |
+| Linux | `$XDG_DATA_HOME/far-lantern/`, else `~/.local/share/far-lantern/` |
+
+In it:
+
+| What | Where | Written |
+|---|---|---|
+| The three save files | `saves/` | as in section 15.1 |
+| `F12` pictures | `captures/` | on `F12` |
+| A crash note | `crash_<date>_<time>.txt` (`paths.crash_note_path`) | when the game stops on an error: the traceback, the scene and frame it was in, the computer, Python and the flags. A box ("Far Lantern had to stop", `strings.CRASH_TITLE`) names the file. When no OpenGL 3.3 window could be opened, the box says so instead (`strings.CRASH_NO_GL`) |
+| `faulthandler.log` | (`paths.fault_log_path`) | only if Python itself falls over (a hard crash with no Python error) |
+
+A run from source writes no crash note: it prints the error in the terminal
+and the box says so (`strings.CRASH_NOTE_TERMINAL`). A scripted run
+(`--frames`, `--hidden`) lets the error through, as a tool expects
+(`main.py`; DECISIONS entry 74). To start over in a packaged build, delete
+that folder's `saves/`.
 
 ---
 
@@ -2356,7 +2409,7 @@ from `game.content.story`.
 | `--preset NAME` | jump to a flight situation: `pad`, `ascent` (the autopilot flies a gravity turn; touch a key to take over), `orbit` (200 m round Earth), `moon` (60 m round the Moon, Explorer, lower stage dropped), `landed` (standing on the Moon, which wakes), `map` (in orbit, map view), `crash` (falling toward the pad with dry tanks; run 480 frames to see the card) |
 | `--design NAME` | Starter, Explorer or Hopper (shown, not saved until edited) |
 | `--seed N` | solar-system seed (default 7) |
-| `--size WxH` | window size (default 1600x900, `config.WINDOW_SIZE`; at least 320x200) |
+| `--size WxH` | window size, at least 320x200. Without it a played run opens at 1600x900 (`config.WINDOW_SIZE`), or the largest of `config.WINDOW_SIZES` that fits the screen (`game/window_size.py`, DECISIONS entry 73); a scripted run always opens at 1600x900 |
 | `--frames N` | run N fixed 1/60 s frames, then exit and print timings |
 | `--screenshot PATH` | save a PNG of the last frame (needs `--frames`) |
 | `--hidden` | no visible window, silent (needs `--frames`) |

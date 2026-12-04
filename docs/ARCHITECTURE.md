@@ -536,6 +536,8 @@ class App:
     device: str                                              # what the scenes draw for: "keyboard", or a pad
                                                              # family ("playstation", "xbox", "generic"),
                                                              # after the Controls page's Button pictures
+    pause: Pause                                             # the flight pause (game/pause.py)
+    paused: bool                                             # True while a flight is held: no scene update
     def press_escape(self) -> None                           # the Esc key and the pad's Options / Menu:
                                                              # the scene's on_escape first, else escape()
     def escape(self) -> None                                 # Esc that the scene did not use
@@ -581,12 +583,19 @@ with `App.step`; see "Driving the game from a script" in
 Esc too: both call `App.press_escape`. Esc goes first to the scene's
 `on_escape()` (the story picker and the Controls page use it to go back to
 the lid; a story scene uses it to save the run and open the picker). If the scene does not
-use it, `App.escape()` quits on the menu; elsewhere it shows "Esc again for
-the menu. Your rocket will wait." (in a story flight "Esc again for the
-menu. The story waits here."; `strings.MENU_ESC_AGAIN`,
+use it, `App.escape()` decides. On the lid it shows "Esc again to quit.
+Your progress is saved." (`strings.MENU_QUIT_AGAIN`) and quits on a second
+Esc within `ESC_AGAIN_S` (2.5 s); the lid's Quit row quits at once. In a
+flight or a story flight (`config.PAUSE` on) it pauses: `App.step` then
+skips the scene's update, so the world and a story's clock hold, and events
+go to `App.pause` instead of the scene; a second Esc goes to the menu
+(DECISIONS entry 71). Elsewhere, and in a flight with `config.PAUSE` off, it
+shows "Esc again for the menu. Your rocket will wait." (in a story flight
+"Esc again for the menu. The story waits here."; `strings.MENU_ESC_AGAIN`,
 `MENU_ESC_AGAIN_STORY`) and goes to the menu on a second Esc within
-`ESC_AGAIN_S` (2.5 s), keeping the session (a story run being flown is
-saved and the picker opens).
+`ESC_AGAIN_S`. Going to the menu keeps the session (a story run being flown
+is saved and the picker opens). Scripted runs never pause unless asked
+(`AppOptions(pause=True)`; `pause_away` for leaving the window).
 
 Command line (all optional; `main.py`):
 
@@ -597,7 +606,8 @@ Command line (all optional; `main.py`):
     --preset {pad,ascent,orbit,moon,landed,map,crash}   jump straight to a flight situation
     --design NAME                                       starter design to load: Starter, Explorer, Hopper
     --seed N
-    --size WxH                                          at least 320x200
+    --size WxH                                          at least 320x200; default 1600x900, or the largest of
+                                                        config.WINDOW_SIZES that fits the screen (game/window_size.py)
     --frames N --screenshot PATH                        run N frames, save a PNG, exit
     --hidden                                            do not show the window (needs --frames)
     --no-audio

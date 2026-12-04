@@ -139,21 +139,44 @@ Menu button is Esc: the key and the button both call `App.press_escape`.
 While the Controls page waits for a key (`scene.capturing`), F3 and F12 go
 to the page instead, which refuses them with a note.
 
-**Esc** goes to the scene's `on_escape()` first. If the scene does not use
-it, `App.escape()` quits on the menu; anywhere else the first Esc shows
-`strings.MENU_ESC_AGAIN` ("Esc again for the menu. Your rocket will wait."),
-or in a story's flight `strings.MENU_ESC_AGAIN_STORY` ("Esc again for the
-menu. The story waits here."), and a second within `ESC_AGAIN_S` (2.5 s)
-goes to the menu, keeping the session. What `on_escape()` does in each
-scene:
+**Esc** goes to the scene's `on_escape()` first (not while paused). If the
+scene does not use it, `App.escape()` decides:
+
+- On the lid (and with no menu scene at all) the first Esc says
+  `strings.MENU_QUIT_AGAIN` ("Esc again to quit. Your progress is saved.")
+  and a second within `ESC_AGAIN_S` (2.5 s) quits. The lid's Quit row quits
+  at once.
+- In a flight (free or a story's) it pauses (`game/pause.py`, `app.paused`,
+  DECISIONS entry 71): the App skips `scene.update` and sends the scene no
+  events, so the world and a story's clock wait under the pause plate
+  (`game/ui/pause_plate.py`). The plate's rows are the "flight_card"
+  actions in the device's own caps: any key or pad button carries on (and
+  is used up, so Space does not stage), R / Triangle / Y flies again
+  (`restart()`, or the director's `retry()`; not while the crew fly), B /
+  Circle / B goes to the workshop (free flight only), and Esc or Options /
+  Menu, however late, goes to the menu (a story run is saved and the picker
+  opens). A click on a row does what it says. Leaving the window
+  (WINDOWFOCUSLOST, WINDOWMINIMIZED) pauses a flight and pauses the mixer
+  and the music until the window comes back. A free flight with its report
+  card up is not paused (Esc is the card's). A scripted run pauses only when
+  it asks: `AppOptions(pause=True)` for Esc, `pause_away=True` for the
+  window.
+- Anywhere else (the workshop, or a flight with `config.PAUSE` off) the
+  first Esc shows `strings.MENU_ESC_AGAIN` ("Esc again for the menu. Your
+  rocket will wait."), or in a story's flight
+  `strings.MENU_ESC_AGAIN_STORY` ("Esc again for the menu. The story waits
+  here."), and a second within `ESC_AGAIN_S` goes to the menu, keeping the
+  session.
+
+What `on_escape()` does in each scene:
 
 | Scene | Esc |
 |---|---|
-| Menu | the picker goes back to the lid; on the lid, the App quits |
+| Menu | the picker goes back to the lid; on the lid, the App's rule (asked once, then quit) |
 | Workshop | puts the held part away; with nothing held, the App's rule |
-| Flight | puts a landing or adrift card away; from a crash card goes to the workshop; otherwise the App's rule |
+| Flight | puts a landing or adrift card away; from a crash card goes to the workshop; otherwise the App's rule (pause) |
 | Story scene | saves the run and goes to the story picker (one press) |
-| Story flight | the App's rule; the second Esc saves the run and opens the picker (`StoryFlow.to_menu`) |
+| Story flight | the App's rule (pause); the second Esc saves the run and opens the picker (`StoryFlow.to_menu`) |
 | Controls page | cancels a row waiting for a key; otherwise back to the lid, its Controls row chosen |
 
 ### Menu
