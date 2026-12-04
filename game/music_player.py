@@ -6,11 +6,18 @@ and the clock stands in for the stream's position. Which track plays where, and 
 now-playing notice, are game/music.py's.
 
 Coming straight back to the track just left, less than RESUME_S later (the background
-after a crash and R, a story's own track after its failure card, a story picked up again
-from the menu), carries on where it was left and is not announced again: `want` returns
-False. Left within RESUME_END_S of its end, it starts again from the top, still
-unannounced. Only the last track left is remembered, so a track met again after another
-(a story replayed after its ending and the menu) starts fresh, with its notice.
+after a crash and R, a story's own track after its failure card, a paused story picked up
+again from the menu), carries on where it was left and is not announced again: `want`
+returns False. Left within RESUME_END_S of its end, it starts again from the top, still
+unannounced. Only the last track left is remembered, and `forget()` drops it: game/music.py
+calls it when a story run starts at its first beat, so a story replayed after its ending
+starts its track from the top, with its notice (every story, not only Frost Morning, whose
+ending already changes track).
+
+The clock is the wall clock only for a player that can be heard. One made with `enabled`
+False (a scripted or --no-audio run) counts SILENT_FRAME_S for each `want` call instead, and
+the App calls `want` once a frame: what a scripted run shows depends on its frames, never on
+how fast the machine ran them (scripted runs stay repeatable).
 """
 
 from __future__ import annotations
@@ -39,6 +46,7 @@ VOLUME = 0.55                 # music under the synthesised sound effects
 FADE_IN_MS = 1200
 RESUME_S = 120.0              # the track just left, back within this, carries on where it was, unannounced
 RESUME_END_S = 5.0            # ...from the top when it was left this close to its end
+SILENT_FRAME_S = 1.0 / 60.0   # a player not heard counts each want() (one a frame) as this: game time, not wall time
 
 
 class MusicPlayer:
@@ -46,13 +54,17 @@ class MusicPlayer:
 
     Leaving a track remembers where it was (its start offset plus get_pos, wrapped at LENGTH_S; the clock
     when there is no mixer). Coming straight back to it within RESUME_S plays on from there and returns
-    False: no fresh notice. `clock` is injectable for tests (time.monotonic)."""
+    False: no fresh notice. `clock` is injectable for tests; by default it is time.monotonic for a player
+    that can be heard (`enabled`) and the frame count times SILENT_FRAME_S for one that cannot."""
 
     def __init__(self, on: bool = True, enabled: bool = True,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] | None = None) -> None:
         self.on = bool(on)
         self.enabled = bool(enabled)
         self.track: str | None = None        # what is playing (or would be, with music off)
+        self._frames = 0                     # want() calls so far: the silent player's clock
+        if clock is None:
+            clock = time.monotonic if self.enabled else self._frame_time
         self._clock = clock
         self._start = 0.0                    # where in the track the current play began, seconds
         self._began: float | None = None     # clock time it began; None: nothing is playing
@@ -60,6 +72,9 @@ class MusicPlayer:
 
     def _ready(self) -> bool:
         return self.enabled and pygame.mixer.get_init() is not None
+
+    def _frame_time(self) -> float:
+        return self._frames * SILENT_FRAME_S
 
     def position(self) -> float | None:
         """Seconds into the playing track, or None when nothing plays."""
@@ -87,7 +102,12 @@ class MusicPlayer:
             return None
         return 0.0 if pos >= LENGTH_S.get(track, float("inf")) - RESUME_END_S else pos
 
+    def forget(self) -> None:
+        """Drop the track just left: the next change of track starts from the top and is announced."""
+        self._left = None
+
     def want(self, track: str) -> bool:
+        self._frames += 1                    # the App asks once a frame
         if track == self.track:
             return False
         now = self._clock()

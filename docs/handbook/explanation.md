@@ -2412,7 +2412,7 @@ The live list is in [AGENTS.md](../../AGENTS.md) section 11.
 So that nobody looks for them: the tutorial (Round Before Tea) teaches
 flying only, so nothing teaches the workshop, staging, the map or a trip to a
 moon; no about page; no rumble, light bar or touchpad on a controller (no
-real controller has been tried yet); no music; no settings, pause, volume or
+real controller has been tried yet); no settings, pause, volume or
 window resize; no in-game way to reset saves or pick a save slot; no
 confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for
 these are in [tocome.md](tocome.md).

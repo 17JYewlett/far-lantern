@@ -2064,9 +2064,16 @@ and for Frost Morning's ending and its dedication):
   (its start offset plus `get_pos`, wrapped at `LENGTH_S`, the files'
   measured lengths), from the top if it was left within `RESUME_END_S` = 5 s
   of its end, and `want` returns False: no fresh NOW PLAYING notice. Only the
-  last track left is remembered, so a story replayed after its ending and the
-  menu starts its track from the top, announced. A notice still showing for
-  a track that has stopped slides away (`_retire_stale`).
+  last track left is remembered, and `MusicPlayer.forget()` drops it:
+  `pick_track` calls it when a story run enters its first beat (a talking
+  scene in every story) with a new track, so every story replayed after its
+  ending and the menu starts its track from the top, announced (a run
+  picked up at its very start too, which replays that scene), while a
+  paused run picked up again at a later beat carries on. A player
+  nobody hears (`enabled` False: a scripted or `--no-audio` run) counts
+  `SILENT_FRAME_S` (1/60 s) per `want` call instead of reading the wall
+  clock, so a scripted run's notices depend on its frames only. A notice
+  still showing for a track that has stopped slides away (`_retire_stale`).
 - The workshop's notice is placed clear of the sheet, the sprue and the mat:
   `now_playing_space` read `scene.ui`, but the workshop keeps its BuilderUI
   as `scene.builder`, so the plate sat over WET MASS and DELTA-V. Now it
@@ -2099,7 +2106,8 @@ their energy above 4 kHz).
 **To reverse.** Frost's ending: empty `AFTER_ENDING_FAILURE` and restore
 the knot test in `pick_track`. Resuming: set `RESUME_S = 0.0` in
 `game/music_player.py` (every change starts its track from the top and is
-announced). The workshop plate: read `scene.ui` again (not recommended).
+announced); replays carrying on too: drop the `_forget` call in
+`pick_track`. The workshop plate: read `scene.ui` again (not recommended).
 The sounds: drop the handlers in `flight_effects.py` (or the names from
 `oneshots_flight.builders()`: `AudioEngine.play` ignores an unknown name),
 and give `FlightControls.escape` back its `audio.play("stage")` and

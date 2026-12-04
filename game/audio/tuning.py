@@ -183,7 +183,8 @@ ONESHOT_PEAK: dict[str, float] = {
 }
 
 # Lengths of the flight one-shots that follow the sim (seconds). game/audio reads only game.config, so the escape
-# tower's burn is copied here from its part row (game/sim/parts.py escape_burn, 1.5 s); the leak follows config.
+# tower's burn is copied here from its part row (game/sim/parts.py escape_burn, 1.5 s; tests/test_audio_bank.py
+# checks the two agree); the leak follows config.
 ESCAPE_RUSH_S = 1.5
 LEAK_RAMP_S: float = getattr(config, "SIM_LEAK_RAMP_S", 1.0)                  # the hiss grows as the leak does
 LEAK_S: float = min(3.9, getattr(config, "SIM_LEAK_BREAKUP_S", 3.5) + 0.1)    # ...to the break-up (one-shots <= 4 s)

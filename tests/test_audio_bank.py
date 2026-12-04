@@ -118,6 +118,12 @@ def test_the_flight_moments_are_soft_edged(stats):
     assert stats["escape_fire"].duration >= tuning.ESCAPE_RUSH_S     # and the rush through the burn
 
 
+def test_the_escape_rush_is_the_towers_burn():
+    # game/audio reads only game.config, so tuning copies the burn from the part's row: keep the two together
+    from game.sim import parts
+    assert tuning.ESCAPE_RUSH_S == pytest.approx(parts.get("escape_tower").escape_burn)
+
+
 def _strongest_hz(samples: np.ndarray, sr: int, lo: float, hi: float) -> float:
     freqs, power = analysis.power_spectrum(samples, sr)
     band = (freqs >= lo) & (freqs < hi)

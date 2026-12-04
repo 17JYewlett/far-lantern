@@ -24,7 +24,10 @@ pygame.mixer.music. Every call is safe without a mixer: a scripted or silent run
 plays nothing. The App asks `pick_track(app)` every frame and tells the player; a new
 track raises the notice (game/ui/now_playing.py). Coming back to a track left less than
 RESUME_S ago (the background after a crash and R) carries on where it was left, with no
-fresh notice.
+fresh notice. A story run that starts at its first beat (a new run, or one picked up at
+its very start, which replays that scene) tells the player to forget the track it left, so
+a story replayed soon after its ending starts its track from the top, announced, while a
+paused run picked up again at a later beat carries on.
 """
 
 from __future__ import annotations
@@ -166,8 +169,40 @@ def _at_ending(app: Any, sid: str | None) -> bool | None:
         return None
 
 
+def _run_starts(app: Any, track: str) -> bool:
+    """Is a story run entering its first beat (a talking scene in every story) with a track the App's player
+    is not playing yet? That is a new run, or a paused one picked up at its very start, which replays that
+    scene from the top. A run picked up at a later beat, or a track coming back within a beat, is not."""
+    if getattr(app, "scene_name", "") != "story":
+        return False
+    player = getattr(app, "music", None)
+    if player is None or getattr(player, "track", None) == track:
+        return False
+    sid = _story_id(app)
+    state = _run_state(app)
+    if not sid or state is None or getattr(state, "story", None) != sid:
+        return False
+    try:
+        from game.content.story import stories
+        return str(state.beat) == stories.find(sid).first_beat.id
+    except Exception:
+        return False
+
+
 def pick_track(app: Any) -> str:
-    """The track the game should be playing now."""
+    """The track the game should be playing now.
+
+    One side effect: when a story run starts at its first beat it tells the App's player to forget the
+    track it left (MusicPlayer.forget), so a replay starts its track from the top, with its notice."""
+    track = _pick(app)
+    if _run_starts(app, track):
+        forget = getattr(getattr(app, "music", None), "forget", None)
+        if callable(forget):
+            forget()
+    return track
+
+
+def _pick(app: Any) -> str:
     scene = getattr(app, "scene", None)
     name = getattr(app, "scene_name", "")
     if _failed(scene):

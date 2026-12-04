@@ -2225,9 +2225,12 @@ in `game/scenes/flight_effects.py`; DECISIONS entry 76).
 The music is not this module's: six bundled tracks are streamed by
 `game/music_player.py` (`MusicPlayer`, one track at a time with
 `pygame.mixer.music`, carrying a track on where it was left when the game
-comes straight back to it within `RESUME_S`), and `game/music.py` picks the
-track each frame (`pick_track`) and places the NOW PLAYING notice clear of
-each scene's pieces (`now_playing_space`).
+comes straight back to it within `RESUME_S`, and counting frames, not the
+wall clock, when nobody hears it), and `game/music.py` picks the track each
+frame (`pick_track`, which also tells the player to `forget` the track it
+left when a story run enters its first beat, so a replay starts afresh) and
+places the NOW PLAYING notice clear of each scene's pieces
+(`now_playing_space`).
 
 ### 12.4 The murmur
 

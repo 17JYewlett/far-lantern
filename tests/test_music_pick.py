@@ -1,7 +1,8 @@
 """Which track plays where (game/music.py pick_track), with stand-in apps: no window, no mixer.
 
 Frost Morning's ending is decided by the run's beat, so the track holds through the ending's
-diverted knots, the dedication and the card (it used to flip back and forth four times).
+diverted knots, the dedication and the card (it used to flip back and forth four times). A story
+run entering its first beat makes the player forget the track it left: a replay starts afresh.
 """
 from __future__ import annotations
 
@@ -103,3 +104,56 @@ def test_a_failed_flight_plays_the_failure_track():
     assert music.pick_track(app) == music.FAILURE
     report.report = {"kind": "landed"}
     assert music.pick_track(app) == music.BACKGROUND
+
+
+def test_a_run_starting_makes_the_player_forget_the_track_it_left():
+    forgot = []
+    red = music.STORY_TRACKS["red_dust"]
+    app = _story_app("red_dust", stories.find("red_dust").first_beat.id)
+    app.music = SimpleNamespace(track=music.BACKGROUND, forget=lambda: forgot.append(True))
+    assert music.pick_track(app) == red
+    assert forgot == [True]                              # entering the first beat from the menu
+    app.music.track = red
+    music.pick_track(app)
+    assert forgot == [True]                              # once: not every frame of the beat
+    app.music.track = music.BACKGROUND
+    app.scene.state.beat = stories.find("red_dust").beats[1].id
+    music.pick_track(app)
+    assert forgot == [True]                              # a paused run picked up at a later beat carries on
+    app.scene.state.beat = stories.find("red_dust").first_beat.id
+    app.scene_name = "menu"
+    music.pick_track(app)
+    assert forgot == [True]                              # nothing outside a story forgets
+
+
+def test_every_story_starts_with_a_talking_scene():
+    # the fresh start above looks for the first beat in the "story" scene
+    for sid in music.STORY_TRACKS:
+        assert stories.find(sid).first_beat.kind == "scene", sid
+
+
+@pytest.mark.parametrize("sid", sorted(music.STORY_TRACKS))
+def test_a_story_replayed_soon_after_its_ending_starts_its_track_afresh(sid):
+    # with a silent player and a stand-in clock: story, menu, the same story again within RESUME_S
+    t = [0.0]
+    player = music.MusicPlayer(enabled=False, clock=lambda: t[0])
+    menu = SimpleNamespace(scene=SimpleNamespace(report=None), scene_name="menu", music=player)
+    story = stories.find(sid)
+
+    def run(beat: str, elapsed: float):
+        app = _story_app(sid, beat)
+        app.music = player
+        app.scene.state.elapsed = elapsed               # (the story smoke adds a reader's time at once)
+        return app
+
+    assert player.want(music.pick_track(run(story.first_beat.id, 0.0))) is True     # a new run: announced
+    t[0] += 60.0                                                 # its ending and card on its own track
+    assert player.want(music.pick_track(menu)) is True
+    t[0] += 20.0
+    assert player.want(music.pick_track(run(story.first_beat.id, 3.0))) is True     # replayed: announced...
+    assert player.position() == pytest.approx(0.0)               # ...from the top
+    t[0] += 30.0
+    player.want(music.pick_track(menu))
+    t[0] += 5.0
+    assert player.want(music.pick_track(run(story.beats[1].id, 30.0))) is False   # a paused run carries on
+    assert player.position() == pytest.approx(30.0)

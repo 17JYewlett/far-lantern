@@ -1345,7 +1345,8 @@ types out, pitched and paced per character (`Voice` in
 `game/content/story/cast.py`) and nudged by mood (`game/audio/murmur.py`).
 The same line always makes the same chirps (seeded from the line's id). Radio
 voices are band-limited to 450 to 2400 Hz and lightly driven; the narrator is
-silent. There is no music track yet ([tocome.md](tocome.md)).
+silent. The music is six bundled tracks, picked by `game/music.py` and played by
+`game/music_player.py` (DECISIONS entries 75 and 76).
 
 **Why.** There is no sound designer and nothing is downloaded, so synthesis is
 the only sound the game can have. Making it from the flight itself turns sound
