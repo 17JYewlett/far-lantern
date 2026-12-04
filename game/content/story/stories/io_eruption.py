@@ -10,7 +10,10 @@ flies (a scene holds it). Two choices at the camp spend it at once (@spend): the
 volcanologist's data case, and the careful way out (a full tank, round the
 plume). Either can run it out, and then the eruption comes before the crew are
 aboard: everyone shelters in the old lava tube (ending_sheltered). It can run
-out in the descent too (the director ends the flight: radio_erupts). Once the
+out in the descent too (the director ends the flight: radio_erupts, "Pull up"
+to a lander in the air; radio_erupts_landed, "Stay put", to one already
+touching down, which sets `grounded`, so sheltered_air tells it from the
+ground: sheltered_down). The hint card holds the clock. Once the
 crew are aboard nothing the clock does stops the climb: it can erupt under
 them (radio_erupts_below), and the climb's tension is the fuel.
 
@@ -20,7 +23,11 @@ radio teaches a gentle burn (W to 25 %, never full power: thrust to weight is
 24 here, and a second of Z throws the lander out of Io's pull, "adrift"),
 and the landing step's own call-out asks for a touch of W near the ground
 (steps.LANDING_CALLOUT). Every failure in the descent is a puff of smoke and
-R. The climb starts where the descent came to rest (Start(where="last")),
+R. A burn missed altogether is one too: once the camp is more than its 100 m
+behind with the engine off and the lander still in orbit ("passed",
+passing.py), the hint card says so and flies the run-in again by itself
+(story_director.AUTO_RETRY_REASONS), not round a 110 s lap of Io in silence.
+The climb starts where the descent came to rest (Start(where="last")),
 three crew aboard (Flight.crew), the steering help on hold, the tank at the
 camp's last fuel: the full fill round the plume, three quarters through the
 ash (Loadout "plume"), the data case as cargo (Loadout "case"). Through the
@@ -121,9 +128,10 @@ DOWN = Quest("io_down", Flight(
         Trigger("objective:land", "radio_landed_ok"),
         Trigger("off_target", "radio_landed_far"), Trigger("too_fast", "radio_too_fast"),
         Trigger("event:crash", "radio_crashed"), Trigger("adrift", "radio_adrift"),
-        Trigger("clock:out", "radio_erupts"),
+        Trigger("clock:out", "radio_erupts", airborne=True),            # "Pull up, pilot"
+        Trigger("clock:out", "radio_erupts_landed", airborne=False),    # touching down as she goes: "Stay put"
     ) + WARNING,
-    fail_on=("crashed", "part_lost", "off_target", "too_fast", "adrift"),
+    fail_on=("crashed", "part_lost", "off_target", "too_fast", "adrift", "passed"),
     keep_parts=(ENGINE,),
     steering="retrograde",
 ))
@@ -197,7 +205,8 @@ STORY = Story(
     sites=frozen(T.IO_SITES),
     endings=("lifted_data", "lifted", "sheltered", "ash"),       # best first (the picker shows the best reached)
     radio_knots=("radio_near_camp", "radio_burn", "radio_landed_ok", "radio_landed_far", "radio_too_fast",
-                 "radio_crashed", "radio_adrift", "radio_erupts", "radio_up_start", "radio_liftoff",
+                 "radio_crashed", "radio_adrift", "radio_erupts", "radio_erupts_landed", "radio_up_start",
+                 "radio_liftoff",
                  "radio_up_power", "radio_up_leaning", "radio_up_off_stall", "radio_up_coasting",
                  "radio_up_top_stall",
                  "radio_orbit", "radio_landed_back", "radio_adrift_up", "radio_erupts_below",

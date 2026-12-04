@@ -6,9 +6,14 @@
     io_tight         the case taken and through the ash: the tight climb still makes orbit when it is
                      flown well: Every Tremble. Timed.
     io_sheltered     the eruption forced during the descent: Sheltered (from the air).
-    io_late          a slow pilot: misses the burn on the first pass and goes round once more (in faster
-                     time, which spends the clock), so Fenn's forty seconds run it out at the camp: the
-                     eruption comes first there (erupts), and Sheltered from the lava tube, with the case.
+    io_grounded      the descent flown as the radio says, and the eruption forced the moment the lander first
+                     touches the ground (before it comes to rest): Lark's "Stay put", and Sheltered told from
+                     the ground (sheltered_down).
+    io_late          a slow pilot: lets the camp go by with no burn while the clock has more than LATE_LAND_AT_S
+                     left as a run-in begins (three passes: each time the hint card says "Past the camp" and
+                     flies the run-in again by itself, about 40 s of clock a pass, the card itself none), then
+                     lands, so Fenn's forty seconds run the clock out at the camp: the eruption comes first
+                     there (erupts), and Sheltered from the lava tube, with the case. Timed.
     io_ash           the climb crashed on purpose (the sim's own crash, 1 s after liftoff): the route to
                      the lost ending, A Light Left On (no hint card, no retry).
     io_hale          the climb missed twice (W all the way and never X: off past Io's pull; then X too soon,
@@ -40,16 +45,18 @@ from .spec import HELD, Run, key
 BURN_AT_M = 30.0                 # the descent: W to BURN_THROTTLE when the camp is this far ahead (the call's words)
 BURN_THROTTLE = 0.25             # ... "W to 25%"
 FUMBLE_RUNS = ("io_hale",)       # runs whose first two climbs are missed on purpose: adrift, then back down
-LATE_RUNS = ("io_late",)         # runs whose pilot lets the first pass go by and goes round again ...
-LATE_WARP = 3                    # ... at this faster time (config.WARP_LEVELS: 10x; it spends the clock) ...
-LATE_SLOW_M = 100.0              # ... back to 1x when the camp is this far ahead again
+LATE_RUNS = ("io_late",)         # runs whose pilot lets the camp go by (no burn: the card flies the run-in again) ...
+LATE_LAND_AT_S = 75.0            # ... until a run-in begins with this little clock left: then it lands, with about
+                                 # 28 s left, so Fenn's forty run it out at the camp (a pass costs 39 s of clock)
+GROUNDED_RUNS = ("io_grounded",)   # runs whose clock is run out the moment the lander first touches the ground
 
 RUNS = {
     "io_data": Run(ending="lifted_data", choices="careful", timed=True),
     "io_lifted": Run(ending="lifted", choices="hasty", timed=True),
     "io_tight": Run(ending="lifted_data", choices="greedy", timed=True),
     "io_sheltered": Run(ending="sheltered", choices="careful", clock_out="io_down"),
-    "io_late": Run(ending="sheltered", choices="careful"),
+    "io_grounded": Run(ending="sheltered", choices="careful"),
+    "io_late": Run(ending="sheltered", choices="careful", timed=True),
     "io_ash": Run(ending="ash", choices="greedy", crash={"io_up": 1}),
     "io_hale": Run(ending="lifted_data", choices="careful", timed=True, hand_over=("io_up",)),
 }
@@ -69,18 +76,19 @@ def _impact_angle(world) -> float | None:
 
 
 def fly_down(p, scene, d, f, t) -> None:
-    """W to 25% at 30 m out, X when the touchdown mark reaches the camp, then the landing autopilot."""
+    """W to 25% at 30 m out, X when the touchdown mark reaches the camp, then the landing autopilot. A late pilot
+    (LATE_RUNS) lets the camp go by while the clock is long; a grounded run (GROUNDED_RUNS) runs it out at the
+    first touch of the ground."""
     world = scene.world
     v = world.vessel
     camp = T.IO_SITES["camp"].angle
     ahead_m = wrap_angle(camp - v.up_angle()) * v.body.radius
-    if p.name in LATE_RUNS and not f.get("round"):       # once round again first, in faster time
-        f["passed"] = f.get("passed") or ahead_m < 0.0
-        if f["passed"] and 0.0 < ahead_m <= LATE_SLOW_M:
-            world.set_warp(0)
-            f["round"] = True
-        elif f["passed"] and world.warp_index == 0:
-            world.set_warp(LATE_WARP)
+    if p.name in LATE_RUNS and f.setdefault("late", d.state.clock.left > LATE_LAND_AT_S):
+        return                                            # no burn: past the camp, and the card's run-in again
+    if p.name in GROUNDED_RUNS and v.in_contact and not v.landed and not f.get("grounded"):
+        f["grounded"] = True
+        d.state.clock.left = 0.0                          # she goes as the legs touch: "Stay put, pilot"
+        p.shot("down_touch")
         return
     if not f.get("burn") and 0.0 < ahead_m <= BURN_AT_M:
         f["burn"] = True
