@@ -429,3 +429,185 @@ def test_a_dry_tank_asks_for_no_throttle_on_the_way_down():
     assert steps.callout_now(land, world) == "slower"           # fuel left: S, less throttle
     v.set_fuel_fraction(0.0)
     assert steps.callout_now(land, world) is None               # the Sample Kettle after its climb: nothing to press
+
+
+# ================================================== a landing site gone by in orbit ("passed")
+IO = stories.get("io_eruption")
+IO_CAMP = IO.sites["camp"]
+
+
+def io_orbit(ahead_m: float, speed_factor: float = 1.0) -> World:
+    """The Io lander in its 40 m start orbit with the camp `ahead_m` metres ahead along the ground (negative:
+    behind), engine off; `speed_factor` below 1 drops its low point into the ground (on its way down)."""
+    from game.sim import mission_world
+    world = mission_world("io_lander")
+    radius = world.system.get("io").radius
+    world.place_in_orbit("io", tuning.IO_ORBIT_ALT_M, angle=IO_CAMP.angle - ahead_m / radius)
+    v = world.vessel
+    v.vx *= speed_factor
+    v.vy *= speed_factor
+    v.input_throttle = 0.0
+    return world
+
+
+def coast(world: World, tracker: QuestTracker, seconds: float, pilot=None) -> list[StoryEvent]:
+    out: list[StoryEvent] = []
+    for _ in range(int(seconds / DT)):
+        if pilot is not None:
+            pilot(world)
+        world.simulate(DT)
+        out += tracker.observe(world.drain_events(), world)
+        if tracker.finished:
+            break
+    return out
+
+
+def failures(out: list[StoryEvent]) -> list[str]:
+    return [e.reason for e in out if e.kind == "quest_failed"]
+
+
+def test_a_lander_coasting_past_the_camp_in_orbit_fails_passed_once_it_is_a_radius_behind():
+    from game.content.story import passing
+    world = io_orbit(20.0)
+    tracker = tracker_for(IO, "io_down")
+    assert failures(tracker.observe([], world)) == []        # (Hale's "I see you" plays: it is near the camp)
+    radius = tracker.flight.objectives[0].radius
+    out = coast(world, tracker, 30.0)
+    assert failures(out) == ["passed"] and tracker.failed_reason == "passed"
+    behind = passing.ahead_m(world.vessel, IO_CAMP.angle)
+    assert -radius - 1.0 < behind < -radius                  # the frame it went more than the radius past
+    assert not world.vessel.landed and world.situation() == "orbiting"
+
+
+def test_burning_past_the_camp_is_not_passed_but_cutting_the_engine_still_in_orbit_is():
+    world = io_orbit(20.0)
+    tracker = tracker_for(IO, "io_down")
+    v = world.vessel
+    v.sas_mode = "prograde"                                   # a gentle burn along the way: the orbit grows, never dips
+    from game.content.story import passing
+
+    def burn(world):                                          # on from 80 to 150 m past: across the 100 m mark
+        v.input_throttle = 0.005 if -150.0 < passing.ahead_m(v, IO_CAMP.angle) < -80.0 else 0.0
+    out = coast(world, tracker, 40.0, burn)
+    assert failures(out) == ["passed"]                       # only once the engine was off, 150 m past
+    assert -152.0 < passing.ahead_m(v, IO_CAMP.angle) < -148.0 and world.situation() == "orbiting"
+
+
+def test_a_lander_on_its_way_down_past_the_camp_is_not_passed():
+    from game.content.story import passing, steps
+    world = io_orbit(5.0, speed_factor=0.93)                 # slowed: the low point 5 m under the ground
+    assert steps.low_point_dips(world)
+    tracker = tracker_for(IO, "io_down")
+    v = world.vessel
+    furthest = 0.0
+
+    def watch(world):
+        nonlocal furthest
+        if not (v.landed or v.in_contact or v.destroyed):
+            furthest = min(furthest, passing.ahead_m(v, IO_CAMP.angle))
+    out = coast(world, tracker, 30.0, watch)
+    assert furthest < -2.0 * tracker.flight.objectives[0].radius          # well past the camp, still flying ...
+    assert "passed" not in failures(out) and "passed" not in kinds(out)    # ... and coming down: not "passed"
+
+
+def test_starting_just_past_the_camp_waits_until_it_has_come_round_ahead():
+    tracker = tracker_for(IO, "io_down")
+    radius = tracker.flight.objectives[0].radius
+    world = io_orbit(-radius - 1.0)                           # a radius and a metre past already: not this pass
+    assert coast(world, tracker, 10.0) == [] and not tracker.finished
+    world.place_in_orbit("io", tuning.IO_ORBIT_ALT_M, angle=IO_CAMP.angle - 10.0 / world.vessel.body.radius)
+    assert failures(coast(world, tracker, 15.0)) == ["passed"]     # (half a lap on, the camp is ahead again)
+
+
+def test_a_flight_that_does_not_fail_on_passed_never_does_and_a_passed_trigger_plays_once():
+    landing = obj("land", "land_near", "io", site="camp", radius=100.0, max_speed=5.0)
+    quiet = QuestTracker(quest_of(landing, fail_on=("crashed",)), sites=IO.sites)
+    world = io_orbit(20.0)
+    assert coast(world, quiet, 30.0) == [] and not quiet.finished
+    told = QuestTracker(quest_of(landing, triggers=(Trigger("passed", "radio_passed"),), fail_on=("crashed",)),
+                        sites=IO.sites)
+    world = io_orbit(20.0)
+    out = coast(world, told, 30.0)
+    assert kinds(out) == ["radio_passed"] and not told.finished
+
+
+def test_red_dusts_descent_fails_passed_past_the_base_and_its_hop_does_not():
+    assert "passed" in RED.quests["down"].flight.fail_on and "passed" not in RED.quests["hop"].flight.fail_on
+    from game.sim import missions
+    world = missions.mission_world("red_dust_lander")
+    missions.start_mission(world, "red_dust_lander")
+    base = RED.sites["base"]
+    radius = world.system.get("mars").radius
+    world.place_in_orbit("mars", world.system.get("mars").low_orbit_altitude, angle=base.angle - 50.0 / radius)
+    tracker = tracker_for(RED, "down")
+    assert failures(coast(world, tracker, 5.0)) == ["passed"]       # 56 m/s: 150 m along the ground in under 3 s
+
+
+def test_the_site_pass_rule_on_its_own():
+    from types import SimpleNamespace
+    from game.content.story.passing import SitePass, ahead_m
+    body = SimpleNamespace(radius=100.0)
+
+    def at(angle: float, side: float = 1.0, throttle: float = 0.0, **kw):
+        return SimpleNamespace(x=100 * math.cos(angle), y=100 * math.sin(angle), body=body, input_throttle=throttle,
+                               destroyed=kw.get("destroyed", False), landed=kw.get("landed", False),
+                               in_contact=kw.get("in_contact", False), up_angle=lambda: angle,
+                               tangential_speed=lambda: side)
+    assert ahead_m(at(0.0), 0.5) == pytest.approx(50.0) and ahead_m(at(0.0, side=-1.0), 0.5) == pytest.approx(-50.0)
+    assert ahead_m(at(0.0, side=0.0), 0.5) is None
+    never = lambda: False                                                    # noqa: E731
+    p = SitePass()
+    assert not p.update(at(-0.3), 0.0, 20.0, never) and p.armed              # ahead: armed
+    assert not p.update(at(0.1), 0.0, 20.0, never)                           # 10 m past: inside the radius
+    assert not p.update(at(0.3, throttle=0.5), 0.0, 20.0, never)             # burning
+    assert not p.update(at(0.3), 0.0, 20.0, lambda: True)                    # on its way down
+    assert not p.update(at(0.3, in_contact=True), 0.0, 20.0, never)          # touching the ground
+    assert p.update(at(0.3), 0.0, 20.0, never) and not p.armed               # in orbit, 30 m past: passed
+    assert not p.update(at(0.35), 0.0, 20.0, never)                          # once a pass
+    assert not p.update(at(-3.0), 0.0, 20.0, never) and p.armed             # round ahead again
+    assert p.update(at(0.25), 0.0, 20.0, never)
+
+
+# ================================================== a trigger for the air or the ground (Trigger.airborne)
+def _out_now(tracker: QuestTracker, world: World) -> list[str]:
+    tracker.clock.spend(tracker.clock.left)
+    return kinds(tracker.observe([], world))
+
+
+def test_the_eruption_says_pull_up_to_a_lander_in_the_air():
+    tracker = tracker_for(IO, "io_down", Clock.for_story("io_eruption"))
+    said = _out_now(tracker, io_orbit(200.0))
+    assert "radio_erupts" in said and "radio_erupts_landed" not in said and tracker.clock.announced.count("out") == 1
+    # the clock ran down past the warning too in that one frame: she has gone, so no "Under a minute" after it
+    # (the newest line would win the radio strip)
+    assert "radio_warning" not in said and tracker.clock.announced == ["out"]
+    later = tracker_for(IO, "io_up", tracker.clock)                    # nor in a later flight
+    assert "radio_warning" not in kinds(later.observe([], io_orbit(200.0)))
+
+
+@pytest.mark.parametrize("touching", ["landed", "in_contact"])
+def test_the_eruption_says_stay_put_to_a_lander_on_the_ground_and_only_once(touching):
+    from game.sim import mission_world
+    world = mission_world("io_lander")
+    world.place_landed("io", IO_CAMP.angle + 0.3)
+    v = world.vessel
+    if touching == "in_contact":                              # touching down, not yet at rest
+        v.landed, v.in_contact = False, True
+    tracker = tracker_for(IO, "io_down", Clock.for_story("io_eruption"))
+    said = _out_now(tracker, world)
+    assert "radio_erupts_landed" in said and "radio_erupts" not in said
+    assert tracker.clock.announced.count("out") == 1
+    v.landed = v.in_contact = False                           # (lifted again: the moment has been said)
+    assert "radio_erupts" not in kinds(tracker.observe([], world))
+    assert tracker.clock.announced.count("out") == 1
+
+
+def test_an_airborne_trigger_waits_for_its_place_and_an_unmarked_one_plays_anywhere():
+    q = quest_of(obj("home", "land_anywhere"), triggers=(Trigger("start", "radio_ground", airborne=False),
+                                                   Trigger("start", "radio_air", airborne=True),
+                                                   Trigger("start", "radio_any")))
+    on_pad = QuestTracker(q)
+    assert kinds(on_pad.observe([], world_of())) == ["radio_ground", "radio_any"]
+    world = world_of()
+    world.place_in_orbit("earth", 200.0)
+    assert kinds(QuestTracker(q).observe([], world)) == ["radio_air", "radio_any"]

@@ -21,7 +21,10 @@ the scene's seconds still count into the run's time on the story card
 (`StoryState.pass_time`). So a player can read at their own pace without
 losing flying time, and a scene can say its clock exactly ("Dawn in two and
 a half minutes"). The clocks were shortened when this changed (2026-11-28,
-docs/DECISIONS.md entry 48) so as much is left at the end as before.
+docs/DECISIONS.md entry 48) so as much is left at the end as before. It
+holds too while a flight's hint card is up (`StoryDirector.update`,
+DECISIONS entry 82): the pilot's hands are off, and the card's seconds count
+only into the run's time.
 
 ## Checking a script
 
@@ -62,6 +65,7 @@ over five minutes fails it, and the tutorial's `tea_home` run over four.
 | `lint_meeting.py`, `lint_keys.py`, `lint_beats.py`, `paths.py` | The lint's parts: every meeting path played (alternatives included); every key a key word; the beats' new data (`on_fail` routes, `on_off_target`, `Start.where`, loadouts, crew and steering, laps, `lost_endings`, meeting items); every way through a scene, what it shows and how long it reads (`line_cost` measures a line with the keyboard's words) |
 | `model.py`, `flow.py`, `records.py` | A story's shape (`Story`, `Beat`, `MeetingRule`, `FaceRule`); how a run moves from beat to beat (routes on failure: `flow.fail`, `flow.route`); endings reached and best times |
 | `quests.py`, `clock.py` | The flights' objectives, triggers, starts (`Start(where="last")`) and loadouts (`Loadout`); the story clock (`@spend` spends it) |
+| `passing.py` | The `passed` rule: a landing site gone by in orbit with the engine off (`SitePass`), and `ahead_m`, the metres along the ground to a site |
 | `steps.py` | The teaching steps' rules (lean, steering, engine off, cut, warp, map, deorbit, ease, throttle, lap), when a step's key is due and what its call-out says until then, the `adrift` rule, and `check_quest` |
 | `descent.py` | A descent from orbit taught on its landing plate (`tuning.DESCENTS`: Warm Ground's and Red Dust's): the burn's key at the burn point, X as the touchdown mark nears the place, the chute, then W, S and X near the ground, judged from where the fall is going |
 | `evidence.py`, `state.py` | Frost Morning's evidence and chart; story progress and saves |
@@ -143,7 +147,17 @@ has had its key due, and not pressed, for `delay` real seconds (the helper
 line): so it never nags while the nose comes round or the chute waits for
 the air. A flight whose `fail_on` names `"adrift"` fails when the rocket
 leaves the world or is in orbit with a dry tank, so nobody drifts until the
-clock runs out. The kinds and moments are listed at the top of `quests.py`;
+clock runs out. One whose `fail_on` names `"passed"` fails when the lander,
+still in orbit (its low point clear of the ground and the air) with the
+engine off, goes a `land_near` step's radius past the site it was coming up
+to (`passing.py`); the hint card then flies the run-in again by itself
+(`story_director.AUTO_RETRY_REASONS`, as for Frost Morning's missed abort),
+so a burn missed altogether costs a run-in, about 40 s of clock, never a
+lap in silence (DECISIONS entry 83). A trigger with `airborne=True` plays
+only in the air, `airborne=False` only on the ground (touching it or at
+rest). A trigger on a clock moment is dropped once a later moment has been
+announced, so a clock that jumps to 00:00 says only `out`. The kinds and
+moments are listed at the top of `quests.py`;
 `steps.check_quest` says what is wrong with a quest, and the lint runs it on
 every quest (`lint_beats.py`).
 
@@ -400,7 +414,10 @@ purple line shows the way down. X when the touchdown mark reaches the base"
 10 to 30 degrees ahead (200 to 600 m on the base's plate), X the moment the
 mark reaches the base, then C and W, comes down within about 60 m of it.
 Much earlier lands short (the far scene: a hop or a walk); much later cannot
-stop in time. If a line about the landing changes, keep it pointing at what
+stop in time. No burn at all, the base gone by in orbit, is `passed`
+(the descent's `fail_on`): the card says "Past the base. Back to the
+run-in, not round again" and flies the run-in again by itself, about 40 s of
+storm clock instead of a 149 s lap. The hop does not watch for it. If a line about the landing changes, keep it pointing at what
 is drawn. The descent's tanks start at `tuning.DESCENT_FUEL` (0.75, six months
 from home); the scripted landing comes down with about 0.44.
 The landing step's plate follows the same plan, one key at a time
@@ -471,7 +488,10 @@ carries (`Flight.loadouts` on `up`) and what every ending reads:
 
 The climb otherwise starts with the tanks at `tuning.CLIMB_FUEL` (0.5: the
 base tops them up), the engine off and the steering help on hold, however the
-landing went. At 0.4 sloppier climbs in the sim (steep, or up to 250 to 400 m)
+landing went. Its first step is a key on the ground: "Lift off on full
+power", whose plate shows "Z  Full power" (`Objective("up", "lift",
+"liftoff", callout="full")`), so a pilot standing at the base sees which key
+to press; then "Climb back to orbit", whose plate shows the steering. At 0.4 sloppier climbs in the sim (steep, or up to 250 to 400 m)
 left only 0.03 to 0.08 with the engine, too little for a first pilot on a
 climb that cannot be flown again; 0.5 gives them about 0.1 more. With the engine aboard,
 `radio_liftoff` goes on to `radio_liftoff_heavy` ("Don't waste a drop").
@@ -989,7 +1009,7 @@ now." (`case_no`). Then the way up: "Straight up through the ash."
 (`way_ash`: `@set plume 1`, no spend, the climb on three quarters of a tank,
 `tuning.IO_PLUME_FUEL`; with the case too, Hale's `tight` warns) or "Fill up.
 Round the plume." (`way_round`: `@spend 30`, a full tank, `IO_CLIMB_FUEL`).
-`call` resets `case`, `plume` and `at_camp`; `camp` sets `at_camp`. They
+`call` resets `case`, `plume`, `at_camp` and `grounded`; `camp` sets `at_camp`. They
 carry: the climb's loadouts (`Loadout("case", 1, cargo_kg=IO_CASE_KG)`,
 `Loadout("plume", 1, fuel=IO_PLUME_FUEL)`), the climb's radio
 (`radio_up_start` by plume, `radio_liftoff` by case), which ending follows
@@ -997,7 +1017,9 @@ the climb (the up beat's branch on `case`), Wren's last line in either lifted
 ending (`wren_round`, `wren_ash` by plume), and the sheltered ending
 (`at_camp` picks `sheltered_air`, over Marmalade erupting with the lander in
 orbit beside her, or `sheltered_camp`, over the camp at night; with the case, Fenn has her
-readings in the tube). After each spend, `@if clock_out -> erupts`: the
+readings in the tube; `sheltered_air` turns to `sheltered_down`, at the camp
+at dawn, when she woke over a lander already on the ground: `grounded`, set
+by `radio_erupts_landed`). After each spend, `@if clock_out -> erupts`: the
 eruption comes first, and the camp beat's `on_out` goes to
 `ending_sheltered`. The case through the ash is the tight climb: flown well
 it makes orbit (the smoke's `io_tight`), flown loosely it may not.
@@ -1022,7 +1044,11 @@ heard and she is seen. If the lander is low and falling when she wakes, it
 pulls up by itself through the hold (`eruption_flight.PullUp`), as Lark asks
 ("Pull up, pilot"), and climbs away, so it never crashes on screen. One too
 dry to climb clear gets the director's short hold instead (`OUT_HOLD_S`,
-3.5 s); one standing on the ground stays put. On the climb she erupts quietly behind the pilot: no
+3.5 s); one standing on the ground, or touching it, stays put, and the
+radio says so: `radio_erupts_landed` (Lark, "Stay put, pilot. Engine off.")
+plays instead of `radio_erupts` (`Trigger(..., airborne=False)` and
+`airborne=True`), and the ending is told from the ground (`sheltered_down`).
+On the climb she erupts quietly behind the pilot: no
 knock, no shake, no flash, no title. The escape endings and `sheltered_air`
 see her from orbit (`@backdrop marmalade`); `ending_ash` keeps `io_orbit` at
 `night`.
@@ -1052,7 +1078,10 @@ when the mark reaches the camp, lands 8 to 30 m short of it, softly (60 m
 with the X a second late; the zone is 100 m).
 Every descent failure is a retry with a hint (`text.QUEST_FAIL_HINTS["io_down"]`):
 a crash, the engine knocked off, too far (over 100 m), too hard (over 5 m/s),
-adrift.
+adrift, and `passed`: the camp gone by in orbit with no burn, 100 m
+behind it. That card ("Past the camp. Back to the run-in, not round again")
+flies the run-in again by itself after `story_director.AUTO_RETRY_AFTER_S`,
+so a pilot who froze loses about 40 s of ERUPTION IN, not a 110 s lap.
 
 **The climb.** Starts where the descent came to rest (`Start(where="last")`;
 never on Marmalade: a descent that came to rest within 9 m of her vent, half
@@ -1118,8 +1147,9 @@ reads nearly empty. On Io, nearly empty is plenty." in `call`, and Hale's
 **Radio knots.** Down: `radio_near_camp` (`near:camp`, within
 `tuning.NEAR_BY_WORLD["io"]`: 80 m and below 60 m), `radio_burn`,
 `radio_landed_ok`, `radio_landed_far`, `radio_too_fast`, `radio_crashed`,
-`radio_adrift`, `radio_erupts` (the clock out: the flight ends,
-`ending_sheltered`). Up, in the order a pilot meets them: `radio_up_start`
+`radio_adrift`, `radio_erupts` (the clock out in the air: the flight ends,
+`ending_sheltered`), `radio_erupts_landed` (the clock out on the ground:
+"Stay put"; it sets `grounded`). Up, in the order a pilot meets them: `radio_up_start`
 (hold W until it lifts), `radio_liftoff` (keep W on, she stops at 25%),
 `radio_up_power` (lean a little), `radio_up_leaning` (X when HIGH reads 40),
 `radio_up_off_stall`, `radio_up_coasting` (the nose turns sideways by

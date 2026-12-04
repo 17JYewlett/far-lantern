@@ -47,7 +47,8 @@ SPEC_RADIO = {
                  "radio_hop_far", "radio_liftoff", "radio_orbit", "radio_storm_warning", "radio_storm_hits",
                  "radio_earth_late"},
     "io_eruption": {"radio_near_camp", "radio_burn", "radio_landed_ok", "radio_landed_far", "radio_too_fast",
-                    "radio_crashed", "radio_adrift", "radio_erupts", "radio_up_start", "radio_liftoff",
+                    "radio_crashed", "radio_adrift", "radio_erupts", "radio_erupts_landed", "radio_up_start",
+                    "radio_liftoff",
                     "radio_up_power", "radio_up_leaning", "radio_up_off_stall", "radio_up_coasting",
                     "radio_up_top_stall", "radio_orbit", "radio_landed_back", "radio_adrift_up",
                     "radio_erupts_below", "radio_up_hale_flies", "radio_erupts_below_crew",
@@ -270,9 +271,15 @@ def test_red_dust_lands_near_the_base_and_climbs_to_orbit_on_mars():
     land = red.quests["down"].flight.objectives[0]
     assert (land.kind, land.site, land.radius, land.max_speed) == ("land_near", "base", 100.0, 5.0)
     assert red.quests["down"].flight.start.kind == "orbit" and red.quests["up"].flight.start.kind == "landed"
-    assert [o.kind for o in red.quests["up"].flight.objectives] == ["reach_orbit"]
-    for quest in ("down", "up"):       # landing far or a little hard is a radio line; losing the engine fails it
-        assert red.quests[quest].flight.fail_on == ("crashed", "part_lost")
+    up = red.quests["up"].flight.objectives          # lift off on its own keyed plate, then climb to orbit
+    assert [(o.id, o.kind, o.callout) for o in up] == [("lift", "liftoff", "full"), ("orbit", "reach_orbit", None)]
+    assert [o.label for o in up] == ["Lift off on full power", "Climb back to orbit"]
+    assert text.CALLOUTS["full"] == ("Z", "Full power")
+    # landing far or a little hard is a radio line; losing the engine fails it, and so does the base gone by in
+    # orbit on the way down (back to the run-in)
+    assert red.quests["down"].flight.fail_on == ("crashed", "part_lost", "passed")
+    assert red.quests["up"].flight.fail_on == ("crashed", "part_lost")
+    for quest in ("down", "up"):
         assert red.quests[quest].flight.keep_parts == ("engine_s",)
 
 

@@ -37,6 +37,7 @@ DT = config.PHYSICS_DT
 FRAME = 1.0 / 60.0
 OLD_STORIES = ("frost_morning", "red_dust")
 TAUGHT_QUESTS = frozenset({"cold_soak"})   # Frost Morning's joint test is taught step by step too (Stage 4)
+KEYED_STEPS = {("up", "lift"): "full"}     # Red Dust's climb lifts off on its own plate, "Z  Full power"
 
 
 def quest_of(*objectives: Objective, triggers=(), **flight) -> Quest:
@@ -342,6 +343,9 @@ def test_the_old_stories_call_outs_are_unchanged(story_id):
         if q.id in TAUGHT_QUESTS:
             continue
         for o in q.flight.objectives:
+            if (q.id, o.id) in KEYED_STEPS:
+                assert (o.callout, o.sas, o.angle) == (KEYED_STEPS[q.id, o.id], None, None)
+                continue
             assert (o.callout, o.sas, o.angle) == (None, None, None)
             for v in VESSELS:
                 for crewed in (False, True):

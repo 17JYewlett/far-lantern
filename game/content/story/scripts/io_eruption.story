@@ -16,8 +16,10 @@
 #   2. (io_down)            radio_near_camp, radio_burn (the burn has begun: X when the touchdown
 #                           mark reaches the camp, then a touch of W near the ground),
 #                           radio_landed_ok; failures, each a retry: radio_landed_far,
-#                           radio_too_fast, radio_crashed, radio_adrift; radio_erupts (the clock
-#                           out in flight: ending_sheltered)
+#                           radio_too_fast, radio_crashed, radio_adrift; the camp passed in orbit
+#                           is a retry too, by itself, with no radio line (the hint card);
+#                           radio_erupts (the clock out in flight: ending_sheltered), or
+#                           radio_erupts_landed to a lander already touching down (@set grounded)
 #   3. camp                 two choices that carry: Fenn's data case ("Go, Fenn": @spend 40,
 #                           case 1; "Leave it": case 0) and the way up ("Straight up through the
 #                           ash": plume 1, three quarters of a tank; "Fill up. Round the plume":
@@ -39,7 +41,8 @@
 #      either flight        radio_warning
 #   5. ending_lifted_data (case 1) or ending_lifted (case 0), each with Wren's line by plume
 #      (wren_round, wren_ash); ending_sheltered (at_camp picks the start and the backdrop: the
-#      lander in orbit, or the camp at night; case gives Fenn a line in the tube); ending_ash,
+#      lander in orbit, or the camp at night; grounded, from radio_erupts_landed, the lander just
+#      down at the camp: sheltered_down; case gives Fenn a line in the tube); ending_ash,
 #      the lost ending (wording approved by a person, 2026-11-30)
 #
 # Lark is the ship in high orbit, and her keeper: she sees the volcano from above, says the
@@ -81,6 +84,7 @@
 @set case 0
 @set plume 0
 @set at_camp 0
+@set grounded 0
 NARRATOR: Io, 2071. Below you, a survey camp. Beside it, a volcano that has slept for years.
 LARK (calm): Pilot, Lark here. The volcano is waking. Eruption in three minutes.
 HALE (calm): Hale, at the camp. Three of us, and our ride isn't due till Thursday.
@@ -125,8 +129,16 @@ LARK (calm): Off past Io's pull. I'll fetch you. {key:story_retry} to try again.
 -> END
 
 # The clock out in the descent: the director ends the flight, and ending_sheltered follows.
+# radio_erupts to a lander in the air (it pulls up through the hold); radio_erupts_landed to one
+# already touching down (the Trigger's airborne): it stays put, and the ending says so (grounded).
 === radio_erupts
 LARK (firm): She's going. Pull up, pilot.
+HALE (calm): Lava tube, everyone. Now.
+-> END
+
+=== radio_erupts_landed
+@set grounded 1
+LARK (firm): She's going. Stay put, pilot. Engine off.
 HALE (calm): Lava tube, everyone. Now.
 -> END
 
@@ -307,9 +319,19 @@ WREN (shaken): We flew through a volcano. Let's not tell Mum.
 -> sheltered_air
 
 === sheltered_air
+@if grounded -> sheltered_down
 @backdrop marmalade dawn
 NARRATOR: Marmalade wakes before you are down. Fire and ash, all over the camp.
 HALE (calm): Into the old lava tube, everyone. Circle up there, pilot. We'll wait.
+-> sheltered_after
+
+# She woke as the lander touched down (radio_erupts_landed: grounded): the pilot sits it out on the
+# ground, so the backdrop is the camp (the lander standing there, Marmalade erupting next door), not
+# the marmalade place (her from orbit, the lander beside her in the sky).
+=== sheltered_down
+@backdrop camp dawn
+NARRATOR: Marmalade wakes as you touch down. Fire and ash, all over the camp.
+HALE (calm): Into the old lava tube, everyone. Sit tight in the lander, pilot. We'll wait.
 -> sheltered_after
 
 === sheltered_camp

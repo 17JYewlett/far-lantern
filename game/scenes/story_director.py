@@ -27,8 +27,9 @@ tracker each frame whether the map is open and how many real seconds passed
 (a "map" step, the "stalled" moments), plants the
 seal leak at liftoff (Flight.failure), plays radio knots without pausing,
 ticks objectives, shows a kind hint card on a failure and restarts the attempt
-(a missed abort goes back to ten seconds before liftoff by itself; the card is
-read at 1x warp), and keeps the landed lander for the climb home (refit: engine
+(a missed abort goes back to ten seconds before liftoff by itself, and a landing
+site passed in orbit back to the run-in; the card is read at 1x warp, and the
+clock holds while it is up: the pilot's hands are off), and keeps the landed lander for the climb home (refit: engine
 off, the flight's fuel, the steering help on hold). Coming to rest, a steering
 help that follows the path (retrograde) becomes hold, so a hop never flips the
 rocket. Story flights fly in a sandbox session (StoryFlow.session): free
@@ -93,11 +94,12 @@ RADIO_CHARS_PER_S = 16.0      # ... plus its text, read at this pace
 RADIO_CUT_S = 0.8             # a newer message cuts the line on screen to at most this much more
 RADIO_MAX_LINES = 32          # a radio knot longer than this is a script bug: stop reading it
 FAIL_CARD_AFTER_S = 1.0       # after a failure the hint card waits this long (the puff of smoke first)
-AUTO_RETRY_AFTER_S = 3.5      # a missed abort: the card stays this long, then the countdown starts by itself
+AUTO_RETRY_AFTER_S = 3.5      # a missed abort or pass: the card stays this long, then the flight restarts by itself
 DONE_HOLD_S = 2.5             # a flight done: the tick and the last radio line have this long
 OUT_HOLD_S = 3.5              # the clock ran out mid-flight: its radio line has this long
 COUNTDOWN_S = 5.0             # a crewed launch counts down from this (a retry from Flight.retry_rewind)
-AUTO_RETRY_REASONS = ("missed",)          # failures that restart by themselves (and on R), unless a route takes them
+AUTO_RETRY_REASONS = ("missed", "passed")   # failures that restart by themselves (and on R), unless a route takes
+                              # them: no key needed, so a pad's player is never stuck on a card (R has no pad button)
 ROUTED_HOLD_S = 0.3           # a failure a route takes (Beat.on_fail): the flight is left this soon. Under the half
                               # second between a missed abort (3 s after the leak) and the break-up (3.5 s), so the
                               # loss is told in the next scene, never seen
@@ -391,8 +393,12 @@ class StoryDirector:
         if self.phase == "leaving":
             return self._leaving(dt)
         world = scene.world
-        # sim seconds: warp spends the clock faster, unless this flight teaches warp (real seconds then)
-        self.state.spend(sim_dt if self.flight.warp_spends_clock else dt)
+        # sim seconds: warp spends the clock faster, unless this flight teaches warp (real seconds then). The hint
+        # card holds it, as talk does (DECISIONS entry 48): the pilot's hands are off, so only the run's time counts
+        if self.phase == "failed":
+            self.state.pass_time(dt)
+        else:
+            self.state.spend(sim_dt if self.flight.warp_spends_clock else dt)
         if self.phase == "countdown":
             self.countdown -= sim_dt
             if self.countdown <= 0.0:
@@ -496,7 +502,7 @@ class StoryDirector:
             self.timer = 0.0
             input_pad.latch(getattr(self.run, "app", None))     # a button held as the hint card opens: not pressed
             scene.hud.clear_toasts()                  # the hint card speaks now, and only it
-            scene.world.set_warp(0)                   # the card is read at 1x: warp would spend the clock
+            scene.world.set_warp(0)                   # the card is read at 1x (and the clock holds meanwhile)
             self.fail_reason = se.reason
             hints = text.QUEST_FAIL_HINTS.get(self.quest.id, {})
             step = self.step_in_hand()
@@ -569,7 +575,7 @@ class StoryDirector:
             self.state.set_rest(None)
 
     def retry(self) -> None:
-        """Fly this flight again: the same rocket at its start, a new tracker (the clock keeps running)."""
+        """Fly this flight again: the same rocket at its start, a new tracker (the clock goes on where it was)."""
         scene = self.scene
         if scene is None or self.phase == "leaving":
             return

@@ -18,11 +18,17 @@ pilot down early makes it, a slow one does not, and the walkers turn back:
 ending_apart). A hard landing away from the base, or a little too hard by it,
 is a radio line, not a failure: hop over, or set down again (or R). A bump
 that knocks the engine off is a failure (keep_parts): the hint card offers R.
+So is a burn missed altogether: once the base is more than its 100 m behind
+with the engine off and the lander still in orbit ("passed", passing.py), the
+hint card says so and flies the run-in again by itself
+(story_director.AUTO_RETRY_REASONS), not round a 149 s lap of Mars.
 
 At boarding the lander lifts the three crew and one thing more (cargo): Juno's
 engine (heavy), Pip's year of samples, or the base's spare tank (more fuel).
 The climb (Flight.loadouts) carries it, on "hold" with the tanks at
-tuning.CLIMB_FUEL (TANK_FUEL with the tank), however the landing went. The
+tuning.CLIMB_FUEL (TANK_FUEL with the tank), however the landing went. Its
+first step is the liftoff, with its own plate ("Z  Full power") while the
+lander stands on Mars; then "Climb back to orbit", with the steering hint. The
 climb is final: a crash on it goes to ending_silence, cut away before the impact
 once it is certain (story_director.impact_certain), never shown (a tip on the
 ground that only knocks the engine off still retries).
@@ -89,7 +95,7 @@ DOWN = Quest("down", Flight(
         Trigger("event:crash", "radio_crashed"),
         Trigger("after_start", "radio_earth_late", delay=T.EARTH_LATE_AFTER_START_S),
     ) + STORM,
-    fail_on=("crashed", "part_lost"),
+    fail_on=("crashed", "part_lost", "passed"),     # passed: the base gone by in orbit, back to the run-in
     keep_parts=(ENGINE,),
     fuel=T.DESCENT_FUEL,
 ))
@@ -112,7 +118,10 @@ HOP = Quest("hop", Flight(
 
 UP = Quest("up", Flight(
     SYSTEM, Start("landed", MARS, site="base", where="last"), "afternoon", design="red_dust_lander",
-    objectives=(Objective("up", "orbit", "reach_orbit", MARS),),
+    # Lift off first, on its own plate ("Z  Full power", the descent's Z), so the lander standing on Mars has a key
+    # on screen; then the climb's own steering hint, by kind
+    objectives=(Objective("up", "lift", "liftoff", MARS, callout="full"),
+                Objective("up", "orbit", "reach_orbit", MARS)),
     triggers=(
         Trigger("event:liftoff", "radio_liftoff"), Trigger("objective:orbit", "radio_orbit"),
         Trigger("event:crash", "radio_crashed"),

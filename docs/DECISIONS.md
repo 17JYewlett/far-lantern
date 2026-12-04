@@ -2567,3 +2567,103 @@ through the lander or across the lander's own.
 drawn over the decals again), and in `_site_callout` pass `left=True` and
 drop `edge`, `cross` and the lander box (the old placement), and draw the
 leader to the place itself instead of `stop_above`'s end.
+
+## 82. The hint card holds the story clock
+
+**Decision.** While a story flight has failed and its hint card is up (the
+director's `failed` phase: the puff of smoke, the card, until R, G or the
+card's own retry), the story clock holds, as it does while people talk
+(entry 48). The card's seconds still count into the run's time on the story
+card (`StoryState.pass_time`). Red Dust's storm front follows the clock, so
+it holds too. The retry starts the clock again where it stopped. One `if` in
+`StoryDirector.update`.
+
+**Why.** Entry 48's rule is the person's: the timer runs only when the
+player has control. On a hint card nobody has: the rocket is gone, the card
+is read at 1x, and a new pilot reading the hint was losing clock for it
+(Frost Morning's missed abort card alone cost 3.5 s of DAWN IN, a crash card
+read slowly far more). A storm or an eruption could arrive while the card
+was still up, with the pilot's hands off.
+
+**Consequence.** A failure costs the clock only the flying that led to it.
+Nothing can run out while a card is up: a clock with a second left as the
+rocket crashes runs out a second into the retry instead. Routed failures
+(`Beat.on_fail`) leave in 0.3 s and are as before. The five minutes still
+count every second the card is up (`RUN_TIME_MAX_S` is checked on the run's
+time), so a slow reader still finishes later; the clock, not the run, is
+what holds. Checked by `tests/test_story_clock_hold.py` (10 s of card: the
+clock unchanged, the run's time 10 s more; the storm front still).
+
+**To reverse.** In `StoryDirector.update`, replace the `if self.phase ==
+"failed": self.state.pass_time(dt) else: ...` with its `else` line alone,
+`self.state.spend(sim_dt if self.flight.warp_spends_clock else dt)`, and
+drop the first two tests of `tests/test_story_clock_hold.py`.
+
+## 83. A landing site gone by in orbit flies the run-in again by itself
+
+**Decision.** Warm Ground's descent and Red Dust's descent fail with a new
+reason, `passed`, when the lander goes by its landing site in orbit without
+a burn: the site has been ahead, it is now the landing step's radius
+(100 m) behind, the engine is off, the predicted low point stays clear of
+the ground and the air (`steps.low_point_dips`), and the lander is not
+touching anything. The rule is `game/content/story/passing.py`
+(`SitePass`, one per `land_near` step); the tracker says it with a
+`passed` moment and fails on it only in a flight whose `fail_on` names it
+(the two descents: not the hop, the tutorial or Frost Morning). The hint
+card says so in the quest's words, "Past the camp. Back to the run-in, not
+round again: at 30 metres out, W to 25%." and "Past the base. ...: Z when
+the base is just ahead.", and, like Frost Morning's missed abort, flies the
+flight again by itself `AUTO_RETRY_AFTER_S` after the failure (3.5 s, shown by the card's
+countdown bar; R sooner): `AUTO_RETRY_REASONS = ("missed", "passed")`, so a
+pad's player is never stuck on it.
+
+Alongside, in the same change:
+
+- **Stay put.** A trigger can ask where the lander is
+  (`Trigger.airborne`: `True` only in the air, `False` only on the ground,
+  touching it or at rest). Marmalade waking over a lander already on the
+  ground plays `radio_erupts_landed` (Lark: "She's going. Stay put, pilot.
+  Engine off.") instead of `radio_erupts`'s "Pull up, pilot", and sets
+  `grounded`, which turns `sheltered_air` to `sheltered_down`, told at the
+  camp at dawn ("Marmalade wakes as you touch down."). The pull-up (entry
+  70) already left a lander on the ground alone; now the words agree.
+- **No warning after the eruption.** The tracker drops a clock moment's
+  trigger once a later moment has been announced, so a clock that jumps
+  to 00:00 in one frame (a test, a script) says only `out`; before,
+  `radio_warning` arrived in the same frame and cut the eruption's line to
+  0.8 s.
+- **Red Dust's climb shows a key on the ground.** Its first step is
+  "Lift off on full power" (`up.lift`, a `liftoff` objective) whose plate
+  is "Z  Full power" (`callout="full"`, the descent's Z); then "Climb back
+  to orbit" with its steering plate. Before, the lander stood at the base
+  with no key on screen.
+
+**Why.** A pilot who froze, or missed Io's 30 m mark, coasted a whole lap in
+silence before the camp came round again: 110 s of ERUPTION IN 03:00, with
+nothing to say what had gone wrong; at Mars, 149 s of STORM IN 03:45. One
+miss nearly lost the story, and the card that explains it never came. The
+run-in, from the flight's start to 100 m past the site, is about 40 s of
+clock (measured: 39.1 s at Io, 39.2 s at Mars), so a missed burn now costs
+a run-in and a hint, not a lap. Not chosen: a radio line only (the lap still
+costs); rewinding the clock (a free retry, and the clock would mean
+nothing); failing on the first metre past (a burn a moment late still lands
+inside the 100 m zone).
+
+**Consequence.** A burn still going past the site is not a pass (it may yet
+come down), but one cut while still in orbit past it is. A lander whose
+flight starts just past its site waits until the site has come round ahead.
+The smoke's `io_late` changed: its slow pilot now lets the camp go by three
+times (three `passed` cards, each flown again by itself) while more than
+`LATE_LAND_AT_S` (75 s) is left as a run-in begins, then lands, and Fenn's
+forty seconds run the clock out at the camp: Sheltered, run 4:12, 00:26 left
+at the camp. A new run, `io_grounded`, runs the clock out as the legs first
+touch: "Stay put", then `sheltered_down` (1:41). The passed cards fit three
+lines of the card at 1024x576 (a test checks).
+
+**To reverse.** Take `"passed"` out of the two `DOWN` quests' `fail_on`
+(`stories/io_eruption.py`, `stories/red_dust.py`): nothing else fails on it.
+Take it out of `AUTO_RETRY_REASONS` to keep its card up until R. For the
+old eruption line, drop `airborne=` from the descent's two `clock:out`
+triggers, delete the `radio_erupts_landed` trigger and knot and the `@if
+grounded -> sheltered_down` line. For Red Dust's old climb, delete the
+`lift` objective and `up.lift`.

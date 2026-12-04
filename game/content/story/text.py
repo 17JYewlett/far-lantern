@@ -173,6 +173,7 @@ OBJECTIVES: dict[str, str] = {
     "dawn_launch.pod_down": "Land the crew pod slower than {speed:.0f} m/s",
     "down.land": "Land within {radius:.0f} m of the base, slower than {speed:.0f} m/s",
     "hop.land": "Land within {radius:.0f} m of the base, slower than {speed:.0f} m/s",
+    "up.lift": "Lift off on full power",                  # its plate: "Z  Full power", the descent's Z
     "up.orbit": "Climb back to orbit",
     # Round Before Tea: one step a key, in order (each shows its own call-out, CALLOUTS below). Each label
     # fits one row of the objectives decal (a test checks), so six steps stay small at 1024x576.
@@ -212,6 +213,7 @@ FAIL_HINTS: dict[str, str] = {
     "landed_early": "Back down before every step was ticked. The numbered list shows what is left.",
     "missed": "Ten seconds back, and a second go. Watch the side of the booster.",
     "adrift": "Off and away, with no way home. Strike a match and try again.",
+    "passed": "Past the landing place. Back to the run-in, not round again: burn a little sooner.",
 }
 # A quest's own hint for a reason, where the general one above would be wrong (Red Dust has no canister).
 # "<reason>:<objective>" is the hint when that objective was the step in hand (the director looks that up
@@ -230,6 +232,9 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         "off_target": "A lovely landing, just too far to walk. Wait until the camp is 30 metres off.",
         "too_fast": "Down, but a little hard. Near the ground, {key:throttle_up} when the call-out asks for it.",
         "adrift": "Off past Io's pull, and Lark fetched you. Gently on {key:throttle_up}: never full power here.",
+        # the camp gone by in orbit (quests "passed"): the card flies the run-in again by itself, not a 110 s lap.
+        # Three lines of the card at 1024x576 (a test checks)
+        "passed": "Past the camp. Back to the run-in, not round again: at 30 metres out, {key:throttle_up} to 25%.",
     },
     "io_up": {            # Warm Ground's climb (a crash is the route to ending_ash: no card). Numbers: tuning.IO_OFF_HIGH_M
         "off_target": "Back on the ground, and safe. {key:cut_engine} at HIGH 40, coast up, then {key:throttle_up} at the top.",
@@ -246,7 +251,9 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         # way up, or the burn at the top came too early or too late), "dry:<step in hand>"
         "dry:orbit": "Out of fuel, short of orbit. Save fuel: {key:cut_engine} right at HIGH 40, then {key:throttle_up} as its plate shows.",
     },
-    "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: {key:full_throttle} is full power."},
+    "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: {key:full_throttle} is full power.",
+             # the base gone by in orbit (quests "passed"): the card flies the run-in again by itself, not a 149 s lap
+             "passed": "Past the base. Back to the run-in, not round again: {key:full_throttle} when the base is just ahead."},
     "hop": {"part_lost": "That bump knocked the engine off. Brake sooner: {key:sas} to RETRO, then {key:throttle_up}."},
     "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap {key:steer_left} or {key:steer_right}, a little at a time."},
     "first_up": {         # numbers: tuning.TEA_HIGH_POINT_M (a test checks)
