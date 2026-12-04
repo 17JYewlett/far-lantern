@@ -294,7 +294,7 @@ these.
 
 | Keyboard | PlayStation | Xbox | Does |
 |---|---|---|---|
-| `Esc` | Options | Menu | A scene uses it first (a held part, a card, the picker). On the menu: quit. In flight or the workshop: twice within 2.5 s for the menu |
+| `Esc` | Options | Menu | A scene uses it first (a held part, a card, the picker, the Controls page). In a flight: pause, and Esc again for the menu (a story run is saved and the picker opens). In the workshop (and a flight with the pause off, or a scripted run's): twice within 2.5 s for the menu. In a story's talking scene: save and go to the picker. On the menu: twice within 2.5 s to quit (its Quit row quits at once) |
 | `F3` | - | - | Frame times |
 | `F12` | - | - | Save a PNG into the project's captures/ |
 
@@ -545,8 +545,10 @@ Left / Right or L1 / R1 step through them), open on the device used last
 `app.switch("controls", tab=...)`. The rows (`page_rows(tab)`) are grouped
 Flight, Cards, Workshop, Story and Menus, a key cap or button picture and a
 line from `strings.ACTION_LABELS` each. A tab lists what its device has: the
-keyboard tab the number keys, the pad tabs the pointer, the part steps and
-the choice steps (`KEYBOARD_ONLY`, `PAD_ONLY`). Shown but fixed: the menus'
+keyboard tab the number keys, the pad tabs the pointer and the part steps
+(`KEYBOARD_ONLY`, `PAD_ONLY`); every tab has the choice steps (Up / Down, the
+D-pad), since every action with a key or button has a row there and a swap
+never lands out of sight. Shown but fixed: the menus'
 rows, the numbered rows (one row each for the parts, the choices and the
 kits: the numbers on screen are their keys), the pointer's stick, and the
 game's own keys at the foot of Menus (Esc, F3, F12, C; Options / Menu on a
@@ -559,7 +561,9 @@ key, or on a pad tab a button from any connected pad (`Pads.press_of`), for
 `CAPTURE_S` (5 s), a hazard bar running down. Esc, Options / Menu or a click
 cancels. The game's own inputs are refused with a note, and so is an input
 that a fixed row has (the number keys); an input another action of the same
-context has makes the two swap (`Bindings.rebind`), with a note. With no pad
+context has makes the two swap (`Bindings.rebind`), with a note
+(`CONTROLS_SWAPPED`: the other action has this row's old first key in that
+input's place, which is its cap only if the input was its first). With no pad
 plugged in, a pad tab can be read but says "Plug in a controller to change
 these." Every change calls `Session.save_controls()` at once and shows at
 once in the hints, call-outs and key words, which all read the bindings as

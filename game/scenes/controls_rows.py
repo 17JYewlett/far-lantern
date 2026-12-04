@@ -7,10 +7,11 @@ A tab ("keyboard", "playstation", "xbox"; actions.DEVICES) lists the actions of
 its device in five groups, in the order of game/input/actions.py. The number
 keys are the keyboard's (the sprue's parts, a story's choices, the lid's kits,
 each shown as one fixed row: the numbers on screen are their keys); the
-pointer, the part steps and the choice steps are a pad's. The menus' rows, the
-pointer's stick and the game's own keys (Esc, F3, F12, C on the lid) are
-fixed. The pad tabs then have the Button pictures row; every tab ends with
-Reset to defaults. Words: strings.ACTION_LABELS and the CONTROLS_* strings.
+pointer and the part steps are a pad's. Every tab has the choice steps (Up /
+Down, the D-pad). The menus' rows, the pointer's stick and the game's own keys
+(Esc, F3, F12, C on the lid) are fixed. The pad tabs then have the Button
+pictures row; every tab ends with Reset to defaults. Words:
+strings.ACTION_LABELS and the CONTROLS_* strings.
 The page itself is game/scenes/controls.py.
 """
 from __future__ import annotations
@@ -42,8 +43,9 @@ SPANS: dict[str, tuple[str, ...]] = {
 }
 SPAN_OF: dict[str, str] = {action: span for span, acts in SPANS.items() for action in acts}
 KEYBOARD_ONLY: frozenset[str] = frozenset(SPAN_OF)       # the number keys (decision 4: a pad points instead)
-PAD_ONLY: frozenset[str] = frozenset({"prev_part", "next_part", "move_pointer", "pointer_click", "remove_part",
-                                      "choice_up", "choice_down"})   # what the scenes read from a pad only
+# What the scenes read from a pad only. Every action with a key is listed on the keyboard tab, so a swap
+# (Bindings.rebind) never moves a key onto a row the player cannot see.
+PAD_ONLY: frozenset[str] = frozenset({"prev_part", "next_part", "move_pointer", "pointer_click", "remove_part"})
 STUCK: dict[str, str] = {"move_pointer": strings.CONTROLS_WHY_STICK}  # shown fixed: the pointer is the whole stick
 # The game's own keys at the foot of the Menus group: (strings.CONTROLS_APP_LABELS id, cap). Never actions.
 APP_ROWS: dict[str, tuple[tuple[str, str], ...]] = {

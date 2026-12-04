@@ -12,10 +12,11 @@ pictures: the PlayStation tab shows PlayStation's buttons whatever is plugged
 in). The menus' rows, the numbered rows (the sprue's parts, a story's choices,
 the lid's kits: the numbers on screen are their keys) and the pad pointer's
 stick are shown but fixed. A tab lists the controls it has: the number keys
-are the keyboard's, and the pointer, the part steps and the choice steps are a
-pad's. The game's own keys (Esc, F3, F12, and C on the lid) close the Menus
-group, fixed too. Then, on the pad tabs, *Button pictures: Auto / PlayStation
-/ Xbox* (Bindings.pictures, for a pad recognised wrongly) and, last on every
+are the keyboard's, and the pointer and the part steps are a pad's (every
+action with a key has a row, so a swap never lands out of sight). The game's
+own keys (Esc, F3, F12, and C on the lid) close the Menus group, fixed too.
+Then, on the pad tabs, *Button pictures: Auto / PlayStation / Xbox*
+(Bindings.pictures, for a pad recognised wrongly) and, last on every
 tab, *Reset to defaults*.
 
 Changing a row: pick it (Up / Down, the D-pad or stick, the mouse) and press
@@ -270,12 +271,14 @@ class ControlsScene(BaseScene):
             self._say(strings.CONTROLS_RESERVED.format(key=self.word(inp)))
             return False
         self.capture = None
+        # The other action's key may have been its first (its cap changes) or a spare one (its cap stays):
+        # either way the old key takes the new one's place there, and the note says only that.
         if swapped is not None and before:
             note = strings.CONTROLS_SWAPPED.format(key=self.word(inp), other=self.label(swapped),
                                                    old=self.word(before[0]))
-        elif swapped is not None:
+        elif swapped is not None and not b.inputs(swapped, self.tab):
             note = strings.CONTROLS_TAKEN.format(key=self.word(inp), other=self.label(swapped))
-        else:
+        else:                                       # nothing swapped, or the other keeps its other keys
             note = strings.CONTROLS_DONE.format(action=self.label(cap.action), key=self.word(inp))
         self._saved(note)
         self.audio.play("place")

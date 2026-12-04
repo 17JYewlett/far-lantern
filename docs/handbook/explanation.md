@@ -185,7 +185,7 @@ free flight will fly, standing on its pad (`MenuScene._make_art`).
 | Up / `W` / Left, Down / `S` / Right / Tab | move the selection |
 | Enter, keypad Enter, Space | do the selected item |
 | `C`, or click Controls | open the Controls page (a small row above Quit; section 5.1) |
-| Esc | "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`); a second Esc within 2.5 s quits. Enter on the Quit row quits at once |
+| Esc | "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`; a `--fresh` or scripted run, whose saves are in memory, shows only "Esc again to quit.", `strings.MENU_QUIT_AGAIN_UNSAVED`); a second Esc within 2.5 s quits. Enter on the Quit row quits at once |
 
 On a controller the D-pad or the left stick moves the selection, Cross (A on
 Xbox) does the item, Circle (B) goes back from the picker and Options (Menu)
@@ -256,7 +256,7 @@ Esc is handled first by the scene's `on_escape()`, then by `App.escape()`:
 
 | Where | First Esc | Second Esc |
 |---|---|---|
-| Menu lid | the note "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): quit |
+| Menu lid | the note "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`; "Esc again to quit." in a `--fresh` or scripted run, `MENU_QUIT_AGAIN_UNSAVED`) | within `ESC_AGAIN_S` (2.5 s): quit |
 | Story picker | back to the lid | as for the lid |
 | Workshop holding a part | put the part away | as below |
 | Workshop | a line under the name: "Esc again for the menu. Your rocket will wait." (`strings.MENU_ESC_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): the menu, session kept |
