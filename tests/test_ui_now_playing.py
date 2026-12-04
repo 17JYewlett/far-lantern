@@ -133,6 +133,44 @@ def test_now_playing_avoids_flight_hud_pieces_and_reserves_toast_space(size):
     assert rect in hud._reserved
 
 
+def test_the_notice_reserves_one_place_on_the_flight_hud_and_gives_it_back():
+    # its place changes as the HUD round it does (gliding back 8 px a step); free flight resets nothing between
+    # frames, and every place it took used to stay reserved for good (about 35 ghosts in the pad smoke at
+    # 1280x720) for the toasts, the labels on the world and the pause plate to avoid
+    from game.ui import now_playing
+
+    size = (1280, 720)
+    kit.set_window(size)
+    hud = Hud(size)
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    hud.draw(ui, HudState(body_name="Earth", situation="flying", clock_label="T+", clock_text="00:41"))
+    panel = pygame.Rect(10, 200, 40, 20)
+    hud.reserve([panel])                                  # another layer's panel stays where it is
+    fake_scene = type("FakeFlight", (), {
+        "hud": hud, "hud_visible": True, "_card_cover": 0.0, "director": None, "report": None,
+    })()
+    fake_app = type("FakeApp", (), {"scene": fake_scene, "scene_name": "flight", "now_playing": NowPlaying()})()
+    fake_app.now_playing.show("Lanterns in the Drift", music.ALBUM, None)
+    places, blocker = set(), None
+    for frame in range(int((now_playing.HOLD_S + 2 * now_playing.SLIDE_S) * 60) + 10):
+        if frame == 20:                                   # a HUD piece comes up where it rests: it steps aside ...
+            blocker = pygame.Rect(fake_app.now_playing.last_rect).move(-4, 0)
+            hud._occ.append(blocker)
+        elif frame == 30:                                 # ... and goes (it glides back where it can)
+            hud._occ.remove(blocker)
+        music.draw_now_playing(fake_app, ui)
+        mine = [r for r in hud._reserved if r != panel]
+        rect = fake_app.now_playing.last_rect
+        assert mine == ([rect] if rect is not None else []), mine
+        if rect is not None:
+            places.add(tuple(rect))
+        fake_app.now_playing.update(1 / 60)
+    assert len(places) >= 2                               # it moved: one place reserved at a time all the same
+    assert not fake_app.now_playing.active
+    music.draw_now_playing(fake_app, ui)
+    assert hud._reserved == [panel]                       # gone, and its place given back
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_now_playing_in_the_workshop_stays_off_the_sheet_and_the_mat(size):
     # BuildScene keeps its BuilderUI as `builder`; the plate used to miss it and sit over WET MASS and DELTA-V
