@@ -718,3 +718,25 @@ PAD_WORDS: dict[str, dict[str, str]] = {
 KEY_WORD_ON_KEYBOARD = "{key} on the keyboard"   # an action the pad has no button for ("R on the keyboard")
 KEY_WORD_ON_PAD = "{key} on a controller"        # ... and one only a pad has (no sentence names one today)
 KEY_WORD_UNSET = "its key"                       # an action with no key or button at all
+
+# --- app-shell ---
+# Pause (game/pause.py, drawn by game/ui/pause_plate.py; DECISIONS entry 71): the first Esc or Options / Menu in a
+# flight, or leaving the window, holds the game. The plate's rows, in order, as (default key cap, words); the caps
+# are swapped for the device in use through the "flight_card" actions (Esc becomes Options / Menu on a pad), and a
+# row that cannot be done now is left out (no workshop in a story, no flying again while the crew fly).
+PAUSE_TITLE = "PAUSED"
+PAUSE_ROWS: dict[str, tuple[str, str]] = {
+    "carry_on": ("Space", "Carry on"),
+    "again": ("R", "Fly again"),
+    "workshop": ("B", "Workshop"),
+    "menu": ("Esc", "Menu"),
+}
+# Esc or Options / Menu on the lid asks once before quitting (App.escape; DECISIONS entry 72)
+MENU_QUIT_AGAIN = "{key:esc} again to quit. Your progress is saved."
+# The box a crash leaves (main.py; DECISIONS entry 74). CRASH_NOTE_SAVED follows the body when a note was written.
+CRASH_TITLE = "Far Lantern had to stop"
+CRASH_BODY = "Something went wrong and the game had to stop. Sorry about that."
+CRASH_NO_GL = ("Far Lantern could not open its window. It needs graphics that can do OpenGL 3.3, "
+               "and this computer did not offer it.")
+CRASH_NOTE_SAVED = "A note about what happened is saved here:\n{path}\nSending it to whoever shared the game helps them mend it."
+CRASH_NOTE_TERMINAL = "The details are in the terminal."

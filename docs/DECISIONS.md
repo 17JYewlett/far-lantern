@@ -2004,3 +2004,117 @@ descent's moment quiet too. Drop the `clock_out` call in
 `_on_volcano` checks to let a climb start on her. The title's new order can
 stay: a title clear at its first spot, with no panel running into it, never
 reaches the rest.
+
+## 71. Esc in a flight pauses, and so does leaving the window
+
+**Decision.** In a flight (free flight or a story's flight) the first Esc,
+or a pad's Options / Menu, pauses the game (`game/pause.py`, `app.paused`).
+The App skips `scene.update`, so the world, the session's clock and a
+story's clock all wait; the scene still draws, so the frozen frame stays
+on screen, and the sound engine is told `AudioState(paused=True)` (the
+engine's roar fades, `DUCK_PAUSED`). A paper plate
+(`game/ui/pause_plate.py`) says PAUSED over a row per choice, with the
+device's own keys or button pictures: Space / Cross / A carries on, R /
+Triangle / Y flies again, B / Circle / B goes to the workshop (free flight
+only), Esc / Options / Menu goes to the menu (a story run is saved and the
+picker opens), with no time limit. Any other key or button carries on too.
+Every press is used up, so the Space that carries on does not also stage.
+A click on one of the plate's rows does what it says; a click elsewhere, the
+wheel, a stick, a trigger or a modifier key on its own does nothing, so a
+stray click (the one that brings the window back to the front, say) does
+not start the flight.
+The plate sits as high and as near the middle as it can, clear of the HUD,
+the story's panels and call-outs, the now-playing notice and the rocket,
+`style.HUD_GAP` from each, as the HUD's pieces sit; where it can, it also
+keeps off whatever else is drawn on the UI layer that nobody reserved (a
+call-out's leader, a label on the world), read from the frame itself
+(`pause.drawn`). The search is exact, not on a grid, and looks lower down
+before it gives up the gap or covers anything. It is placed once a pause.
+
+Leaving the window (focus lost, minimised) pauses a flight the same way,
+and pauses every sound and the music (`pygame.mixer.pause`,
+`pygame.mixer.music.pause`) in any scene; coming back lets the sound go on,
+and the game waits for a key. The workshop and the talking scenes keep the
+old rule (a note, then a second Esc within 2.5 s goes to the menu): no clock
+runs there. A free flight whose report card is up is not paused: the card
+is already a stop, and Esc is the card's. Unplugging a pad mid-flight still
+only hands back to the keyboard with a note (entry 57).
+
+Pausing is for a person playing. A scripted run (hidden, or a fixed number
+of frames) pauses only when it asks (`AppOptions(pause=True)` for Esc,
+`pause_away=True` for the window), so the smokes stay repeatable and keep
+the old Esc rule; `tools/pad_smoke.py` asks, and checks the pause with a
+pad.
+
+**Why.** Nothing paused. Switching to another window kept the flight and
+the story clock running (a probe saw Red Dust's clock lose 10 s over 600
+unfocused frames), the first Esc only showed a note while the rocket flew
+on, and a pad player had no way to fly again mid-flight (restart and
+to_workshop have no pad button). A person playtesting stops to take notes.
+
+**To reverse.** `PAUSE = False` in `game/config.py`: Esc in a flight shows
+the note again, and neither Esc nor the window pauses
+(`tests/test_app_pause.py` and `tools/pad_smoke.py` follow the switch).
+
+## 72. Esc or Options / Menu on the lid asks once before quitting
+
+**Decision.** On the lid (and with no menu at all) the first Esc, or a
+pad's Options / Menu, only says `strings.MENU_QUIT_AGAIN` in the caption
+strip ("Esc again to quit. Your progress is saved.", in the pad's words on
+a pad); a second within `ESC_AGAIN_S` (2.5 s) quits. A late second press
+asks again. The lid's Quit row (Enter, Cross / A, a click) still quits at
+once. A scene change zeroes the offer, so the press that arrived at the lid
+never counts.
+
+**Why.** Three quick Esc presses from a flight or a story scene closed the
+game, and one press of a pad's Options on the title quit at once: pressing
+Start on a title screen is a reflex.
+
+**To reverse.** In `App.escape`, quit at once again on the lid (the branch
+for `MENU_SCENE`), and put back `tests/test_menu.py`'s one-press quit.
+
+## 73. The window opens at the largest tested size that fits the screen
+
+**Decision.** A plain start (`main.py` with no `--size`) opens at
+`config.WINDOW_SIZE`, 1600x900, when it fits the main screen with
+`config.WINDOW_FIT_MARGIN` (40 x 110 points) to spare for the menu bar,
+the title bar and the Dock or taskbar; otherwise at the largest of
+`config.WINDOW_SIZES` (1600x900, 1280x720, 1024x576) that fits, and at
+1024x576 when none does (`game/window_size.py`, `AppOptions.fit_window`,
+`App._fit_to_screen`, which reads `pygame.display.get_desktop_sizes()` and
+keeps the size when it cannot). `--size` is always obeyed, and a scripted
+run, a tool or a test never changes size. This amends entry 49: 1600x900
+is still the default wherever it fits.
+
+**Why.** 1600x900 is wider than a 14-inch MacBook Pro's default desktop
+(1512 points), a MacBook Air's (1440 or 1470) and a 1366x768 laptop; there
+the right-hand column and the bottom HUD strip ran off the screen. Every
+listed size is one the interface is checked at, so the pixel grid stays
+whole (K = 2 for all three).
+
+**To reverse.** In `main.py`, pass `fit_window=False` (or remove
+`App._fit_to_screen`'s call): the window opens at `WINDOW_SIZE` again.
+
+## 74. A crash in a packaged build leaves a note and says so
+
+**Decision.** When a run someone is watching stops on an error, `main.py`
+says so in a box (`pygame.display.message_box`, `strings.CRASH_TITLE`,
+`CRASH_BODY`, or `CRASH_NO_GL` when the OpenGL 3.3 window could not be
+made: `app.NoOpenGL`) and exits 1. A packaged build first writes a note to
+`crash_<time>.txt` in its user data folder (`paths.crash_note_path`): when,
+the traceback with the scene it happened in (`App.run` adds it), the
+computer, Python and the flags; the box says where it is. A run from source
+prints the note in the terminal and writes nothing. A scripted run lets the
+error through, so a tool still fails with its traceback. A packaged build
+also turns on `faulthandler` into `faulthandler.log` beside the saves, for
+a crash below Python. A bad flag is still a usage error: `main.main`
+checks `--design` (with `flight.pick_design`) and refuses `--scene
+story_flight` before the game starts, so every error after that, a
+`ValueError` in the first frame included, is a crash with its note and box.
+
+**Why.** The packaged app runs with no console (`far_lantern.spec`,
+`console=False`), so an uncaught error closed the window and left nothing
+behind for anyone to send.
+
+**To reverse.** In `main.py`, drop the `except Exception` branch (errors
+fall through as before) and `_start_fault_log`.
