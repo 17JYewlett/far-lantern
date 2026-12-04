@@ -36,8 +36,9 @@ Pure: no pygame. `StepState` holds the few numbers the rule reads; `next_step(st
 plain numbers. `FlightSteps` keeps what a flight remembers (when it lifted off, how long the pilot has steered,
 which steps are done), reads a StepState from the scene each frame (`update`), and `step` is the plate to
 draw (FlightScene._draw_opening_hint draws it, with the device's cap). `FlightSteps.spot` is where the plate
-sat last frame (`PlateSpot`): flight_labels keeps the plate there while it stays clear, so it does not hop
-from one side of the rocket to the other as the labels and toasts round it move; a new step forgets it.
+sat last frame (`PlateSpot`): flight_labels keeps the plate there while it stays clear (and, just after it
+moves, for tuning.STEP_CALLOUT_SETTLE_S whatever runs into it), so it does not hop from one side of the rocket
+to the other as the labels and toasts round it move; a new step forgets it.
 """
 from __future__ import annotations
 
