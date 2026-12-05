@@ -95,8 +95,12 @@ PAD_NAMES = {
 }
 STICK_NAMES = {"lstick": "left stick", "rstick": "right stick", "dpad": "D-pad"}
 APP_ROWS = [  # (keys, PlayStation, Xbox, does): the App's own, not actions (game/app.py)
-    ("`Esc`", "Options", "Menu", "A scene uses it first (a held part, a card, the picker). On the menu: quit. "
-                                 "In flight or the workshop: twice within 2.5 s for the menu"),
+    ("`Esc`", "Options", "Menu", "A scene uses it first (a held part, a card, the picker, the Controls page). "
+                                 "In a flight: pause, and Esc again for the menu (a story run is saved and the "
+                                 "picker opens). In the workshop (and a flight with the pause off, or a scripted "
+                                 "run's): twice within 2.5 s for the menu. In a story's talking scene: save and go "
+                                 "to the picker. On the menu: twice within 2.5 s to quit (its Quit row quits at "
+                                 "once)"),
     ("`F3`", "", "", "Frame times"),
     ("`F12`", "", "", "Save a PNG into the project's captures/"),
 ]

@@ -126,8 +126,8 @@ class FlightScene(BaseScene):
         self.hud_visible = True
         self.hud_note = 0.0             # seconds left of the "H brings it back" line after H hid the HUD
         self.hints_on = self.session.flights < tuning.HINT_FLIGHTS     # key hints: the first few flights of a run
-        self.hints_pinned = False       # F1 asked for the key hints: they stay up (map view too) until F1 again
-        self.crash_keys_hidden = False  # F1 after a crash put the crash keys away
+        self.hints_pinned = False       # K asked for the key hints: they stay up (map view too) until K again
+        self.crash_keys_hidden = False  # K after a crash put the crash keys away (F1 still works for both)
         self.hint_clock = 0.0           # real seconds off the ground: the hints fold away after HINT_FOLD_SECONDS
         self.flights = 0                # restarts so far in this scene
         self.liftoffs = 0
@@ -536,8 +536,8 @@ class FlightScene(BaseScene):
                 and world.vessel.landed and self.throttle < 0.05 and world.on_pad())
 
     def toggle_hints(self) -> None:
-        """F1: hide the key hints if they are showing, else bring them back and keep them up (map view too).
-        After a crash it puts the crash keys away and brings them back."""
+        """K (F1 still works): hide the key hints if they are showing, else bring them back and keep them up
+        (map view too). After a crash it puts the crash keys away and brings them back."""
         vessel = getattr(self.world, "vessel", None)
         if vessel is not None and vessel.destroyed:
             self.crash_keys_hidden = not self.crash_keys_hidden
@@ -549,7 +549,7 @@ class FlightScene(BaseScene):
 
     def _hints_showing(self) -> bool:
         """Is the key-hint panel up? The first flights of a run show it on the pad and for a little while
-        after liftoff; then it folds away, and it never covers the map or the flight card unless F1 asked."""
+        after liftoff; then it folds away, and it never covers the map or the flight card unless K asked."""
         if not self.hints_on or self.report.showing or self._opening():
             return False
         if self.hints_pinned:

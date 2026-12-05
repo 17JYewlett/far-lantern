@@ -1,7 +1,7 @@
 """Keyboard and mouse for the flight scene.
 
     A / D  or  Left / Right     steer (A turns the nose to the left)
-    W / S  or  Shift / Ctrl     throttle up / down (hold; gentler near zero, for hovering over a moon)
+    W / S, Shift / Ctrl, Up / Down    throttle up / down (hold; gentler near zero, for hovering over a moon)
     Z, X                        full throttle, engine off
     Space                       light the engine when standing on the ground, otherwise let go of a stage
     T                           cycle the steering help (SAS) mode
@@ -12,11 +12,11 @@
     mouse wheel,  -  and  =     zoom
     R                           strike a match: back to the pad with the same rocket
     H                           hide / show the HUD (a short line says how to get it back)
-    F1                          hide / show the key hints (they fold away by themselves a little after liftoff)
+    K  (F1 still works)         hide / show the key hints (they fold away by themselves a little after liftoff)
     B                           back to the workshop with the same rocket
 
-The App itself keeps Esc (the first press offers the menu, a second within ESC_AGAIN_S goes there),
-F3 (frame times) and F12 (screenshot).
+The App itself keeps Esc (the first press pauses, game/pause.py; with the pause off it offers the menu
+and a second within ESC_AGAIN_S goes there), F3 (frame times) and F12 (screenshot).
 
 A story flight may cap the throttle (`throttle_cap`: its Flight.max_throttle, Warm Ground's climb 25 %):
 W stops there, and Z and Space give that much. An autopilot (the crew's) is not capped.

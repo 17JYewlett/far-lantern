@@ -14,7 +14,9 @@ highlighted story's last flight with its clock decal. Keys: the number on a
 kit, Up / Down and Enter, the mouse; C opens the Controls page (a small row
 over Quit, when the App has the "controls" scene); Esc goes back from the
 picker; on the lid the first Esc (or Options / Menu) only says "again to quit"
-in the caption strip (strings.MENU_QUIT_AGAIN, through `notify`) and a second
+in the caption strip (strings.MENU_QUIT_AGAIN, "... Your progress is saved.";
+MENU_QUIT_AGAIN_UNSAVED, without it, in a --fresh or scripted run whose saves
+are in memory; through `notify`) and a second
 within ESC_AGAIN_S quits (App.escape), while the Quit row (Enter, Cross / A, a
 click) quits at once. A story run put down with Esc carries on when
 its story is picked; while there is one, the picker also offers "Start over" (R), which

@@ -603,7 +603,9 @@ Esc too: both call `App.press_escape`. Esc goes first to the scene's
 `on_escape()` (the story picker and the Controls page use it to go back to
 the lid; a story scene uses it to save the run and open the picker). If the scene does not
 use it, `App.escape()` decides. On the lid it shows "Esc again to quit.
-Your progress is saved." (`strings.MENU_QUIT_AGAIN`) and quits on a second
+Your progress is saved." (`strings.MENU_QUIT_AGAIN`; a run that keeps its
+saves in memory, `--fresh` or scripted, shows only "Esc again to quit.",
+`strings.MENU_QUIT_AGAIN_UNSAVED`) and quits on a second
 Esc within `ESC_AGAIN_S` (2.5 s); the lid's Quit row quits at once. In a
 flight or a story flight (`config.PAUSE` on) it pauses: `App.step` then
 skips the scene's update, so the world and a story's clock hold, and events

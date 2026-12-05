@@ -187,6 +187,62 @@ def test_a_clash_swaps_the_two_instead(tmp_path):
     assert again.cap("steer_left") == "D" and again.cap("steer_right") == "A"
 
 
+def test_the_keyboard_tab_lists_the_choice_steps_so_a_swap_never_lands_out_of_sight():
+    rows = controls.page_rows("keyboard")
+    shown = {r.action for r in rows if r.action}
+    assert {"choice_up", "choice_down"} <= shown                        # Up and Down step a story's choices
+    for tab in controls.TABS:                                           # every key or button a tab can swap with
+        on_tab = {a for r in controls.page_rows(tab) for a in r.acts}
+        for context in ("flight", "flight_card", "story_hint", "story_end", "workshop", "story"):
+            for a in actions.ACTIONS[context]:
+                if Session.start(seed=1).bindings.inputs(a, tab):
+                    assert a in on_tab, (tab, a)                        # ... is on a row of that tab
+    app = FakeApp()
+    scene = page("keyboard", app)
+    change(scene, "story_next")
+    scene.handle_event(keydown(pygame.K_UP))                            # the up arrow was Choice above's
+    b = app.session.bindings
+    assert b.inputs("story_next", "keyboard")[0] == pygame.K_UP
+    assert b.inputs("choice_up", "keyboard") == (pygame.K_SPACE,)
+    note = scene.view().note
+    assert strings.ACTION_LABELS["choice_up"] in note and "Space" in note
+    assert strings.ACTION_LABELS["choice_up"] in [r.label for r in scene.rows]    # ... a row the player can see
+    # the arrows in other contexts do not clash: Up throttles in flight and steps the choices in a story
+    change(scene, "choice_down")
+    scene.handle_event(keydown(pygame.K_w))
+    assert b.inputs("choice_down", "keyboard") == (pygame.K_w,) and b.cap("throttle_up") == "W"
+
+
+def test_the_swap_note_says_what_moved_when_a_spare_key_was_taken():
+    app = FakeApp()
+    scene = page("keyboard", app)
+    b = app.session.bindings
+    change(scene, "throttle_up")
+    scene.handle_event(keydown(pygame.K_DOWN))                          # the down arrow: Throttle down's fourth key
+    assert b.inputs("throttle_up", "keyboard")[0] == pygame.K_DOWN
+    assert b.cap("throttle_down") == "S"                                # its row still reads S ...
+    assert b.inputs("throttle_down", "keyboard")[-1] == pygame.K_w      # ... and W took the arrow's place
+    note = scene.view().note
+    assert "swapped" in note and "W" in note
+    assert "is now W" not in note                                       # not "Throttle down is now W": it is still S
+    # the head of the other row: the old words were right there, and still are
+    change(scene, "steer_left")
+    scene.handle_event(keydown(pygame.K_d))
+    assert b.cap("steer_right") == "A" and "A" in scene.view().note
+    # a row with no button takes one of two from another: the other keeps the rest, and is not "none now"
+    plug_in(app)
+    pad = page("playstation", app)
+    change(pad, "restart")                                              # not set on a pad
+    feed(pad, pad_button("dpad_left"))                                  # Steer left's second button
+    assert b.inputs("restart", "playstation") == ("dpad_left",)
+    assert b.inputs("steer_left", "playstation") == ("lstick_left",)
+    assert "none" not in pad.view().note
+    change(pad, "hide_hud")                                             # not set either
+    feed(pad, pad_button("l3"))                                         # Hide the key hints' only button
+    assert b.inputs("hide_hints", "playstation") == ()
+    assert pad.view().note == strings.CONTROLS_TAKEN.format(key="L3", other=strings.ACTION_LABELS["hide_hints"])
+
+
 def test_the_games_own_inputs_and_the_fixed_rows_keys_are_refused():
     app = FakeApp()
     scene = page("keyboard", app)

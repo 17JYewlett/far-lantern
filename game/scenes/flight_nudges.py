@@ -9,9 +9,9 @@ tuning.COAST_HINT_SECONDS of coasting at normal time where hurrying is safe, the
 with a meeting ahead). Never a coast up to a high point: warp does not stop there (game/sim/warp.py), and a
 beginner who hurried would sail past the burn. A pilot who has already hurried time this flight is not told.
 
-Free flight only, with the key hints on, as the cold open's call-out (F1 hides them): no story director (a
-story's own words teach faster time; "coast" is not in STORY_TOASTS either), no flight card. A restart
-re-arms it (`reset`).
+Free flight only, with the key hints on, as the cold open's call-out (K hides them; F1 still works): no
+story director (a story's own words teach faster time; "coast" is not in STORY_TOASTS either), no flight
+card. A restart re-arms it (`reset`).
 
 Pure: no pygame. The scene passes its `say` (flight_effects.say) in, so the rule is tested with a stub.
 """
