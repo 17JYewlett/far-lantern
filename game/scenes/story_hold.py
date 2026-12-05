@@ -10,7 +10,8 @@ down: Red Dust's storm, Frost Morning's dawn, Round Before Tea's tea, Marmalade 
     on_the_ground(world)   in one piece, touching the ground or standing on it
     stay_put(scene)        the engine cut, any autopilot let go, the steering help on STAY_PUT_STEERING, 1x
     clock_out(scene)       the clock has just run out: stay_put if on_the_ground (True when it did)
-    keep(scene)            every frame of that hold: the same, so one that comes down in the hold stays put too
+    keep(scene)            every frame of that hold: the same, so one that comes down in the hold stays put too,
+                           unless an autopilot is flying it (flying_itself: Warm Ground's pull-up climbs on)
 
 eruption_hold (Warm Ground's descent, Lark's "Stay put, pilot. Engine off.") imports these and keeps their names.
 """
@@ -55,6 +56,17 @@ def clock_out(scene) -> bool:
 
 def keep(scene) -> None:
     """One frame of the hold after the clock ran out: a rocket on the ground (still, or come down since) stays
-    put. Nothing for one in the air: it flies on as it was (or as Warm Ground's pull-up flies it)."""
-    if scene is not None and on_the_ground(scene.world):
+    put. Nothing for one in the air: it flies on as it was. Nothing either while an autopilot flies it (Warm
+    Ground's pull-up, set going at the clock out for a lander still in the air): a low, fast lander's legs can
+    touch for a frame before the pull-up stops its fall, and it climbs away as Lark asks. A pull-up that runs dry
+    is done (the flight scene lets it go), so a lander too dry to climb clear stays put once it comes down."""
+    if scene is None or flying_itself(scene):
+        return
+    if on_the_ground(scene.world):
         stay_put(scene)
+
+
+def flying_itself(scene) -> bool:
+    """Is an autopilot flying the rocket (set, and not yet done)?"""
+    autopilot = getattr(scene, "autopilot", None)
+    return autopilot is not None and not getattr(autopilot, "done", False)

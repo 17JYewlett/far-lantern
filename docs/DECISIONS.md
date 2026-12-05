@@ -2851,7 +2851,15 @@ autopilot lets go, and its steering help turns to UP, at 1x
 watched (`keep`), so a lander still in the air as the clock runs out, and
 settling onto its legs in the hold with its engine on, stays put from the
 touch. A rocket in the air is left as it was (Warm Ground's pull-up, entry
-70, still flies its descent). `stay_put`, `on_the_ground` and
+70, still flies its descent). A flying autopilot is left to fly: `keep`
+does nothing while one is set and not yet done (`flying_itself`), so
+Warm Ground's pull-up, set going at the clock out for a lander low and
+sinking fast, flies on though the legs touch for a frame before it stops
+the fall (at 0.4 m and 3 m/s it climbs to 30 m, as Lark's "Pull up, pilot"
+and the ending's "Circle up there" say; held at the touch, it sat on the
+ground for the whole 7 s hold). A pull-up that runs dry is done and the
+flight scene lets it go, so a lander too dry to climb clear stays put once
+it comes down. `stay_put`, `on_the_ground` and
 `STAY_PUT_STEERING` moved from `eruption_hold.py` to `story_hold.py`, and
 `eruption_hold` and `eruption_flight` keep them by name. The director calls
 it in two places (`StoryDirector.update` at the clock out, `_leaving` while
@@ -2879,7 +2887,9 @@ hover throttle as the clock runs out (Red Dust's descent on RETRO and HOLD,
 Round Before Tea's home flight, Frost Morning's cold soak), lights the
 engine to full on the frame it runs out (Red Dust's climb and hop, the
 cold soak, the tutorial's climb), brakes late in the air so the touch comes
-in the hold, and checks a rocket in the air is left alone. The story
+in the hold, and checks a rocket in the air is left alone; on Warm Ground,
+a pull-up whose legs touch once still climbs over 10 m, and one that runs
+dry and comes down in the hold stays put. The story
 smoke's new run `red_grounded` flies Red Dust's descent with the pilot's
 own W held from 0.6 m and runs the storm out as the legs first touch, and
 checks every frame of the hold (never 0.3 m up, never 8 degrees over, the

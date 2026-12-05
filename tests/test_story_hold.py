@@ -1,7 +1,8 @@
 """A rocket on the ground when a story clock runs out stays put through the hold (DECISIONS entry 86): Red Dust's
 storm, Frost Morning's dawn, Round Before Tea's tea (Warm Ground's Marmalade is tests/test_scenes_eruption.py).
 Its engine is cut and its nose held up, so a throttle left on (W held as the legs touched, Z as the clock ran out)
-never lifts it or tips it over before the scene that says it is down.
+never lifts it or tips it over before the scene that says it is down. An autopilot flying the hold (Warm Ground's
+pull-up) flies on, though a low, fast lander's legs touch for a frame.
 
 Headless: real worlds, the story director with test_story_director's stand-in flight scene, no window, no GL.
 game/scenes/story_hold.py, story_director.py, eruption_hold.py.
@@ -15,6 +16,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pytest  # noqa: E402
 
+import test_scenes_eruption as er  # noqa: E402 (Warm Ground's director, stand-in scene and falling lander)
 from game.scenes import eruption_flight, eruption_hold, story_hold  # noqa: E402
 from game.scenes import story_director as sd  # noqa: E402
 from test_story_director import DT, FakeScene, run_at  # noqa: E402
@@ -184,6 +186,67 @@ def test_a_lander_that_comes_down_in_the_hold_stays_put_from_the_touch(steering)
     assert not fly(d, scene, d.hold - 0.3, stand)
     assert stand.touched
     assert_stood(d, scene, stand)
+
+
+# ============================================================================ Warm Ground's pull-up flies on
+class Climb:
+    """Every frame of Warm Ground's hold: did the legs touch, the lander crash or lose a part; its highest point."""
+
+    def __init__(self, world) -> None:
+        self.parts = len(world.vessel.design.parts)
+        self.touched = self.crashed = self.lost = False
+        self.highest = 0.0
+
+    def __call__(self, world) -> None:
+        v = world.vessel
+        self.crashed |= v.destroyed
+        self.lost |= len(v.design.parts) < self.parts
+        self.touched |= v.landed or v.in_contact
+        self.highest = max(self.highest, v.altitude())
+
+
+@pytest.mark.parametrize("alt, sink", [(0.4, 3.0), (0.47, 4.0)])
+def test_a_low_fast_lander_pulling_up_when_she_wakes_climbs_on_though_its_legs_touch(alt, sink):
+    """Marmalade wakes with the lander just over the camp's ground and sinking fast: it is in the air, so it pulls
+    up (PullUp, Lark's "She's going. Pull up, pilot."), but its legs touch for a frame before the pull-up stops
+    the fall. The pull-up flies on (story_hold.keep leaves an autopilot that is flying) and climbs away, as the
+    ending that follows says ("Circle up there, pilot."). Before this the touch let the pull-up go and cut the
+    engine: the lander sat on the ground, never over 0.3 m, for the whole 7 s hold."""
+    d, scene = er.at("down")
+    world = scene.world
+    er.falling(world, alt, sink)
+    d.state.clock.left = 0.0
+    assert not er.fly(d, scene, DT)
+    v = world.vessel
+    assert d.phase == "leaving" and d.outcome == "interrupted"
+    assert d.hold == pytest.approx(er.T.OUT_HOLD_BY_STORY_S[er.STORY])
+    assert isinstance(scene.autopilot, eruption_flight.PullUp) and not (v.landed or v.in_contact)
+    climb = Climb(world)
+    assert not er.fly(d, scene, d.hold - 0.3, climb)
+    assert climb.touched                                                 # the case: its legs touched once
+    assert not (climb.crashed or climb.lost), (climb.crashed, climb.lost)
+    assert isinstance(scene.autopilot, eruption_flight.PullUp)          # still flying it
+    assert climb.highest > 10.0 and v.vertical_speed() > 0.0, (climb.highest, v.vertical_speed())
+    assert er.fly(d, scene, 1.0)                                         # and the cut comes after the hold
+
+
+def test_a_pull_up_that_runs_dry_and_comes_down_in_the_hold_stays_put():
+    """A pull-up too dry to climb clear (about 1 m/s in the tank) does what it can, runs dry and lets go; the
+    lander comes down in the hold and stays put from the touch (story_hold.keep): the engine off, the nose up."""
+    d, scene = er.at("down")
+    world = scene.world
+    er.falling(world, 1.0, 2.0, 0.0, fuel=0.003)
+    assert not eruption_flight.PullUp.can_climb(world, er.T.OUT_HOLD_BY_STORY_S[er.STORY])
+    d.state.clock.left = 0.0
+    assert not er.fly(d, scene, DT)
+    assert isinstance(scene.autopilot, eruption_flight.PullUp)
+    assert d.hold == pytest.approx(sd.OUT_HOLD_S)                       # the short hold
+    stand = Stand()
+    assert not er.fly(d, scene, d.hold - 0.3, stand)
+    v = world.vessel
+    assert stand.touched and not (stand.crashed or stand.burned), (stand.touched, stand.crashed, stand.burned)
+    assert stand.highest < STAND_LIFT_M and stand.tilt < STAND_TILT_DEG, (stand.highest, stand.tilt)
+    assert scene.autopilot is None and scene.throttle == 0.0 and v.sas_mode == story_hold.STAY_PUT_STEERING
 
 
 def test_a_rocket_in_the_air_as_the_clock_runs_out_is_left_as_it_was():
