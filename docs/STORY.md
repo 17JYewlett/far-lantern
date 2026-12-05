@@ -752,7 +752,7 @@ over five minutes (`tea_home` and `tea_twice` too).
 | `io_tight` (timed) | the case and through the ash: the tight climb | Every Tremble | 2:56 | 01:16 |
 | `io_hale` (timed) | the case, round the plume; the climb missed twice (off past Io's pull, then back down), then "Let Hale fly it" | Every Tremble | 2:56 | 00:44 |
 | `io_sheltered` | the eruption forced during the descent (its 7 s hold) | Sheltered | 1:12 | forced to 00:00 |
-| `io_grounded` | the descent flown as the radio says, the eruption forced as the legs first touch: Lark's "Stay put", told from the ground (`sheltered_down`) | Sheltered | 1:41 | forced to 00:00 |
+| `io_grounded` | the descent flown as the radio says, the eruption forced as the legs first touch, with the pilot's touch of W still on: Lark's "Stay put", and every frame of the hold checks the lander stays put (engine off, on its legs, upright), told from the ground (`sheltered_down`) | Sheltered | 1:41 | forced to 00:00 |
 | `io_late` (timed) | a slow pilot lets the camp go by three times (three `passed` cards, each flying the run-in again by itself), then lands with the case: Fenn's forty seconds run the clock out at the camp | Sheltered | 4:12 | 00:00 (00:26 at the camp) |
 | `io_ash` | the case and through the ash, the climb crashed on purpose (the route) | A Light Left On | 2:31 | 01:40 |
 | `tea_home` (timed) | the tutorial by its call-outs alone, the dare declined: each plate's key 0.9 s after it shows, a held key let go 0.3 s after its plate changes (no autopilot) | Home for Tea | 1:53 | 02:44 |

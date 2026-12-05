@@ -91,6 +91,7 @@ rewrite history. Dates are when the decision was made.
 | 83 | 2026-12-03 | A landing site gone by in orbit flies the run-in again by itself; Stay put on the ground | Active, playtest it; amended by 85 (the card's reading time) |
 | 84 | 2026-12-03 | Leaders pass under the radio line; the landing place's plate goes on the far side | Active |
 | 85 | 2026-12-04 | A card that flies the flight again by itself stays up long enough to read; amends 83 | Active |
+| 86 | 2026-12-05 | A grounded lander stays put when any story clock runs out | Active |
 
 ---
 

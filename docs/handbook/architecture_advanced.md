@@ -404,7 +404,8 @@ for event in pygame.event.get(): _handle_event(event)
     F3                  -> toggle the frame-time overlay
     F12                 -> capture() into <project>/captures/, toast "Saved <name>"
     anything else       -> pause.handle_event while paused (the scene gets nothing), else scene.handle_event(event)
-scene.update(dt)                       dt real seconds; skipped while paused (the audio is told paused instead)
+scene.update(dt)                       dt real seconds; skipped while paused: the audio is told paused instead,
+                                       and pause.update lets the HUD's toasts finish moving (Hud.settle)
 ui.fill((0, 0, 0, 0))                  the App clears the UI surface, once
 F3 overlay drawn first (if on)
 (self.scene or scene).draw(renderer, ui)   update may have switched scene; the new one draws
@@ -424,7 +425,13 @@ quits (DECISIONS entry 72). In a flight or a story flight, with
 `config.PAUSE` on, the first Esc pauses (`game/pause.py`, `app.paused`;
 DECISIONS entry 71): `step` skips `scene.update`, the pause plate
 (`game/ui/pause_plate.py`) is drawn over the frame by the renderer's
-`ui_hook`, and a second Esc, however late, goes to the menu. A scripted run
+`ui_hook`, and a second Esc, however late, goes to the menu. While held, the
+engine's one-shots (a leak's hiss, the tower's rush) wait with the world and
+go on when it does, or fade if the player flies again or leaves
+(`game/pause_sound.py`, `HeldSound`); the music plays on. The toasts finish
+sliding in or peeling off (`Hud.settle`) but spend no reading time. Leaving
+the window holds a flight too, pauses every sound and the music, and mutes
+the engine so nothing new starts until the window comes back. A scripted run
 pauses only when asked (`AppOptions(pause=True)`, `pause_away=True`).
 Elsewhere (the workshop, or a flight with `PAUSE` off) the first Esc toasts
 `strings.MENU_ESC_AGAIN` ("Esc again for the menu. Your rocket will wait.";
@@ -1559,8 +1566,15 @@ repeat cap. Three kinds of toast skip `say`: the `ON_PAD` greeting (free
 flight only, and skipped while the SPACE call-out is up), the App's
 messages through `FlightScene.notify`, and the `ascent` preset's
 `AUTOPILOT_ON` note.
-The HUD shows one toast at a time (`style.TOAST_MAX`); a newer one waits,
-and where it goes is the HUD's choice ([11.5](#115-the-flight-hud)).
+The HUD shows one toast at a time (`style.TOAST_MAX`); a newer one waits
+until the one up has been read (`Hud.read_s`, 2.5 s in free flight, 0 in a
+story flight; DECISIONS entry 80), and where it goes is the HUD's choice
+([11.5](#115-the-flight-hud)). Two kinds come at once: an answer to the
+player's own press (`Hud.answering`), and a call to act. `say` sends any
+line that names a key (`{key:...}`, "High enough! X now") to `Hud.urge`,
+so it is up on the frame it is said; a note or news up gives way with no
+peel, and news cut short before it was read waits again behind it. The
+rules are in the docstring of `game/ui/hud_toasts.py`.
 
 `ScreenFeel` turns kicks into shake (trauma squared, `SHAKE_MAX_PX` 7,
 decaying at `SHAKE_DECAY`), a flash (`FLASH_DECAY`), and the big title
@@ -2005,6 +2019,8 @@ hud = Hud(size, labels=strings.HUD_LABELS or None)
 hud.update(dt)                       # easing, slides, toasts (real seconds)
 hud.draw(ui, state)                  # state: HudState
 hud.toast(text, kind="info", seconds=3.0)    # kinds: info, good, warn, danger, discovery
+hud.urge(text, kind, seconds)        # a call to act (a line that names a key): up on this frame
+hud.settle(dt)                       # while the game is held: toasts finish moving, no reading time passes
 hud.clear_toasts(); hud.snap(); hud.prime_title(text, sub)
 hud.lantern_rect                     # SCREEN rect where the scene draws the GPU flame
 hud.reveal                           # 0..1: pieces slide in from their edges (the scene sets it)

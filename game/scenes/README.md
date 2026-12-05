@@ -104,7 +104,9 @@ its own (it needs a run): use `--story`.
 | `story_overlay.py` | What a story flight draws over the flight scene (radio strip, objectives, call-outs, hint card) and Red Dust's `Storm` |
 | `story_plates.py` | Where the story flight's plates and leaders go: leaders that cross, the landing place's side, the decals kept whole |
 | `eruption.py` | `Marmalade`, Warm Ground's volcano: her stage and heat on the story clock (`stage_for`, `heat_for`, `follow`), her eruption (`wake`, `update`) and her particles (`draw`), and whether a place is on her cone (`on_her`). Pure but for drawing |
-| `eruption_flight.py` | Marmalade in a story flight: the director's hooks (`attach`, `update`, `draw`), what her waking does, the descent's pull-up in the hold (`clock_out`, `PullUp`), and her plate and edge tag on the overlay (`draw_marks`) and on the box art (`draw_box_plate`) |
+| `eruption_flight.py` | Marmalade in a story flight: the director's hooks (`attach`, `update`, `draw`), what her waking does, the descent lander in the hold (`clock_out`), and her plate and edge tag on the overlay (`draw_marks`) and on the box art (`draw_box_plate`). It keeps the names of the two below (`eruption_flight.PullUp`, `stay_put`, `TAG_PAD`, ...) |
+| `eruption_hold.py` | The descent lander in the hold as she wakes, flown by the game since the pilot's hands are off: `needs_pull_up` (in the air on a path that dips under the low orbit), `PullUp` (the scene's autopilot: nose up, a steady climb, then a lean along its orbit; `can_climb` picks the long or short hold), `on_the_ground` and `stay_put` (the engine cut, the steering help on UP) |
+| `eruption_tag.py` | Where her edge tag goes: at the view's edge when she is off screen, or just past the HUD pieces she is behind, its arrow pointing at her (`spot`), clear of the HUD and of what the overlay has drawn. `behind` has a margin each way (`BEHIND_IN`, `BEHIND_OUT`), so she does not flicker between plate and tag; `stop_short` ends her plate's leader before a piece she is just under |
 | `io_volcano.py` | Marmalade's cone as pixel art, like the rockets: three pictures (asleep, stirring, awake), baked once, stood on the ground (`draw_cone`) |
 | `tuning.py` | The free-flight scenes' numbers: camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop. The menu and story scenes keep theirs in a table at the top of their own file |
 
@@ -922,8 +924,9 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   calls its `update(dt)` every frame in every phase (she erupts on through
   the hold) and its `draw` from `draw_world`; `Overlay.draw` calls
   `draw_marks(overlay, pen)` after the hint card: her MARMALADE plate, its
-  letters in the hot red once she erupts, or off screen an edge tag (paper,
-  hot once she erupts).
+  letters in the hot red once she erupts, or, off screen or behind a HUD
+  piece, an edge tag clear of the HUD, its arrow pointing at her (paper, hot
+  once she erupts; `eruption_tag.py`).
 - **Her waking** is felt only in the descent (`eruption_flight.LOUD_QUESTS`):
   a knock, `ScreenFeel.quake`, a warm flash, the big title MARMALADE / is
   awake (it finds a clear spot at every window size, clear of the story's
@@ -939,8 +942,10 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   never comes down in the hold. A lander too dry to climb clear
   (`PullUp.can_climb`) gets the short hold, `OUT_HOLD_S` (3.5 s), instead;
   it climbs while the tank lasts, and a nearly empty one may set down
-  inside it, softly and upright. One standing on the ground stays put,
-  with the 7 s hold. On the climb she erupts with no knock, shake, flash,
+  inside it, softly and upright. One touching the ground or standing on it
+  stays put, with the 7 s hold: the engine cut and the steering help on UP
+  (`stay_put`, as Lark says). The hold's pieces are in `eruption_hold.py`.
+  On the climb she erupts with no knock, shake, flash,
   title or first blast (the pilot is flying), a quieter rumble, and her
   plate hidden once the lander has lifted off; if the clock runs out while
   Hale flies it, Fenn and Hale have their own lines
