@@ -39,8 +39,12 @@ which steps are done), reads a StepState from the scene each frame (`update`), a
 draw (FlightScene._draw_opening_hint draws it, with the device's cap). `FlightSteps.spot` is where the plate
 sat last frame (`PlateSpot`): flight_labels keeps the plate there while it stays clear (and, just after it
 moves, for tuning.STEP_CALLOUT_SETTLE_S whatever runs into it), so it does not hop from one side of the rocket
-to the other as the labels and toasts round it move; a new step forgets it. While a flight is held (Esc) no
-plate is drawn: the pause plate's rows say what to do, and at 1024x576 there is no room for both.
+to the other as the labels and toasts round it move; a new step forgets it. A call to act ("High enough! X
+now") and the title card are where it never sits past that settle: it takes a spot over anything else first,
+and with none open to it (the side it keeps to, tuning.STEP_CALLOUT_SIDE_S, all over one) it stands aside, not
+drawn, for at least tuning.STEP_CALLOUT_ASIDE_S and until its spot is clear (`PlateSpot.aside`). While a
+flight is held (Esc) no plate is drawn: the pause plate's rows say what to do, and at 1024x576 there is no
+room for both.
 """
 from __future__ import annotations
 
@@ -74,7 +78,9 @@ class PlateSpot:
     a spot with a clearer leader has been on offer (`since`, None while none is). When it last took a new spot
     (`moved`: it settles there for tuning.STEP_CALLOUT_SETTLE_S) and last changed side of the rocket (`turned`:
     it keeps to that side for tuning.STEP_CALLOUT_SIDE_S). And where the rocket was then (`target`, logical
-    pixels, at `at` on the clock): a plate that must move looks where the rocket is going."""
+    pixels, at `at` on the clock): a plate that must move looks where the rocket is going. `aside`: since when
+    it has stood aside, not drawn, because a call to act or the title card was where it would sit (None while
+    it is drawn; flight_labels._aside)."""
 
     key: tuple[int, int, int] | None = None
     since: float | None = None
@@ -82,6 +88,7 @@ class PlateSpot:
     at: float | None = None
     moved: float | None = None
     turned: float | None = None
+    aside: float | None = None
 
     def forget(self) -> None:
         """A new step: the plate picks its place afresh (where the rocket is going still counts)."""
@@ -89,6 +96,7 @@ class PlateSpot:
         self.since = None
         self.moved = None
         self.turned = None
+        self.aside = None
 
 
 @dataclass

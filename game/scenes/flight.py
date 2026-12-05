@@ -574,7 +574,7 @@ class FlightScene(BaseScene):
         view.draw_opening_callout(ui, target, input_device.swap_key(self.app, step.cap, "flight"),
                                   key_text.fill(self.app, step.words), self._clock, number=step.number,
                                   pressed=step.pressed or None, avoid=list(avoid) + ([box] if box else []),
-                                  place=self.steps.spot)      # it keeps last frame's spot while that stays clear
+                                  place=self.steps.spot, hud=self.hud)   # it keeps last frame's spot while clear
 
     def _draw_hud_note(self, ui: pygame.Surface) -> None:
         """The one line left on screen after H hid the HUD, where the opening hint sits, until it runs out."""

@@ -163,6 +163,9 @@ STEP_CALLOUT_SETTLE_S = 0.3       # a plate that has just taken a spot stays the
                                   # on two frames in a row, and never chases a toast still finding its place
 STEP_CALLOUT_SIDE_S = 1.0         # a plate that has changed side of the rocket keeps to that side this long: moving
                                   # again, it takes the best spot there, or the one that covers least (no hop and back)
+STEP_CALLOUT_ASIDE_S = 0.3        # a plate never sits over a call to act or the title card past its settle: with no spot
+                                  # open to it clear of them it stands aside (not drawn) at least this long, so it does
+                                  # not blink, and until its spot is clear again
 COAST_HINT_SECONDS = 8.0          # a safe coast at normal time this long (an orbit, a moon met ahead): ". hurries
                                   # time, , slows it", once a flight, while the key hints are on ...
 COAST_HINT_TOAST_S = 6.0          # ... on a toast up this many seconds

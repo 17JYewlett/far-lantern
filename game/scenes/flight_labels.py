@@ -145,7 +145,7 @@ def draw_markers(ui: pygame.Surface, cam: Camera, markers: list[Marker],
 # ============================================================================
 def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None, key: str | None, label: str,
                          clock: float, number: int = 1, pressed: bool | None = None,
-                         avoid: list[pygame.Rect] = (), place: Any = None) -> pygame.Rect:
+                         avoid: list[pygame.Rect] = (), place: Any = None, hud: Any = None) -> pygame.Rect:
     """The whole tutorial for the first seconds: call-out No. 1 on a paper plate (the circled
     number, the key in a box, what it does) with a cased leader and a filled arrowhead pointing
     at ``target`` (the rocket, in screen pixels). The key blinks as if pressed. Navy ink on
@@ -157,7 +157,9 @@ def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None,
     rocket) moves the plate from up and right of the rocket to the first clear spot round it
     (``_callout_spot``). ``place`` (flight_callouts.PlateSpot) is where it sat last frame: it stays
     there while that spot is as clear as any, so it does not hop as the things round it move.
-    Returns the plate's logical rect."""
+    ``hud`` (the flight's Hud): its calls to act and its title card (``calls_to_act``) are where the
+    plate never sits once it has settled; with no spot open to it clear of them, it steps aside, not
+    drawn, until one is (``_aside``). Returns the plate's logical rect (no size while it stands aside)."""
     k = kit.k_for(ui.get_size())
     lw, lh = kit.logical_size(ui.get_size(), k)
     if pressed is None:
@@ -167,8 +169,53 @@ def draw_opening_callout(ui: pygame.Surface, target: tuple[float, float] | None,
         x, y = (lw - sw) // 2, int(lh * tuning.OPENING_HINT_Y) - sh // 2
         return callouts.draw_plate_callout(ui, x, y, number, key, label, k, pressed=pressed)
     tx, ty = int(target[0]) // k, int(target[1]) // k
-    x, y = _callout_spot(lw, lh, tx, ty, sw, sh, [_logical(r, k) for r in avoid], place, clock)
+    hard = calls_to_act(hud)
+    x, y = _callout_spot(lw, lh, tx, ty, sw, sh, [_logical(r, k) for r in avoid], place, clock, hard)
+    if _aside(place, pygame.Rect(x, y, sw, sh), hard, clock):
+        return pygame.Rect(x, y, 0, 0)
     return callouts.draw_plate_callout(ui, x, y, number, key, label, k, target=(tx, ty), pressed=pressed)
+
+
+def calls_to_act(hud: Any) -> list[pygame.Rect]:
+    """LOGICAL rects a step plate never sits over once it has settled, as the HUD drew them this frame: the toasts
+    up that ask for action now (``Hud.urge``: a line that names a key, "High enough! X now") and the title card.
+    Read from ``Hud.calls_to_act()`` when the HUD has it, else from what its last draw kept."""
+    if hud is None:
+        return []
+    own = getattr(hud, "calls_to_act", None)
+    if callable(own):
+        rects = list(own())
+    else:
+        rects = [r for t, r in zip(getattr(hud, "_toasts", ()), getattr(hud, "_toast_rects", ()))
+                 if getattr(t, "urgent", False)]
+        title = getattr(hud, "_title_rect", None)
+        if title is not None:
+            rects.append(title)
+    return [pygame.Rect(r) for r in rects if pygame.Rect(r).w > 0 and pygame.Rect(r).h > 0]
+
+
+def _aside(place: Any, box: pygame.Rect, hard: list[pygame.Rect], clock: float) -> bool:
+    """Does the plate stand aside this frame (not drawn), because ``box``, where it would sit, covers one of the
+    ``hard`` rects (a call to act, the title card)? A plate that took its spot clear sits out the rest of its
+    settle there (tuning.STEP_CALLOUT_SETTLE_S: it moves no sooner), then moves; with no spot open to it clear
+    of them (none at all, or none on the side it keeps to: tuning.STEP_CALLOUT_SIDE_S) it stands aside instead,
+    as it would for a move onto one. Aside, it waits at least tuning.STEP_CALLOUT_ASIDE_S, so it does not
+    blink, and comes back where its spot is clear, settling there as after a move. Hidden, it never moves on
+    two frames in a row on screen nor hops back to a side it left: its spot keeps every rule while aside."""
+    covered = bool(hard) and box.collidelist(hard) >= 0
+    if place is None:
+        return covered
+    if place.aside is not None:
+        if covered or 0.0 <= clock - place.aside < getattr(tuning, "STEP_CALLOUT_ASIDE_S", 0.0):
+            return True
+        place.aside, place.moved = None, clock        # back: it settles where it came back
+        return False
+    if not covered:
+        return False
+    if place.moved is not None and 0.0 < clock - place.moved < getattr(tuning, "STEP_CALLOUT_SETTLE_S", 0.0):
+        return False                                  # it took this spot clear just now: it sits out its settle
+    place.aside = clock
+    return True
 
 
 def _logical(r, k: int) -> pygame.Rect:
@@ -199,12 +246,14 @@ def _spots(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int) -> list[tuple[t
 
 
 def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: list[pygame.Rect],
-                  place: Any = None, clock: float = 0.0) -> tuple[int, int]:
+                  place: Any = None, clock: float = 0.0, hard: list[pygame.Rect] = ()) -> tuple[int, int]:
     """Top-left (logical) of a call-out plate of size (sw, sh) pointing at (tx, ty), from ``_spots``.
 
     The first whose plate and leader are both clear of ``avoid`` wins (a rect the target sits in does not
     count against the leader); then, of those whose plate is clear, the one whose leader crosses least; with
-    no plate clear, the one that covers least. Among equals, the plate that stays clear longest wins, as the
+    no plate clear, the one that covers least, and one over a ``hard`` rect (a call to act, the title card:
+    they count in ``avoid`` too) only after every other (draw_opening_callout then stands the plate aside
+    rather than draw it there). Among equals, the plate that stays clear longest wins, as the
     rocket goes on moving for tuning.STEP_CALLOUT_AHEAD_S (``_ahead``), then one with tuning.STEP_CALLOUT_ROOM
     clear all round: a plate that has to move goes where it can stay, not to a spot the HUD or a label sliding
     past would cover a few frames on. ``place`` (flight_callouts.PlateSpot, or None for a
@@ -217,6 +266,8 @@ def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: l
     chases a toast still finding its place (pressed on, or sent down to the bottom by the rocket); and one that
     has just changed side of the rocket keeps to that side for tuning.STEP_CALLOUT_SIDE_S (the best spot on that
     side, or the one there that covers least), so it never hops from side to side and back."""
+    hard = [pygame.Rect(r) for r in hard]
+    avoid = list(avoid) + [r for r in hard if r not in avoid]
     crossed = [r for r in avoid if not r.collidepoint(tx, ty)]     # the rocket's own box goes where it goes
     room = 2 * max(0, int(getattr(tuning, "STEP_CALLOUT_ROOM", 0)))
     ahead = _ahead(lw, lh, tx, ty, sw, sh, place, clock)
@@ -229,11 +280,12 @@ def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: l
         return 0
 
     def score(key: tuple[int, int, int], spot: tuple[int, int]) -> tuple[int, int, int, float]:
-        """(how clear: 0 plate and leader, 1 the plate only, 2 neither; how soon it would be covered; 1 if it
-        is only just clear now; how much its leader crosses, or its plate covers)."""
+        """(how clear: 0 plate and leader, 1 the plate only, 2 neither, 3 its plate over a hard rect; how soon it
+        would be covered; 1 if it is only just clear now; how much its leader crosses, or its plate covers)."""
         box = pygame.Rect(spot[0], spot[1], sw, sh)
         if box.collidelist(avoid) >= 0:
-            return 2, 0, 0, float(sum(box.clip(r).w * box.clip(r).h for r in avoid))
+            worst = 3 if box.collidelist(hard) >= 0 else 2
+            return worst, 0, 0, float(sum(box.clip(r).w * box.clip(r).h for r in avoid))
         tight = int(box.inflate(room, room).collidelist(crossed) >= 0)
         cx, cy = callouts.circle_centre(*spot)
         cross = 0.0
@@ -245,7 +297,7 @@ def _callout_spot(lw: int, lh: int, tx: int, ty: int, sw: int, sh: int, avoid: l
         return (1 if cross else 0), soon(key), tight, cross
 
     def order(item) -> tuple:
-        return item[0][0] == 2, item[0][1], item[0], item[1]          # soon covered: worst
+        return item[0][0] >= 2, item[0][1], item[0], item[1]          # soon covered: worst
 
     scored = [(score(key, spot), i, key, spot) for i, (key, spot) in enumerate(_spots(lw, lh, tx, ty, sw, sh))]
     best = min(scored, key=order)

@@ -2054,7 +2054,11 @@ the story's panels and call-outs, the now-playing notice and the rocket,
 keeps off whatever else is drawn on the UI layer that nobody reserved (a
 call-out's leader, a label on the world), read from the frame itself
 (`pause.drawn`). The search is exact, not on a grid, and looks lower down
-before it gives up the gap or covers anything. It is placed when the pause
+before it gives up the gap or covers anything. With no spot clear of
+everything (1024x576 with the title card up) it takes the one that covers
+least, but never one over a toast while a spot clear of the toasts is
+left (`pause.toasts`, `pause_plate.place`'s `keep`): "High enough! X now"
+is read through the pause. It is placed when the pause
 starts, and again only when something it keeps clear of comes into its
 place (a toast that comes up while held), never because something left.
 
@@ -2085,7 +2089,10 @@ the tower's rush played on through it, a peeling toast froze cut in half, a
 note said while held never showed, the now-playing notice ran out its time,
 a murmur started new chirps while the window was away, and at 1024x576 the
 plate sat on free flight's call-out (there is no spot clear of it and the
-HUD both).
+HUD both). The 2026-12-05 review found it, held on the first free flight
+at 1024x576, over the left end of "High enough! X now": with the title
+card, the HUD, the rocket and that toast up, the spot that covered least
+was over the toast's first letters.
 
 **To reverse.** `PAUSE = False` in `game/config.py`: Esc in a flight shows
 the note again, and neither Esc nor the window pauses
@@ -2312,7 +2319,13 @@ toast still finding its place; once it has changed side of the rocket it
 keeps to that side for `STEP_CALLOUT_SIDE_S` (1 s), on the best spot there
 or the one there that covers least. It gives way to the toasts, not they
 to it: a toast keeps its place on the top edge, so a plate never pushes
-one down into the middle of the frame. The caps are ones
+one down into the middle of the frame. A call to act (a toast that names
+a key, entry 80) and the title card are hard: a plate never sits over one
+past its settle. Covered, it takes a spot over anything else first (on
+its side while it keeps to it); with every spot open to it over one, it
+stands aside, not drawn, for at least `STEP_CALLOUT_ASIDE_S` (0.3 s) and
+until its spot is clear, and comes back there, settling as after a move
+(`flight_labels._aside`; `flight.py` hands it the HUD). The caps are ones
 `CAP_ACTIONS["flight"]` already has, swapped for the device in use like the
 opening's.
 
@@ -2344,7 +2357,18 @@ with the same words (2026-12-04: the keyboard reacting in 0.4 s and 1.0 s,
 and a posted PlayStation and Xbox pad at 1024x576) saw the plate move 1
 time in the climb at 1600x900, 3 at 1280x720 and 1920x1080 and 6 to 9 at
 1024x576 (where the top of the frame is crowded), never on two frames in
-a row and never back to a side it had left within 1 s. Measured
+a row and never back to a side it had left within 1 s. But held to its
+side, the plate sat on what covered least there, and at 1024x576 that was
+"High enough! X now", the one line that matters, hidden for most of a
+second (51 frames running with a pilot reacting in 0.4 s, 27 with the
+Explorer), or the FAR LANTERN title card. A side swap back to clear it
+would break the rule above, so the plate keeps its side and steps off
+the call to act, or out of the way. Measured again 2026-12-05 with the
+same pilots (the keyboard in 0.4 s and 1.0 s, both pads, the Explorer,
+0.7 s on an Xbox pad) at all four sizes: the longest time over a call to
+act or the title card is 14 frames, inside the settle (it was 51); the
+plate stood aside once, for 0.3 s; still never a move on two frames in a
+row or a side swap back within 1 s. Measured
 2026-12-04 with a scripted pilot that does only what each
 plate says, after a reaction time: 0.4 s, orbit at T+27 s (`1496 x 499 m`,
 20% of the tank left); 1.0 s, orbit at T+41 s (`8831 x 875 m`, 13%). The
@@ -2355,7 +2379,8 @@ flies it headless.
 **To reverse.** Make `FlightSteps.begin` set `teach` False for no climb
 plates (steps 2 to 4, the parachute's 5 stays); `return None` at the top of
 `flight_callouts.next_step` for none at all. The opening's call-out is
-untouched either way.
+untouched either way. For a plate that may sit over a call to act, drop
+`hud=self.hud` from `FlightScene._draw_opening_hint`'s call.
 
 ## 78. A long safe coast says, once a flight, that time can be hurried
 

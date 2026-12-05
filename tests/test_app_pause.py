@@ -490,6 +490,27 @@ def test_placing_keeps_the_gap_when_there_is_room_and_gives_it_up_when_not():
     assert pause_plate.place((100, 50), bounds, walls, gap=3) == (100, 20)
 
 
+def test_placing_never_covers_a_toast_while_a_spot_clear_of_it_is_left():
+    """2026-12-05 review, the run's first free flight held at 1024x576 with "High enough! X now" up (the rects
+    are that frame's): the HUD, the title card, the rocket and the toast leave no spot clear of all, and the
+    spot that covered least sat on the toast's left end. A toast is kept (`keep`): it covers least of the rest."""
+    bounds = pygame.Rect(4, 4, 504, 280)
+    hud = [pygame.Rect(0, 238, 512, 50), pygame.Rect(4, 218, 46, 68), pygame.Rect(4, 4, 92, 38),
+           pygame.Rect(418, 4, 90, 47), pygame.Rect(412, 50, 96, 17), pygame.Rect(357, 70, 151, 32),
+           pygame.Rect(319, 70, 35, 18), pygame.Rect(53, 204, 459, 36)]
+    title, toast, rocket = pygame.Rect(2, 46, 230, 46), pygame.Rect(118, 171, 277, 30), pygame.Rect(244, 3, 24, 52)
+    size = (125, 101)
+    old = pygame.Rect(pause_plate.place(size, bounds, hud + [title, toast, rocket], gap=3), size)
+    assert old.colliderect(toast)                               # as it was: over the call to act's first letters
+    plate = pygame.Rect(pause_plate.place(size, bounds, hud + [title, toast, rocket], gap=3, keep=[toast]), size)
+    assert bounds.contains(plate) and not plate.colliderect(toast) and not plate.colliderect(rocket)
+    # a kept rect need not be in avoid; and with no spot clear of it at all, the plate still sits inside
+    plate = pygame.Rect(pause_plate.place(size, bounds, hud + [title, rocket], gap=3, keep=[toast]), size)
+    assert not plate.colliderect(toast)
+    x, y = pause_plate.place((100, 60), bounds, [], keep=[pygame.Rect(0, 0, 512, 288)])
+    assert bounds.contains(pygame.Rect(x, y, 100, 60))
+
+
 def test_placing_keeps_clear_of_what_it_prefers_to_while_it_can():
     bounds = pygame.Rect(0, 0, 300, 200)
     leader = pygame.Rect(120, 0, 10, 40)                       # drawn, reserved by nobody
