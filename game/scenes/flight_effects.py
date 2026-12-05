@@ -33,14 +33,17 @@ def say(scene, topic: str, text: str, kind: str = "info", seconds: float = 3.0) 
     the answers to the player's own key presses get through.
 
     Its key words ({key:ACTION}) are said for the device in use ("Space", or
-    "Cross" on a PlayStation pad: game/scenes/key_text.py).
+    "Cross" on a PlayStation pad: game/scenes/key_text.py). A line that
+    names a key asks for it now ("High enough! X now"): it is up on the frame
+    it is said, never behind a plain note (`Hud.urge`, game/ui/hud_toasts.py).
     """
     if not text:
         return
     director = getattr(scene, "director", None)
     if director is not None and not director.allows_toast(topic):
         return
-    scene.hud.toast(key_text.fill(getattr(scene, "app", None), text), kind, seconds)
+    urge = getattr(scene.hud, "urge", None) if "{key:" in text else None
+    (urge or scene.hud.toast)(key_text.fill(getattr(scene, "app", None), text), kind, seconds)
 
 
 class ScreenFeel:

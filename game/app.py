@@ -501,7 +501,10 @@ class App:
                                       music_mod.ART_DIR / f"{track}.png")
         except Exception as exc:  # noqa: BLE001 - music must never stop the game
             print(f"music: {exc}")
-        self.now_playing.update(dt)
+        if self.paused:
+            music_mod.hold_notice(self.now_playing, dt)         # held: it finishes a slide, but waits on show
+        else:
+            self.now_playing.update(dt)
 
     def toggle_music(self) -> bool:
         """Music on or off (the lid's Music row, key M on the lid). Saved with the progress."""
@@ -536,6 +539,7 @@ class App:
         t0 = perf_counter()
         if self.paused:
             self.audio.update(dt, AudioState(paused=True))       # the scene waits; its sound eases down
+            self.pause.update(self, dt)                          # ... and its toasts finish moving
         else:
             scene.update(dt)
         self._update_music(dt)

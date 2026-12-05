@@ -5,6 +5,7 @@
     app.pause.hold(app) / release(app)            hold the flight / let it go on
     app.pause.handle_event(app, event)            an event while held (the App sends nothing to the scene)
     app.pause.window_event(app, event)            the window was left or came back
+    app.pause.update(app, dt)                     a held frame (App.step, in place of scene.update)
     app.pause.draw(app, ui)                       the plate (the renderer's ui_hook, after the now-playing notice)
 
 What holds. Only a flight can be held (`PAUSABLE`: free flight and a story's
@@ -14,6 +15,12 @@ card is already a stop, with its own keys. While held the App skips
 `scene.update`, so the world, the session's clock and a story's clock all wait;
 the scene still draws, so the frozen world stays on screen, and the sound
 engine is told `AudioState(paused=True)` (the engine's roar fades, DUCK_PAUSED).
+The engine's one-shots wait with the world (a leak's hiss, the escape tower's
+rush: game/pause_sound.py) and go on when it does; fly again, the workshop or
+the menu lets them fade instead. The music plays on. `update` lets the HUD's
+toasts finish sliding in or peeling off (`Hud.settle`) without spending their
+reading time, so none stays cut in half and a note that comes while held (a
+pad plugged in) shows; the now-playing notice is held the same way (App).
 
 What a press does while held (looked up as the "flight_card" actions, so the
 plate's caps, the keys and the pad's buttons agree):
@@ -31,8 +38,17 @@ does not also stage. F3 and F12 keep their meaning; the pads and the last
 device still see every event, so the plate's pictures follow the device.
 
 Leaving the window (focus lost, minimised) holds a flight and pauses every
-sound and the music (`pygame.mixer.pause`, `pygame.mixer.music.pause`);
-coming back lets the sound go on, and the game waits for a key.
+sound and the music (`pygame.mixer.pause`, `pygame.mixer.music.pause`), and no
+new sound starts while it is away (the engine's master volume is 0: a talking
+scene's murmur types on in silence); coming back lets the sound go on (a
+flight still held keeps its one-shots waiting), and the game waits for a key.
+
+The plate is placed when the pause starts, clear of `avoid` (the HUD's pieces
+and toasts, the reserved panels, the now-playing notice, the rocket), and
+placed again whenever one of those comes into its place (a toast that comes
+up while held); never because one went away. Free flight's step call-out is
+not drawn while held (FlightScene._draw_opening_hint): the plate's rows say
+what to do, and at 1024x576 there is no spot clear of it and the HUD both.
 
 Who it is on for (`wanted`): config.PAUSE off, nobody (Esc offers the menu
 with a note, as before). Otherwise a person playing; a scripted run (hidden, or
@@ -52,6 +68,7 @@ from game.content import strings
 from game.input import bindings as input_bindings
 from game.input import device as input_device
 from game.input.pad import BUTTONS as PAD_BUTTONS
+from game.pause_sound import HeldSound
 from game.ui import kit, pause_plate, style
 
 PAUSABLE = ("flight", "story_flight")        # the scenes a pause can hold
@@ -89,9 +106,10 @@ class Pause:
         self.away = bool(away)          # leaving the window pauses a flight and the sound
         self.held = False               # the game is held now
         self.sound_held = False         # the mixer was paused because the window was left
+        self.sound = HeldSound()        # a held flight's one-shots, and the master volume while away
         self.plate: pause_plate.Plate | None = None      # the plate last drawn (for clicks)
         self._k = 1
-        self._spot: tuple[tuple, tuple[int, int]] | None = None   # (layout key, top-left) for this pause
+        self._spot: tuple | None = None     # (layout key, top-left, the rects it was placed clear of) for this pause
 
     # ------------------------------------------------------------------ rules
     @staticmethod
@@ -144,18 +162,28 @@ class Pause:
             return False
         self.held = True
         self.plate, self._spot = None, None
+        self.sound.hold_shots()                 # a hiss or a rush waits with the world (the click still plays)
         if sound:
             _play(app, "click", 0.5)
         return True
 
-    def release(self, app: Any = None, sound: bool = False) -> None:
-        """Let the game go on (App.switch calls this too)."""
+    def release(self, app: Any = None, sound: bool = False, resume: bool = True) -> None:
+        """Let the game go on (App.switch calls this too). `resume` False: the held one-shots fade out
+        instead of going on (fly again, the workshop: their flight is left)."""
         if not self.held:
             return
         self.held = False
         self.plate, self._spot = None, None
+        self.sound.release_shots(resume)
         if sound and app is not None:
             _play(app, "click", 0.4)
+
+    def update(self, app: Any, dt: float) -> None:
+        """A held frame (App.step calls it in place of scene.update): the HUD's toasts finish sliding in or
+        peeling off, but spend no reading time (Hud.settle)."""
+        settle = getattr(getattr(getattr(app, "scene", None), "hud", None), "settle", None)
+        if callable(settle):
+            settle(dt)
 
     def choose(self, app: Any, choice: str) -> None:
         """Do one of the plate's rows."""
@@ -164,7 +192,7 @@ class Pause:
         if choice == "menu":
             app.escape()                      # held: the App goes to the menu (and the switch lets go)
             return
-        self.release(app, sound=choice == "carry_on")
+        self.release(app, sound=choice == "carry_on", resume=choice == "carry_on")
         scene = app.scene
         if choice == "again":
             director = getattr(scene, "director", None)
@@ -206,11 +234,11 @@ class Pause:
             return
         if event.type in AWAY:
             self.hold(app, sound=False)
-            self._hold_sound()
+            self._hold_sound(app)
         elif event.type in BACK:
-            self._release_sound()
+            self._release_sound(app)
 
-    def _hold_sound(self) -> None:
+    def _hold_sound(self, app: Any = None) -> None:
         if self.sound_held:
             return
         try:
@@ -220,8 +248,10 @@ class Pause:
                 self.sound_held = True
         except Exception:  # noqa: BLE001 - sound must never stop the game
             pass
+        if self.sound_held:
+            self.sound.mute(getattr(app, "audio", None))     # nothing new starts while away (a murmur's chirps)
 
-    def _release_sound(self) -> None:
+    def _release_sound(self, app: Any = None) -> None:
         if not self.sound_held:
             return
         self.sound_held = False
@@ -231,6 +261,8 @@ class Pause:
                 pygame.mixer.music.unpause()
         except Exception:  # noqa: BLE001
             pass
+        self.sound.unmute(getattr(app, "audio", None))
+        self.sound.after_unpause()                           # a flight still held: its one-shots wait on
 
     # ------------------------------------------------------------------- draw
     def draw(self, app: Any, ui: pygame.Surface) -> None:
@@ -243,15 +275,24 @@ class Pause:
         rows = self.rows(app)
         w, h = pause_plate.plate_size(title, rows)
         key = (w, h, lw, lh)
-        if self._spot is None or self._spot[0] != key:       # placed once a pause (the frozen frame does not move)
+        known = avoid(app, k)
+        if self._moves(key, w, h, known):
             e = style.HUD_EDGE
             bounds = pygame.Rect(e, e, lw - 2 * e, lh - 2 * e)
-            known = avoid(app, k)
             self._spot = (key, pause_plate.place((w, h), bounds, known, gap=style.HUD_GAP,
-                                                 prefer=drawn(ui, k, known)))
+                                                 prefer=drawn(ui, k, known)), known)
         x, y = self._spot[1]
         self._k = k
         self.plate = pause_plate.draw(ui, x, y, title, rows, k)
+
+    def _moves(self, key: tuple, w: int, h: int, known: list[pygame.Rect]) -> bool:
+        """Is the plate placed (again) this frame? When the pause starts or its size changes, and when something
+        it keeps clear of has come into its place (a toast up while held); not for the same rects twice (with
+        nowhere clear it stays where it covers least), and never because something went away."""
+        if self._spot is None or self._spot[0] != key:
+            return True
+        _, (x, y), placed_by = self._spot
+        return known != placed_by and pygame.Rect(x, y, w, h).collidelist(known) >= 0
 
 
 def avoid(app: Any, k: int) -> list[pygame.Rect]:

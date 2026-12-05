@@ -359,6 +359,18 @@ def _retire_stale(app: Any, np_ui: Any) -> None:
         np_ui.t = max(np_ui.t, now_playing.SLIDE_S + now_playing.HOLD_S)
 
 
+def hold_notice(np_ui: Any, dt: float) -> None:
+    """A frame while the game is held (App.step, in place of `np_ui.update`): the notice finishes sliding in or
+    out, but its time on show waits for the game, as the HUD's toasts do (Hud.settle)."""
+    from game.ui import now_playing
+
+    t = getattr(np_ui, "t", -1.0)
+    if 0.0 <= t < now_playing.SLIDE_S:
+        np_ui.t = min(now_playing.SLIDE_S, t + max(0.0, dt))
+    elif t > now_playing.SLIDE_S + now_playing.HOLD_S:
+        np_ui.update(dt)
+
+
 class _NoticeRect(pygame.Rect):
     """The notice's place on the flight HUD's reserved list (Hud._reserved), marked as the notice's own."""
 

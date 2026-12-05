@@ -2028,7 +2028,15 @@ or a pad's Options / Menu, pauses the game (`game/pause.py`, `app.paused`).
 The App skips `scene.update`, so the world, the session's clock and a
 story's clock all wait; the scene still draws, so the frozen frame stays
 on screen, and the sound engine is told `AudioState(paused=True)` (the
-engine's roar fades, `DUCK_PAUSED`). A paper plate
+engine's roar fades, `DUCK_PAUSED`). The one-shots timed to the world (a
+leak's hiss, the escape tower's rush) wait with it and go on when it does
+(`game/pause_sound.py`); flying again, the workshop or the menu lets them
+fade. The music plays on. The HUD's toasts finish sliding in or peeling off
+but spend none of their reading time (`Hud.settle`), so none stays cut in
+half and a note that comes while held (a pad plugged in) is there to read;
+the now-playing notice finishes a slide and then waits on show the same
+way. Free flight's step call-out is not drawn while held: the plate's rows
+say what to do. A paper plate
 (`game/ui/pause_plate.py`) says PAUSED over a row per choice, with the
 device's own keys or button pictures: Space / Cross / A carries on, R /
 Triangle / Y flies again, B / Circle / B goes to the workshop (free flight
@@ -2045,12 +2053,16 @@ the story's panels and call-outs, the now-playing notice and the rocket,
 keeps off whatever else is drawn on the UI layer that nobody reserved (a
 call-out's leader, a label on the world), read from the frame itself
 (`pause.drawn`). The search is exact, not on a grid, and looks lower down
-before it gives up the gap or covers anything. It is placed once a pause.
+before it gives up the gap or covers anything. It is placed when the pause
+starts, and again only when something it keeps clear of comes into its
+place (a toast that comes up while held), never because something left.
 
 Leaving the window (focus lost, minimised) pauses a flight the same way,
 and pauses every sound and the music (`pygame.mixer.pause`,
-`pygame.mixer.music.pause`) in any scene; coming back lets the sound go on,
-and the game waits for a key. The workshop and the talking scenes keep the
+`pygame.mixer.music.pause`) in any scene, and no new sound starts while it
+is away (the engine's master volume is 0, so a talking scene's murmur types
+on in silence); coming back lets the sound go on, a held flight's one-shots
+still waiting, and the game waits for a key. The workshop and the talking scenes keep the
 old rule (a note, then a second Esc within 2.5 s goes to the menu): no clock
 runs there. A free flight whose report card is up is not paused: the card
 is already a stop, and Esc is the card's. Unplugging a pad mid-flight still
@@ -2067,6 +2079,12 @@ the story clock running (a probe saw Red Dust's clock lose 10 s over 600
 unfocused frames), the first Esc only showed a note while the rocket flew
 on, and a pad player had no way to fly again mid-flight (restart and
 to_workshop have no pad button). A person playtesting stops to take notes.
+The 2026-12-04 cross-lane review found the pause leaky: a leak's hiss and
+the tower's rush played on through it, a peeling toast froze cut in half, a
+note said while held never showed, the now-playing notice ran out its time,
+a murmur started new chirps while the window was away, and at 1024x576 the
+plate sat on free flight's call-out (there is no spot clear of it and the
+HUD both).
 
 **To reverse.** `PAUSE = False` in `game/config.py`: Esc in a flight shows
 the note again, and neither Esc nor the window pauses
@@ -2439,6 +2457,21 @@ action now clashes, and that context falls back to its defaults when loaded
   the toasts a story lets through answer keys, so there each newer one
   replaces the one up at once, as before. The queue lives in
   `game/ui/hud_toasts.py`.
+- A line that asks for a key now is a call to act (`Hud.urge`; free
+  flight's `flight_effects.say` sends every line with a `{key:...}` word
+  there: "High enough! X now, then burn flat at the top.", "You are leaving
+  Earth for good. X cuts the engine.", the X of an orbit reached still
+  burning, the dry stage's Space, the crash and coast hints). It is up on the frame it is said: the toast up gives
+  way at once, with no peel, unless it is a call to act too or of the same
+  moment; news it cuts short before it was read waits again behind it.
+  Waiting, a call to act keeps its turn, after the answers and ahead of
+  every other toast; up, it is read like any toast. An answer or a call to
+  act joins a waiting decal only when that one also comes at once, so after
+  R the liftoff, the goal and the par that answer the next Space are one
+  decal, up within a peel. (Added 2026-12-04, after the cross-lane review.)
+- While a flight is held (entry 71) the toasts settle (`Hud.settle`): the
+  one up finishes sliding in or peeling off and the next comes up, but none
+  spends its reading time.
 - Goals met on the way in the same moment are one line,
   `strings.GOAL_SPLITS` ("On the way: Land on the Moon and wake a world in
   01:42."), in the goals' table order. The active goal's "made it" is said
@@ -2473,9 +2506,13 @@ came up after the App's 2.5 s window for the second Esc had closed (or a
 plain note took its place), and pressing the steering help again named a
 mode the rocket had left, so an answer now comes up at once, as every toast
 did before. A story flight shows only answers and two warnings, so it keeps
-the old rule outright. A first-time player starts on the pad and never sees the
-workshop's goal sheet, so Be Fast had no goal to be fast at until one was
-met by luck. Once it was met, nothing said what to try next. A card telling
+the old rule outright. Read first then held back the calls to act: on a
+first free flight "High enough! X now" waited 2.5 s behind "Out of the air"
+(or was dropped behind the liftoff lines after R) while the rocket climbed
+on past the top, and an Explorer's three liftoff lines after R came as three
+toasts over 8.5 s. A pause froze a peeling toast cut in half. A first-time
+player starts on the pad and never sees the workshop's goal sheet, so Be
+Fast had no goal to be fast at until one was met by luck. Once it was met, nothing said what to try next. A card telling
 a player who had not managed the goal at all to be "QUICKER" read as a
 scolding; its recommendation already says how to get there. The ruler's
 `LAND` touched its decal's edge. Under the cocoa driver the tool's card
@@ -2485,7 +2522,9 @@ the PNGs.
 **To reverse.** Set `TOAST_MIN_READ_S` to 0 for the old superseding, and
 `TOAST_KEEP` to `()` with `TOAST_QUEUE` 1 for the old queue of one. With
 the minimum kept, take the `_answer()` calls out of `FlightReport` and no
-press is an answer: every toast then waits its turn. In
+press is an answer: every toast then waits its turn. Have
+`flight_effects.say` call `hud.toast` for every line and no line is a call
+to act. In
 `FlightReport`, drop `words.liftoff()` in `_on_liftoff` and `words.update(dt)`
 in `update`, and the liftoff and next lines go; `flight_goals.split_lines`
 can return one line per goal. In `report.goal_card`, give the hint whenever

@@ -67,7 +67,7 @@ See it without running the game:
 | `state.py` | The dataclasses scenes fill: `HudState`, `BuilderState`, `PartInfo`, and `BuilderAction` coming back |
 | `hud.py` | `Hud`: layout, baking, easing, toasts, `keep_clear`, `reserve`, sliding in (`reveal`) and aside (`aside`) |
 | `hud_parts.py` | The HUD's baked pieces: the strip, the world tag, the clock decal, the key strip (`key_strip`, `key_rows`), toasts, the title card |
-| `hud_toasts.py` | The toast queue (`HudToastsMixin`, which `Hud` inherits): `toast(text, kind, seconds, now=False)`, `answering()`, `clear_toasts()`, `read_s`; who is up, who waits, and for how long |
+| `hud_toasts.py` | The toast queue (`HudToastsMixin`, which `Hud` inherits): `toast(text, kind, seconds, now=False, urgent=False)`, `urge(...)`, `answering()`, `settle(dt)`, `clear_toasts()`, `read_s`; who is up, who waits, and for how long |
 | `hud_draw.py` | The HUD's per-frame drawing (`HudDrawMixin`): the strip, the tag, the clock column, the key strip, the ruler; and `brake_height` |
 | `hud_place.py` | Where the toasts and the title card go, and drawing them (`HudPlaceMixin`, which `HudDrawMixin` inherits) |
 | `attitude.py` | `AttitudeRing`: the attitude roundel in the bottom strip |
@@ -206,8 +206,13 @@ from local up, counter-clockwise positive: exactly
   once it has been read (`Hud.read_s`, `style.TOAST_MIN_READ_S`, 2.5 s).
   A toast that answers the player's own press (`now=True`, or said while
   `hud.answering()` holds, until the next `update`) comes up at once: the
-  one up peels off now. News (`style.TOAST_KEEP`) and answers keep their
-  turn while they wait; a plain note waiting gives way to a newer toast.
+  one up peels off now. A call to act (`hud.urge`, or `urgent=True`: free
+  flight's lines that name a key, "High enough! X now") is up on the frame
+  it is said, the toast up giving way with no peel. News
+  (`style.TOAST_KEEP`), answers and calls to act keep their turn while they
+  wait; a plain note waiting gives way to a newer toast. While the game is
+  held, `settle(dt)` stands in for `update`: toasts finish moving but spend
+  no reading time.
   Toasts that arrive within `TOAST_JOIN_S` (0.25 s) join one decal of up to
   `HUD_TOAST_MAX_LINES` (4) lines; a repeat of a live toast refreshes it
   instead of stacking. The rules in full are in `hud_toasts.py`. A toast is pressed on (it drops `HUD_TOAST_DROP`

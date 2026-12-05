@@ -437,9 +437,13 @@ class Hud:
     def __init__(self, size: tuple[int, int], labels: dict[str, str] | None = None) -> None
     def update(self, dt: float) -> None
     def draw(self, surface: Surface, state: HudState) -> None
-    def toast(self, text: str, kind: str = "info", seconds: float = 3.0, now: bool = False) -> None
+    def toast(self, text: str, kind: str = "info", seconds: float = 3.0, now: bool = False,
+              urgent: bool = False) -> None
                                           # now: an answer to the player's own press, up at once (game/ui/hud_toasts.py)
+                                          # urgent: a call to act (a line that names a key), up on this frame
     # extras: answering() (every toast until the next update is an answer: comes up at once),
+    #         urge(text, kind, seconds) (toast(..., urgent=True)), settle(dt) (update while the game is held:
+    #         toasts finish moving, no reading time passes),
     #         read_s (seconds the toast up is read before a newer one takes its place; style.TOAST_MIN_READ_S,
     #         0 in a story flight), clear_toasts(), snap(), prime_title(text, sub), reserve(rects) (logical rects another layer
     #         draws over), keep_clear(rects, labels=()) (SCREEN rects of the vessel and its marker rings,
