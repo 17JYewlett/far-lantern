@@ -91,6 +91,7 @@ rewrite history. Dates are when the decision was made.
 | 83 | 2026-12-03 | A landing site gone by in orbit flies the run-in again by itself; Stay put on the ground | Active, playtest it; amended by 85 (the card's reading time) |
 | 84 | 2026-12-03 | Leaders pass under the radio line; the landing place's plate goes on the far side | Active |
 | 85 | 2026-12-04 | A card that flies the flight again by itself stays up long enough to read; amends 83 | Active |
+| 86 | 2026-12-05 | A grounded lander stays put when any story clock runs out | Active |
 
 ---
 
@@ -2838,3 +2839,56 @@ longer hint needs a longer time. A new self-restarting reason is a row in
 **To reverse.** Set both rows of `AUTO_RETRY_READ_S` to 2.5 (the old 3.5 s
 after the failure); the bar then starts full instead of at 70 %. Delete the
 two reading tests of `tests/test_story_auto_retry.py`.
+
+## 86. A grounded lander stays put when any story clock runs out
+
+**Decision.** When a story clock runs out mid-flight (Red Dust's storm,
+Frost Morning's dawn before the meeting, Round Before Tea's tea, Marmalade
+waking on Warm Ground), a rocket touching the ground or standing on it stays
+where it is through the hold before the next scene: its engine is cut, any
+autopilot lets go, and its steering help turns to UP, at 1x
+(`game/scenes/story_hold.py`, `clock_out`). Every frame of that hold is
+watched (`keep`), so a lander still in the air as the clock runs out, and
+settling onto its legs in the hold with its engine on, stays put from the
+touch. A rocket in the air is left as it was (Warm Ground's pull-up, entry
+70, still flies its descent). `stay_put`, `on_the_ground` and
+`STAY_PUT_STEERING` moved from `eruption_hold.py` to `story_hold.py`, and
+`eruption_hold` and `eruption_flight` keep them by name. The director calls
+it in two places (`StoryDirector.update` at the clock out, `_leaving` while
+the outcome is `interrupted`).
+
+**Why.** Entry 83 did this for Warm Ground's descent only, as Lark's "Stay
+put, pilot. Engine off." The director's own hold did nothing for a rocket
+on the ground, and the pilot's hands are off in it (the keys and the throttle
+are locked where they were: `flight_controls._story_locked`), so a throttle
+left on carried on for the whole 3.5 s. Measured through the real App
+(hidden, 1024x576; scratch pilots with W held through a `get_pressed`
+stand-in): Red Dust's lander touching down with W held, 46 % at the touch,
+the storm out that frame, lifted 7.8 m on HOLD, or 1.8 m and cartwheeled on
+RETRO; Z pressed on the climb, the lander still standing, as the storm came
+climbed 40 m; Frost Morning's Sample Kettle lit on the pad as dawn ran out
+climbed 113 m, and the tutorial's rocket 19 m. Then the next scene told it
+as never having left the ground (Red Dust's "We sit it out", Frost
+Morning's too late, the tutorial's tea). Now each stands
+on its legs through the hold: no rise over 0.03 m, no tilt over 1 degree
+(a lander sliding sideways at the touch still tilts as the ground turns it,
+14 degrees at 0.6 m/s, as before).
+
+**Consequence.** `tests/test_story_hold.py` touches down with 1.5 times the
+hover throttle as the clock runs out (Red Dust's descent on RETRO and HOLD,
+Round Before Tea's home flight, Frost Morning's cold soak), lights the
+engine to full on the frame it runs out (Red Dust's climb and hop, the
+cold soak, the tutorial's climb), brakes late in the air so the touch comes
+in the hold, and checks a rocket in the air is left alone. The story
+smoke's new run `red_grounded` flies Red Dust's descent with the pilot's
+own W held from 0.6 m and runs the storm out as the legs first touch, and
+checks every frame of the hold (never 0.3 m up, never 8 degrees over, the
+engine off): Snug, 1:59. A late liftoff, the rocket already off the ground
+when the clock runs out, still climbs through the hold as before.
+
+**To reverse.** In `StoryDirector.update` delete the
+`story_hold.clock_out(scene)` line, and in `_leaving` the
+`story_hold.keep(self.scene)` lines; Warm Ground's descent keeps its own
+`stay_put` through `eruption_flight.clock_out`. Delete
+`tests/test_story_hold.py` and the `red_grounded` run (with
+`GROUNDED_RUNS` and `_grounded` in `tools/story_runs/red_dust.py`).
