@@ -692,3 +692,35 @@ def test_an_airborne_trigger_waits_for_its_place_and_an_unmarked_one_plays_anywh
     world = world_of()
     world.place_in_orbit("earth", 200.0)
     assert kinds(QuestTracker(q).observe([], world)) == ["radio_air", "radio_any"]
+
+
+# ================================================== a trigger for the chute as it is (Trigger.chute)
+def test_a_chute_trigger_plays_only_while_the_chute_is_so_and_is_not_used_up_before():
+    """Trigger.chute (Red Dust's "Then C for the chute", chute="packed"): with the chute armed the moment passes
+    in silence and the trigger is left; with it packed it plays. A world without a chute has the word "none"."""
+    from game.sim import mission_world
+    q = quest_of(obj("land", "land_anywhere", body="mars"),
+                 triggers=(Trigger("event:engine_off", "radio_chute", chute="packed"),
+                           Trigger("event:engine_off", "radio_any")))
+    world = mission_world("red_dust_lander")
+    assert world.chute_state() == "packed"
+    packed = QuestTracker(q)
+    assert kinds(packed.observe([ev("engine_off", world.time)], world)) == ["radio_chute", "radio_any"]
+    world.deploy_parachutes()                                     # C: armed (open, in the air and falling)
+    assert world.chute_state() in ("armed", "open")
+    armed = QuestTracker(q)
+    assert kinds(armed.observe([ev("engine_off", world.time)], world)) == ["radio_any"]
+    assert kinds(armed.observe([ev("engine_off", world.time)], world)) == []          # left, not used up ...
+    later = mission_world("red_dust_lander")                      # ... (it would play once the word is right)
+    assert kinds(armed.observe([ev("engine_off", later.time)], later)) == ["radio_chute"]
+    bare = QuestTracker(quest_of(obj("land", "land_anywhere"),
+                                 triggers=(Trigger("event:engine_off", "r", chute="none"),)))
+    assert world_of().chute_state() == "none"
+    assert kinds(bare.observe([ev("engine_off", 0.0)], world_of())) == ["r"]
+
+
+def test_every_storys_chute_trigger_names_a_word_the_world_says():
+    from game.content.story import quests
+    used = [t.chute for s in map(stories.get, stories.STORY_ORDER) for qu in s.quests.values()
+            for t in qu.flight.triggers if t.chute is not None]
+    assert used and all(c in quests.CHUTE_STATES for c in used), used

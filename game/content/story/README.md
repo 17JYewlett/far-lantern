@@ -160,7 +160,12 @@ rest). A trigger with `after_moment` plays only once that moment has come
 earlier in the flight (`quests.AFTER_MOMENTS`, or `event:`, `objective:` or
 `missed:` with its argument); until then it is skipped and not used up. The
 tracker watches for that moment even when nothing else does (`adrift` and
-`passed` are looked for only when something listens).
+`passed` are looked for only when something listens). A trigger with
+`chute` plays only while `World.chute_state()` is that word
+(`quests.CHUTE_STATES`; `"packed"`: a chute still to arm, as the descent's
+C plate reads it), and is likewise skipped and not used up: Red Dust's
+"Then C for the chute" is not said to a pilot who armed the chute before
+the engine went off, whose plate shows no C (DECISIONS entry 81).
 A trigger on a clock moment is dropped once a later moment has been
 announced, so a clock that jumps to 00:00 says only `out`. The kinds and
 moments are listed at the top of `quests.py`;

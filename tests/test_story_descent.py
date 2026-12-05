@@ -29,6 +29,8 @@ from test_story_director import FakeScene, run_at  # noqa: E402
 DT = 1.0 / 60.0
 STORIES = [("io_eruption", "io_down", "W", "To 25%", "Burn at 30 m out"),
            ("red_dust", "down", "Z", "Full power", "Burn at 400 m out")]
+C_REACT_S = 0.3              # a person's reaction to the C plate (entry 81's pilots: 0.3 to 1.0 s); the engine
+                             # spools down for about 0.2 s after X, and Juno's line waits for that (engine_off)
 
 
 def descent_at(story_id: str):
@@ -328,13 +330,14 @@ def test_on_mars_juno_asks_for_the_chute_as_the_plate_does():
     """Juno's "Then C for the chute" played after Rhee's line in radio_deorbit: 2.5 s after the C plate, once C
     had been pressed, and on into the W plate. Now its own knot, played as the engine is cut after the burn, it
     comes with the C plate (within the radio's cut, RADIO_CUT_S, of the engine going off) and before the plate
-    asks for W."""
+    asks for W. The pilot presses C a person's reaction after its plate (C_REACT_S): pressed before the engine has
+    gone off, the chute is armed and the line is left out (Trigger.chute; the test below)."""
     from test_story_director import fly
     d, scene, world, o, sites = descent_at("red_dust")
     burn = tuning.DESCENTS[o.quest]
     seen: dict[str, float] = {}
 
-    def pilot(scene, d):                                  # does what the plate says, at once
+    def pilot(scene, d):                                  # does what the plate says, at once (C: C_REACT_S on)
         now = world.time
         key = descent.key_now(o, world, sites)
         cap = text.CALLOUTS[key][0] if key is not None else None
@@ -344,7 +347,7 @@ def test_on_mars_juno_asks_for_the_chute_as_the_plate_does():
         elif cap == "X" and "cut" not in seen:
             scene.throttle = 0.0
             seen["cut"] = now
-        elif cap == "C":
+        elif cap == "C" and now >= seen["plate:C"] + C_REACT_S:
             world.deploy_parachutes()                     # C: armed, it opens itself in the air
         line = d.radio.line
         if line is not None and "for the chute" in line.text:
@@ -393,7 +396,8 @@ def test_on_mars_a_burn_cut_in_orbit_before_the_deorbit_leaves_junos_chute_line_
                 seen["cut"] = now
         elif cap == "C":
             seen.setdefault("plate:C", now)
-            world.deploy_parachutes()
+            if now >= seen["plate:C"] + C_REACT_S:
+                world.deploy_parachutes()
         if heard("for the chute"):
             seen.setdefault("juno", now)
         if heard("Keep burning"):
@@ -407,6 +411,56 @@ def test_on_mars_a_burn_cut_in_orbit_before_the_deorbit_leaves_junos_chute_line_
     assert seen["burn"] - seen["early_cut"] > 5.0, seen                    # a while in orbit, cut, and silent
     assert seen["cut"] <= seen["juno"] <= seen["cut"] + sd.RADIO_CUT_S + 0.5, seen
     assert seen["plate:C"] <= seen["juno"] + 0.5, seen
+
+
+@pytest.mark.parametrize("when", ["orbit", "at_once"])
+def test_on_mars_a_chute_armed_before_the_cut_hears_no_then_c_for_the_chute(when):
+    """A pilot who presses C in orbit (Round Before Tea teaches C on the way home) has the chute armed before the
+    burn: the plate shows no C on the way down, and Juno said "Then C for the chute" all the same (review of
+    2026-12-05). The line plays only while a chute is still packed (Trigger.chute): here none, and the rest of
+    the way down is as before (Rhee's "Keep burning" after the burn, "Chute's out!" when it opens). The same for
+    a pilot who presses C the frame its plate shows, before the engine has spooled down after X ("at_once"):
+    armed as the engine goes off, the C plate gone, and no line asking for it."""
+    from test_story_director import fly
+    d, scene, world, o, sites = descent_at("red_dust")
+    burn = tuning.DESCENTS[o.quest]
+    seen: dict[str, float] = {}
+
+    def heard(words: str) -> bool:
+        return any(words in line.text for line in d.radio.heard)
+
+    def pilot(scene, d):                                  # C in orbit, or the moment its plate shows; else the plate
+        now = world.time
+        if when == "orbit" and "armed" not in seen:
+            world.deploy_parachutes()
+            seen["armed"] = now
+        key = descent.key_now(o, world, sites)
+        cap = text.CALLOUTS[key][0] if key is not None else None
+        seen.setdefault(f"plate:{cap}", now)
+        if cap == "Z" and "cut" not in seen:
+            scene.throttle = burn.throttle
+        elif cap == "X" and "cut" not in seen:
+            scene.throttle = 0.0
+            seen["cut"] = now
+        elif cap == "C" and "armed" not in seen:
+            world.deploy_parachutes()
+            seen["armed"] = now
+            seen["thrust_at_c"] = world.vessel.thrust_now
+        for words in ("for the chute", "Keep burning", "Chute's out"):
+            if heard(words):
+                seen.setdefault(words, now)
+
+    for _ in range(int(150.0 / 0.5)):
+        fly(d, scene, 0.5, pilot)
+        if "Chute's out" in seen and "cut" in seen and world.time > seen["cut"] + 4.0:
+            break
+    assert world.chute_state() in ("armed", "open"), world.chute_state()
+    assert seen["plate:Z"] < seen["Keep burning"] < seen["cut"] < seen["Chute's out"], seen
+    if when == "orbit":
+        assert seen["armed"] < seen["plate:Z"] and "plate:C" not in seen, seen      # the plate never asks for C ...
+    else:
+        assert seen["cut"] < seen["plate:C"] == seen["armed"] and seen["thrust_at_c"] > 0.0, seen  # (spooling down)
+    assert "for the chute" not in seen, seen              # ... and nor does Juno
 
 
 def test_the_burns_key_waits_while_the_tank_is_dry():
