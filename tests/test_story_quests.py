@@ -157,6 +157,63 @@ def test_deorbit_fires_when_the_low_point_dips_into_the_air():
     assert tracker.observe(world.drain_events(), world) == []              # once
 
 
+def test_an_after_moment_trigger_waits_for_its_moment_and_is_not_used_up_before_it():
+    """Trigger.after_moment (Red Dust's "Then C for the chute"): an engine cut in orbit, before the deorbit, says
+    nothing and leaves the line; the first cut after the deorbit plays it, once."""
+    from game.content.story import steps
+    q = quest_of(obj("land", "land_anywhere"),
+                 triggers=(Trigger("deorbit", "radio_deorbit"),
+                           Trigger("event:engine_off", "radio_chute", airborne=True, after_moment="deorbit")))
+    assert steps.check_quest(q) == []
+    tracker = QuestTracker(q)
+    world = world_of()
+    world.place_in_orbit("earth", world.system.home.low_orbit_altitude)
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == []     # in orbit: too soon
+    v = world.vessel
+    v.vx *= 0.8
+    v.vy *= 0.8
+    world.invalidate_prediction()
+    world.simulate(DT)
+    assert kinds(tracker.observe(world.drain_events(), world)) == ["radio_deorbit"]
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == ["radio_chute"]
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == []     # once
+
+
+def test_a_trigger_that_waits_for_adrift_or_passed_has_the_tracker_watch_for_it():
+    """The "adrift" and "passed" rules run only when something listens for them. A trigger that waits for one
+    (after_moment), with nothing else listening, listens too (review, round 2): else the moment never came and
+    the trigger never played, and check_quest accepted it."""
+    from game.content.story import steps
+    q = quest_of(obj("land", "land_anywhere"),
+                 triggers=(Trigger("event:engine_off", "radio_gone", after_moment="adrift"),))
+    assert steps.check_quest(q) == [] and "adrift" not in q.flight.fail_on
+    tracker = QuestTracker(q)
+    world = world_of()
+    world.place_in_orbit("earth", world.system.home.low_orbit_altitude)
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == []     # in orbit: not adrift yet
+    v = world.vessel
+    v.vx *= 2.0
+    v.vy *= 2.0
+    world.invalidate_prediction()
+    world.simulate(DT)
+    assert steps.adrift(world)
+    assert kinds(tracker.observe(world.drain_events(), world)) == []               # the moment: nothing plays on it
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == ["radio_gone"]
+    passed = quest_of(obj("land", "land_near", site="pad", radius=100.0),
+                      triggers=(Trigger("event:engine_off", "radio_by", after_moment="passed"),))
+    assert QuestTracker(passed)._pass_watch and not QuestTracker(quest_of(obj("land", "land_anywhere")))._pass_watch
+
+
+def test_an_after_moment_the_tracker_cannot_remember_is_a_problem():
+    from game.content.story import steps
+    for came in ("clock:out", "near:base", "after_start", "event:no_such_event", "objective:nope"):
+        q = quest_of(obj("land", "land_anywhere"), triggers=(Trigger("event:engine_off", "r", after_moment=came),))
+        assert any("after_moment" in p for p in steps.check_quest(q)), came
+    for came in ("deorbit", "event:liftoff", "objective:land", "missed:land", "start"):
+        q = quest_of(obj("land", "land_anywhere"), triggers=(Trigger("event:engine_off", "r", after_moment=came),))
+        assert steps.check_quest(q) == [], came
+
+
 # ======================================================== synthetic events
 @pytest.mark.parametrize("site_angle, landed_angle", [
     (0.0, 2 * math.pi - 0.05), (0.0, -0.05), (2 * math.pi - 0.025, 0.025), (math.pi, -math.pi + 0.05),
@@ -583,6 +640,30 @@ def test_the_eruption_says_pull_up_to_a_lander_in_the_air():
     assert "radio_warning" not in said and tracker.clock.announced == ["out"]
     later = tracker_for(IO, "io_up", tracker.clock)                    # nor in a later flight
     assert "radio_warning" not in kinds(later.observe([], io_orbit(200.0)))
+
+
+@pytest.mark.parametrize("quest_id", ["down", "hop", "up"])
+def test_red_dusts_storm_jumping_to_zero_says_only_that_it_has_come(quest_id):
+    """As Warm Ground's eruption (DECISIONS entry 83): a clock that runs out in one frame (a script, a test) plays
+    the out's line alone, never "Under a minute to the storm" a moment after it (it cut the storm's line short)."""
+    from game.sim import mission_world
+    tracker = tracker_for(RED, quest_id, Clock.for_story("red_dust"))
+    said = _out_now(tracker, mission_world("red_dust_lander"))
+    assert "radio_storm_hits" in said and "radio_storm_warning" not in said
+    assert tracker.clock.announced == ["out"]
+
+
+def test_red_dusts_storm_run_down_still_warns_first():
+    from game.sim import mission_world
+    tracker = tracker_for(RED, "down", Clock.for_story("red_dust"))
+    world = mission_world("red_dust_lander")
+    clock = tracker.clock
+    clock.spend(clock.left - tuning.CLOCK_WARN_S["red_dust"] - 1.0)       # a second before a minute is left
+    assert kinds(tracker.observe([], world)) == []
+    clock.spend(2.0)                                                   # under a minute
+    assert "radio_storm_warning" in kinds(tracker.observe([], world))
+    clock.spend(clock.left)
+    assert "radio_storm_hits" in kinds(tracker.observe([], world)) and clock.announced[0] == "warning"
 
 
 @pytest.mark.parametrize("touching", ["landed", "in_contact"])

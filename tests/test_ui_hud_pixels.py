@@ -319,6 +319,41 @@ def test_the_title_card_steps_aside_when_a_panel_grows_into_it(size):
 
 
 @pytest.mark.parametrize("size", SIZES)
+def test_the_title_card_never_covers_what_it_announces(size):
+    """The objectives and the radio line take the left spot and the landing ruler stands under the right one
+    (Warm Ground's descent at 1024x576), so the card went low on the left, over Marmalade erupting there. Kept off
+    her (Hud.keep_title_off, from game/scenes/eruption_flight.py) it goes elsewhere, and moves off her if it was
+    placed before she was there; neither moves the toasts' own lane (only the title is told)."""
+    state = _busy(title_text="Marmalade", title_sub="is awake", title_alpha=1.0, show_hints=False)
+    kit.set_window(size)
+    hud = Hud(size)
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    hud.draw(ui, _busy(title_alpha=0.0, show_hints=False))
+    hud.reserve(_story_panels(hud, min(440, hud.lw - 16)))
+    hud.draw(ui, state)
+    first = hud._title_rect.copy()
+    her = first.inflate(-first.w // 2, -first.h // 2)           # she stands where the card went
+    hud.keep_title_off([her])
+    hud.draw(ui, state)
+    moved = hud._title_rect.copy()
+    assert not moved.colliderect(her) and moved != first
+    assert moved.x <= style.HUD_EDGE or moved.right >= hud.lw - style.HUD_EDGE
+    assert moved.collidelist(_story_panels(hud, min(440, hud.lw - 16))) < 0
+    assert kit.rect_to_screen(her, hud.k) not in hud.occupied()
+    hud.draw(ui, state)
+    assert hud._title_rect == moved                              # and it stays there
+    fresh = Hud(size)                                            # placed with her known from the start
+    fresh.draw(ui, _busy(title_alpha=0.0, show_hints=False))
+    fresh.reserve(_story_panels(fresh, min(440, fresh.lw - 16)))
+    fresh.keep_title_off([her])
+    fresh.draw(ui, state)
+    assert not fresh._title_rect.colliderect(her)
+    fresh.keep_title_off([])                                     # she is gone: nothing changes by itself
+    fresh.draw(ui, state)
+    assert not fresh._title_rect.colliderect(her)
+
+
+@pytest.mark.parametrize("size", SIZES)
 def test_toasts_stay_clear_of_the_world_tag_and_the_clock(size):
     state = _busy(show_hints=False, title_alpha=0.0)
     toasts = [("A plume at the side of the left booster! Fire the escape tower now.", "danger"),

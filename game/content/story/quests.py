@@ -75,7 +75,13 @@ for "adrift" or "passed" only when its fail_on names it. A trigger with
 `airborne` plays only while the vessel is flying (True) or only while it is
 landed or touching the ground (False); skipped, it keeps its moment, so a clock
 moment is announced by the trigger that plays (Warm Ground's eruption: "Pull
-up" in the air, "Stay put" on the ground).
+up" in the air, "Stay put" on the ground). A trigger with `after_moment` plays
+only once that moment has come earlier in the flight (AFTER_MOMENTS: a moment
+without an argument, or "event:", "objective:" or "missed:" with one); skipped,
+it is not used up, and waits for its own moment to come again (Red Dust's
+"Then C for the chute" on the first engine cut after the deorbit, never on a
+cut in orbit before it). The moment it waits for is watched for even when
+nothing else listens ("adrift", "passed" and "deorbit" are looked for only then).
 
 Where a flight starts (`Start`): "pad", "orbit" (at `altitude`), or "landed":
 standing at `site`. A "landed" start with `where="last"` (START_WHERE) starts
@@ -128,6 +134,9 @@ START_WHERE = ("last",)                     # Start.where: "last", where the run
 MOMENT_NAMES = ("start", "after_start", "after_liftoff", "deorbit", "too_fast", "off_target", "landed_early",
                 "part_lost", "adrift", "passed")  # Trigger.on without an argument; the rest are "<kind>:<argument>"
 DELAY_MOMENTS = ("after_start", "after_liftoff")    # with "stalled:<id>", the moments that read Trigger.delay
+AFTER_MOMENTS = tuple(m for m in MOMENT_NAMES if m not in DELAY_MOMENTS)   # Trigger.after_moment: one of these,
+                                                    # or "event:<kind>", "objective:<id>", "missed:<id>" (the moments
+                                                    # the tracker remembers: the ones it announces, as they come)
 
 
 @dataclass(frozen=True)
@@ -167,6 +176,8 @@ class Trigger:
     once: bool = True                         # at most once per flight
     airborne: bool | None = None              # True: only while flying; False: only landed or touching the ground;
                                               # None: either (a skipped trigger keeps its moment for a later frame)
+    after_moment: str | None = None           # only once this moment has come earlier in the flight (AFTER_MOMENTS,
+                                              # or "event:", "objective:", "missed:" ones); skipped, not used up
 
 
 @dataclass(frozen=True)
@@ -320,7 +331,8 @@ class QuestTracker:
         self._liftoff: float | None = None
         self._seen: dict[str, float] = {}     # sim event kind -> the time of its first one
         self._touchdown = 0.0                 # hardest touchdown since the last liftoff
-        self._deorbited = not any(t.on == "deorbit" for t in self.flight.triggers)   # nothing to listen for
+        self._deorbited = not any("deorbit" in (t.on, t.after_moment) for t in self.flight.triggers)  # none listens
+        self._came: set[str] = set()          # the moments this flight has had so far (Trigger.after_moment)
         self._fired: set[int] = set()
         self._had: frozenset[str] = frozenset()   # kept parts the vessel carried when watching began
         self._frame_dt = 0.0                  # seconds since the last observe(): real ones when it is given them
@@ -330,11 +342,16 @@ class QuestTracker:
         self._due: dict[str, float] = {}      # objective id -> seconds it has been in hand with its key due
         self._nudged: dict[int, float] = {}   # "stalled:" trigger index -> its objective's _due when it last played
         self._stall_ids = frozenset(t.on[8:] for t in self.flight.triggers if t.on.startswith("stalled:"))
-        self._adrift_watch = "adrift" in self.flight.fail_on or any(t.on == "adrift" for t in self.flight.triggers)
-        self._pass_watch = "passed" in self.flight.fail_on or any(t.on == "passed" for t in self.flight.triggers)
+        self._adrift_watch = self._watches("adrift")  # (a trigger that waits for one is watching too)
+        self._pass_watch = self._watches("passed")
         self._passes: dict[str, passing.SitePass] = {}   # landing objective id -> its site going by ("passed")
         self._where: str | None = None        # this frame: "air", "ground" (landed or touching) or None (gone)
         self._map_view: bool | None = None
+
+    def _watches(self, moment: str) -> bool:
+        """Is anything listening for this moment (the "adrift" and "passed" rules run only then): the flight fails
+        on it, or a trigger plays on it or waits for it (Trigger.after_moment)?"""
+        return moment in self.flight.fail_on or any(moment in (t.on, t.after_moment) for t in self.flight.triggers)
 
     @property
     def succeeded(self) -> bool:
@@ -639,6 +656,7 @@ class QuestTracker:
         for i, trig in enumerate(self.flight.triggers):
             if trig.on == name:
                 self._fire(i, trig, t, out)
+        self._came.add(name)                  # after its own triggers: after_moment means an earlier one
 
     def _fire(self, i: int, trig: Trigger, t: float, out: list[StoryEvent]) -> bool:
         if (trig.once and i in self._fired) or (trig.unless is not None and trig.unless in self.done) \
@@ -646,6 +664,8 @@ class QuestTracker:
             return False
         if trig.airborne is not None and self._where != ("air" if trig.airborne else "ground"):
             return False                      # not for where the vessel is: unfired, so the moment waits for it
+        if trig.after_moment is not None and trig.after_moment not in self._came:
+            return False                      # too soon (Red Dust's chute line on a cut before the deorbit): unfired
         if trig.on.startswith("clock:") and self.clock is not None and self._heard_by_now(trig.on[6:]):
             self._fired.add(i)
             return False                      # already heard this run (in an earlier flight), or overtaken

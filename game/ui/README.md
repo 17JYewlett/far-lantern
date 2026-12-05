@@ -259,7 +259,10 @@ from local up, counter-clockwise positive: exactly
   showing it later does not hitch), `hud.reserve(rects)` (logical rects
   another layer draws over, such as a story's objectives and radio strip;
   toasts keep clear of them and `occupied()` includes them; the story
-  overlay calls it every frame), `hud.keep_clear(rects, labels=())` (SCREEN
+  overlay calls it every frame), `hud.keep_title_off(rects)` (logical rects
+  the title card must never cover, such as Marmalade erupting; for the
+  title card only they count as reserved rects; called every frame by
+  `game/scenes/eruption_flight.py`), `hud.keep_clear(rects, labels=())` (SCREEN
   rects of the vessel and its marker rings, and the marker labels, every
   frame before `draw`), `hud.occupied()` (screen rects the HUD covered last
   frame, the title card included), `hud.reveal` (0 to 1: the pieces sliding

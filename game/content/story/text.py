@@ -251,7 +251,8 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
         # way up, or the burn at the top came too early or too late), "dry:<step in hand>"
         "dry:orbit": "Out of fuel, short of orbit. Save fuel: {key:cut_engine} right at HIGH 40, then {key:throttle_up} as its plate shows.",
     },
-    "down": {"part_lost": "That bump knocked the engine off. Start braking sooner: {key:full_throttle} is full power.",
+    "down": {   # Red Dust's descent: near the ground its plate ("W  A touch more") and Juno's radio say throttle_up
+             "part_lost": "That bump knocked the engine off. Start braking sooner: {key:throttle_up} as soon as the call-out asks.",
              # the base gone by in orbit (quests "passed"): the card flies the run-in again by itself, not a 149 s lap
              "passed": "Past the base. Back to the run-in, not round again: {key:full_throttle} when the base is just ahead."},
     "hop": {"part_lost": "That bump knocked the engine off. Brake sooner: {key:sas} to RETRO, then {key:throttle_up}."},

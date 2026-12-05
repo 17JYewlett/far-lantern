@@ -13,7 +13,8 @@ The middle of the frame belongs to the world, so:
   under the world tag, else the right edge under the clock column, else the left
   edge above the bottom strip, whichever is clear of the vessel and its markers, the
   HUD's pieces, the panels another layer draws over the HUD (``Hud.reserve``: a
-  story's objectives and radio strip) and the toasts. With none clear, the first
+  story's objectives and radio strip), what it must never cover (``keep_title_off``:
+  the volcano it announces) and the toasts. With none clear, the first
   clear of the HUD's pieces and those panels (a marker may pass under it), then one
   slid along its edge past them. It is placed again only if a panel runs into it (a
   longer radio line), along its own edge first. Its letters still arrive one by one.
@@ -147,6 +148,17 @@ class HudPlaceMixin:
             self._toast_bottom = max(self._toast_bottom, y + h)
 
     # ------------------------------------------------------------------- title
+    def keep_title_off(self, rects: list[pygame.Rect]) -> None:
+        """LOGICAL rects the title card must never cover: what it announces (Marmalade erupting, from
+        game/scenes/eruption_flight.py). It is placed clear of them as of a reserved panel, and placed again
+        (along its own edge first) if one runs into it; toasts and labels are not told. Replaces the
+        previous set; call every frame (an empty list when there is nothing to keep clear)."""
+        self._title_off = [pygame.Rect(r) for r in rects if r.w > 0 and r.h > 0]
+
+    def _title_panels(self) -> list[pygame.Rect]:
+        """What the title card keeps clear of like a panel: the reserved panels and ``keep_title_off``'s rects."""
+        return list(self._reserved) + list(getattr(self, "_title_off", ()))
+
     def _place_title(self, state: HudState) -> None:
         """Where the title card goes, chosen when it starts: pressed onto the left edge under the world
         tag; if the vessel, its markers, a reserved panel or a toast is there, onto the right edge under
@@ -162,7 +174,7 @@ class HudPlaceMixin:
         card = self._title(state.title_text, state.title_sub)
         cw, ch = card.get_width() // k, card.get_height() // k
         keep = None
-        if self._title_xy is not None and pygame.Rect(*self._title_xy, cw, ch).collidelist(self._reserved) >= 0:
+        if self._title_xy is not None and pygame.Rect(*self._title_xy, cw, ch).collidelist(self._title_panels()) >= 0:
             keep = (self._title_side, *self._title_xy)    # a panel ran into it: along its own edge first
         if self._title_xy is None or keep is not None:
             side, x, y = self._title_spot(state, cw, ch, keep)
@@ -192,7 +204,7 @@ class HudPlaceMixin:
         window = pygame.Rect(0, 0, self.lw, self.lh)
         centre = (self.lw // 2, self.lh // 2)
         hud = self._occ[1:]                           # the HUD's own pieces (the bottom strip is under every spot)
-        panels = list(self._reserved)
+        panels = self._title_panels()
         soft = self._clear_hard + list(self._toast_rects)
 
         def clear(r: pygame.Rect, avoid: list[pygame.Rect]) -> bool:

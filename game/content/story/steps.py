@@ -450,6 +450,13 @@ def _check_flight(name: str, f, sites) -> list[str]:
             ref = getattr(trig, field_name)
             if ref is not None and ref not in ids:
                 out.append(f"{name}: {field_name}='{ref}' names no objective of this flight")
+        came = getattr(trig, "after_moment", None)
+        if came is not None:
+            kind, _, ref = came.partition(":")
+            if not (came in q.AFTER_MOMENTS or (kind == "event" and ref in set(EVENT_KINDS) | q.STORY_EVENTS)
+                    or (kind in ("objective", "missed") and ref in ids)):
+                out.append(f"{name}: after_moment='{came}' is not a moment the tracker remembers (one of "
+                           f"{', '.join(q.AFTER_MOMENTS)}, or event:, objective: or missed: with its argument)")
     return out
 
 
