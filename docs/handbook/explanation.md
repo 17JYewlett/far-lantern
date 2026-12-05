@@ -1731,7 +1731,8 @@ Tremble through the ash (the tight climb), and 2:56 to Every Tremble with two
 missed climbs and Hale flying the third. A slow pilot who lets the camp go
 by three times (three "Past the camp" cards, each flying the run-in again by
 itself) and lands with 00:26 left, so Fenn's case runs the clock out at the
-camp, takes 4:12 to Sheltered (`io_late`); the eruption forced as the legs
+camp, takes 4:26 to Sheltered (`io_late`, measured on 2026-12-05, after each
+card was given time to be read); the eruption forced as the legs
 first touch, 1:41 (`io_grounded`). The picker plans 4:00, and the climb's reading budget is 60 s
 (`BEAT_BUDGET_S`). The person played the old climb and failed it five
 times; nobody has flown the taught climb by hand.
@@ -1969,8 +1970,9 @@ per frame, counting each line's estimated reading time into the run's time
 (a scene holds the clock), and fails a timed run over five minutes. Played the
 intended way it took 4:00 (Held; 3:34 before the luck and the fork were
 added), and by the records room 3:42; with the joint test left unfinished,
-the meeting lost for want of the seal and one abort missed, 4:17 (Pulled
-Away); with both aborts missed, 3:56 (Remembered). The full table, for every
+the meeting lost for want of the seal and one abort missed, 4:22 (Pulled
+Away); with both aborts missed, 4:01 (Remembered; both measured again on
+2026-12-05, after the missed abort's card was given time to be read). The full table, for every
 story, is in [docs/STORY.md](../STORY.md#measured-run-times).
 
 ---
