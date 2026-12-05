@@ -94,8 +94,10 @@ DOWN = Quest("down", Flight(
     triggers=(
         Trigger("deorbit", "radio_deorbit"),
         # With the C plate: the engine first cut in the air after the deorbit (a cut in orbit before it, a burn begun
-        # far too early and stopped on its own X plate, says nothing and leaves the line for the real one)
-        Trigger("event:engine_off", "radio_deorbit_chute", airborne=True, after_moment="deorbit"),
+        # far too early and stopped on its own X plate, says nothing and leaves the line for the real one), and only
+        # while the chute is still packed (armed in orbit, the plate shows no C, and Juno does not ask for it; checked
+        # again as the line comes up, after any wait behind the line on the strip: StoryEvent.chute)
+        Trigger("event:engine_off", "radio_deorbit_chute", airborne=True, after_moment="deorbit", chute="packed"),
         Trigger("event:chute_open", "radio_chute_open"),
         Trigger("near:base", "radio_near_base"), Trigger("objective:land", "radio_landed_ok"),
         Trigger("off_target", "radio_landed_far", once=False), Trigger("too_fast", "radio_too_fast", once=False),

@@ -2659,6 +2659,42 @@ power") while the plate and Juno say W near the ground; it now says "Start
 braking sooner: W as soon as the call-out asks." (`{key:throttle_up}`,
 `tests/test_story_descent.py`).
 
+**Since** (the review of 2026-12-05). Juno still said "Then C for the
+chute" to a pilot whose chute was already armed (C pressed in orbit, as
+Round Before Tea teaches on the way home), while the plate, which shows C
+only while a chute is packed, showed none. The trigger now has
+`chute="packed"` (a new optional `Trigger` field, `quests.CHUTE_STATES`:
+it plays only while `World.chute_state()` is that word, and is skipped, not
+used up, otherwise). The trigger is checked as the engine goes off, about
+0.2 s after X (the engine spools down): a pilot who presses C within that,
+the frame the C plate shows, has no line. But the line may then wait behind
+the one on the strip (Rhee's "Keep burning", or his "I see you" on a hop) for
+up to `RADIO_CUT_S` (0.8 s), and a first fix checked the chute only as the
+trigger fired: a pilot who pressed C 0.3 to 0.8 s after the plate heard
+"Then C for the chute" about 1 s after X, after pressing it, with no C on the
+plate (review of 2026-12-05, round 2). So the radio event carries the word
+(`StoryEvent.chute`), the director gives each of its lines a check
+(`RadioLine.still`), and the radio leaves out a line whose check fails as it
+would come up (`Radio._next`); the line it had cut short (Rhee's) then gets
+back the time the cut took (`Radio.cut_back`), so the strip is not left
+empty early. Now, when the line first shows, the chute is
+packed and the plate shows C, or the line is not heard at all: a pilot who
+reacts in 0.3 to 0.8 s with a line on the strip hears nothing from Juno
+(they have already done it), one slower than the wait hears it about 1 s
+after X with the C plate, and with the strip free it comes as the engine
+goes off. `tests/test_story_descent.py` pins it for reactions of 0.3, 0.5,
+0.8, 1.0 and 1.2 s with Rhee's line on the strip. Through the real hidden
+App at 1024x576 with C left to the plate: on `red_hop`, Rhee's "I see you"
+on the strip, C at 0.3, 0.5 or 0.8 s brought no line (at 0.5 s Rhee's line
+kept its full 4.9 s), and at 1.2 s the line came with the C plate and the
+chute packed; on `red_rescued`, the strip free, C at 0.3 or 0.5 s: the line
+0.18 s after the plate, the chute packed. The story smoke's Red Dust
+pilot presses C on the descent's first frame, in orbit, so its runs never
+hear the line. To reverse: drop `chute="packed"` from the trigger in
+`stories/red_dust.py` (the `still` check then never applies); to keep the
+trigger's check but not the second one, drop the `chute` lines in
+`StoryDirector._on_story_event`.
+
 ## 82. The hint card holds the story clock
 
 **Decision.** While a story flight has failed and its hint card is up (the
@@ -2824,6 +2860,30 @@ inside, its leader stops short of the piece (`stop_short`). To reverse:
 drop the `keep_title_off` call in `EruptionFlight.draw`, and the `behind`
 test in `eruption_flight.draw_marks` (with it the tag's way out,
 `eruption_tag._beside`).
+
+**Since** (the review of 2026-12-05). In Warm Ground's eruption hold at
+1920x1080 and 1280x720 (the 40 m circular descent orbit) the lander's
+"HIGH 40 m" label stood above its ring right on her caldera, and her plate's
+leader ended inside it; at 1024x576 the leader ran through the label's end.
+Her plate never saw the labels the flight writes on the world. Now, while
+her plate shows, a box round her caldera (`eruption_flight.caldera_box`,
+`CALDERA_KEEP`, 8 logical pixels each way: the arrowhead, its casing and two
+of air) joins the overlay's rects reserved on the HUD, so those labels step
+off her from the next frame as they do off any reserved panel (not where it
+would lie over the radio line, which the leader passes under). And her plate
+and its leader keep clear of the labels (`world_labels`: what the flight
+told `Hud.keep_clear`, read back from the HUD; `LABEL_GAP`): on her far side
+from the camp, a further step out, then, while no camp's plate is up (the
+hold), her other side. Measured on `io_sheltered`'s hold (421 frames) at the
+four sizes through the real App: frames with her plate or leader on a drawn
+label went from 180, 402, 225 and 0 (1920x1080, 1024x576, 1280x720,
+1600x900) to 0 at each. At 1024x576 her plate now goes on her other side,
+below and right of her. At 1920x1080 and 1280x720 the title card blocks the
+label's other three places, so "HIGH 40 m" is hidden while the card is up
+(265 frames at each, before 55 and 10; the ring stays, and so does the HUD's
+HIGH readout), and shown again once it goes, with no flicker between. `tests/test_scenes_eruption.py`
+pins it at 1920x1080. To reverse: drop the `caldera_box` lines at the end of
+`draw_marks` and pass no labels to `_spot`.
 
 **To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
 drawn over the decals again), and in `_site_callout` pass `left=True` and

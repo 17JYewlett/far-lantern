@@ -782,6 +782,11 @@ Trigger.airborne                      # optional (quests.py): True only in the a
 Trigger.after_moment                  # optional (quests.py): plays only once that moment has come earlier in
                                       # the flight (quests.AFTER_MOMENTS, or an "event:", "objective:" or
                                       # "missed:" one); skipped, not used up, before it (radio_deorbit_chute)
+Trigger.chute                         # optional (quests.py): plays only while World.chute_state() is this
+                                      # (quests.CHUTE_STATES); skipped, not used up, otherwise. Its event carries
+                                      # it (StoryEvent.chute), and the radio leaves the line out if the chute has
+                                      # changed by the time it comes up (story_director.RadioLine.still; the
+                                      # line it cut short then keeps its time)
 Objective.throttle                    # optional (quests.py): a "throttle" step's mark, 0..1
 Flight.max_throttle, .hand_over, .hand_over_after   # optional: the pilot's throttle cap; the flight the crew
                                       # fly instead, offered on the hint card once that many attempts have failed

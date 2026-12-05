@@ -82,6 +82,13 @@ it is not used up, and waits for its own moment to come again (Red Dust's
 "Then C for the chute" on the first engine cut after the deorbit, never on a
 cut in orbit before it). The moment it waits for is watched for even when
 nothing else listens ("adrift", "passed" and "deorbit" are looked for only then).
+A trigger with `chute` plays only while World.chute_state() is that word
+(CHUTE_STATES; "packed": a chute still to arm, as descent.py's C plate reads
+it); skipped, it is not used up either (Red Dust's "Then C for the chute" is
+not said to a pilot who armed the chute in orbit, whose plate shows no C). Its
+radio event carries the word (StoryEvent.chute), and the director checks it
+again as each line comes up: a line kept waiting behind another (up to the
+radio's cut) is left out if the chute has changed meanwhile.
 
 Where a flight starts (`Start`): "pad", "orbit" (at `altitude`), or "landed":
 standing at `site`. A "landed" start with `where="last"` (START_WHERE) starts
@@ -137,6 +144,7 @@ DELAY_MOMENTS = ("after_start", "after_liftoff")    # with "stalled:<id>", the m
 AFTER_MOMENTS = tuple(m for m in MOMENT_NAMES if m not in DELAY_MOMENTS)   # Trigger.after_moment: one of these,
                                                     # or "event:<kind>", "objective:<id>", "missed:<id>" (the moments
                                                     # the tracker remembers: the ones it announces, as they come)
+CHUTE_STATES = ("none", "packed", "armed", "open", "spent")     # Trigger.chute: World.chute_state()'s words
 
 
 @dataclass(frozen=True)
@@ -178,6 +186,8 @@ class Trigger:
                                               # None: either (a skipped trigger keeps its moment for a later frame)
     after_moment: str | None = None           # only once this moment has come earlier in the flight (AFTER_MOMENTS,
                                               # or "event:", "objective:", "missed:" ones); skipped, not used up
+    chute: str | None = None                  # only while World.chute_state() is this (CHUTE_STATES: "packed", a
+                                              # chute still to arm, as descent's C plate); skipped, not used up
 
 
 @dataclass(frozen=True)
@@ -307,6 +317,7 @@ class StoryEvent:
     objective: str | None = None    # objective_done, and quest_failed for "missed"
     reason: str | None = None       # quest_failed: FAIL_REASONS
     knot: str | None = None         # radio
+    chute: str | None = None        # radio, from a Trigger.chute: spoken only while the chute is still this
 
 
 class QuestTracker:
@@ -346,6 +357,8 @@ class QuestTracker:
         self._pass_watch = self._watches("passed")
         self._passes: dict[str, passing.SitePass] = {}   # landing objective id -> its site going by ("passed")
         self._where: str | None = None        # this frame: "air", "ground" (landed or touching) or None (gone)
+        self._chute_watch = any(t.chute is not None for t in self.flight.triggers)
+        self._chute: str | None = None        # this frame: World.chute_state(), read only when a trigger asks
         self._map_view: bool | None = None
 
     def _watches(self, moment: str) -> bool:
@@ -368,6 +381,9 @@ class QuestTracker:
         self._map_view = map_view
         v = world.vessel
         self._where = None if v.destroyed else "ground" if v.landed or v.in_contact else "air"
+        if self._chute_watch:
+            chute_state = getattr(world, "chute_state", None)
+            self._chute = chute_state() if callable(chute_state) else None
         self._sim_dt = 0.0 if self._last_time is None else max(0.0, world.time - self._last_time)
         self._frame_dt = max(0.0, float(real_dt)) if real_dt is not None else self._sim_dt
         self._last_time = world.time
@@ -666,9 +682,11 @@ class QuestTracker:
             return False                      # not for where the vessel is: unfired, so the moment waits for it
         if trig.after_moment is not None and trig.after_moment not in self._came:
             return False                      # too soon (Red Dust's chute line on a cut before the deorbit): unfired
+        if trig.chute is not None and self._chute != trig.chute:
+            return False                      # not with the chute as it is (that line, the chute armed): unfired
         if trig.on.startswith("clock:") and self.clock is not None and self._heard_by_now(trig.on[6:]):
             self._fired.add(i)
             return False                      # already heard this run (in an earlier flight), or overtaken
         self._fired.add(i)
-        out.append(StoryEvent("radio", t, knot=trig.radio))
+        out.append(StoryEvent("radio", t, knot=trig.radio, chute=trig.chute))
         return True

@@ -58,8 +58,8 @@ The story's own turns (all opt-in, in the story module):
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Callable
 
 import pygame
 
@@ -160,11 +160,16 @@ class RadioLine:
     mood: str | None
     text: str
     seconds: float                # how long it stays up
+    still: Callable[[], bool] | None = field(default=None, repr=False, compare=False)
+                                  # None, or: spoken only if this is still true as it comes up (a line kept
+                                  # waiting behind another, up to RADIO_CUT_S, may be out of date by then:
+                                  # Red Dust's "Then C for the chute", the chute armed meanwhile; Trigger.chute)
 
 
 class Radio:
     """The one-line strip: lines play in turn without pausing anything. The newest message wins: it
-    replaces whatever was waiting and cuts the line on screen short."""
+    replaces whatever was waiting and cuts the line on screen short. A line whose `still` is false by the
+    time it would come up is left out, unheard, and a line it cut short gets its time back."""
 
     def __init__(self) -> None:
         self.queue: list[RadioLine] = []
@@ -172,6 +177,8 @@ class Radio:
         self.left = 0.0
         self.age = 0.0                # seconds the current line has been up
         self.heard: list[RadioLine] = []
+        self.cut_back = 0.0           # seconds a newer message cut from the line on screen: given back to it if
+                                      # that message is left out as it would come up (its `still` false)
 
     def play(self, lines: list[RadioLine], now: bool = False) -> None:
         """Play these lines next. `now`: replace the line on screen at once (it is out of date), rather than
@@ -182,7 +189,9 @@ class Radio:
         if self.line is None or now:
             self._next()
         else:
-            self.left = min(self.left, RADIO_CUT_S)
+            cut = min(self.left, RADIO_CUT_S)
+            self.cut_back += self.left - cut
+            self.left = cut
 
     def update(self, dt: float) -> None:
         if self.line is None:
@@ -195,8 +204,15 @@ class Radio:
     def clear(self) -> None:
         self.queue.clear()
         self.line = None
+        self.cut_back = 0.0
 
     def _next(self) -> None:
+        while self.queue and self.queue[0].still is not None and not self.queue[0].still():
+            self.queue.pop(0)         # out of date while it waited (the chute armed meanwhile): left out ...
+        if not self.queue and self.line is not None and self.cut_back > 0.0:
+            self.left, self.cut_back = self.left + self.cut_back, 0.0     # ... and the line it cut short
+            return                                                    # stays its time
+        self.cut_back = 0.0
         self.line = self.queue.pop(0) if self.queue else None
         self.left = self.line.seconds if self.line is not None else 0.0
         self.age = 0.0
@@ -505,7 +521,11 @@ class StoryDirector:
     def _on_story_event(self, se) -> None:
         scene = self.scene
         if se.kind == "radio":
-            self.radio.play(self.radio_lines(se.knot), now=self._cut_radio)
+            lines = self.radio_lines(se.knot)
+            chute = getattr(se, "chute", None)        # a Trigger.chute line: still so as each line comes up
+            if chute is not None:
+                lines = [replace(line, still=lambda: self._chute_is(chute)) for line in lines]
+            self.radio.play(lines, now=self._cut_radio)
             self._cut_radio = False
         elif se.kind == "objective_done":
             scene.audio.play("toast", 0.5)
@@ -538,6 +558,11 @@ class StoryDirector:
             if se.reason == "missed" and self.state.get("abort_misses") >= story_tuning.HINT_AFTER_MISSES:
                 hint = text.FAIL_HINT_AGAIN
             self.fail_hint = hint
+
+    def _chute_is(self, word: str) -> bool:
+        """Is the flight's chute `word` now (World.chute_state(): "packed", "armed", ...)?"""
+        chute_state = getattr(self.scene.world, "chute_state", None) if self.scene is not None else None
+        return callable(chute_state) and chute_state() == word
 
     def _routed(self, reason: str, hit: bool = False) -> None:
         """A failure a route takes (Beat.on_fail): no hint card, no retry, no line left on the radio, and the
