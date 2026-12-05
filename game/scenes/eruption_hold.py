@@ -8,11 +8,16 @@ The pilot's hands are off through the hold, so the game flies it, as Lark says:
     on_the_ground(world)    touching the ground or standing on it: it stays put ...
     stay_put(scene)         ... the engine cut and the steering help on STAY_PUT_STEERING
 
-eruption_flight imports these and keeps their names (eruption_flight.PullUp, stay_put, ...).
+The last two are every story's (story_hold.py: a rocket on the ground stays put whenever a story clock runs out,
+DECISIONS entry 86); they are kept here by name. eruption_flight imports these and keeps their names
+(eruption_flight.PullUp, stay_put, ...).
 """
 from __future__ import annotations
 
 import math
+
+from game.scenes.story_hold import (  # noqa: F401 (every story's hold on the ground, kept here by name)
+    STAY_PUT_STEERING, on_the_ground, stay_put)
 
 # --------------------------------------------------------------------------
 # Tuning
@@ -35,30 +40,7 @@ PULL_UP_MARGIN_MS = 1.0        # the long hold when its delta-v covers its fall,
                                # while the tank lasts and coasts on up (hovering instead kept it up for less time)
 PULL_UP_DRIFT_COST = 0.5       # ... and this much a m/s of sideways drift (its nose starts along its retrograde, so the
                                # first of the burn goes sideways: 1 % of a tank, 4 m/s sideways, ran dry and set down)
-STAY_PUT_STEERING = "up"       # the clock out with the lander on the ground: its steering help (the nose straight up;
-                               # on its legs the sim lets go, so it settles onto them). RETRO, as the descent flies,
-                               # turned it nose-down on a bounce: 4 % of throttle at the touch cartwheeled it twice
-
-
-def on_the_ground(world) -> bool:
-    """Is the lander, in one piece, touching the ground or standing on it (where a Trigger with airborne=False
-    plays: Lark's "Stay put, pilot. Engine off.")?"""
-    v = world.vessel
-    return not v.destroyed and (v.landed or v.in_contact)
-
-
-def stay_put(scene) -> None:
-    """Lark's "Stay put, pilot. Engine off." for a lander on the ground as she wakes: the engine cut (the pilot's
-    hands are off through the hold, so it stays cut) and the steering help on STAY_PUT_STEERING, so a leg's
-    bounce turns the nose up, never over: it stands where it touched down until the cut. A landing autopilot
-    (a scripted run's) lets go too."""
-    world = scene.world
-    v = world.vessel
-    scene.autopilot = None
-    scene.throttle = 0.0
-    v.input_throttle = 0.0
-    v.sas_mode = STAY_PUT_STEERING
-    world.set_warp(0)
+# (STAY_PUT_STEERING, the steering help of a lander on the ground in the hold, is story_hold.py's: every story's)
 
 
 def needs_pull_up(world) -> bool:

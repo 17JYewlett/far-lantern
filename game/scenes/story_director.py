@@ -31,10 +31,11 @@ ticks objectives, shows a kind hint card on a failure and restarts the attempt
 site passed in orbit back to the run-in, once there has been time to read the
 card: AUTO_RETRY_READ_S); the card is read at 1x warp, and the
 clock holds while it is up: the pilot's hands are off), and keeps the landed lander for the climb home (refit: engine
-off, the flight's fuel, the steering help on hold). Coming to rest, a steering
-help that follows the path (retrograde) becomes hold, so a hop never flips the
-rocket. Story flights fly in a sandbox session (StoryFlow.session): free
-flight's logbook, rocket, name, worlds and bests never see them.
+off, the flight's fuel, the steering help on hold). When the clock runs out mid-flight, a rocket on the ground
+stays put through the hold: the engine cut, the nose held up (story_hold.py, DECISIONS entry 86). Coming to
+rest, a steering help that follows the path (retrograde) becomes hold, so a hop never flips the rocket. Story
+flights fly in a sandbox session (StoryFlow.session): free flight's logbook, rocket, name, worlds and bests never
+see them.
 
 The story's own turns (all opt-in, in the story module):
 
@@ -76,6 +77,7 @@ from game.input import pad as input_pad
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.scenes import key_text
 from game.scenes import story_climb
+from game.scenes import story_hold
 from game.sim import missions
 from game.sim import orbit as sim_orbit
 from game.sim.autopilot import GravityTurnAutopilot
@@ -459,6 +461,7 @@ class StoryDirector:
             hold = story_tuning.OUT_HOLD_BY_STORY_S.get(self.story.id, OUT_HOLD_S)
             if self.eruption is not None:             # Warm Ground's descent: a low lander pulls up through the hold
                 hold = self.eruption.clock_out(hold, OUT_HOLD_S)
+            story_hold.clock_out(scene)               # a rocket on the ground stays put through it (story_hold.py)
             self._leave("interrupted", hold)
         elif self.phase == "failed":
             self.timer += dt
@@ -469,6 +472,8 @@ class StoryDirector:
 
     def _leaving(self, dt: float) -> bool:
         self.timer += dt
+        if self.outcome == "interrupted":
+            story_hold.keep(self.scene)               # the clock's hold: on the ground (or come down since), it stays
         self.radio.update(dt)
         self.state.pass_time(dt)                      # the run's time; the clock holds once the flight is over
         if self.timer < self.hold:

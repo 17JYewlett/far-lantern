@@ -13,6 +13,11 @@
                      they walk, and the storm catches them on the way: A Week Apart.
     red_hop_storm    down far on purpose, hop over, and the storm forced during the hop: A Week Apart.
     red_snug         the storm forced during the descent: Snug.
+    red_grounded     the descent flown as red_rescued, but the pilot's own hands from BRAKE_FROM_M up, W held
+                     from there to the ground, and the storm forced the moment the legs first touch (before the
+                     lander comes to rest): it must stand through the hold with its engine off (checked every
+                     frame: never STAND_LIFT_M up, never STAND_TILT_DEG over; game/scenes/story_hold.py), then
+                     Snug.
     red_silence      the climb crashed on purpose (the sim's own crash, 1 s after liftoff): the route to
                      the lost ending, Still Calling (Juno's engine came, the rock stayed).
 
@@ -23,18 +28,24 @@ gets the burn OFF_TARGET_LEAD_DEG earlier, so it comes down short of it (about
 from __future__ import annotations
 
 import math
+import sys
 
 import pygame
 
 from game.sim import missions
 from game.sim.autopilot import GravityTurnAutopilot, LandingAutopilot
 from game.sim.orbit import wrap_angle
-from .spec import Run, key
+from .spec import HELD, Run, key
 
 OFF_TARGET_LEAD_DEG = 25.0       # Run.off_target: the descent's burn this much earlier, so it lands short
 CLIMB_AFTER_S = 1.5              # the climb: the gravity-turn autopilot takes it this long into the beat
 HOP_AFTER_S = 1.5                # the hop: the hop pilot takes it this long into the beat (and after a far landing)
 SLOW_CLOCK_S = {"red_apart": 70.0}   # run name -> the storm clock left as its descent begins (a slow pilot)
+GROUNDED_RUNS = ("red_grounded",)    # runs whose pilot takes over from the landing autopilot BRAKE_FROM_M up, W held
+BRAKE_FROM_M = 0.6               # ... to the ground (its 29 % comes to 49 % at the touch, over the hover: from 2 m it
+                                 # stopped short and climbed away), and whose storm comes as the legs first touch
+STAND_LIFT_M = 0.3               # ... the lander then stays on its legs through the hold: never this high (before
+STAND_TILT_DEG = 8.0             # DECISIONS entry 86 the 49 % stayed on through the hold), nor tipped this far
 
 RUNS = {
     "red_rescued": Run(ending="rescued", choices="held", timed=True),
@@ -44,6 +55,7 @@ RUNS = {
     "red_apart": Run(ending="apart", choices="walk", off_target=("down",)),
     "red_hop_storm": Run(ending="apart", choices="hop", off_target=("down",), clock_out="hop"),
     "red_snug": Run(ending="snug", choices="held", clock_out="down"),
+    "red_grounded": Run(ending="snug", choices="held"),
     "red_silence": Run(ending="silence", choices="lost", crash={"up": 1}),
 }
 CHOICES = {
@@ -82,6 +94,42 @@ def fly_down(p, scene, d, f, t) -> None:
     if f.get("cut") and not f.get("map") and v.altitude() < 60.0:
         f["map"] = True
         p.shot("down_low")
+    if p.name in GROUNDED_RUNS and f.get("cut"):
+        _grounded(p, scene, d, f)
+
+
+def _grounded(p, scene, d, f) -> None:
+    """GROUNDED_RUNS: the pilot's own hands from BRAKE_FROM_M up, W held hard to the ground; the storm as the legs
+    first touch (before the lander comes to rest), then every frame of the hold watched (_stays_put)."""
+    v = scene.world.vessel
+    if not f.get("braking") and not v.landed and v.altitude() < BRAKE_FROM_M:
+        f["braking"] = True
+        scene.autopilot = None                        # the landing autopilot lets go: the pilot's W from here
+        scene.throttle = v.input_throttle
+        HELD.add(pygame.K_w)
+    if f.get("braking") and not f.get("grounded") and v.in_contact and not v.landed:
+        f["grounded"] = True
+        d.state.clock.left = 0.0                      # the storm, as the legs touch with W still held
+        _stays_put(p, scene, d)
+        p.shot("down_touch")
+
+
+def _stays_put(p, scene, d) -> None:
+    """Watch every frame of the storm's hold that follows: the lander keeps its engine off and stands on its legs
+    (story_hold.py). A frame that breaks it stops the smoke."""
+    update = d.update
+
+    def watched(dt, sim_dt, events):
+        left = update(dt, sim_dt, events)
+        if d.phase == "leaving":
+            v = scene.world.vessel
+            tilt = abs(math.degrees(wrap_angle(v.angle - v.up_angle())))
+            if v.destroyed or v.input_throttle > 0.0 or v.altitude() > STAND_LIFT_M or tilt > STAND_TILT_DEG:
+                failure = getattr(sys.modules.get(type(p).__module__), "SmokeFailure", AssertionError)
+                raise failure(f"{p.name}: the lander did not stay put in the storm's hold (height "
+                              f"{v.altitude():.2f} m, tilt {tilt:.0f} deg, throttle {v.input_throttle:.2f})")
+        return left
+    d.update = watched                                # the flight scene calls this every frame
 
 
 class HopPilot:
