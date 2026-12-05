@@ -1064,9 +1064,12 @@ dry to climb clear gets the director's short hold instead (`OUT_HOLD_S`,
 radio says so: `radio_erupts_landed` (Lark, "Stay put, pilot. Engine off.")
 plays instead of `radio_erupts` (`Trigger(..., airborne=False)` and
 `airborne=True`), and the ending is told from the ground (`sheltered_down`).
-The game does what Lark says (`eruption_flight.stay_put`): the engine is
-cut and the steering help turns to UP, so a lander that touched down with a
-touch of W still on stands through the hold and never lifts or tips. The
+The game does what Lark says (`stay_put`, `game/scenes/story_hold.py`): the
+engine is cut and the steering help turns to UP, so a lander that touched
+down with a touch of W still on stands through the hold and never lifts or
+tips. Every story's clock does the same for a rocket on the ground (Red
+Dust's storm, Frost Morning's dawn, the tutorial's tea; DECISIONS entry
+86), while Warm Ground's pull-up still flies a lander that is in the air. The
 title card keeps off her while she erupts (`Hud.keep_title_off`, her cone
 and the column over it: `eruption_flight.her_box`, told as the world is
 drawn, before the HUD places the card: `EruptionFlight.keep_title_off`), and

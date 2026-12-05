@@ -803,7 +803,11 @@ story_director.StoryDirector          # FlightScene's hooks for a story flight (
                                       # .eruption: eruption_flight.EruptionFlight, or None (Warm Ground's volcano)
 EruptionFlight.clock_out(hold, short) -> float   # the clock out mid-flight: a low lander in a loud flight
                                       # pulls up through the hold (eruption_flight.PullUp); `short` if too dry;
-                                      # one on the ground stays put (stay_put; both in eruption_hold.py)
+                                      # one on the ground stays put (PullUp in eruption_hold.py; stay_put
+                                      # in story_hold.py, kept by name in both: DECISIONS entry 86)
+story_hold.clock_out(scene) -> bool; story_hold.keep(scene)   # any story clock out mid-flight: a rocket on
+                                      # the ground stays put through the hold (engine cut, steering UP);
+                                      # keep() leaves one an autopilot flies (flying_itself) alone
 eruption.Marmalade.for_story(story_id, sites, system) -> Marmalade | None   # a story's volcano
                                       # (eruption.VOLCANO_SITES); her cone is io_volcano.py
 eruption.on_her(story_id, sites, body_id, angle, radius) -> bool   # on her cone (half io_volcano.CONE_M

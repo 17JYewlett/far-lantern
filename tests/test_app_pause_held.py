@@ -311,6 +311,7 @@ def test_free_flights_call_out_gives_way_to_the_plate_and_comes_back_where_it_wa
     assert drawn and drawn[0] == before
 
 
+@needs_pause
 def test_a_pad_flight_held_on_the_pad_shows_no_opening_call_out(monkeypatch):
     from game.scenes import flight_view
     drawn = []

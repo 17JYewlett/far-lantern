@@ -105,7 +105,8 @@ its own (it needs a run): use `--story`.
 | `story_plates.py` | Where the story flight's plates and leaders go: leaders that cross, the landing place's side, the decals kept whole |
 | `eruption.py` | `Marmalade`, Warm Ground's volcano: her stage and heat on the story clock (`stage_for`, `heat_for`, `follow`), her eruption (`wake`, `update`) and her particles (`draw`), and whether a place is on her cone (`on_her`). Pure but for drawing |
 | `eruption_flight.py` | Marmalade in a story flight: the director's hooks (`attach`, `update`, `draw`), what her waking does, the descent lander in the hold (`clock_out`), and her plate and edge tag on the overlay (`draw_marks`) and on the box art (`draw_box_plate`). It keeps the names of the two below (`eruption_flight.PullUp`, `stay_put`, `TAG_PAD`, ...) |
-| `eruption_hold.py` | The descent lander in the hold as she wakes, flown by the game since the pilot's hands are off: `needs_pull_up` (in the air on a path that dips under the low orbit), `PullUp` (the scene's autopilot: nose up, a steady climb, then a lean along its orbit; `can_climb` picks the long or short hold), `on_the_ground` and `stay_put` (the engine cut, the steering help on UP) |
+| `eruption_hold.py` | The descent lander in the hold as she wakes, flown by the game since the pilot's hands are off: `needs_pull_up` (in the air on a path that dips under the low orbit), `PullUp` (the scene's autopilot: nose up, a steady climb, then a lean along its orbit; `can_climb` picks the long or short hold), and, by name, `on_the_ground` and `stay_put` from `story_hold.py` |
+| `story_hold.py` | Any story clock run out mid-flight (DECISIONS entry 86): a rocket touching the ground or standing on it stays put through the hold, as on Warm Ground (`on_the_ground`, `stay_put`: the engine cut, any autopilot let go, the steering help on `STAY_PUT_STEERING`, UP). `clock_out` at the clock-out, `keep` every frame of the hold (one that comes down in the hold stays put too, unless an autopilot is flying it: `flying_itself`, so Warm Ground's pull-up climbs on). The director calls both |
 | `eruption_tag.py` | Where her edge tag goes: at the view's edge when she is off screen, or just past the HUD pieces she is behind, its arrow pointing at her (`spot`), clear of the HUD and of what the overlay has drawn. `behind` has a margin each way (`BEHIND_IN`, `BEHIND_OUT`), so she does not flicker between plate and tag; `stop_short` ends her plate's leader before a piece she is just under |
 | `io_volcano.py` | Marmalade's cone as pixel art, like the rockets: three pictures (asleep, stirring, awake), baked once, stood on the ground (`draw_cone`) |
 | `tuning.py` | The free-flight scenes' numbers: camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop. The menu and story scenes keep theirs in a table at the top of their own file |
@@ -742,7 +743,12 @@ Story flights say none of this. On the card, the goal's `QUICKER` hint
   frames in a row, never chasing a toast still finding its place), and a
   plate that has changed side keeps to that side for `STEP_CALLOUT_SIDE_S`
   (1 s). It gives way to the toasts, which keep
-  their place; the toasts are unchanged. A pilot who does only what the
+  their place; the toasts are unchanged. A call to act (a toast that names
+  a key, DECISIONS entry 80) and the title card are hard: a plate never
+  sits over one past its settle. With every spot open to it over one, it
+  stands aside, not drawn, for at least `STEP_CALLOUT_ASIDE_S` (0.3 s) and
+  until its spot is clear, then comes back there (`flight_labels._aside`;
+  DECISIONS entry 77). A pilot who does only what the
   plates say reaches orbit in the Starter
   (`tests/test_scenes_flight_callouts.py`).
 
@@ -944,7 +950,9 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   it climbs while the tank lasts, and a nearly empty one may set down
   inside it, softly and upright. One touching the ground or standing on it
   stays put, with the 7 s hold: the engine cut and the steering help on UP
-  (`stay_put`, as Lark says). The hold's pieces are in `eruption_hold.py`.
+  (`stay_put`, as Lark says). The hold's pieces are in `eruption_hold.py`;
+  `stay_put` is `story_hold.py`'s, which every story's clock-out uses
+  (DECISIONS entry 86).
   On the climb she erupts with no knock, shake, flash,
   title or first blast (the pilot is flying), a quieter rumble, and her
   plate hidden once the lander has lifted off; if the clock runs out while

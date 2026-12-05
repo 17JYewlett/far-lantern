@@ -749,6 +749,7 @@ over five minutes (`tea_home` and `tea_twice` too).
 | `red_apart` | down far with the clock low (a slow pilot), the walk: the storm catches them | A Week Apart | 2:28 | 00:00 |
 | `red_hop_storm` | down far, the storm forced during the hop | A Week Apart | 2:14 | forced to 00:00 |
 | `red_snug` | the storm forced during the descent | Snug | 1:13 | forced to 00:00 |
+| `red_grounded` | the descent with the pilot's own W held from 0.6 m, the storm forced as the legs touch: every frame of the hold checks the lander stays put (DECISIONS entry 86) | Snug | 1:59 | forced to 00:00 |
 | `red_silence` | Juno's engine, no rock, the climb crashed on purpose (the route) | Still Calling | 2:32 | 02:50 |
 | `io_data` (timed) | the case, round the plume | Every Tremble | 2:51 | 00:47 |
 | `io_lifted` (timed) | no case, through the ash | Lifted Clear | 3:04 | 01:45 |

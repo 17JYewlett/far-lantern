@@ -2098,6 +2098,8 @@ was over the toast's first letters.
 **To reverse.** `PAUSE = False` in `game/config.py`: Esc in a flight shows
 the note again, and neither Esc nor the window pauses
 (`tests/test_app_pause.py` and `tools/pad_smoke.py` follow the switch).
+For a pause plate that may sit over a toast when nothing is clear, drop
+`keep=toasts(app)` from `Pause.draw`'s `pause_plate.place` call.
 
 ## 72. Esc or Options / Menu on the lid asks once before quitting
 
@@ -2903,7 +2905,7 @@ climbed 40 m; Frost Morning's Sample Kettle lit on the pad as dawn ran out
 climbed 113 m, and the tutorial's rocket 19 m. Then the next scene told it
 as never having left the ground (Red Dust's "We sit it out", Frost
 Morning's too late, the tutorial's tea). Now each stands
-on its legs through the hold: no rise over 0.03 m, no tilt over 1 degree
+on its legs through the hold: no rise over 0.05 m, no tilt over 2 degrees
 (a lander sliding sideways at the touch still tilts as the ground turns it,
 14 degrees at 0.6 m/s, as before).
 
