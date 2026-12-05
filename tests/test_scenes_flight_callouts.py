@@ -349,6 +349,106 @@ def test_a_plate_that_changed_side_keeps_to_it_for_a_while():
     assert sides[-1][1] == 1                                   # after that, back to the clear side
 
 
+def test_a_plate_held_to_its_side_takes_a_spot_there_off_a_call_to_act():
+    """2026-12-05 review, at 1024x576: a plate kept to its side sat over "High enough! X now" for most of a
+    second, because that spot covered least there. A call to act and the title card are hard: on its side it
+    takes a spot over anything else first, and it does not hop back to the side it left either."""
+    import pygame
+    from game.scenes import flight_labels
+
+    lw, lh, sw, sh = 512, 288, 120, 19
+    tx, ty = 256, 144
+    right = {key: spot for key, spot in flight_labels._spots(lw, lh, tx, ty, sw, sh) if key[0] == 1}
+    mine = (1, 1, 0)
+    toast = pygame.Rect(right[mine][0] + 10, right[mine][1] + 5, 10, 4)        # a corner of the call to act
+    decals = [pygame.Rect(x + 10, y + 5, 40, 8) for key, (x, y) in right.items() if key != mine]
+    clock = 5.0
+    place = fc.PlateSpot(key=mine, moved=clock - 1.0, turned=clock - 0.2)         # settled, but it just turned
+    before = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, decals + [toast], place, clock)
+    assert before == right[mine]               # with no word of what is hard: it covers least there, it stays
+    place = fc.PlateSpot(key=mine, moved=clock - 1.0, turned=clock - 0.2)
+    spot = flight_labels._callout_spot(lw, lh, tx, ty, sw, sh, decals + [toast], place, clock, hard=[toast])
+    assert place.key[0] == 1 and place.key != mine, place.key                  # its side, off the toast
+    assert not pygame.Rect(spot[0], spot[1], sw, sh).colliderect(toast)
+
+
+def test_a_plate_with_nowhere_clear_of_a_call_to_act_stands_aside_and_comes_back():
+    """With every spot on its side over a call to act (or the title card), a plate stands aside, not drawn, once
+    its settle is out, instead of sitting over it; it comes back where it is clear, never back on the side it
+    left within STEP_CALLOUT_SIDE_S, never after less than STEP_CALLOUT_ASIDE_S aside, and it never moves on two
+    frames in a row on screen. Through draw_opening_callout, as the flight draws it, with a stand-in HUD."""
+    import pygame
+    from game.scenes import flight_labels
+    from game.ui import callouts
+
+    size, k = (1024, 576), 2
+    lw, lh = size[0] // k, size[1] // k
+    tx, ty = 256, 144
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    sw, sh = callouts.plate_size("X", "Engine off")
+    hard: list = []
+    hud = SimpleNamespace(calls_to_act=lambda: list(hard))
+    place, clock, log = fc.PlateSpot(), 0.0, []
+
+    def frame():
+        nonlocal clock
+        r = flight_labels.draw_opening_callout(ui, (tx * k, ty * k), "X", "Engine off", clock, number=3,
+                                               pressed=False, place=place, hud=hud)
+        log.append((clock, None if r.w == 0 else (r.x, r.y), place.key, place.moved, place.turned))
+        clock += DT
+        return r
+
+    for _ in range(30):
+        frame()
+    assert log[-1][1] is not None and log[-1][2][0] == 1                       # up and right, drawn
+    hard[:] = [pygame.Rect(tx + 8, 0, lw - tx - 8, lh)]                         # a call to act over the right
+    frame()
+    turned = place.turned
+    assert log[-1][1] is not None and log[-1][2][0] == -1 and turned is not None   # round to the left at once
+    start = len(log)
+    hard[:] = [pygame.Rect(0, 0, tx - 8, lh)]                                   # ... and now over the left
+    while clock < turned + tuning.STEP_CALLOUT_SIDE_S + 1.0:
+        frame()
+    held = log[start:]
+    box = lambda at: pygame.Rect(at[0], at[1], sw, sh)                          # noqa: E731
+    over = [t for t, at, *_ in held if at is not None and box(at).colliderect(hard[0])]
+    assert over and max(over) - min(over) < tuning.STEP_CALLOUT_SETTLE_S        # it sat out its settle, no more
+    aside = [t for t, at, *_ in held if at is None]
+    assert aside and min(aside) - turned >= tuning.STEP_CALLOUT_SETTLE_S - DT   # then it stood aside
+    back = next(t for t, at, *_ in held if at is not None and t > min(aside))
+    assert back - min(aside) >= tuning.STEP_CALLOUT_ASIDE_S - 1e-6
+    assert back - turned >= tuning.STEP_CALLOUT_SIDE_S - 1e-6                   # never back on the right sooner
+    assert all(at is None or key[0] == -1 for t, at, key, *_ in held if t < back)
+    assert held[-1][1] is not None and held[-1][2][0] == 1 and not box(held[-1][1]).colliderect(hard[0])
+    spots = [at for _, at, *_ in log]
+    moves = [i for i in range(1, len(spots)) if None not in (spots[i - 1], spots[i]) and spots[i - 1] != spots[i]]
+    settle = round(tuning.STEP_CALLOUT_SETTLE_S / DT)
+    assert all(b - a >= settle for a, b in zip(moves, moves[1:])), moves      # on screen: never frame on frame
+
+
+def test_calls_to_act_are_the_urgent_toasts_and_the_title_card():
+    """What the plate keeps off (flight_labels.calls_to_act): the toast up when it asks for action now, and the
+    title card, as the HUD drew them; a plain note is not one."""
+    import pygame
+    from game.scenes import flight_labels
+    from game.ui import Hud, HudState
+
+    pygame.font.init()
+    hud = Hud((1024, 576))
+    ui = pygame.Surface((1024, 576), pygame.SRCALPHA)
+    flying = dict(body_name="Earth", situation="flying", altitude=200.0, speed=80.0, fuel_frac=0.3, throttle=1.0)
+    hud.toast("Out of the air. Stars ahead.", "info", 3.0)
+    hud.update(DT)
+    hud.draw(ui, HudState(**flying))
+    assert hud._toast_rects and flight_labels.calls_to_act(hud) == []
+    hud.urge("High enough! X now, then burn flat at the top.", "info", 5.0)
+    hud.update(DT)
+    hud.draw(ui, HudState(**flying, title_text="FAR LANTERN", title_alpha=1.0))
+    found = flight_labels.calls_to_act(hud)
+    assert hud._toast_rects[0] in found and hud._title_rect in found and len(found) == 2
+    assert flight_labels.calls_to_act(None) == []
+
+
 # ============================================================================ what a flight remembers
 def scene_stub(world, **fields):
     """A stand-in FlightScene with what FlightSteps reads (and what _high_enough_hint needs)."""

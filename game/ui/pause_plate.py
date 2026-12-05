@@ -1,9 +1,9 @@
 """The pause plate: what a held flight shows over the frozen world.
 
     rows = [("carry_on", "Space", "Carry on"), ("again", "R", "Fly again"), ("menu", "Esc", "Menu")]
-    w, h = plate_size("PAUSED", rows)                     logical size
-    x, y = place((w, h), bounds, avoid, gap, prefer)      where it sits: high, near the middle, clear of avoid
-    plate = draw(ui, x, y, "PAUSED", rows, k)             -> Plate(rect, rows): the rows' rects, for clicks
+    w, h = plate_size("PAUSED", rows)                         logical size
+    x, y = place((w, h), bounds, avoid, gap, prefer, keep)    where it sits: high, near the middle, clear of avoid
+    plate = draw(ui, x, y, "PAUSED", rows, k)                 -> Plate(rect, rows): the rows' rects, for clicks
 
 One paper plate on the kit's grid, as the call-out plates are (paper, a 1 px
 decal edge, notched corners): the stencil title, then a row per choice, its
@@ -20,7 +20,9 @@ already drawn on the UI layer: a call-out's leader, a label on the world). It
 looks first in the top DEPTH of the frame, then lower down; only with no spot
 clear anywhere does it give up the gap and sit flush, and only then does it
 give up `prefer`; only with nothing clear at all does it take the spot that
-covers least. The search is exact, not on a grid: a highest spot always has
+covers least, and even then never one over a rect in `keep` (the toasts up:
+"High enough! X now" is read through the pause) while a spot clear of them is
+left. The search is exact, not on a grid: a highest spot always has
 its top on the frame's top or on the bottom of something it keeps clear of,
 and the spot nearest the middle on that row has a side on the middle or
 against something, so those are the only places it tries (about a thousand,
@@ -105,17 +107,21 @@ def _highest_clear(w: int, h: int, bounds: pygame.Rect, rects: list[pygame.Rect]
 
 
 def place(size: tuple[int, int], bounds: pygame.Rect, avoid: list[pygame.Rect], gap: int = 0,
-          prefer: list[pygame.Rect] | tuple = ()) -> tuple[int, int]:
+          prefer: list[pygame.Rect] | tuple = (), keep: list[pygame.Rect] | tuple = ()) -> tuple[int, int]:
     """Top-left of the plate: the highest spot in `bounds`, then the one nearest the middle, that is clear of
     every rect in `avoid` (and, if it can be, in `prefer`) by `gap` pixels. With `prefer` and then without it,
     it tries in turn: the top DEPTH of the bounds with the gap, all of them with the gap, the top DEPTH flush,
-    all of them flush. With nothing clear of `avoid`, the spot that covers least of it."""
+    all of them flush. With nothing clear of `avoid`, the spot that covers least of it; but never one over a
+    rect in `keep` (a toast: it is read through the pause) while a spot clear of them is left, `gap` from them
+    if it can be."""
     w, h = size
     left, right = bounds.left, max(bounds.left, bounds.right - w)
     mid = max(left, min(right, bounds.centerx - w // 2))
     floor = max(bounds.top, bounds.bottom - h)                  # the lowest top that keeps the plate inside
     band = max(bounds.top, min(floor, bounds.top + int(bounds.h * DEPTH)))
+    kept = [pygame.Rect(a) for a in keep if a.w > 0 and a.h > 0]
     hard = [pygame.Rect(a) for a in avoid if a.w > 0 and a.h > 0]
+    hard += [r for r in kept if r not in hard]
     soft = [pygame.Rect(a) for a in prefer if a.w > 0 and a.h > 0]
     for rects in ((hard + soft, hard) if soft else (hard,)):
         spaced = [r.inflate(2 * gap, 2 * gap) for r in rects] if gap > 0 else rects
@@ -123,10 +129,17 @@ def place(size: tuple[int, int], bounds: pygame.Rect, avoid: list[pygame.Rect], 
             spot = _highest_clear(w, h, bounds, blocks, lowest, mid)
             if spot is not None:
                 return spot
+    kept_spaced = [r.inflate(2 * gap, 2 * gap) for r in kept] if gap > 0 else kept
+    xs = set(range(left, right + 1, FALLBACK_STEP)) | {mid}
+    ys = set(range(bounds.top, floor + 1, FALLBACK_STEP))
+    for r in kept_spaced + kept:                                # and flush against each kept rect, beside or above
+        xs |= {r.right, r.left - w}
+        ys |= {r.bottom, r.top - h}
     best, best_rank = (mid, bounds.top), None
-    for y in range(bounds.top, floor + 1, FALLBACK_STEP):
-        for x in sorted(set(range(left, right + 1, FALLBACK_STEP)) | {mid}):
-            rank = (_cover(pygame.Rect(x, y, w, h), hard), y, abs(x - mid))
+    for y in sorted(v for v in ys if bounds.top <= v <= floor):
+        for x in sorted(v for v in xs if left <= v <= right):
+            r = pygame.Rect(x, y, w, h)
+            rank = (_cover(r, kept), _cover(r, hard), _cover(r, kept_spaced), y, abs(x - mid))
             if best_rank is None or rank < best_rank:
                 best, best_rank = (x, y), rank
     return best

@@ -133,6 +133,29 @@ def test_a_note_that_comes_while_held_shows_and_the_plate_keeps_clear_of_it(size
         assert app.pause.plate.rect == plate
 
 
+@needs_pause
+@pytest.mark.parametrize("size", HELD_SIZES)
+def test_held_with_high_enough_up_the_plate_leaves_the_call_to_act_whole(size):
+    """2026-12-05 review: held on the run's first free flight at 1024x576 while "High enough! X now" was up, the
+    plate sat on the toast's left end: the title card, the HUD, the rocket and the toast leave no spot clear of
+    all. The toasts are kept clear (pause.toasts): the plate covers least of the rest, never the call to act."""
+    app = flight("pad", size)
+    key(app, pygame.K_SPACE)
+    for _ in range(int(20 / DT)):
+        steps(app)
+        if "High enough" in up(app):
+            break
+    assert "High enough" in up(app)
+    steps(app, 50)
+    key(app, pygame.K_ESCAPE)
+    assert app.paused
+    frame(app, 30)
+    hud = app.scene.hud
+    assert hud._toasts[0].urgent and hud._toast_rects
+    assert app.pause.plate.rect.collidelist(hud._toast_rects) < 0, (app.pause.plate.rect, hud._toast_rects)
+    assert app.pause.plate.rect.collidelist(app_pause.toasts(app)) < 0
+
+
 # ----------------------------------------------------------------------------
 # the sound
 # ----------------------------------------------------------------------------

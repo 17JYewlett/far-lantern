@@ -46,7 +46,10 @@ flight still held keeps its one-shots waiting), and the game waits for a key.
 The plate is placed when the pause starts, clear of `avoid` (the HUD's pieces
 and toasts, the reserved panels, the now-playing notice, the rocket), and
 placed again whenever one of those comes into its place (a toast that comes
-up while held); never because one went away. Free flight's step call-out is
+up while held); never because one went away. With no spot clear of them all
+(1024x576, the title card up) it covers what it must, but never a toast
+(`toasts`: "High enough! X now" is read through the pause) while a spot
+clear of the toasts is left. Free flight's step call-out is
 not drawn while held (FlightScene._draw_opening_hint): the plate's rows say
 what to do, and at 1024x576 there is no spot clear of it and the HUD both.
 
@@ -280,7 +283,7 @@ class Pause:
             e = style.HUD_EDGE
             bounds = pygame.Rect(e, e, lw - 2 * e, lh - 2 * e)
             self._spot = (key, pause_plate.place((w, h), bounds, known, gap=style.HUD_GAP,
-                                                 prefer=drawn(ui, k, known)), known)
+                                                 prefer=drawn(ui, k, known), keep=toasts(app)), known)
         x, y = self._spot[1]
         self._k = k
         self.plate = pause_plate.draw(ui, x, y, title, rows, k)
@@ -317,6 +320,16 @@ def avoid(app: Any, k: int) -> list[pygame.Rect]:
     if box is not None:
         out.append(_logical(pygame.Rect(box), k).inflate(2 * VESSEL_CLEAR, 2 * VESSEL_CLEAR))
     return [r for r in out if r.w > 0 and r.h > 0]
+
+
+def toasts(app: Any) -> list[pygame.Rect]:
+    """Logical rects of the HUD's toasts as it last drew them (they are in avoid() too): the plate never covers
+    one while a spot clear of them is left (pause_plate.place's keep), not even when nothing is clear of
+    everything, as at 1024x576 with the title card up; "High enough! X now" is read through the pause."""
+    hud = getattr(getattr(app, "scene", None), "hud", None)
+    own = getattr(hud, "toast_rects", None)
+    rects = own() if callable(own) else getattr(hud, "_toast_rects", ())
+    return [pygame.Rect(r) for r in rects if pygame.Rect(r).w > 0 and pygame.Rect(r).h > 0]
 
 
 def drawn(ui: pygame.Surface, k: int, known: list[pygame.Rect] = ()) -> list[pygame.Rect]:
