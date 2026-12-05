@@ -85,7 +85,10 @@ nothing else listens ("adrift", "passed" and "deorbit" are looked for only then)
 A trigger with `chute` plays only while World.chute_state() is that word
 (CHUTE_STATES; "packed": a chute still to arm, as descent.py's C plate reads
 it); skipped, it is not used up either (Red Dust's "Then C for the chute" is
-not said to a pilot who armed the chute in orbit, whose plate shows no C).
+not said to a pilot who armed the chute in orbit, whose plate shows no C). Its
+radio event carries the word (StoryEvent.chute), and the director checks it
+again as each line comes up: a line kept waiting behind another (up to the
+radio's cut) is left out if the chute has changed meanwhile.
 
 Where a flight starts (`Start`): "pad", "orbit" (at `altitude`), or "landed":
 standing at `site`. A "landed" start with `where="last"` (START_WHERE) starts
@@ -314,6 +317,7 @@ class StoryEvent:
     objective: str | None = None    # objective_done, and quest_failed for "missed"
     reason: str | None = None       # quest_failed: FAIL_REASONS
     knot: str | None = None         # radio
+    chute: str | None = None        # radio, from a Trigger.chute: spoken only while the chute is still this
 
 
 class QuestTracker:
@@ -684,5 +688,5 @@ class QuestTracker:
             self._fired.add(i)
             return False                      # already heard this run (in an earlier flight), or overtaken
         self._fired.add(i)
-        out.append(StoryEvent("radio", t, knot=trig.radio))
+        out.append(StoryEvent("radio", t, knot=trig.radio, chute=trig.chute))
         return True

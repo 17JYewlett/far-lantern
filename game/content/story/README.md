@@ -165,7 +165,11 @@ tracker watches for that moment even when nothing else does (`adrift` and
 (`quests.CHUTE_STATES`; `"packed"`: a chute still to arm, as the descent's
 C plate reads it), and is likewise skipped and not used up: Red Dust's
 "Then C for the chute" is not said to a pilot who armed the chute before
-the engine went off, whose plate shows no C (DECISIONS entry 81).
+the engine went off, whose plate shows no C (DECISIONS entry 81). The word
+goes with the line (`StoryEvent.chute`) and is checked again as each line
+comes up: a line kept waiting behind another is left out if the chute has
+changed meanwhile, and the line it cut short keeps its time (`RadioLine.still`
+in `game/scenes/story_director.py`).
 A trigger on a clock moment is dropped once a later moment has been
 announced, so a clock that jumps to 00:00 says only `out`. The kinds and
 moments are listed at the top of `quests.py`;
@@ -538,7 +542,10 @@ reaches the base), `radio_deorbit_chute` (the engine first cut on the way
 down, `event:engine_off` in the air after the deorbit, as the plate turns
 to C: then C; the air is only 90 metres deep; a cut in orbit before the
 deorbit, a burn begun far too early and stopped on its own X plate, says
-nothing and leaves the line for the real cut, `after_moment="deorbit"`; it
+nothing and leaves the line for the real cut, `after_moment="deorbit"`;
+and only while the chute is still packed, `chute="packed"`: a pilot who
+armed it in orbit, or pressed C while the line waited behind another, has
+no C on the plate and does not hear it; it
 was radio_deorbit's second line, which came after the chute and on into the
 W plate), `radio_chute_open` (the thin
 air's chute needs the engine: W to brake on it), `radio_near_base`,

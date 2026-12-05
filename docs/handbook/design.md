@@ -935,7 +935,9 @@ touchdown mark reaches the base." As the low point first dips into the air,
 base." When the engine is first cut after that, Juno says "Then C for the
 chute. Thin air, and only 90 metres of it." (`radio_deorbit_chute`, a
 trigger with `after_moment="deorbit"`, so a cut in orbit before the burn
-plays nothing; DECISIONS 81). When the chute opens: "Chute's out! It can't do it alone. W to brake on the
+plays nothing, and only while the chute is still packed, `chute="packed"`,
+so a pilot who has already pressed C, whose plate shows no C, does not hear
+it; DECISIONS 81). When the chute opens: "Chute's out! It can't do it alone. W to brake on the
 engine." The advice was flown in the pure sim before it was written: full
 power with the base 10 to 30 degrees ahead, then the cut as the mark reaches
 the base, came down 8 to 56 m from the base; burning much earlier lands 150

@@ -29,8 +29,8 @@ from test_story_director import FakeScene, run_at  # noqa: E402
 DT = 1.0 / 60.0
 STORIES = [("io_eruption", "io_down", "W", "To 25%", "Burn at 30 m out"),
            ("red_dust", "down", "Z", "Full power", "Burn at 400 m out")]
-C_REACT_S = 0.3              # a person's reaction to the C plate (entry 81's pilots: 0.3 to 1.0 s); the engine
-                             # spools down for about 0.2 s after X, and Juno's line waits for that (engine_off)
+C_LATE_S = 1.2               # a pilot slower to the C plate than Juno's line is to come: the engine spools down
+                             # for about 0.2 s after X (engine_off), and the line waits behind Rhee's, RADIO_CUT_S
 
 
 def descent_at(story_id: str):
@@ -326,47 +326,94 @@ def test_a_bump_that_knocks_the_engine_off_names_the_key_its_plate_and_radio_ask
     assert len(fonts.pixel_face(1).wrap(said_on_keys(hint), so.CARD_W - 2 * so.CARD_PAD_X)) <= 3
 
 
-def test_on_mars_juno_asks_for_the_chute_as_the_plate_does():
+@pytest.mark.parametrize("react", [0.3, 0.5, 0.8, 1.0, 1.2])
+def test_on_mars_juno_asks_for_the_chute_as_the_plate_does(react):
     """Juno's "Then C for the chute" played after Rhee's line in radio_deorbit: 2.5 s after the C plate, once C
     had been pressed, and on into the W plate. Now its own knot, played as the engine is cut after the burn, it
     comes with the C plate (within the radio's cut, RADIO_CUT_S, of the engine going off) and before the plate
-    asks for W. The pilot presses C a person's reaction after its plate (C_REACT_S): pressed before the engine has
-    gone off, the chute is armed and the line is left out (Trigger.chute; the test below)."""
+    asks for W. The pilot presses C `react` seconds after its plate (entry 81's pilots: 0.3 to 1.0 s), with Rhee's
+    "Keep burning" still on the strip at the cut, so Juno's line waits behind it (Radio.play). When it first shows,
+    the chute is still packed and the plate still shows C; a pilot who pressed C while it waited never hears it
+    (review of 2026-12-05, round 2: it was spoken all the same, after C, with no C on the plate). Pressed before
+    the engine has gone off, the trigger itself leaves it out (Trigger.chute; the tests below)."""
     from test_story_director import fly
     d, scene, world, o, sites = descent_at("red_dust")
     burn = tuning.DESCENTS[o.quest]
     seen: dict[str, float] = {}
+    shown: dict[str, str | None] = {}
 
-    def pilot(scene, d):                                  # does what the plate says, at once (C: C_REACT_S on)
+    def pilot(scene, d):                                  # does what the plate says, at once (C: `react` on)
         now = world.time
         key = descent.key_now(o, world, sites)
         cap = text.CALLOUTS[key][0] if key is not None else None
+        line = d.radio.line                               # as the last frame left it: Juno's line as it first shows
+        if line is not None and "for the chute" in line.text and "juno" not in seen:
+            seen["juno"] = now
+            shown.update(chute=world.chute_state(), plate=cap)
         seen.setdefault(f"plate:{cap}", now)
         if cap == "Z" and "cut" not in seen:
             scene.throttle = burn.throttle
         elif cap == "X" and "cut" not in seen:
             scene.throttle = 0.0
             seen["cut"] = now
-        elif cap == "C" and now >= seen["plate:C"] + C_REACT_S:
+            shown["strip"] = line.text if line is not None else None
+        elif cap == "C" and now >= seen["plate:C"] + react and "C" not in seen:
             world.deploy_parachutes()                     # C: armed, it opens itself in the air
-        line = d.radio.line
-        if line is not None and "for the chute" in line.text:
-            seen.setdefault("juno", now)
+            seen["C"] = now
 
     for _ in range(int(150.0 / 0.5)):
         fly(d, scene, 0.5, pilot)
-        if "juno" in seen and "plate:W" in seen:
+        if "plate:W" in seen and ("juno" in seen or world.time > seen["cut"] + 4.0):
             break
     assert _knot_text("red_dust", "radio_deorbit").count(":") == 2          # Rhee alone (and his key word)
-    assert seen["cut"] <= seen["juno"] <= seen["cut"] + sd.RADIO_CUT_S + 0.5, seen     # (the engine spools down)
-    assert seen["plate:C"] <= seen["juno"] < seen["plate:W"], seen
+    assert shown["strip"] is not None and "Keep burning" in shown["strip"], shown   # a line on the strip at X
+    heard = any("for the chute" in line.text for line in d.radio.heard)
+    assert heard == ("juno" in seen), seen
+    if heard:
+        assert shown["chute"] == "packed" and shown["plate"] == "C", (shown, seen)   # the line and the plate agree
+        assert seen["cut"] <= seen["juno"] <= seen["cut"] + sd.RADIO_CUT_S + 0.5, seen  # (the engine spools down)
+        assert seen["plate:C"] <= seen["juno"] < seen["plate:W"], seen
+    else:
+        assert seen["C"] < seen["cut"] + sd.RADIO_CUT_S + 0.5, seen         # C pressed while the line waited
+    if react >= 1.2:
+        assert heard, seen                                # slower than the wait: heard, with the C plate
+
+
+def test_the_radio_leaves_out_a_line_out_of_date_by_the_time_it_comes_up():
+    """RadioLine.still (a Trigger.chute line: StoryEvent.chute): checked as the line would come up, after its
+    wait behind the line on screen, and again if played at once; left out, the line it cut short gets its time
+    back; once up, it stays its time."""
+    radio = sd.Radio()
+    packed = {"now": True}
+    asks = sd.RadioLine("JUNO", "Juno", None, "Then C for the chute.", 3.0, still=lambda: packed["now"])
+    radio.play([sd.RadioLine("RHEE", "Rhee", None, "Keep burning.", 4.0)])
+    radio.update(1.0)
+    radio.play([asks])
+    assert radio.line.text == "Keep burning." and radio.left <= sd.RADIO_CUT_S
+    packed["now"] = False                                 # C pressed while it waited
+    radio.update(sd.RADIO_CUT_S + 0.01)
+    assert radio.line.text == "Keep burning." and [line.text for line in radio.heard] == ["Keep burning."]
+    radio.update(3.0 - sd.RADIO_CUT_S - 0.02)             # Rhee's line keeps its 4 s in all ...
+    assert radio.line.text == "Keep burning."
+    radio.update(0.02)
+    assert radio.line is None                             # ... and Juno's is never heard
+    radio.play([asks])                                    # played at once, out of date already: not heard either
+    assert radio.line is None
+    packed["now"] = True
+    radio.play([asks, sd.RadioLine("RHEE", "Rhee", None, "Copy.", 2.0)])
+    assert radio.line is asks
+    packed["now"] = False                                 # on screen: it stays, and the next line follows it
+    radio.update(3.01)
+    assert radio.line.text == "Copy."
+    assert asks == sd.RadioLine("JUNO", "Juno", None, "Then C for the chute.", 3.0)   # `still` is not compared
 
 
 def test_on_mars_a_burn_cut_in_orbit_before_the_deorbit_leaves_junos_chute_line_for_the_real_cut():
     """A pilot who presses Z far too early and obeys the plate's own X ("not this way") cuts the engine in
     orbit, before the deorbit and Rhee's "Keep burning": Juno said "Then C for the chute" there (review, round
     1), and the real X after the burn then had no line. The line waits for a cut after the deorbit
-    (Trigger.after_moment): none in orbit, and it comes with the C plate after the real burn."""
+    (Trigger.after_moment): none in orbit, and it comes with the C plate after the real burn (C pressed
+    C_LATE_S after its plate: sooner, while the line waits behind Rhee's, and it is left out, as above)."""
     from test_story_director import fly
     d, scene, world, o, sites = descent_at("red_dust")
     burn = tuning.DESCENTS[o.quest]
@@ -396,7 +443,7 @@ def test_on_mars_a_burn_cut_in_orbit_before_the_deorbit_leaves_junos_chute_line_
                 seen["cut"] = now
         elif cap == "C":
             seen.setdefault("plate:C", now)
-            if now >= seen["plate:C"] + C_REACT_S:
+            if now >= seen["plate:C"] + C_LATE_S:
                 world.deploy_parachutes()
         if heard("for the chute"):
             seen.setdefault("juno", now)

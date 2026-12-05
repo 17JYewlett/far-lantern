@@ -705,7 +705,10 @@ def test_a_chute_trigger_plays_only_while_the_chute_is_so_and_is_not_used_up_bef
     world = mission_world("red_dust_lander")
     assert world.chute_state() == "packed"
     packed = QuestTracker(q)
-    assert kinds(packed.observe([ev("engine_off", world.time)], world)) == ["radio_chute", "radio_any"]
+    out = packed.observe([ev("engine_off", world.time)], world)
+    assert kinds(out) == ["radio_chute", "radio_any"]
+    assert [e.chute for e in out] == ["packed", None]             # the word goes with it: the director checks it
+                                                                  # again as the line comes up (RadioLine.still)
     world.deploy_parachutes()                                     # C: armed (open, in the air and falling)
     assert world.chute_state() in ("armed", "open")
     armed = QuestTracker(q)
