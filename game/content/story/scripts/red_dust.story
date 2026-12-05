@@ -88,8 +88,9 @@ JUNO: The purple line shows the way down. {key:cut_engine} when the touchdown ma
 RHEE: Keep burning. {key:cut_engine} when the touchdown mark reaches the base.
 -> END
 
-# Plays as the engine is first cut on the way down (the X after the burn), as the plate turns to the
-# chute's key; played on the end of radio_deorbit, it came after the chute and with the W plate.
+# Plays as the engine is first cut after radio_deorbit (the X after the burn), as the plate turns to the
+# chute's key; never on a cut in orbit before it (a burn begun far too early, stopped on its own X plate).
+# Played on the end of radio_deorbit, it came after the chute and with the W plate.
 === radio_deorbit_chute
 JUNO: Then {key:parachute} for the chute. Thin air, and only 90 metres of it.
 -> END

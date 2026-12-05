@@ -93,7 +93,9 @@ DOWN = Quest("down", Flight(
     objectives=(_land("down"),),
     triggers=(
         Trigger("deorbit", "radio_deorbit"),
-        Trigger("event:engine_off", "radio_deorbit_chute", airborne=True),     # with the C plate, after the X
+        # With the C plate: the engine first cut in the air after the deorbit (a cut in orbit before it, a burn begun
+        # far too early and stopped on its own X plate, says nothing and leaves the line for the real one)
+        Trigger("event:engine_off", "radio_deorbit_chute", airborne=True, after_moment="deorbit"),
         Trigger("event:chute_open", "radio_chute_open"),
         Trigger("near:base", "radio_near_base"), Trigger("objective:land", "radio_landed_ok"),
         Trigger("off_target", "radio_landed_far", once=False), Trigger("too_fast", "radio_too_fast", once=False),

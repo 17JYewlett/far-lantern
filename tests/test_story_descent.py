@@ -359,6 +359,56 @@ def test_on_mars_juno_asks_for_the_chute_as_the_plate_does():
     assert seen["plate:C"] <= seen["juno"] < seen["plate:W"], seen
 
 
+def test_on_mars_a_burn_cut_in_orbit_before_the_deorbit_leaves_junos_chute_line_for_the_real_cut():
+    """A pilot who presses Z far too early and obeys the plate's own X ("not this way") cuts the engine in
+    orbit, before the deorbit and Rhee's "Keep burning": Juno said "Then C for the chute" there (review, round
+    1), and the real X after the burn then had no line. The line waits for a cut after the deorbit
+    (Trigger.after_moment): none in orbit, and it comes with the C plate after the real burn."""
+    from test_story_director import fly
+    d, scene, world, o, sites = descent_at("red_dust")
+    burn = tuning.DESCENTS[o.quest]
+    seen: dict[str, float] = {}
+
+    def heard(words: str) -> bool:
+        return any(words in line.text for line in d.radio.heard)
+
+    def pilot(scene, d):
+        now = world.time
+        key = descent.key_now(o, world, sites)
+        cap = text.CALLOUTS[key][0] if key is not None else None
+        if "early" not in seen:                           # Z at once, far too early ...
+            scene.throttle = burn.throttle
+            seen["early"] = now
+        elif "early_cut" not in seen:
+            if cap == "X":                                # ... and X when the plate asks for it
+                scene.throttle = 0.0
+                seen["early_cut"] = now
+        elif "burn" not in seen:
+            if cap == "Z":                                # then the real burn, when the plate says
+                scene.throttle = burn.throttle
+                seen["burn"] = now
+        elif "cut" not in seen:
+            if cap == "X":
+                scene.throttle = 0.0
+                seen["cut"] = now
+        elif cap == "C":
+            seen.setdefault("plate:C", now)
+            world.deploy_parachutes()
+        if heard("for the chute"):
+            seen.setdefault("juno", now)
+        if heard("Keep burning"):
+            seen.setdefault("rhee", now)
+
+    for _ in range(int(150.0 / 0.5)):
+        fly(d, scene, 0.5, pilot)
+        if "juno" in seen and "plate:C" in seen:
+            break
+    assert seen["early"] < seen["early_cut"] < seen["burn"] < seen["rhee"] < seen["cut"], seen
+    assert seen["burn"] - seen["early_cut"] > 5.0, seen                    # a while in orbit, cut, and silent
+    assert seen["cut"] <= seen["juno"] <= seen["cut"] + sd.RADIO_CUT_S + 0.5, seen
+    assert seen["plate:C"] <= seen["juno"] + 0.5, seen
+
+
 def test_the_burns_key_waits_while_the_tank_is_dry():
     d, scene, world, o, sites = descent_at("io_eruption")
     to_the_burn(world, o, sites)

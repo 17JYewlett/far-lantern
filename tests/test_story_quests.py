@@ -157,6 +157,38 @@ def test_deorbit_fires_when_the_low_point_dips_into_the_air():
     assert tracker.observe(world.drain_events(), world) == []              # once
 
 
+def test_an_after_moment_trigger_waits_for_its_moment_and_is_not_used_up_before_it():
+    """Trigger.after_moment (Red Dust's "Then C for the chute"): an engine cut in orbit, before the deorbit, says
+    nothing and leaves the line; the first cut after the deorbit plays it, once."""
+    from game.content.story import steps
+    q = quest_of(obj("land", "land_anywhere"),
+                 triggers=(Trigger("deorbit", "radio_deorbit"),
+                           Trigger("event:engine_off", "radio_chute", airborne=True, after_moment="deorbit")))
+    assert steps.check_quest(q) == []
+    tracker = QuestTracker(q)
+    world = world_of()
+    world.place_in_orbit("earth", world.system.home.low_orbit_altitude)
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == []     # in orbit: too soon
+    v = world.vessel
+    v.vx *= 0.8
+    v.vy *= 0.8
+    world.invalidate_prediction()
+    world.simulate(DT)
+    assert kinds(tracker.observe(world.drain_events(), world)) == ["radio_deorbit"]
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == ["radio_chute"]
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == []     # once
+
+
+def test_an_after_moment_the_tracker_cannot_remember_is_a_problem():
+    from game.content.story import steps
+    for came in ("clock:out", "near:base", "after_start", "event:no_such_event", "objective:nope"):
+        q = quest_of(obj("land", "land_anywhere"), triggers=(Trigger("event:engine_off", "r", after_moment=came),))
+        assert any("after_moment" in p for p in steps.check_quest(q)), came
+    for came in ("deorbit", "event:liftoff", "objective:land", "missed:land", "start"):
+        q = quest_of(obj("land", "land_anywhere"), triggers=(Trigger("event:engine_off", "r", after_moment=came),))
+        assert steps.check_quest(q) == [], came
+
+
 # ======================================================== synthetic events
 @pytest.mark.parametrize("site_angle, landed_angle", [
     (0.0, 2 * math.pi - 0.05), (0.0, -0.05), (2 * math.pi - 0.025, 0.025), (math.pi, -math.pi + 0.05),

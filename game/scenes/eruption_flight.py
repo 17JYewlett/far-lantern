@@ -4,8 +4,9 @@
                                        # drawn beside the camp's base, behind the rocket (SpriteCache.beside)
     flight.update(dt)                  # every frame, in every phase: she keeps erupting while the flight holds
     hold = flight.clock_out(hold, short)   # the clock out: a low lander pulls up through the hold (PullUp), one on
-                                       # the ground stays put with its engine off (stay_put)
-    flight.draw(renderer)              # her particles over the world (the director's draw_world)
+                                       # the ground stays put with its engine off (stay_put; both eruption_hold.py)
+    flight.draw(renderer)              # her particles over the world (the director's draw_world), and where she
+                                       # is to the HUD before it draws (keep_title_off: its title card keeps off her)
     draw_marks(overlay, pen)           # her plate, or an edge tag pointing at her (story_overlay.Overlay.draw)
     draw_box_plate(dest, k, target, bounds, blocks)   # her plate on the story picker's box art (menu.py)
 
@@ -29,8 +30,10 @@ Her plate: "MARMALADE" on a paper plate with a leader to her caldera, once she
 is far enough from the camp on screen to read apart from it (PLATE_APART), or
 whenever she erupts (its words in the hot red then: she is burning now); not
 once the climb has lifted off (the step's call-out has the pilot's eye). Off
-screen, a tag at the edge of the view points at her (paper, or hot once
-she erupts, like the storm's tag on Red Dust). Words: text.MARMALADE_*.
+screen, or with her caldera behind one of the HUD's edge pieces (the bottom
+strip, the jar: a leader there pointed into the ALTITUDE readout), a tag at
+the edge of the view points at her (paper, or hot once she erupts, like the
+storm's tag on Red Dust). Words: text.MARMALADE_*.
 """
 from __future__ import annotations
 
@@ -41,6 +44,8 @@ import pygame
 
 from game.content.story import text
 from game.scenes import eruption, io_volcano, story_plates
+from game.scenes.eruption_hold import (  # noqa: F401 (the hold's pieces, kept here by name)
+    STAY_PUT_STEERING, PullUp, needs_pull_up, on_the_ground, stay_put)
 from game.ui import callouts, kit
 
 if TYPE_CHECKING:
@@ -56,27 +61,6 @@ WAKE_QUAKE = 1.0               # ... the ground's shake (ScreenFeel.quake: does 
 WAKE_FLASH = 0.38              # ... and the warm flash
 RUMBLE_VOLUME = 1.0            # her rumble in a loud flight ...
 QUIET_RUMBLE_VOLUME = 0.55     # ... and on the climb
-# The pull-up: the clock out in a loud flight while the lander is airborne and its path dips under the low orbit.
-# The pilot's hands are off in the hold, so it pulls up by itself, as Lark asks ("Pull up, pilot"). Measured
-# 2026-12-01 through the real scene (scratch probe): from 3 to 40 m above the ground, sinking 1 to 6 m/s,
-# sliding 0 or 4 m/s either way, with the descent's whole tank (12 %) and with 3 % (12 m/s): no touchdown, no lost
-# part, no crash in the hold (two 3 % starts get the short hold). With 2 % two starts in 45, and with 1 % (4 m/s)
-# twelve, cannot be saved: they set down inside the short hold, softly and upright, nothing lost.
-PULL_UP_CLIMB_MS = 5.0         # it climbs at this (vertical m/s). On Io's 1 m/s^2 that coasts on up for 10 s more if
-                               # the tank runs dry, so once climbing it stays up through any hold
-PULL_UP_GAIN = 3.0             # 1/s: how hard the throttle closes the gap to that climb
-PULL_UP_LEAN_FROM_M = 10.0     # climbing, this high above the ground: the nose leans the way it was going round ...
-PULL_UP_LEAN_PER_M = 1.5       # ... this many degrees a metre higher ...
-PULL_UP_LEAN_DEG = 25.0        # ... at most: it climbs away along its orbit
-PULL_UP_TILT_MIN = 0.3         # the nose further from straight up than this (cosine): no throttle until it turns
-PULL_UP_MARGIN_MS = 1.0        # the long hold when its delta-v covers its fall, a climb that coasts on past the hold,
-                               # and this; else the hold is the director's OUT_HOLD_S (3.5 s): it climbs all the same
-                               # while the tank lasts and coasts on up (hovering instead kept it up for less time)
-PULL_UP_DRIFT_COST = 0.5       # ... and this much a m/s of sideways drift (its nose starts along its retrograde, so the
-                               # first of the burn goes sideways: 1 % of a tank, 4 m/s sideways, ran dry and set down)
-STAY_PUT_STEERING = "up"       # the clock out with the lander on the ground: its steering help (the nose straight up;
-                               # on its legs the sim lets go, so it settles onto them). RETRO, as the descent flies,
-                               # turned it nose-down on a bounce: 4 % of throttle at the touch cartwheeled it twice
 PLATE_APART = 40               # logical px: her plate shows once she is this far from the camp on screen
 PLATE_PAD = (4, 3, 4)          # her plate: sides, above its capitals, below them (the camp's plate's)
 TAG_PAD = 3                    # inside her edge tag
@@ -165,94 +149,24 @@ class EruptionFlight:
 
     def draw(self, renderer) -> None:
         self.volcano.draw(renderer, self.scene.world.time)
+        self.keep_title_off()
 
+    def keep_title_off(self) -> None:
+        """Tell the HUD where she is this frame while she erupts (her_box; nothing while she sleeps or is off
+        screen), so its title card ("MARMALADE is awake") is placed off her. draw calls it, and the flight scene
+        draws the world (the director's draw_world) before the HUD: told after it, from the overlay, a box she
+        had moved into left the card on her for a frame before it jumped across (review, round 1)."""
+        cam = getattr(self.scene, "cam", None)
+        box = None
+        if self.volcano.awake and cam is not None:
+            camera = cam.camera
+            k = kit.k_for(camera.size)                # the overlay's pen: the same window, the same K
 
-def on_the_ground(world) -> bool:
-    """Is the lander, in one piece, touching the ground or standing on it (where a Trigger with airborne=False
-    plays: Lark's "Stay put, pilot. Engine off.")?"""
-    v = world.vessel
-    return not v.destroyed and (v.landed or v.in_contact)
-
-
-def stay_put(scene) -> None:
-    """Lark's "Stay put, pilot. Engine off." for a lander on the ground as she wakes: the engine cut (the pilot's
-    hands are off through the hold, so it stays cut) and the steering help on STAY_PUT_STEERING, so a leg's
-    bounce turns the nose up, never over: it stands where it touched down until the cut. A landing autopilot
-    (a scripted run's) lets go too."""
-    world = scene.world
-    v = world.vessel
-    scene.autopilot = None
-    scene.throttle = 0.0
-    v.input_throttle = 0.0
-    v.sas_mode = STAY_PUT_STEERING
-    world.set_warp(0)
-
-
-def needs_pull_up(world) -> bool:
-    """Is the lander airborne (off the ground, in one piece) on a path that dips under its world's low orbit
-    (falling toward the ground, or on its way down)? One standing on the ground, in its orbit or leaving the
-    world's pull is left as it is."""
-    v = world.vessel
-    if v.destroyed or v.landed or v.in_contact:
-        return False
-    o = world.orbit()
-    return bool(o.closed) and o.rp - v.body.radius < v.body.low_orbit_altitude
-
-
-class PullUp:
-    """The lander's own pull-up, flown through the vessel's inputs like the sim's autopilots (game/sim/autopilot.py):
-    the nose straight up and the throttle holding a steady climb (PULL_UP_CLIMB_MS), then, high enough, a lean
-    the way it was going round, so it climbs away along its orbit. A tank that runs dry first leaves it coasting
-    on up, or falling back (can_climb says which, for the hold). `done` once it is wrecked (failed) or dry."""
-
-    def __init__(self, world) -> None:
-        self.world = world
-        self.done = False
-        self.failed = False
-        self.sign = 1.0 if world.vessel.tangential_speed() >= 0.0 else -1.0
-
-    @staticmethod
-    def can_climb(world, hold: float) -> bool:
-        """Can its tank stop the fall and keep it off the ground for `hold` seconds? Its delta-v must cover the
-        fall, a climb that coasts on (Io's pull) until the hold is over, from this high, and PULL_UP_MARGIN_MS."""
-        v = world.vessel
-        r = v.radius()
-        g = v.body.mu / (r * r) if r > 0.0 else 0.0
-        t = max(hold, 1e-6)
-        stay = max(0.0, 0.5 * g * t - max(0.0, v.altitude()) / t)
-        drift = PULL_UP_DRIFT_COST * abs(v.tangential_speed())     # (the nose starts along its retrograde)
-        need = max(0.0, -v.vertical_speed()) + stay + drift + PULL_UP_MARGIN_MS
-        return v.delta_v_left() >= need
-
-    def update(self, dt: float) -> None:
-        if self.done:
-            return
-        v = self.world.vessel
-        if v.destroyed:
-            v.input_throttle = 0.0
-            self.done = self.failed = True
-            return
-        up = v.up_angle()
-        vs = v.vertical_speed()
-        h = v.altitude()
-        lean = 0.0
-        if vs >= 0.5 * PULL_UP_CLIMB_MS and h > PULL_UP_LEAN_FROM_M:
-            lean = math.radians(min(PULL_UP_LEAN_DEG, PULL_UP_LEAN_PER_M * (h - PULL_UP_LEAN_FROM_M)))
-        v.sas_mode = "hold"
-        v.hold_angle = up + self.sign * lean
-        accel = v.max_thrust / v.mass if v.mass > 0.0 else 0.0
-        upward = math.cos(math.remainder(v.angle - up, 2.0 * math.pi))
-        if accel <= 0.0 or v.delta_v_left() <= 0.0:
-            v.input_throttle = 0.0
-            self.done = True                          # dry: it coasts on (up, once it is climbing)
-            return
-        if upward < PULL_UP_TILT_MIN:
-            v.input_throttle = 0.0                    # turn the nose first: thrust now would push it sideways
-            return
-        r = v.radius()
-        g = v.body.mu / (r * r)
-        want = g + PULL_UP_GAIN * (PULL_UP_CLIMB_MS - vs)
-        v.input_throttle = max(0.0, min(1.0, want / (accel * upward)))
+            def to_screen(wx: float, wy: float) -> tuple[int, int]:
+                sx, sy = camera.world_to_screen(wx, wy)
+                return int(sx) // k, int(sy) // k
+            box = her_box(to_screen, kit.logical_size(camera.size, k), self.volcano, self.scene.world)
+        _keep_title_off(self.scene, box)
 
 
 # ==========================================================================
@@ -269,9 +183,9 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
     m = flight.volcano
     world = d.scene.world
     point = overlay._screen(pen, *m.caldera_point(world.time))
-    _keep_title_off(d.scene, her_box(overlay, pen, m, world) if m.awake else None)
     label = text.MARMALADE_NAME.upper()
-    if not overlay._on_screen(pen, point, so.MARGIN):
+    behind = any(r.collidepoint(point) for r in overlay._avoid)    # under the strip, the jar or a HUD decal: a
+    if behind or not overlay._on_screen(pen, point, so.MARGIN):  # plate's leader would point into its readouts
         rect = _edge_tag(overlay, pen, point, label, m.awake)
         if rect is not None:
             overlay._taken.append(rect)
@@ -289,20 +203,21 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
     overlay._taken.append(plate)
 
 
-def her_box(overlay, pen: kit.Pen, m: "eruption.Marmalade", world) -> pygame.Rect | None:
+def her_box(to_screen, size: tuple[int, int], m: "eruption.Marmalade", world) -> pygame.Rect | None:
     """Her on screen, logical: her cone (io_volcano.CONE_M wide), the column over it up to TITLE_CLEAR_UP times
-    her height above her foot, and at least TITLE_CLEAR_PX round her caldera; clipped to the window. None when
-    none of it is on screen. The HUD's title card keeps off it while she erupts (Hud.keep_title_off)."""
+    her height above her foot, and at least TITLE_CLEAR_PX round her caldera; clipped to the window (`size`,
+    logical). `to_screen(wx, wy)` maps a world point to logical pixels (the overlay's _screen). None when none
+    of it is on screen. The HUD's title card keeps off it while she erupts (Hud.keep_title_off)."""
     half, tall = io_volcano.CONE_M[0] / 2.0, io_volcano.CONE_M[1] * TITLE_CLEAR_UP
     (fx, fy), (ux, uy) = m.ground_point(world.time), m.up
-    corners = [overlay._screen(pen, fx + s * half * -uy + up * ux, fy + s * half * ux + up * uy)
+    corners = [to_screen(fx + s * half * -uy + up * ux, fy + s * half * ux + up * uy)
                for s in (-1.0, 1.0) for up in (0.0, tall)]
-    cx, cy = overlay._screen(pen, *m.caldera_point(world.time))
+    cx, cy = to_screen(*m.caldera_point(world.time))
     p = TITLE_CLEAR_PX
     box = pygame.Rect(cx - p, cy - p, 2 * p + 1, 2 * p + 1)
     xs, ys = [c[0] for c in corners], [c[1] for c in corners]
     box.union_ip(pygame.Rect(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1))
-    box = box.clip(pygame.Rect(0, 0, pen.w, pen.h))
+    box = box.clip(pygame.Rect(0, 0, *size))
     return box if box.w > 0 and box.h > 0 else None
 
 

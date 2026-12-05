@@ -88,8 +88,9 @@ rewrite history. Dates are when the decision was made.
 | 80 | 2026-12-04 | A toast is read before the next takes its place; free flight says its goal at liftoff and the next one after | Active, playtest it |
 | 81 | 2026-12-03 | The descents from orbit are taught on their plate, key by key, as the radio says | Active, playtest it |
 | 82 | 2026-12-03 | The hint card holds the story clock | Active |
-| 83 | 2026-12-03 | A landing site gone by in orbit flies the run-in again by itself; Stay put on the ground | Active, playtest it |
+| 83 | 2026-12-03 | A landing site gone by in orbit flies the run-in again by itself; Stay put on the ground | Active, playtest it; amended by 85 (the card's reading time) |
 | 84 | 2026-12-03 | Leaders pass under the radio line; the landing place's plate goes on the far side | Active |
+| 85 | 2026-12-04 | A card that flies the flight again by itself stays up long enough to read; amends 83 | Active |
 
 ---
 
@@ -2577,11 +2578,19 @@ up into the W plate. It is now its own knot, `radio_deorbit_chute`, played
 as the engine is first cut in the air (`event:engine_off`, `airborne=True`):
 with the C plate, within the radio's 0.8 s cut. The line still runs about
 2 s into the W plate for a quick pilot (it is 5 s long; the C plate's turn
-is about 4 s), and a pilot who cuts the engine in orbit before the burn
-hears it early. And Red Dust's card for a bump that knocks the engine off
-said Z ("Start braking sooner: Z is full power") while the plate and Juno
-say W near the ground; it now says "Start braking sooner: W as soon as the
-call-out asks." (`{key:throttle_up}`, `tests/test_story_descent.py`).
+is about 4 s). It waits for the deorbit (`after_moment="deorbit"`, a new
+optional `Trigger` field: the trigger plays only once that moment has come
+earlier in the flight, and is not used up before it), so a pilot who
+presses Z far too early and obeys the plate's own X ("not this way") cuts
+the engine in orbit in silence; the first version played the line there,
+about 27 s before the real burn and before Rhee's "Keep burning", and the
+real X then had none (review, round 1; `tests/test_story_descent.py`). The
+C plate itself needs the low point in the air (`descent.phase` "down"), so
+the line and the plate now agree on when. And Red Dust's card for a bump
+that knocks the engine off said Z ("Start braking sooner: Z is full
+power") while the plate and Juno say W near the ground; it now says "Start
+braking sooner: W as soon as the call-out asks." (`{key:throttle_up}`,
+`tests/test_story_descent.py`).
 
 ## 82. The hint card holds the story clock
 
@@ -2729,8 +2738,15 @@ cone, the column over it to twice her height and 12 logical pixels round
 her caldera, `eruption_flight.her_box`), and her plate takes the first spot
 whose leader crosses nothing drawn, the title card included. Looked at in
 every clock-out at 1024x576, 1280x720, 1600x900 and 1920x1080: the title
-goes right, under the clock column. To reverse: drop the `_keep_title_off`
-call in `eruption_flight.draw_marks`.
+goes right, under the clock column. The HUD is told as the world is drawn
+(`EruptionFlight.keep_title_off`, from the director's `draw_world`), before
+it places the card: told from the overlay, which draws after the HUD, a box
+she had moved into (the camera following a pull-up) left the card on her
+for a frame before it jumped across (review, round 1). And with her caldera
+behind the bottom strip or the jar her edge tag shows, not her plate, whose
+leader there pointed into the ALTITUDE readout (as it did before this
+entry). To reverse: drop the `keep_title_off` call in `EruptionFlight.draw`,
+and the `behind` test in `eruption_flight.draw_marks`.
 
 **To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
 drawn over the decals again), and in `_site_callout` pass `left=True` and

@@ -532,25 +532,68 @@ def _marks_frame(size, told: list):
     return d, scene, so.Overlay(d), pygame.Surface(size, pygame.SRCALPHA)
 
 
+class _Particles:
+    """A stand-in renderer for her particles (Marmalade.draw)."""
+
+    def draw_particles(self, *args, **kwargs) -> None:
+        pass
+
+
 @pytest.mark.parametrize("size", [(1024, 576), (1280, 720), (1600, 900), (1920, 1080)])
 def test_erupting_she_is_kept_clear_of_the_title_card(size):
-    """At 1024x576 the "MARMALADE is awake" card went low on the left, over her cone. Each frame the overlay tells
-    the HUD where she is while she erupts: her cone, the column over it and her caldera (eruption_flight.her_box);
-    nothing while she sleeps."""
+    """At 1024x576 the "MARMALADE is awake" card went low on the left, over her cone. Each frame, as the world is
+    drawn (the director's draw_world, before the HUD places its title card), she tells the HUD where she is while
+    she erupts: her cone, the column over it and her caldera (eruption_flight.her_box), as the overlay sees her;
+    nothing while she sleeps. The overlay, which draws after the HUD, no longer tells it: a box told a frame late
+    left the card on her for a frame when she moved into it (review, round 1)."""
     from game.ui import kit
     told: list = []
     d, scene, ov, ui = _marks_frame(size, told)
-    ov.draw(ui)
+    d.draw_world(_Particles())
     assert told == [[]]                                   # asleep: nothing to keep the card off
     m = d.eruption.volcano
     m.wake()
-    ov.draw(ui)
+    d.draw_world(_Particles())
     (box,) = told[-1]
     pen = kit.Pen(ui)
     caldera = ov._screen(pen, *m.caldera_point(scene.world.time))
     foot = ov._screen(pen, *m.ground_point(scene.world.time))
     assert box.collidepoint(caldera) and box.collidepoint(foot)
     assert box.h >= 2 * eruption_flight.TITLE_CLEAR_PX and 0 <= box.x and box.right <= pen.w
+    assert box == eruption_flight.her_box(lambda x, y: ov._screen(pen, x, y), (pen.w, pen.h), m, scene.world)
+    n = len(told)
+    ov.draw(ui)
+    assert len(told) == n                                 # the overlay leaves it to draw_world
+
+
+def test_her_caldera_behind_the_strip_gets_her_edge_tag_not_a_plate_whose_leader_points_into_it():
+    """Her caldera behind one of the HUD's edge pieces (the bottom strip, the jar): a plate's leader pointed into
+    the ALTITUDE readout (review, round 1, a frame before the change too). She gets her edge tag instead, above
+    the strip, as when she is off screen."""
+    from game.ui import kit
+    told: list = []
+    d, scene, ov, ui = _marks_frame((1024, 576), told)
+    m = d.eruption.volcano
+    m.wake()
+    pen = kit.Pen(ui)
+    caldera = ov._screen(pen, *m.caldera_point(scene.world.time))
+    assert ov._on_screen(pen, caldera, 8)
+    piece = pygame.Rect(caldera[0] - 6, caldera[1] - 6, 13, 13)     # a HUD edge piece over her caldera
+    drawn: dict = {}
+    real_tag, real_plate = eruption_flight._edge_tag, eruption_flight.draw_plate
+    try:
+        eruption_flight._edge_tag = lambda *a: drawn.setdefault("tag", real_tag(*a))
+        eruption_flight.draw_plate = lambda *a, **kw: drawn.setdefault("plate", real_plate(*a, **kw))
+        ov._taken, ov._avoid = [], []
+        eruption_flight.draw_marks(ov, pen)
+        assert "plate" in drawn and "tag" not in drawn           # in the open: her plate
+        drawn.clear()
+        ov._taken, ov._avoid = [], [piece]
+        eruption_flight.draw_marks(ov, pen)
+    finally:
+        eruption_flight._edge_tag, eruption_flight.draw_plate = real_tag, real_plate
+    assert "tag" in drawn and "plate" not in drawn               # behind it: her tag, at the view's edge
+    assert not drawn["tag"].colliderect(piece)
 
 
 def test_her_plates_leader_goes_round_a_title_card_in_its_way():
