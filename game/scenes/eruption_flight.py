@@ -35,7 +35,11 @@ erupts, like the storm's tag on Red Dust). With her caldera behind one of the
 HUD's edge pieces (the bottom strip, the jar: a leader there pointed into the
 ALTITUDE readout), the tag sits just past them, above the strip or the jar,
 its arrow straight down at her. Either way it keeps clear of the HUD's pieces
-(where it goes: eruption_tag.py). Words: text.MARMALADE_*.
+(where it goes: eruption_tag.py). Her plate and its leader keep clear of the
+labels the flight writes on the world (the trajectory's HIGH and LOW:
+world_labels), on her far side from the camp and then on the other; and while
+her plate shows, a small box round her caldera is reserved on the HUD
+(caldera_box), so those labels step off her. Words: text.MARMALADE_*.
 """
 from __future__ import annotations
 
@@ -49,7 +53,7 @@ from game.scenes import eruption, eruption_tag, io_volcano, story_plates
 from game.scenes.eruption_hold import (  # noqa: F401 (the hold's pieces, kept here by name)
     STAY_PUT_STEERING, PullUp, needs_pull_up, on_the_ground, stay_put)
 from game.scenes.eruption_tag import TAG_BOTTOM, TAG_PAD  # noqa: F401 (her tag's numbers, kept by name)
-from game.ui import callouts, kit
+from game.ui import callouts, kit, style
 
 if TYPE_CHECKING:
     from game.scenes.story_director import StoryDirector
@@ -69,6 +73,10 @@ PLATE_PAD = (4, 3, 4)          # her plate: sides, above its capitals, below the
 TITLE_CLEAR_UP = 2.0           # erupting, the title card keeps off her cone and the column over it up to this many
                                # times her height above her foot (her_box: at 1024x576 the title stood on her) ...
 TITLE_CLEAR_PX = 12            # ... and at least this many logical px round her caldera (she is small zoomed out)
+CALDERA_KEEP = 8               # logical px round her caldera that the labels on the world (the trajectory's HIGH
+                               # and LOW) keep clear of while her plate points at it: reserved on the HUD, as a
+                               # panel is (her leader's arrowhead, kit.ARROW_LEN, its casing and 2 px of air)
+LABEL_GAP = 1                  # her plate and its leader keep this far (logical px) from those labels
 
 
 def attach(director: "StoryDirector", scene) -> "EruptionFlight | None":
@@ -202,11 +210,39 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
         return                                        # zoomed out: too close to the camp to read apart
     w, h = plate_size()
     away_left = camp is None or point[0] <= camp[0]   # her plate on her far side from the camp: leaders never cross
-    x, y = _spot(overlay, pen, point, (w, h), away_left)
+    calls = getattr(d, "phase", None) not in ("failed", "leaving")    # the step's call-outs and the camp's plate
+    x, y = _spot(overlay, pen, point, (w, h), away_left, world_labels(getattr(d.scene, "hud", None)),
+                 other=camp is None or not calls,             # her other side only with no camp's plate up
+                 cross=getattr(overlay, "_leader", None) if calls else None)
     plate = pygame.Rect(x, y, w, h)
     end = eruption_tag.stop_short(story_plates.edge_start(x, y, (w, h), point), point, overlay._avoid)
     draw_plate(pen.dest, pen.k, plate, end, hot=m.awake)
     overlay._taken.append(plate)
+    keep = caldera_box(point)                         # reserved with the rest: the HIGH and LOW labels step off her
+    if keep.collidelist(getattr(overlay, "_lines", [])) < 0:
+        overlay._taken.append(keep)                   # (not over the radio line: the leader passes under it there)
+
+
+def caldera_box(point: tuple[int, int]) -> pygame.Rect:
+    """The box round her caldera (logical, CALDERA_KEEP each way) that the labels on the world keep clear of
+    while her plate points at it: draw_marks adds it to the overlay's rects, which are reserved on the HUD
+    (Hud.reserve), and the flight scene's labels step out of what the HUD has reserved, next frame."""
+    return pygame.Rect(point[0] - CALDERA_KEEP, point[1] - CALDERA_KEEP, 2 * CALDERA_KEEP + 1, 2 * CALDERA_KEEP + 1)
+
+
+def world_labels(hud) -> list[pygame.Rect]:
+    """The labels the flight scene wrote on the world this frame (the trajectory's HIGH and LOW, where each was
+    drawn and where it wanted to be), logical, as it told the HUD (Hud.keep_clear's `labels`). The HUD's own
+    Hud.world_labels() when it has one; else read from what keep_clear keeps (its labels follow the vessel and
+    its markers, each padded by style.HUD_CLEAR_PAD, taken off again here). [] for a HUD that keeps none."""
+    own = getattr(hud, "world_labels", None)
+    if callable(own):
+        return [pygame.Rect(r) for r in own()]
+    kept, hard = getattr(hud, "_clear", None), getattr(hud, "_clear_hard", None)
+    if not isinstance(kept, list) or not isinstance(hard, list) or kept[:len(hard)] != hard:
+        return []
+    pad = 2 * style.HUD_CLEAR_PAD
+    return [r.inflate(-pad, -pad) for r in kept[len(hard):] if r.w > pad and r.h > pad]
 
 
 def her_box(to_screen, size: tuple[int, int], m: "eruption.Marmalade", world) -> pygame.Rect | None:
@@ -274,26 +310,48 @@ def draw_box_plate(dest: pygame.Surface, k: int, target: tuple[int, int], bounds
     return None
 
 
-def _spot(overlay, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool) -> tuple[int, int]:
-    """Where her plate goes: on one side of her only (above, then below, further out step by step), clear
-    of what the overlay has drawn and the HUD's edge pieces (the title card among them), the first whose
-    leader to her crosses none of them either; else the first clear; failing that, the overlay's own choice."""
+def _spot(overlay, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int], left: bool,
+          labels: list[pygame.Rect] = (), other: bool = False, cross=None) -> tuple[int, int]:
+    """Where her plate goes: on her far side from the camp (`left`; above, then below, further out step by step),
+    clear of what the overlay has drawn, the HUD's edge pieces (the title card among them) and the labels on the
+    world (`labels`, logical, LABEL_GAP round them: world_labels), the first whose leader to her crosses none of
+    them either; with `other` (no camp's plate whose leader hers could cross), then the same on her other side,
+    its leader not crossing `cross` (the lander's call-out's leader, if one is up); else the first spot on her
+    far side whose plate and leader are clear of all but the labels (one may pass under it, as a label stepped
+    off her caldera_box does next frame); else the first clear; failing that, the overlay's own choice."""
     from game.scenes import story_overlay as so
     dx, dy = so.CALLOUT_OFFSET
     w, h = size
     blocks = [r for r in overlay._taken + overlay._avoid if r.w and r.h]
-    clear = []
-    for step in so.CALLOUT_STEPS:
-        for up in (True, False):
-            x = target[0] - dx - w if left else target[0] + dx
-            x = max(so.MARGIN, min(pen.w - w - so.MARGIN, x))
-            y = target[1] + dy - step * (h + 2) if up else target[1] - dy - h + step * (h + 2)
-            y = max(so.CALLOUT_TOP, min(pen.h - so.CALLOUT_BOTTOM, y))
-            if pygame.Rect(x, y, w, h).collidelist(blocks) < 0:
-                clear.append((x, y))
-    for x, y in clear:
+    words = blocks + [pygame.Rect(r).inflate(2 * LABEL_GAP, 2 * LABEL_GAP) for r in labels if r.w and r.h]
+
+    def spots(on_left: bool):
+        for step in so.CALLOUT_STEPS:
+            for up in (True, False):
+                x = target[0] - dx - w if on_left else target[0] + dx
+                x = max(so.MARGIN, min(pen.w - w - so.MARGIN, x))
+                y = target[1] + dy - step * (h + 2) if up else target[1] - dy - h + step * (h + 2)
+                y = max(so.CALLOUT_TOP, min(pen.h - so.CALLOUT_BOTTOM, y))
+                yield x, y
+
+    def clear_of(x: int, y: int, rects: list[pygame.Rect], leader=None) -> bool:
+        if pygame.Rect(x, y, w, h).collidelist(rects) >= 0:
+            return False
         sx, sy = story_plates.edge_start(x, y, (w, h), target)     # where draw_plate starts its leader
-        if not any(r.clipline(sx, sy, *target) for r in blocks):
+        seg = (sx, sy, *target)
+        return not any(r.clipline(*seg) for r in rects) and not (leader and story_plates.crosses(seg, leader))
+
+    near = list(spots(left))
+    for x, y in near:
+        if clear_of(x, y, words):
+            return x, y
+    if other and words != blocks:                     # a label in the way of each: her other side
+        for x, y in spots(not left):
+            if clear_of(x, y, words, cross):
+                return x, y
+    clear = [(x, y) for x, y in near if pygame.Rect(x, y, w, h).collidelist(blocks) < 0]
+    for x, y in clear:
+        if clear_of(x, y, blocks):
             return x, y
     return clear[0] if clear else overlay._near(pen, target, size, left=left)
 

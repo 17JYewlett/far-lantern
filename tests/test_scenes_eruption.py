@@ -757,6 +757,137 @@ def test_her_plates_leader_goes_round_a_title_card_in_its_way():
     assert not card.clipline(*seg) and not card.colliderect(pygame.Rect(*second, *size))
 
 
+def _hold_frame(size):
+    """Warm Ground's descent in its 40 m circular orbit over her, the clock run out: the eruption hold, with a
+    real Hud (its title card up) and camera, and the overlay that draws her plate."""
+    from game.scenes import story_overlay as so
+    from game.scenes.flight_camera import FlightCamera
+    from game.ui import kit
+    from game.ui.hud import Hud
+    pygame.init()
+    kit.set_window(size)
+    d, scene = at("down")
+    vent = T.IO_SITES["vent"]
+    scene.world.place_in_orbit("io", T.IO_ORBIT_ALT_M, angle=vent.angle + 0.02)
+    scene.hud = Hud(size)
+    scene.feel = FakeFeel()
+    scene.cam = FlightCamera(size)
+    scene.cam.update(0.0, scene.world)
+    scene.cam.snap()
+    d.state.clock.left = 0.001
+    fly(d, scene, 2 * DT)                                 # out, and she wakes the frame after (she follows the clock)
+    assert d.phase == "leaving" and d.eruption.volcano.awake
+    return d, scene, so.Overlay(d), pygame.Surface(size, pygame.SRCALPHA)
+
+
+def _hold_draw(d, scene, ov, ui, marker=None) -> dict:
+    """One frame drawn as FlightScene.draw does: the world (she tells the HUD where she is), the labels on the
+    world out of the HUD's last frame, the HUD, then the overlay with her plate. What was drawn, logical: the
+    labels as flight_labels.draw_markers returns them (where each was drawn, then where one wanted to be)."""
+    from game.scenes import flight_labels
+    from game.ui import kit
+    from game.ui.state import HudState
+    k = kit.k_for(ui.get_size())
+    ui.fill((0, 0, 0, 0))
+    d.draw_world(_Particles())
+    hud = scene.hud
+    labels = flight_labels.draw_markers(ui, scene.cam.camera, [marker] if marker else [], hud.occupied())
+    hud.keep_clear([], labels)
+    hud.draw(ui, HudState(
+        body_name="Io", situation="orbiting", altitude=40.0, speed=10.9, vertical_speed=0.0, horizontal_speed=10.9,
+        apoapsis_alt=40.0, periapsis_alt=40.0, time_to_ap=24.0, fuel_frac=0.12, throttle=0.0, twr=38.1,
+        delta_v=44.0, clock_label="ERUPTION", clock_seconds=0.0, clock_text="00:00", clock_countdown=True,
+        title_text=text.MARMALADE_TITLE, title_sub=text.MARMALADE_TITLE_SUB, title_alpha=1.0))
+    drawn: dict = {"labels": [pygame.Rect(r.x // k, r.y // k, -(-r.right // k) - r.x // k,
+                                          -(-r.bottom // k) - r.y // k) for r in labels]}
+    real = eruption_flight.draw_plate
+
+    def plate(dest, k_, rect, end, hot=False):
+        drawn["plate"], drawn["end"] = pygame.Rect(rect), end
+        return real(dest, k_, rect, end, hot)
+    eruption_flight.draw_plate = plate
+    try:
+        ov.draw(ui)
+    finally:
+        eruption_flight.draw_plate = real
+    return drawn
+
+
+def test_at_1920x1080_her_plate_and_leader_keep_clear_of_the_high_label_in_the_hold():
+    """Review of 2026-12-05: in Warm Ground's eruption hold at 1920x1080 (the 40 m circular descent orbit) the
+    lander's "HIGH 40 m" label stood above its ring right on her caldera, and her plate's leader ended inside it,
+    between "40" and "m". While her plate shows it reserves a box round her caldera on the HUD (caldera_box), so
+    the label takes another side of its ring, and her plate and its leader keep clear of the labels on the world
+    (world_labels): neither crosses it, frame after frame."""
+    from game.scenes import flight_labels, story_plates
+    from game.ui import kit
+    size = (1920, 1080)
+    d, scene, ov, ui = _hold_frame(size)
+    k = kit.k_for(size)
+    assert k == 3
+    pen = kit.Pen(ui)
+    caldera = ov._screen(pen, *d.eruption.volcano.caldera_point(scene.world.time))
+    assert ov._on_screen(pen, caldera, 8)
+    for _ in range(3):                                    # the hold under way: the title card settled, her plate up
+        _hold_draw(d, scene, ov, ui)
+    # HIGH's ring just below her, its label's first place above it, over her caldera (as in the review's frame)
+    th = flight_labels._marker_text("HIGH 40 m", (255, 255, 255), k).get_height()
+    gap = scene_tuning.MARKER_RADIUS_PX + scene_tuning.MARKER_LABEL_GAP_PX
+    marker = flight_labels.Marker(caldera[0] * k + 5 * k, caldera[1] * k + gap + th - 5 * k, "HIGH 40 m",
+                                  (255, 255, 255), away=(0.0, -1.0))
+    frames = [_hold_draw(d, scene, ov, ui, marker) for _ in range(4)]
+    for drawn in frames:
+        assert len(drawn["labels"]) == 2, (drawn["labels"], caldera)     # drawn, not at its first place (on her)
+        (label, wanted), plate, end = drawn["labels"], drawn["plate"], drawn["end"]
+        assert wanted.collidepoint(caldera)               # its first place, on her: it took another
+        assert not label.colliderect(eruption_flight.caldera_box(caldera)), (label, caldera)
+        assert end == caldera and not plate.colliderect(label), (plate, label)
+        sx, sy = story_plates.edge_start(plate.x, plate.y, plate.size, end)
+        assert not label.clipline(sx, sy, *end), (plate, label, end)
+        assert not label.inflate(2 * kit.ARROW_LEN, 2 * kit.ARROW_LEN).collidepoint(end)    # nor its arrowhead
+    assert all(f["labels"] == frames[0]["labels"] and f["plate"] == frames[0]["plate"] for f in frames)  # steady
+
+
+def test_world_labels_are_what_the_flight_told_the_hud():
+    """The labels the flight wrote on the world, logical and unpadded, read back from Hud.keep_clear (the
+    vessel's and its markers' own rects left out); none from a HUD that was told none, or from no HUD."""
+    from game.ui import kit, style
+    from game.ui.hud import Hud
+    pygame.init()
+    kit.set_window((1920, 1080))
+    hud = Hud((1920, 1080))
+    assert eruption_flight.world_labels(hud) == [] and eruption_flight.world_labels(None) == []
+    hud.keep_clear([pygame.Rect(900, 500, 30, 30)], [pygame.Rect(477, 600, 189, 51), pygame.Rect(1359, 387, 183, 54)])
+    assert eruption_flight.world_labels(hud) == [pygame.Rect(159, 200, 63, 17), pygame.Rect(453, 129, 61, 18)]
+    assert style.HUD_CLEAR_PAD > 0
+    hud.keep_clear([pygame.Rect(900, 500, 30, 30)])
+    assert eruption_flight.world_labels(hud) == []
+
+
+def test_her_plate_tries_her_other_side_when_a_label_is_across_every_leader_on_her_far_side():
+    """Only where no camp's plate is up (the hold; `other`): her far side first, then the other, before a leader
+    across a label; with the step's call-outs up, the far side only (the camp's leader is not crossed)."""
+    from game.scenes import story_overlay as so
+    from game.scenes import story_plates
+    from game.ui import kit
+    pygame.init()
+    kit.set_window((1024, 576))
+    pen = kit.Pen(pygame.Surface((1024, 576), pygame.SRCALPHA))
+    ov = so.Overlay(SimpleNamespace(scene=SimpleNamespace(cam=SimpleNamespace(map_mode=False))))
+    ov._taken, ov._avoid, ov._lines = [], [], []
+    target = (300, 200)
+    size = eruption_flight.plate_size()
+    bar = pygame.Rect(target[0] - 20, 80, 6, 300)                 # a label stood across her left
+    far = eruption_flight._spot(ov, pen, target, size, True)
+    assert far[0] + size[0] <= target[0]                           # nothing in the way: her far side (left)
+    moved = eruption_flight._spot(ov, pen, target, size, True, [bar], other=True)
+    assert moved[0] > target[0]                                    # the other side, clear of it
+    seg = (*story_plates.edge_start(*moved, size, target), *target)
+    assert not bar.inflate(2, 2).clipline(*seg) and not bar.colliderect(pygame.Rect(*moved, *size))
+    kept = eruption_flight._spot(ov, pen, target, size, True, [bar])
+    assert kept == far                                             # no other side: as before (under the label)
+
+
 def test_the_climb_is_not_pulled_up_when_she_wakes():
     d, scene = at("up")
     fly(d, scene, 0.2)
