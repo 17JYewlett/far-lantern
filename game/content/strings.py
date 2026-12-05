@@ -664,6 +664,7 @@ CONTROLS_ASK_CANCEL: dict[str, str] = {"keyboard": "Esc cancels.", "playstation"
 CONTROLS_DONE = "{action}: now {key}."
 CONTROLS_SWAPPED = "{key} was on {other}, so they swapped: {other} has {old} in its place."
 CONTROLS_TAKEN = "{key} was on {other}, which has none now."
+CONTROLS_TAKEN_SPARE = "{key} was on {other}, which still has {first}."   # the other keeps its other inputs
 CONTROLS_RESERVED = "{key} belongs to the game itself. Try another."
 CONTROLS_RESERVED_FIXED = "{key} is for {other}, which stays as it is. Try another."
 CONTROLS_TIMED_OUT = "Nothing pressed, so nothing changed."

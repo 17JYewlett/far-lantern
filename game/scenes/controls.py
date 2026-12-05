@@ -27,7 +27,8 @@ cancels on the keyboard tab and Options / Menu on a pad tab (both reach
 The game's own inputs are refused with a note: F3 and F12 come here instead of
 the App while a row waits (`capturing`), and Esc and Options cancel. A key
 that another action of the same context has makes the two swap, with a note
-(Bindings.rebind); one that a fixed row has is refused. With no pad plugged
+(Bindings.rebind); a row with nothing to give back just takes it, and the note
+says what the other still has, or that it has none; one that a fixed row has is refused. With no pad plugged
 in, the pad tabs can be read and say "Plug in a controller to change these."
 Every change is saved at once (Session.save_controls, saves/controls.json) and
 shows at once everywhere, since every scene reads the bindings as it draws.
@@ -276,9 +277,12 @@ class ControlsScene(BaseScene):
         if swapped is not None and before:
             note = strings.CONTROLS_SWAPPED.format(key=self.word(inp), other=self.label(swapped),
                                                    old=self.word(before[0]))
-        elif swapped is not None and not b.inputs(swapped, self.tab):
-            note = strings.CONTROLS_TAKEN.format(key=self.word(inp), other=self.label(swapped))
-        else:                                       # nothing swapped, or the other keeps its other keys
+        elif swapped is not None:                   # this row had nothing to give back
+            left = b.inputs(swapped, self.tab)
+            note = (strings.CONTROLS_TAKEN_SPARE.format(key=self.word(inp), other=self.label(swapped),
+                                                        first=self.word(left[0])) if left
+                    else strings.CONTROLS_TAKEN.format(key=self.word(inp), other=self.label(swapped)))
+        else:                                       # nothing swapped
             note = strings.CONTROLS_DONE.format(action=self.label(cap.action), key=self.word(inp))
         self._saved(note)
         self.audio.play("place")

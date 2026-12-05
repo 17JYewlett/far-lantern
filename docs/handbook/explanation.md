@@ -1731,7 +1731,8 @@ Tremble through the ash (the tight climb), and 2:56 to Every Tremble with two
 missed climbs and Hale flying the third. A slow pilot who lets the camp go
 by three times (three "Past the camp" cards, each flying the run-in again by
 itself) and lands with 00:26 left, so Fenn's case runs the clock out at the
-camp, takes 4:12 to Sheltered (`io_late`); the eruption forced as the legs
+camp, takes 4:26 to Sheltered (`io_late`, measured on 2026-12-05, after each
+card was given time to be read); the eruption forced as the legs
 first touch, 1:41 (`io_grounded`). The picker plans 4:00, and the climb's reading budget is 60 s
 (`BEAT_BUDGET_S`). The person played the old climb and failed it five
 times; nobody has flown the taught climb by hand.
@@ -1969,8 +1970,9 @@ per frame, counting each line's estimated reading time into the run's time
 (a scene holds the clock), and fails a timed run over five minutes. Played the
 intended way it took 4:00 (Held; 3:34 before the luck and the fork were
 added), and by the records room 3:42; with the joint test left unfinished,
-the meeting lost for want of the seal and one abort missed, 4:17 (Pulled
-Away); with both aborts missed, 3:56 (Remembered). The full table, for every
+the meeting lost for want of the seal and one abort missed, 4:22 (Pulled
+Away); with both aborts missed, 4:01 (Remembered; both measured again on
+2026-12-05, after the missed abort's card was given time to be read). The full table, for every
 story, is in [docs/STORY.md](../STORY.md#measured-run-times).
 
 ---
@@ -2069,7 +2071,7 @@ flowchart TD
 | Not failures | coming to rest softly more than 100 m away ends the flight (`Beat.on_off_target`: the radio line plays during a 2.5 s hold, the engine is cut, and the run goes to the `far` scene with the rocket kept where it stands). A hard landing far away ("Down, a long way from us. Hop closer, or R to try again.") or touching down too hard ("Hard bump! Hop up and land softer, or R to try again.") are radio lines only: lift off and land again, or press `R` |
 | The plate | the landing step's plate follows the same plan, one key at a time ([DECISIONS.md](../DECISIONS.md) entry 81, `game/content/story/descent.py`): "Burn at 400 m out" with no key, then `Z` Full power once the base is 400 m ahead, `X` Engine off 0.7 s before the touchdown mark reaches 40 m past the base, `C` Parachute, and below 120 m `W` A touch more, `S` Less throttle or `X` Engine off, judged from where the fall is going 2 s on |
 | Fails on | a crash, or a bump that knocks the engine off (`fail_on = ("crashed", "part_lost", "passed")`, `keep_parts` the Wick Engine). The hint card for a lost engine is the quest's own (`text.QUEST_FAIL_HINTS`: "That bump knocked the engine off. Start braking sooner: Z is full power."), and `R` starts the flight again from orbit. The base gone by in orbit with no burn (`passed`, DECISIONS entry 83) has its own card, "Past the base. Back to the run-in, not round again: Z when the base is just ahead.", and the flight starts again by itself after 3.5 s: about 40 s of storm clock instead of a 149 s lap |
-| Radio | `radio_deorbit` when the predicted low point first dips into the ground or air (Rhee: "Keep burning. X when the touchdown mark reaches the base."; Juno: "Then C for the chute. Thin air, and only 90 metres of it."); chute open (Juno: "Chute's out! It can't do it alone. W to brake on the engine."); near the base, within 600 m along the ground and below 400 m (Rhee: "I see you. Within a hundred metres, under five a second."); landed OK ("Down, and close. Hold the door. We're coming."); landed far and too fast (above); crashed ("Big puff of dust. No harm done. R to try again."); Earth late (25 s after the start); and the storm warning ("Under a minute to the storm. Keep going.") |
+| Radio | `radio_deorbit` when the predicted low point first dips into the ground or air (Rhee: "Keep burning. X when the touchdown mark reaches the base."); `radio_deorbit_chute` when the engine is first cut in the air after that (`after_moment="deorbit"`: a cut in orbit before the burn plays nothing; Juno: "Then C for the chute. Thin air, and only 90 metres of it."); chute open (Juno: "Chute's out! It can't do it alone. W to brake on the engine."); near the base, within 600 m along the ground and below 400 m (Rhee: "I see you. Within a hundred metres, under five a second."); landed OK ("Down, and close. Hold the door. We're coming."); landed far and too fast (above); crashed ("Big puff of dust. No harm done. R to try again."); Earth late (25 s after the start); and the storm warning ("Under a minute to the storm. Keep going.") |
 
 ### 13.5 Up (quest `up`)
 

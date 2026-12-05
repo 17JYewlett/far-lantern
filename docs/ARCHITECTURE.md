@@ -448,6 +448,8 @@ class Hud:
     #         0 in a story flight), clear_toasts(), snap(), prime_title(text, sub), reserve(rects) (logical rects another layer
     #         draws over), keep_clear(rects, labels=()) (SCREEN rects of the vessel and its marker rings,
     #         and the marker labels: toasts and the title card keep clear; call every frame before draw),
+    #         keep_title_off(rects) (LOGICAL rects the title card never covers, as a reserved panel:
+    #         Marmalade erupting; replaces the last set, call every frame before draw; game/ui/hud_place.py),
     #         occupied() -> list[Rect] (screen rects the HUD covered on its last draw, the title card and
     #         reserved rects included)
 
@@ -777,6 +779,9 @@ descent.landing_key(world, max_speed) -> str | None   # near the ground: "softer
                                       # "engine_off" (X) or None ("Gently down")
 passing.SitePass().update(v, site_angle, radius, dips) -> bool   # the "passed" rule (DECISIONS entry 83)
 Trigger.airborne                      # optional (quests.py): True only in the air, False only on the ground
+Trigger.after_moment                  # optional (quests.py): plays only once that moment has come earlier in
+                                      # the flight (quests.AFTER_MOMENTS, or an "event:", "objective:" or
+                                      # "missed:" one); skipped, not used up, before it (radio_deorbit_chute)
 Objective.throttle                    # optional (quests.py): a "throttle" step's mark, 0..1
 Flight.max_throttle, .hand_over, .hand_over_after   # optional: the pilot's throttle cap; the flight the crew
                                       # fly instead, offered on the hint card once that many attempts have failed
@@ -797,7 +802,8 @@ story_director.StoryDirector          # FlightScene's hooks for a story flight (
                                       # .climb: story_climb.Climb (a taught climb's helps, the hand-over);
                                       # .eruption: eruption_flight.EruptionFlight, or None (Warm Ground's volcano)
 EruptionFlight.clock_out(hold, short) -> float   # the clock out mid-flight: a low lander in a loud flight
-                                      # pulls up through the hold (eruption_flight.PullUp); `short` if too dry
+                                      # pulls up through the hold (eruption_flight.PullUp); `short` if too dry;
+                                      # one on the ground stays put (stay_put; both in eruption_hold.py)
 eruption.Marmalade.for_story(story_id, sites, system) -> Marmalade | None   # a story's volcano
                                       # (eruption.VOLCANO_SITES); her cone is io_volcano.py
 eruption.on_her(story_id, sites, body_id, angle, radius) -> bool   # on her cone (half io_volcano.CONE_M

@@ -243,6 +243,26 @@ def test_the_swap_note_says_what_moved_when_a_spare_key_was_taken():
     assert pad.view().note == strings.CONTROLS_TAKEN.format(key="L3", other=strings.ACTION_LABELS["hide_hints"])
 
 
+@pytest.mark.parametrize("tab,name", [("playstation", "DualSense Wireless Controller"),
+                                      ("xbox", "Xbox Wireless Controller")])
+def test_a_row_with_nothing_that_takes_a_spare_says_what_the_other_still_has(tab, name):
+    app = FakeApp()
+    plug_in(app, name)
+    pad = page(tab, app)
+    b = app.session.bindings
+    for row, button, other, kept in (("restart", "dpad_left", "steer_left", "lstick_left"),
+                                     ("to_workshop", "dpad_right", "steer_right", "lstick_right")):
+        assert b.inputs(row, tab) == () and len(b.inputs(other, tab)) == 2     # nothing to give back
+        change(pad, row)
+        feed(pad, pad_button(button))
+        assert b.inputs(row, tab) == (button,) and b.inputs(other, tab) == (kept,)
+        note = pad.view().note
+        assert note == strings.CONTROLS_TAKEN_SPARE.format(key=pad.word(button), other=pad.label(other),
+                                                           first=pad.word(kept))
+        assert pad.label(other) in note and pad.word(kept) in note              # who lost it, and what it keeps
+        assert "swapped" not in note and "none" not in note
+
+
 def test_the_games_own_inputs_and_the_fixed_rows_keys_are_refused():
     app = FakeApp()
     scene = page("keyboard", app)
