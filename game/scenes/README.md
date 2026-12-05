@@ -567,7 +567,10 @@ cancels. The game's own inputs are refused with a note, and so is an input
 that a fixed row has (the number keys); an input another action of the same
 context has makes the two swap (`Bindings.rebind`), with a note
 (`CONTROLS_SWAPPED`: the other action has this row's old first key in that
-input's place, which is its cap only if the input was its first). With no pad
+input's place, which is its cap only if the input was its first). A row with
+nothing to give back (a pad tab's "not set") just takes the input, and the
+note says what the other still has (`CONTROLS_TAKEN_SPARE`) or that it has
+none (`CONTROLS_TAKEN`). With no pad
 plugged in, a pad tab can be read but says "Plug in a controller to change
 these." Every change calls `Session.save_controls()` at once and shows at
 once in the hints, call-outs and key words, which all read the bindings as
