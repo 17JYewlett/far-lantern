@@ -568,8 +568,8 @@ def test_erupting_she_is_kept_clear_of_the_title_card(size):
 
 def test_her_caldera_behind_the_strip_gets_her_edge_tag_not_a_plate_whose_leader_points_into_it():
     """Her caldera behind one of the HUD's edge pieces (the bottom strip, the jar): a plate's leader pointed into
-    the ALTITUDE readout (review, round 1, a frame before the change too). She gets her edge tag instead, above
-    the strip, as when she is off screen."""
+    the ALTITUDE readout (review, round 1, a frame before the change too). She gets her edge tag instead, beside
+    the piece and clear of it (the real HUD's pieces: the tests below)."""
     from game.ui import kit
     told: list = []
     d, scene, ov, ui = _marks_frame((1024, 576), told)
@@ -592,8 +592,144 @@ def test_her_caldera_behind_the_strip_gets_her_edge_tag_not_a_plate_whose_leader
         eruption_flight.draw_marks(ov, pen)
     finally:
         eruption_flight._edge_tag, eruption_flight.draw_plate = real_tag, real_plate
-    assert "tag" in drawn and "plate" not in drawn               # behind it: her tag, at the view's edge
+    assert "tag" in drawn and "plate" not in drawn               # behind it: her tag, beside it
     assert not drawn["tag"].colliderect(piece)
+
+
+def _real_hud_pieces(ov, pen, size) -> list[pygame.Rect]:
+    """The HUD's own edge pieces at this window size, as the overlay sees them (Overlay._hud_pieces): a real Hud,
+    drawn headless as in Warm Ground's descent as she wakes (the strip, the jar, the world tag, the ERUPTION clock
+    column, the HIGH/LOW decal)."""
+    from game.ui.hud import Hud
+    from game.ui.state import HudState
+    hud = Hud(size)
+    hud.draw(pygame.Surface(size, pygame.SRCALPHA), HudState(
+        body_name="Io", situation="flying", altitude=6.0, speed=2.4, vertical_speed=-1.9, horizontal_speed=1.2,
+        apoapsis_alt=18.0, periapsis_alt=-149.0, time_to_ap=3.0, fuel_frac=0.1, throttle=0.47, twr=28.5,
+        delta_v=39.0, clock_label="ERUPTION", clock_seconds=0.0, clock_text="00:00", clock_countdown=True))
+    return [r for r in ov._hud_pieces(pen, hud) if r.w and r.h]
+
+
+_DRAW_PLATE = eruption_flight.draw_plate                # the real one, as the tests below stand in for it
+
+
+def _marks_at(monkeypatch, d, ov, pen, target, pieces) -> dict:
+    """Draw her marks once with her caldera at `target` (logical) and the HUD's edge pieces `pieces`: what was
+    drawn, {"plate": its leader's end} or {"tag": its rect}."""
+    drawn: dict = {}
+    monkeypatch.setattr(eruption_flight, "draw_plate",
+                        lambda dest, k, plate, end, hot=False: (drawn.setdefault("plate", end),
+                                                                _DRAW_PLATE(dest, k, plate, end, hot)))
+    monkeypatch.setattr(ov, "_screen", lambda pen_, wx, wy: target)
+    ov._taken, ov._avoid = [], list(pieces)
+    eruption_flight.draw_marks(ov, pen)
+    if "plate" not in drawn and ov._taken:
+        drawn["tag"] = ov._taken[-1]
+    return drawn
+
+
+def _points_at(rect: pygame.Rect, arrow, target) -> bool:
+    """Does a tag at `rect` whose arrow points `arrow` (square to an edge) point towards `target`?"""
+    ax, ay = arrow
+    return ((ay > 0 and target[1] >= rect.bottom) or (ay < 0 and target[1] < rect.top)
+            or (ax > 0 and target[0] >= rect.right) or (ax < 0 and target[0] < rect.left))
+
+
+@pytest.mark.parametrize("size", [(1024, 576), (1280, 720), (1600, 900), (1920, 1080)])
+def test_her_tag_behind_a_real_hud_piece_keeps_off_every_piece_and_points_at_her(monkeypatch, size):
+    """Review, round 2: with her caldera behind the jar, her tag was placed as if she were off screen, at the
+    strip's height, so it sat on the jar's lid and its stage badge, its arrow pointing left. Now, behind any of
+    the HUD's real edge pieces, her tag keeps off all of them and points at her: straight down from above the
+    strip or the jar when she is behind them."""
+    from game.scenes import eruption_tag
+    from game.scenes import story_overlay as so
+    from game.ui import kit
+    told: list = []
+    d, scene, ov, ui = _marks_frame(size, told)
+    d.eruption.volcano.wake()
+    pen = kit.Pen(ui)
+    pieces = _real_hud_pieces(ov, pen, size)
+    window = pygame.Rect(0, 0, pen.w, pen.h)
+    floor = [r for r in pieces if r.bottom >= pen.h - so.HUD_EDGE_NEAR]
+    assert any(r.w == pen.w for r in floor)                          # the strip is among them (and the jar)
+    inset = eruption_tag.BEHIND_IN + 2
+    for piece in pieces:
+        corners = [(piece.x + inset, piece.y + inset), (piece.right - 1 - inset, piece.y + inset),
+                   (piece.x + inset, piece.bottom - 1 - inset), (piece.right - 1 - inset, piece.bottom - 1 - inset)]
+        for target in [piece.center] + corners:
+            d.eruption.behind = False
+            drawn = _marks_at(monkeypatch, d, ov, pen, target, pieces)
+            assert "plate" not in drawn and "tag" in drawn, (piece, target)
+            tag = drawn["tag"]
+            assert window.contains(tag) and tag.collidelist(pieces) < 0, (piece, target, tag)
+            if not ov._on_screen(pen, target, so.MARGIN):
+                continue                                             # by the window's edge: the off-screen tag
+            behind = eruption_tag.behind(pieces, target, False)
+            rect, arrow, _ = eruption_tag.spot(pen, target, tag.size, behind, pieces)
+            assert rect == tag and _points_at(tag, arrow, target), (piece, target, tag, arrow)
+            if any(r in floor for r in behind):
+                assert arrow == (0.0, 1.0) and all(tag.bottom <= r.top for r in behind), (piece, target, tag)
+
+
+@pytest.mark.parametrize("size", [(1024, 576), (1920, 1080)])
+def test_her_tag_off_screen_keeps_off_the_hud(monkeypatch, size):
+    """Off screen all round the view, her tag steps along the edge (then in from it) till it is clear of the
+    HUD's pieces: the jar stands above the tag's bottom line on the left."""
+    from game.ui import kit
+    told: list = []
+    d, scene, ov, ui = _marks_frame(size, told)
+    d.eruption.volcano.wake()
+    pen = kit.Pen(ui)
+    pieces = _real_hud_pieces(ov, pen, size)
+    window = pygame.Rect(0, 0, pen.w, pen.h)
+    for deg in range(0, 360, 10):
+        a = math.radians(deg)
+        target = (int(pen.w / 2 + pen.w * math.cos(a)), int(pen.h / 2 + pen.w * math.sin(a)))
+        drawn = _marks_at(monkeypatch, d, ov, pen, target, pieces)
+        assert "tag" in drawn, (deg, target)
+        assert window.contains(drawn["tag"]) and drawn["tag"].collidelist(pieces) < 0, (deg, target, drawn["tag"])
+
+
+def test_her_caldera_grazing_the_jar_does_not_flicker_between_plate_and_tag(monkeypatch):
+    """Review, round 2: as her caldera grazed the jar's corner (its last column and row) her plate turned into the
+    tag for one frame and back. She now goes behind a piece only BEHIND_IN px inside it and comes out BEHIND_OUT px
+    outside it; and while her plate stays with her just inside, its leader stops short of the piece."""
+    from game import config
+    from game.scenes import eruption_tag
+    from game.ui import kit
+    if not config.HOOK_LANTERN:
+        pytest.skip("no jar with the lantern switched off")
+    told: list = []
+    d, scene, ov, ui = _marks_frame((1600, 900), told)
+    d.eruption.volcano.wake()
+    pen = kit.Pen(ui)
+    pieces = _real_hud_pieces(ov, pen, (1600, 900))
+    jar = next(r for r in pieces if r.w < pen.w // 4 and r.bottom >= pen.h - 8 and r.left <= 8)
+    edge = (jar.right - 1, jar.top)                                  # the jar's top right corner pixel
+
+    def at(n: int) -> tuple[int, int]:                               # n px inside it (outside when negative)
+        return edge[0] - n, edge[1] + n
+
+    d.eruption.behind = False
+    seen = []
+    for n in (-6, 0, eruption_tag.BEHIND_IN - 1, eruption_tag.BEHIND_IN, 0, -eruption_tag.BEHIND_OUT,
+              -eruption_tag.BEHIND_OUT - 1):
+        drawn = _marks_at(monkeypatch, d, ov, pen, at(n), pieces)
+        seen.append("plate" if "plate" in drawn else "tag")
+        if "plate" in drawn:                                         # its leader never ends inside a piece
+            assert not any(r.collidepoint(drawn["plate"]) for r in pieces), (n, drawn["plate"])
+    assert seen == ["plate", "plate", "plate", "tag", "tag", "tag", "plate"]
+
+
+def test_a_leader_to_a_caldera_just_under_a_piece_stops_short_of_it():
+    from game.scenes import eruption_tag
+    jar, strip = pygame.Rect(4, 218, 46, 68), pygame.Rect(0, 238, 512, 50)
+    assert eruption_tag.stop_short((100, 150), (60, 200), [jar, strip]) == (60, 200)     # clear: to her
+    end = eruption_tag.stop_short((100, 150), (48, 219), [jar, strip])
+    assert not jar.collidepoint(end) and not strip.collidepoint(end)
+    assert abs(end[0] - 48) + abs(end[1] - 219) <= 4                  # just outside, on the way to her
+    end = eruption_tag.stop_short((300, 200), (200, 239), [jar, strip])
+    assert not strip.collidepoint(end) and end[1] == strip.top - 1
 
 
 def test_her_plates_leader_goes_round_a_title_card_in_its_way():

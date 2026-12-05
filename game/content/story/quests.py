@@ -80,7 +80,8 @@ only once that moment has come earlier in the flight (AFTER_MOMENTS: a moment
 without an argument, or "event:", "objective:" or "missed:" with one); skipped,
 it is not used up, and waits for its own moment to come again (Red Dust's
 "Then C for the chute" on the first engine cut after the deorbit, never on a
-cut in orbit before it).
+cut in orbit before it). The moment it waits for is watched for even when
+nothing else listens ("adrift", "passed" and "deorbit" are looked for only then).
 
 Where a flight starts (`Start`): "pad", "orbit" (at `altitude`), or "landed":
 standing at `site`. A "landed" start with `where="last"` (START_WHERE) starts
@@ -341,11 +342,16 @@ class QuestTracker:
         self._due: dict[str, float] = {}      # objective id -> seconds it has been in hand with its key due
         self._nudged: dict[int, float] = {}   # "stalled:" trigger index -> its objective's _due when it last played
         self._stall_ids = frozenset(t.on[8:] for t in self.flight.triggers if t.on.startswith("stalled:"))
-        self._adrift_watch = "adrift" in self.flight.fail_on or any(t.on == "adrift" for t in self.flight.triggers)
-        self._pass_watch = "passed" in self.flight.fail_on or any(t.on == "passed" for t in self.flight.triggers)
+        self._adrift_watch = self._watches("adrift")  # (a trigger that waits for one is watching too)
+        self._pass_watch = self._watches("passed")
         self._passes: dict[str, passing.SitePass] = {}   # landing objective id -> its site going by ("passed")
         self._where: str | None = None        # this frame: "air", "ground" (landed or touching) or None (gone)
         self._map_view: bool | None = None
+
+    def _watches(self, moment: str) -> bool:
+        """Is anything listening for this moment (the "adrift" and "passed" rules run only then): the flight fails
+        on it, or a trigger plays on it or waits for it (Trigger.after_moment)?"""
+        return moment in self.flight.fail_on or any(moment in (t.on, t.after_moment) for t in self.flight.triggers)
 
     @property
     def succeeded(self) -> bool:

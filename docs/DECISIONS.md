@@ -2745,8 +2745,18 @@ she had moved into (the camera following a pull-up) left the card on her
 for a frame before it jumped across (review, round 1). And with her caldera
 behind the bottom strip or the jar her edge tag shows, not her plate, whose
 leader there pointed into the ALTITUDE readout (as it did before this
-entry). To reverse: drop the `keep_title_off` call in `EruptionFlight.draw`,
-and the `behind` test in `eruption_flight.draw_marks`.
+entry). The tag then sits just past the pieces she is behind, the shortest
+way out (above the strip or the jar), its arrow straight down at her, and
+every tag of hers, off screen too, keeps clear of the HUD's edge pieces
+(`game/scenes/eruption_tag.py`): placed as if she were off screen, it had sat
+on the jar's lid and stage badge, pointing left (review, round 2). She goes
+behind a piece 2 logical pixels inside it and comes out 3 outside it
+(`BEHIND_IN`, `BEHIND_OUT`), so grazing the jar's corner no longer flicks
+her plate to the tag for a frame; while her plate stays with her just
+inside, its leader stops short of the piece (`stop_short`). To reverse:
+drop the `keep_title_off` call in `EruptionFlight.draw`, and the `behind`
+test in `eruption_flight.draw_marks` (with it the tag's way out,
+`eruption_tag._beside`).
 
 **To reverse.** Delete the two `decals` lines in `Overlay.draw` (leaders are
 drawn over the decals again), and in `_site_callout` pass `left=True` and

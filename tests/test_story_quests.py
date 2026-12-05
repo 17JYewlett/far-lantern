@@ -179,6 +179,31 @@ def test_an_after_moment_trigger_waits_for_its_moment_and_is_not_used_up_before_
     assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == []     # once
 
 
+def test_a_trigger_that_waits_for_adrift_or_passed_has_the_tracker_watch_for_it():
+    """The "adrift" and "passed" rules run only when something listens for them. A trigger that waits for one
+    (after_moment), with nothing else listening, listens too (review, round 2): else the moment never came and
+    the trigger never played, and check_quest accepted it."""
+    from game.content.story import steps
+    q = quest_of(obj("land", "land_anywhere"),
+                 triggers=(Trigger("event:engine_off", "radio_gone", after_moment="adrift"),))
+    assert steps.check_quest(q) == [] and "adrift" not in q.flight.fail_on
+    tracker = QuestTracker(q)
+    world = world_of()
+    world.place_in_orbit("earth", world.system.home.low_orbit_altitude)
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == []     # in orbit: not adrift yet
+    v = world.vessel
+    v.vx *= 2.0
+    v.vy *= 2.0
+    world.invalidate_prediction()
+    world.simulate(DT)
+    assert steps.adrift(world)
+    assert kinds(tracker.observe(world.drain_events(), world)) == []               # the moment: nothing plays on it
+    assert kinds(tracker.observe([ev("engine_off", world.time)], world)) == ["radio_gone"]
+    passed = quest_of(obj("land", "land_near", site="pad", radius=100.0),
+                      triggers=(Trigger("event:engine_off", "radio_by", after_moment="passed"),))
+    assert QuestTracker(passed)._pass_watch and not QuestTracker(quest_of(obj("land", "land_anywhere")))._pass_watch
+
+
 def test_an_after_moment_the_tracker_cannot_remember_is_a_problem():
     from game.content.story import steps
     for came in ("clock:out", "near:base", "after_start", "event:no_such_event", "objective:nope"):

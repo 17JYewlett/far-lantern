@@ -30,10 +30,12 @@ Her plate: "MARMALADE" on a paper plate with a leader to her caldera, once she
 is far enough from the camp on screen to read apart from it (PLATE_APART), or
 whenever she erupts (its words in the hot red then: she is burning now); not
 once the climb has lifted off (the step's call-out has the pilot's eye). Off
-screen, or with her caldera behind one of the HUD's edge pieces (the bottom
-strip, the jar: a leader there pointed into the ALTITUDE readout), a tag at
-the edge of the view points at her (paper, or hot once she erupts, like the
-storm's tag on Red Dust). Words: text.MARMALADE_*.
+screen, a tag at the edge of the view points at her (paper, or hot once she
+erupts, like the storm's tag on Red Dust). With her caldera behind one of the
+HUD's edge pieces (the bottom strip, the jar: a leader there pointed into the
+ALTITUDE readout), the tag sits just past them, above the strip or the jar,
+its arrow straight down at her. Either way it keeps clear of the HUD's pieces
+(where it goes: eruption_tag.py). Words: text.MARMALADE_*.
 """
 from __future__ import annotations
 
@@ -43,9 +45,10 @@ from typing import TYPE_CHECKING
 import pygame
 
 from game.content.story import text
-from game.scenes import eruption, io_volcano, story_plates
+from game.scenes import eruption, eruption_tag, io_volcano, story_plates
 from game.scenes.eruption_hold import (  # noqa: F401 (the hold's pieces, kept here by name)
     STAY_PUT_STEERING, PullUp, needs_pull_up, on_the_ground, stay_put)
+from game.scenes.eruption_tag import TAG_BOTTOM, TAG_PAD  # noqa: F401 (her tag's numbers, kept by name)
 from game.ui import callouts, kit
 
 if TYPE_CHECKING:
@@ -63,8 +66,6 @@ RUMBLE_VOLUME = 1.0            # her rumble in a loud flight ...
 QUIET_RUMBLE_VOLUME = 0.55     # ... and on the climb
 PLATE_APART = 40               # logical px: her plate shows once she is this far from the camp on screen
 PLATE_PAD = (4, 3, 4)          # her plate: sides, above its capitals, below them (the camp's plate's)
-TAG_PAD = 3                    # inside her edge tag
-TAG_BOTTOM = 58                # the edge tag stays this far above the window's bottom (the strip)
 TITLE_CLEAR_UP = 2.0           # erupting, the title card keeps off her cone and the column over it up to this many
                                # times her height above her foot (her_box: at 1024x576 the title stood on her) ...
 TITLE_CLEAR_PX = 12            # ... and at least this many logical px round her caldera (she is small zoomed out)
@@ -93,6 +94,7 @@ class EruptionFlight:
         self.scene = scene
         self.volcano = volcano
         self.loud = director.quest.id in LOUD_QUESTS
+        self.behind = False                    # last frame her caldera was behind a HUD piece (draw_marks: her tag)
         volcano.quiet = not self.loud          # on the climb, no first blast: its tall jet would hide the rocket
         clock = director.state.clock
         if clock.out:                          # (a flight that opens after 00:00: she has been going a while)
@@ -173,8 +175,9 @@ class EruptionFlight:
 # Her plate and edge tag (drawn by story_overlay.Overlay, on the kit's grid)
 # ==========================================================================
 def draw_marks(overlay, pen: kit.Pen) -> None:
-    """Her plate beside her, or a tag at the edge of the view pointing at her. What it draws joins the
-    overlay's taken rects (reserved on the HUD with the rest)."""
+    """Her plate beside her, or a tag pointing at her: off screen, or with her caldera behind a HUD edge piece
+    (eruption_tag.behind, with a margin kept in `flight.behind`, so she does not flicker on a piece's edge). What
+    it draws joins the overlay's taken rects (reserved on the HUD with the rest)."""
     from game.scenes import story_overlay as so
     d = overlay.d
     flight = getattr(d, "eruption", None)
@@ -184,9 +187,11 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
     world = d.scene.world
     point = overlay._screen(pen, *m.caldera_point(world.time))
     label = text.MARMALADE_NAME.upper()
-    behind = any(r.collidepoint(point) for r in overlay._avoid)    # under the strip, the jar or a HUD decal: a
-    if behind or not overlay._on_screen(pen, point, so.MARGIN):  # plate's leader would point into its readouts
-        rect = _edge_tag(overlay, pen, point, label, m.awake)
+    on_screen = overlay._on_screen(pen, point, so.MARGIN)
+    behind = eruption_tag.behind(overlay._avoid, point, getattr(flight, "behind", False)) if on_screen else []
+    flight.behind = bool(behind)                      # under the strip, the jar or a HUD decal: a plate's leader
+    if behind or not on_screen:                       # would point into its readouts
+        rect = _edge_tag(overlay, pen, point, label, m.awake, behind)
         if rect is not None:
             overlay._taken.append(rect)
         return
@@ -199,7 +204,8 @@ def draw_marks(overlay, pen: kit.Pen) -> None:
     away_left = camp is None or point[0] <= camp[0]   # her plate on her far side from the camp: leaders never cross
     x, y = _spot(overlay, pen, point, (w, h), away_left)
     plate = pygame.Rect(x, y, w, h)
-    draw_plate(pen.dest, pen.k, plate, point, hot=m.awake)
+    end = eruption_tag.stop_short(story_plates.edge_start(x, y, (w, h), point), point, overlay._avoid)
+    draw_plate(pen.dest, pen.k, plate, end, hot=m.awake)
     overlay._taken.append(plate)
 
 
@@ -292,39 +298,26 @@ def _spot(overlay, pen: kit.Pen, target: tuple[int, int], size: tuple[int, int],
     return clear[0] if clear else overlay._near(pen, target, size, left=left)
 
 
-def _edge_tag(overlay, pen: kit.Pen, target: tuple[int, int], label: str, hot: bool) -> pygame.Rect | None:
-    """A decal at the edge of the view, its arrow pointing at her (story_overlay's storm tag, in her colours:
-    paper and ink, or the hot red and paper once she erupts). Kept clear of the tags already drawn."""
-    from game.scenes import story_overlay as so
-    left, right = so.MARGIN, pen.w - so.MARGIN
-    top, bottom = so.CALLOUT_TOP, pen.h - TAG_BOTTOM
-    cx, cy = pen.w / 2.0, (top + bottom) / 2.0
-    dx, dy = target[0] - cx, target[1] - cy
-    if dx == 0 and dy == 0:
+def _edge_tag(overlay, pen: kit.Pen, target: tuple[int, int], label: str, hot: bool,
+              behind: list[pygame.Rect] = ()) -> pygame.Rect | None:
+    """A decal pointing at her (story_overlay's storm tag, in her colours: paper and ink, or the hot red and
+    paper once she erupts): at the edge of the view when she is off screen, or just past the HUD pieces she is
+    behind (`behind`), clear of what the overlay has drawn and of the HUD's edge pieces (eruption_tag.spot).
+    Returns its rect; None, nothing drawn, when no spot is clear."""
+    w, h = eruption_tag.tag_size(label)
+    blocks = [r for r in overlay._taken + overlay._avoid if r.w and r.h]
+    found = eruption_tag.spot(pen, target, (w, h), behind, blocks)
+    if found is None:
         return None
-    scale = min((right - cx) / dx if dx > 0 else (left - cx) / dx if dx < 0 else math.inf,
-                (bottom - cy) / dy if dy > 0 else (top - cy) / dy if dy < 0 else math.inf)
-    ex, ey = cx + dx * scale, cy + dy * scale
-    box = 2 * kit.ARROW_LEN + 1
-    w = kit.text_width(label) - 1 + 3 * TAG_PAD + box
-    h = kit.CAP + 2 * TAG_PAD
-    dist = max(1.0, math.hypot(dx, dy))
-    ux, uy = dx / dist, dy / dist
-    x = int(max(left, min(right - w, ex - w / 2 - ux * w / 2)))
-    y = int(max(top, min(bottom - h, ey - h / 2 - uy * h / 2)))
-    along_x = abs(ux) < abs(uy)
-    for step in (0, 1, -1, 2, -2, 3, -3):
-        nx = int(max(left, min(right - w, x + step * (w + 2)))) if along_x else x
-        ny = y if along_x else int(max(top, min(bottom - h, y + step * (h + 2))))
-        if not any(pygame.Rect(nx, ny, w, h).colliderect(r) for r in overlay._taken if r.w):
-            x, y = nx, ny
-            break
+    rect, (ax, ay), first = found
+    x, y = rect.topleft
+    box = 2 * kit.ARROW_LEN + 1                       # the arrowhead's square, at one end of the tag
     fill, ink = (kit.role("hot"), kit.role("paper")) if hot else (kit.role("paper"), kit.role("ink"))
     pen.decal(x, y, w, h, fill=fill, edge=kit.role("ink"))
-    pen.text(x + TAG_PAD, y + TAG_PAD, label, ink)
-    ax, ay = (math.copysign(1.0, ux), 0.0) if abs(ux) >= abs(uy) else (0.0, math.copysign(1.0, uy))
+    pen.text(x + TAG_PAD + (box + TAG_PAD if first else 0), y + TAG_PAD, label, ink)
     step = int(round(math.atan2(ay, ax) / math.tau * kit.ARROW_STEPS)) % kit.ARROW_STEPS
-    tip_x = int(round(x + w - TAG_PAD - box / 2 + ax * kit.ARROW_LEN / 2))
+    mid = x + TAG_PAD + box / 2 if first else x + w - TAG_PAD - box / 2
+    tip_x = int(round(mid + ax * kit.ARROW_LEN / 2))
     tip_y = int(round(y + h / 2 + ay * kit.ARROW_LEN / 2))
     pen.blit(kit.arrowhead(step, pen.k, ink), tip_x - kit.ARROW_LEN, tip_y - kit.ARROW_LEN)
-    return pygame.Rect(x, y, w, h)
+    return rect

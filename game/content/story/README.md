@@ -158,7 +158,9 @@ lap in silence (DECISIONS entry 83). A trigger with `airborne=True` plays
 only in the air, `airborne=False` only on the ground (touching it or at
 rest). A trigger with `after_moment` plays only once that moment has come
 earlier in the flight (`quests.AFTER_MOMENTS`, or `event:`, `objective:` or
-`missed:` with its argument); until then it is skipped and not used up.
+`missed:` with its argument); until then it is skipped and not used up. The
+tracker watches for that moment even when nothing else does (`adrift` and
+`passed` are looked for only when something listens).
 A trigger on a clock moment is dropped once a later moment has been
 announced, so a clock that jumps to 00:00 says only `out`. The kinds and
 moments are listed at the top of `quests.py`;
