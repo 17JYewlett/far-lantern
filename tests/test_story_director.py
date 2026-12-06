@@ -499,14 +499,15 @@ def test_the_hint_card_clears_the_toasts():
 
 @pytest.mark.parametrize("story_id, beat, wanted", [
     ("frost_morning", "cold_soak", False),              # on the pad: its own step plate shows Space instead
-    ("red_dust", "up", True),                           # standing at the base: the same
+    ("red_dust", "up", False),                          # standing at the base: its own plate shows Z instead
+    ("red_dust", "hop", True),                          # standing where the descent came down: no plate of its own
     ("red_dust", "down", False),                        # from orbit: never, nor once it has landed
     ("frost_morning", "afternoon_launch", False),       # the crew fly
     ("frost_morning", "dawn_launch", False),
 ])
 def test_the_space_call_out_only_where_lighting_the_engine_is_the_next_step(story_id, beat, wanted):
     run = run_at(story_id, beat)
-    if beat == "up":
+    if beat in ("up", "hop"):
         down = sd.StoryDirector(run_at("red_dust", "down"))
         world = down.build_world()
         world.place_landed("mars", run.story.sites["base"].angle)

@@ -18,6 +18,11 @@ TARGET_FPS = 60
 PHYSICS_DT = 1.0 / 120.0      # fixed simulation step (seconds of sim time)
 MAX_FRAME_DT = 0.1            # clamp for hitches so the sim never spirals
 DEFAULT_SEED = 7
+# The App shell (game/app.py, game/pause.py, game/window_size.py; DECISIONS entries 71 and 73)
+PAUSE = True                  # the first Esc / Options in a flight, or leaving the window, holds the game
+                              # (False: Esc offers the menu with a note, as before, and nothing pauses)
+WINDOW_SIZES = ((1600, 900), (1280, 720), (1024, 576))   # a plain start opens at the largest that fits the screen
+WINDOW_FIT_MARGIN = (40, 110)  # points kept free round the window for the menu bar, title bar and Dock
 
 # --------------------------------------------------------------------------
 # Build grid (frozen: several modules depend on these)
@@ -224,7 +229,7 @@ SIM_TIME_OF_DAY = {
 AUDIO_MASTER_VOLUME = 0.6         # default master volume, 0..1
 AUDIO_ORBIT_RESOLVE = True        # the uneasy interval that resolves into a chord once the orbit clears
 AUDIO_LANDING_TICK = False        # optional soft proximity tick while descending (untested by ear; off)
-AUDIO_ROOT_HZ = 146.83            # D3: every pitched sound is tuned from this one note
+AUDIO_ROOT_HZ = 155.56            # E flat 3, the key the six music tracks share (146.83 is D3, the old root)
 AUDIO_ORBIT_FAR_M = 1000.0        # a periapsis this far below the atmosphere top plays the most uneasy interval
 
 # --------------------------------------------------------------------------

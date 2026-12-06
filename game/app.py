@@ -6,10 +6,12 @@ One frame:
 
     events -> pads, last device            (game/input: the controllers' state, and which device was used last)
            -> scene.handle_event           (the App keeps F3 and F12, and Esc unless the scene's on_escape uses it;
-                                            a scene that is `capturing` a key, the Controls page, gets F3 and F12)
-    scene.update(dt)                       dt is real seconds, clamped to config.MAX_FRAME_DT
+                                            a scene that is `capturing` a key, the Controls page, gets F3 and F12;
+                                            while the game is paused nothing reaches the scene: game/pause.py)
+    scene.update(dt)                       dt is real seconds, clamped to config.MAX_FRAME_DT (skipped while paused)
     ui.fill((0, 0, 0, 0))                  the UI surface is cleared here, once
-    scene.draw(renderer, ui)               the scene ends with renderer.end_frame(ui)
+    scene.draw(renderer, ui)               the scene ends with renderer.end_frame(ui), which draws the App's own
+                                           layer on top: the now-playing notice, then the pause plate
     flip
 
 Scenes are looked up by name in `SCENES` and imported on first use: "flight",
@@ -23,11 +25,21 @@ Which scene opens: `--scene` if given; "flight" if a `--preset` was asked for;
 `--story NAME` starts that story; otherwise the menu (the lid of a model-kit
 box: FREE FLIGHT or STORY). Its FREE FLIGHT (`free_flight_scene`) takes a
 first-time player straight to the pad (the cold open) and anyone who has
-launched before to the workshop. Esc that a scene does not use quits from the
-menu; elsewhere the first Esc offers the menu and a second goes there
-(`App.escape`). "Before" is a flag in
+launched before to the workshop. "Before" is a flag in
 saves/progress.json; screenshot runs and `--fresh` keep their saves in memory,
 so they always see the first-time opening and never touch a real save.
+
+Esc that a scene does not use (`App.escape`): in a flight the first Esc
+pauses (game/pause.py: the world and a story's clock wait under a plate of
+choices; Esc again goes to the menu); in the workshop and elsewhere the first
+Esc offers the menu with a note and a second within ESC_AGAIN_S goes there; on
+the lid the first Esc says "again to quit" and a second within ESC_AGAIN_S
+quits. Leaving the window pauses a flight too, and holds the sound until the
+window comes back. With config.PAUSE off a flight keeps the note instead.
+
+The window opens at `--size`, or at the largest tested size that fits the
+screen (`AppOptions.fit_window`, game/window_size.py); scripts and tests
+never change size.
 
 Controllers (config.CONTROLLER): the App owns the pads (`app.pads`,
 game/input/pad.py) and the last device used (game/input/device.py), and
@@ -56,10 +68,12 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
+import moderngl
 import pygame
 
-from game import config, paths, saves, theme
-from game.audio import AudioEngine
+from game import config, paths, saves, theme, window_size
+from game import pause as app_pause
+from game.audio import AudioEngine, AudioState
 from game.content import strings
 from game.input import device as input_device
 from game.input.pad import BUTTONS as PAD_BUTTONS
@@ -116,11 +130,19 @@ class AppOptions:
     fresh: bool = False               # ignore the save files and write none: play as a first-time player
     story: str | None = None          # start this story at once (`--story NAME`), skipping the menu
     saves_dir: str | None = None      # keep the save files here instead (tools use a scratch folder)
+    pause: bool | None = None         # Esc / Options pauses a flight (game/pause.py); None: on unless scripted
+    pause_away: bool | None = None    # leaving the window pauses a flight and the sound; None: on unless scripted
+    fit_window: bool = False          # open at the largest of config.WINDOW_SIZES that fits the screen
+                                      # (main.py asks for it when no --size was given; never in a scripted run)
 
     @property
     def scripted(self) -> bool:
         """True for a run nobody is watching (hidden or a fixed number of frames)."""
         return self.hidden or self.frames > 0
+
+
+class NoOpenGL(RuntimeError):
+    """The window or its OpenGL 3.3 context could not be made (main.py says so in a box)."""
 
 
 @dataclass
@@ -150,8 +172,15 @@ class App:
             os.environ.setdefault("SDL_AUDIODRIVER", "dummy")     # never open the real sound device
         pygame.init()
         ui.clear_caches()       # fonts baked before an earlier pygame.quit() in this process would be dead
+        if opts.fit_window and not opts.scripted:
+            self.size = self._fit_to_screen(self.size)
         # high_dpi=None: the window follows config.HIGH_DPI (off by default; see docs/GRAPHICS.md)
-        self.window: GLWindow = create_window(self.size, config.TITLE, hidden=opts.hidden, high_dpi=None)
+        try:
+            self.window: GLWindow = create_window(self.size, config.TITLE, hidden=opts.hidden, high_dpi=None)
+        except (pygame.error, moderngl.Error) as err:      # no window, or no 3.3 core context
+            raise NoOpenGL(f"could not open an OpenGL 3.3 window: {err}") from err
+        if int(getattr(self.window.ctx, "version_code", 330)) < 330:
+            raise NoOpenGL(f"OpenGL {self.window.ctx.version_code} is too old: the game needs 3.3")
         self.ctx = self.window.ctx
         self.renderer = Renderer(self.ctx, self.size, self.window.drawable_size)
         self.renderer.apply_theme(theme.ACTIVE)
@@ -164,7 +193,8 @@ class App:
         self.music = music_mod.MusicPlayer(on=getattr(self.session, "music_on", True),
                                            enabled=opts.audio and not opts.scripted)
         self.now_playing = NowPlaying()
-        self.renderer.ui_hook = lambda ui: music_mod.draw_now_playing(self, ui)
+        self.pause = app_pause.Pause(*app_pause.wanted(opts))     # Esc in a flight, or leaving the window
+        self.renderer.ui_hook = self._draw_over
         # controllers: never started in a scripted run (posted controller events still count)
         self.pads = Pads(enabled=bool(getattr(config, "CONTROLLER", True)), start=not opts.scripted)
         self.tracker = input_device.Device()          # the device used last
@@ -193,6 +223,34 @@ class App:
         # a scripted run is repeatable, down to the rocket's generated name
         seed = (config.DEFAULT_SEED if opts.seed is None else int(opts.seed)) if opts.scripted else None
         return Session.start(store, seed)
+
+    @staticmethod
+    def _fit_to_screen(size: tuple[int, int]) -> tuple[int, int]:
+        """The asked-for size if it fits the main screen, else the largest of config.WINDOW_SIZES that does
+        (game/window_size.py). The size is kept when the screen cannot be read."""
+        try:
+            desktops = pygame.display.get_desktop_sizes()
+        except Exception:  # noqa: BLE001
+            return size
+        if not desktops:
+            return size
+        return window_size.choose_window_size(tuple(desktops[0]), config.WINDOW_SIZES, config.WINDOW_FIT_MARGIN,
+                                              preferred=size)
+
+    # ------------------------------------------------------------------ pause
+    @property
+    def paused(self) -> bool:
+        """Is the game held (game/pause.py)? Nothing reaches the scene and its update is skipped."""
+        pause = getattr(self, "pause", None)
+        return bool(pause is not None and pause.held)
+
+    def _draw_over(self, ui: pygame.Surface) -> None:
+        """The App's layer over every scene (the renderer's ui_hook): the now-playing notice, then the pause
+        plate, which keeps clear of it."""
+        music_mod.draw_now_playing(self, ui)
+        pause = getattr(self, "pause", None)
+        if pause is not None and pause.held:
+            pause.draw(self, ui)
 
     # ---------------------------------------------------------------- devices
     def _wire_pads(self) -> None:
@@ -282,6 +340,9 @@ class App:
         pads = getattr(self, "pads", None)   # (a test's bare App has none)
         if pads is not None:
             pads.latch()                     # a button or trigger held now is not pressed in the next scene
+        pause = getattr(self, "pause", None)
+        if pause is not None:
+            pause.release()                  # a new scene starts running
         if self.scene is not None:
             old, self.scene = self.scene, None
             old.exit()
@@ -301,30 +362,51 @@ class App:
 
     def press_escape(self) -> None:
         """Esc, from the key or the pad's Options / Menu button: the scene may use it first (a held part, a
-        card: its on_escape); otherwise the App's rule (`escape`)."""
+        card: its on_escape); otherwise the App's rule (`escape`). While paused it is always the App's."""
+        if self.paused:
+            self.escape()
+            return
         used = getattr(self.scene, "on_escape", None)
         if used is None or not used():
             self.escape()
 
     def escape(self) -> None:
-        """Esc that the scene did not use: quit from the menu; elsewhere, offer the menu first.
+        """Esc that the scene did not use.
 
-        The first Esc in flight or the workshop says so (the scene's notify);
-        a second within ESC_AGAIN_S goes to the menu, keeping the session.
+        Paused: the menu, with no time limit. On the lid (or with no menu at
+        all): the first Esc says "again to quit" and a second within
+        ESC_AGAIN_S quits. In a flight, with pausing on: pause (game/pause.py).
+        Elsewhere (the workshop, or a flight with config.PAUSE off): the first
+        Esc says so (the scene's notify) and a second within ESC_AGAIN_S goes
+        to the menu, keeping the session.
         """
-        if self.scene_name in (MENU_SCENE, "stories") or not self.has_scene(MENU_SCENE):
-            self.quit()
-        elif self.esc_offered > 0.0:
-            run = getattr(self.session, "story", None)          # a story being played keeps its run
-            if callable(getattr(run, "to_menu", None)):
-                run.to_menu()                                    # saved; the story picker resumes it
+        pause = getattr(self, "pause", None)
+        if pause is not None and pause.held:
+            self._to_menu()
+        elif self.scene_name in (MENU_SCENE, "stories") or not self.has_scene(MENU_SCENE):
+            if self.esc_offered > 0.0:
+                self.quit()
             else:
-                seed = getattr(getattr(self.scene, "system", None), "seed", self.options.seed)
-                self.switch(MENU_SCENE, seed=seed)
+                self.esc_offered = ESC_AGAIN_S
+                saved = getattr(getattr(self.session, "store", None), "persistent", False)   # --fresh, scripted: no
+                self._notify(strings.MENU_QUIT_AGAIN if saved else strings.MENU_QUIT_AGAIN_UNSAVED)
+        elif pause is not None and pause.on and pause.hold(self):
+            self.esc_offered = ESC_AGAIN_S            # (kept as it was, for tools that read it)
+        elif self.esc_offered > 0.0:
+            self._to_menu()
         else:
             self.esc_offered = ESC_AGAIN_S
             in_story = callable(getattr(getattr(self.session, "story", None), "to_menu", None))
             self._notify(strings.MENU_ESC_AGAIN_STORY if in_story else strings.MENU_ESC_AGAIN)
+
+    def _to_menu(self) -> None:
+        """The second Esc: the menu, keeping the session; a story being played is saved and the picker opens."""
+        run = getattr(self.session, "story", None)
+        if callable(getattr(run, "to_menu", None)):
+            run.to_menu()                                        # saved; the story picker resumes it
+        else:
+            seed = getattr(getattr(self.scene, "system", None), "seed", self.options.seed)
+            self.switch(MENU_SCENE, seed=seed)
 
     def _notify(self, text: str, kind: str = "info") -> None:
         """A note for the scene to show; its key words are the device's ("Esc again", "The Options button
@@ -372,6 +454,9 @@ class App:
         if event.type == pygame.QUIT:
             self.quit()
             return
+        pause = getattr(self, "pause", None)  # (a test's stand-in App has none)
+        if pause is not None and event.type in app_pause.WINDOW_EVENTS:
+            pause.window_event(self, event)   # the window was left (hold a flight, and the sound) or came back
         if self.pads.enabled:                 # the pads and the last device see every event first
             note = self.pads.handle(event)
             self.tracker.observe(event, self.pads)
@@ -398,6 +483,9 @@ class App:
                 path = self.capture()
                 self._notify(strings.SCREENSHOT_SAVED.format(name=path.name), "good")
                 return
+        if pause is not None and pause.held:
+            pause.handle_event(self, event)   # paused: a key carries on (or flies again, ...); the scene gets nothing
+            return
         if self.scene is not None:
             self.scene.handle_event(event)
 
@@ -413,7 +501,10 @@ class App:
                                       music_mod.ART_DIR / f"{track}.png")
         except Exception as exc:  # noqa: BLE001 - music must never stop the game
             print(f"music: {exc}")
-        self.now_playing.update(dt)
+        if self.paused:
+            music_mod.hold_notice(self.now_playing, dt)         # held: it finishes a slide, but waits on show
+        else:
+            self.now_playing.update(dt)
 
     def toggle_music(self) -> bool:
         """Music on or off (the lid's Music row, key M on the lid). Saved with the progress."""
@@ -446,7 +537,11 @@ class App:
         if scene is None:
             raise RuntimeError("App.step needs an active scene: call switch() first")
         t0 = perf_counter()
-        scene.update(dt)
+        if self.paused:
+            self.audio.update(dt, AudioState(paused=True))       # the scene waits; its sound eases down
+            self.pause.update(self, dt)                          # ... and its toasts finish moving
+        else:
+            scene.update(dt)
         self._update_music(dt)
         t1 = perf_counter()
         self.ui.fill((0, 0, 0, 0))
@@ -484,6 +579,10 @@ class App:
             if fixed:
                 self._finish_stats()
                 print(self.report())
+        except Exception as err:
+            if hasattr(err, "add_note"):      # where it happened, for the crash note (main.py)
+                err.add_note(f"Far Lantern: in the scene {self.scene_name or '(none yet)'!r} after {count} frames")
+            raise
         finally:
             self.shutdown()
         return 0

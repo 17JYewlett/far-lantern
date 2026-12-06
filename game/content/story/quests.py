@@ -28,11 +28,13 @@ Objective kinds (`Objective.kind`, OBJECTIVE_KINDS), each on the world it names:
     "steering"                   the steering help on `sas` (a game.sim.vessel.SAS_MODES mode), and for
                                  PROGRADE and RETRO the nose come round to it
     "engine_off"                 flying with the engine cut and the high point tuning.HIGH_POINT_CLEAR_M above the air
+                                 (on a small world, at its own HIGH: tuning.ENGINE_OFF_HIGH_BY_WORLD, Io's 40)
     "cut"                        flying with the engine cut
     "warp"                       time sped up (World.warp_index > 0), or the top reached without it
     "map"                        the map open (`map_view`)
     "deorbit"                    flying with the low point dipped into the air (the "deorbit" moment's rule)
     "ease"                       under an open canopy, low, the throttle at least tuning.EASE_THROTTLE
+    "throttle"                   the throttle at least `throttle` (Warm Ground's climb: "W to 25%")
     "lap"                        once in hand, a full 360 degrees swept round `body` from where the step came
                                  into hand, not counting while landed (Round Before Tea's "once more round";
                                  no key: steps.NO_KEY_KINDS; text.OBJECTIVE_DEFAULTS has its label)
@@ -54,6 +56,9 @@ Trigger moments (`Trigger.on`):
                                  also touched down too hard and the flight fails on "too_fast": that instead)
     "part_lost"                  a kept part is gone after liftoff, or one the rocket started with has come off
     "adrift"                     leaving the world, or in orbit with an empty tank (steps.adrift)
+    "passed"                     still in orbit (engine off, the low point clear), a landing step's site left more
+                                 than its radius behind, having had it ahead: the next pass is a lap away
+                                 (passing.py). Once a pass; watched only when fail_on or a trigger names it
     "start", "after_start"       the first frame watched; `delay` seconds after it
     "after_liftoff"              `delay` seconds after the first liftoff
     "deorbit"                    the predicted low point first dips into the ground or the air
@@ -63,9 +68,27 @@ Trigger moments (`Trigger.on`):
                                  `delay` seconds with once=False
     "near:<site>"                within tuning.NEAR_BASE_M of a site (along the ground), below NEAR_BASE_ALT_M
                                  (on a small world, its own pair: tuning.NEAR_BY_WORLD, Io's camp)
-    "clock:warning|danger|out"   the story clock is at or past that moment; once per run (Clock.announced)
+    "clock:warning|danger|out"   the story clock is at or past that moment; once per run (Clock.announced), and
+                                 never once a later moment has been heard (no warning after the out)
 A landing that breaks the rocket is a crash, not "too_fast". A flight fails
-for "adrift" only when its fail_on names it.
+for "adrift" or "passed" only when its fail_on names it. A trigger with
+`airborne` plays only while the vessel is flying (True) or only while it is
+landed or touching the ground (False); skipped, it keeps its moment, so a clock
+moment is announced by the trigger that plays (Warm Ground's eruption: "Pull
+up" in the air, "Stay put" on the ground). A trigger with `after_moment` plays
+only once that moment has come earlier in the flight (AFTER_MOMENTS: a moment
+without an argument, or "event:", "objective:" or "missed:" with one); skipped,
+it is not used up, and waits for its own moment to come again (Red Dust's
+"Then C for the chute" on the first engine cut after the deorbit, never on a
+cut in orbit before it). The moment it waits for is watched for even when
+nothing else listens ("adrift", "passed" and "deorbit" are looked for only then).
+A trigger with `chute` plays only while World.chute_state() is that word
+(CHUTE_STATES; "packed": a chute still to arm, as descent.py's C plate reads
+it); skipped, it is not used up either (Red Dust's "Then C for the chute" is
+not said to a pilot who armed the chute in orbit, whose plate shows no C). Its
+radio event carries the word (StoryEvent.chute), and the director checks it
+again as each line comes up: a line kept waiting behind another (up to the
+radio's cut) is left out if the chute has changed meanwhile.
 
 Where a flight starts (`Start`): "pad", "orbit" (at `altitude`), or "landed":
 standing at `site`. A "landed" start with `where="last"` (START_WHERE) starts
@@ -80,6 +103,14 @@ replaces the tank fill (the last one given wins) and its cargo_kg is added to
 the pod (Vessel.set_cargo). `Flight.crew` people board too (CREW_MASS_KG each)
 and `Flight.steering` is the steering help already on.
 
+Two helps for a hard flight (game/scenes/story_climb.py does them):
+`Flight.max_throttle` caps the pilot's throttle (W stops there, Z and Space
+give it; the crew's autopilot is not capped), and `Flight.hand_over` is the
+flight the crew fly instead, a watched flight from the same start: once
+`hand_over_after` attempts have failed, the hint card offers it
+(text.HAND_OVER_LABELS) beside "Fly it again". Its radio knots are the
+quest's too (Quest.radio_knots).
+
 STORY_PARTS and STORY_EVENTS are what the stories need from game.sim;
 PENDING_PARTS and PENDING_EVENTS are the ones it does not have yet (worked
 out, so they empty themselves as the sim catches up). Until a part exists the
@@ -90,7 +121,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from game.content.story import steps, text, tuning
+from game.content.story import passing, steps, text, tuning
+from game.content.story.clock import MOMENTS as CLOCK_MOMENTS
 from game.sim.events import EVENT_KINDS, SimEvent
 from game.sim.orbit import wrap_angle
 from game.sim.parts import CATALOG
@@ -103,12 +135,16 @@ OBJECTIVE_KINDS = ("above_air", "soak", "reach_orbit", "land_near", "land_anywhe
                    "liftoff", "lap") + steps.STATE_KINDS
 EVENT_OBJECTIVES = ("chute_open", "escape_fired", "liftoff")       # ticked by the sim event of the same name
 LANDING_KINDS = ("land_near", "land_anywhere")
-FAIL_REASONS = ("crashed", "part_lost", "off_target", "too_fast", "landed_early", "missed", "adrift")
+FAIL_REASONS = ("crashed", "part_lost", "off_target", "too_fast", "landed_early", "missed", "adrift", "passed")
 START_KINDS = ("pad", "orbit", "landed")
 START_WHERE = ("last",)                     # Start.where: "last", where the run's previous flight came to rest
 MOMENT_NAMES = ("start", "after_start", "after_liftoff", "deorbit", "too_fast", "off_target", "landed_early",
-                "part_lost", "adrift")            # Trigger.on without an argument; the rest are "<kind>:<argument>"
+                "part_lost", "adrift", "passed")  # Trigger.on without an argument; the rest are "<kind>:<argument>"
 DELAY_MOMENTS = ("after_start", "after_liftoff")    # with "stalled:<id>", the moments that read Trigger.delay
+AFTER_MOMENTS = tuple(m for m in MOMENT_NAMES if m not in DELAY_MOMENTS)   # Trigger.after_moment: one of these,
+                                                    # or "event:<kind>", "objective:<id>", "missed:<id>" (the moments
+                                                    # the tracker remembers: the ones it announces, as they come)
+CHUTE_STATES = ("none", "packed", "armed", "open", "spent")     # Trigger.chute: World.chute_state()'s words
 
 
 @dataclass(frozen=True)
@@ -127,6 +163,7 @@ class Objective:
     angle: float | None = None                # lean: degrees off straight up (None: tuning.LEAN_DEG)
     sas: str | None = None                    # steering: the steering help mode wanted (Vessel.sas_mode)
     callout: str | None = None                # a text.CALLOUTS key: this step's own key call-out (None: by kind)
+    throttle: float | None = None             # throttle: the throttle it asks for, 0..1 (the HUD's THROTTLE)
 
     @property
     def label(self) -> str:
@@ -145,6 +182,12 @@ class Trigger:
     unless: str | None = None                 # skip once this objective is done
     after: str | None = None                  # only once this objective is done
     once: bool = True                         # at most once per flight
+    airborne: bool | None = None              # True: only while flying; False: only landed or touching the ground;
+                                              # None: either (a skipped trigger keeps its moment for a later frame)
+    after_moment: str | None = None           # only once this moment has come earlier in the flight (AFTER_MOMENTS,
+                                              # or "event:", "objective:", "missed:" ones); skipped, not used up
+    chute: str | None = None                  # only while World.chute_state() is this (CHUTE_STATES: "packed", a
+                                              # chute still to arm, as descent's C plate); skipped, not used up
 
 
 @dataclass(frozen=True)
@@ -201,6 +244,9 @@ class Flight:
     loadouts: tuple[Loadout, ...] = ()        # what it carries by the run's variables (fuel, cargo)
     crew: int = 0                             # people aboard from the start, game.sim.missions.CREW_MASS_KG each
     steering: str | None = None               # the steering help already on (a game.sim.vessel.SAS_MODES mode)
+    max_throttle: float | None = None         # the most the pilot's keys open the throttle, 0..1 (None: all of it)
+    hand_over: "Flight | None" = None         # the flight the crew fly instead (watched), offered on the hint card ...
+    hand_over_after: int = 0                  # ... once this many attempts have failed (0: never)
 
     @property
     def design_name(self) -> str:
@@ -253,7 +299,9 @@ class Quest:
 
     @property
     def radio_knots(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(t.radio for t in self.flight.triggers))
+        """Every knot a trigger plays, the crew's flight (Flight.hand_over) included."""
+        flights = (self.flight,) + ((self.flight.hand_over,) if self.flight.hand_over is not None else ())
+        return tuple(dict.fromkeys(t.radio for f in flights for t in f.triggers))
 
 
 def _real(parts: tuple[str, ...]) -> tuple[str, ...]:
@@ -269,6 +317,7 @@ class StoryEvent:
     objective: str | None = None    # objective_done, and quest_failed for "missed"
     reason: str | None = None       # quest_failed: FAIL_REASONS
     knot: str | None = None         # radio
+    chute: str | None = None        # radio, from a Trigger.chute: spoken only while the chute is still this
 
 
 class QuestTracker:
@@ -293,7 +342,8 @@ class QuestTracker:
         self._liftoff: float | None = None
         self._seen: dict[str, float] = {}     # sim event kind -> the time of its first one
         self._touchdown = 0.0                 # hardest touchdown since the last liftoff
-        self._deorbited = not any(t.on == "deorbit" for t in self.flight.triggers)   # nothing to listen for
+        self._deorbited = not any("deorbit" in (t.on, t.after_moment) for t in self.flight.triggers)  # none listens
+        self._came: set[str] = set()          # the moments this flight has had so far (Trigger.after_moment)
         self._fired: set[int] = set()
         self._had: frozenset[str] = frozenset()   # kept parts the vessel carried when watching began
         self._frame_dt = 0.0                  # seconds since the last observe(): real ones when it is given them
@@ -303,8 +353,18 @@ class QuestTracker:
         self._due: dict[str, float] = {}      # objective id -> seconds it has been in hand with its key due
         self._nudged: dict[int, float] = {}   # "stalled:" trigger index -> its objective's _due when it last played
         self._stall_ids = frozenset(t.on[8:] for t in self.flight.triggers if t.on.startswith("stalled:"))
-        self._adrift_watch = "adrift" in self.flight.fail_on or any(t.on == "adrift" for t in self.flight.triggers)
+        self._adrift_watch = self._watches("adrift")  # (a trigger that waits for one is watching too)
+        self._pass_watch = self._watches("passed")
+        self._passes: dict[str, passing.SitePass] = {}   # landing objective id -> its site going by ("passed")
+        self._where: str | None = None        # this frame: "air", "ground" (landed or touching) or None (gone)
+        self._chute_watch = any(t.chute is not None for t in self.flight.triggers)
+        self._chute: str | None = None        # this frame: World.chute_state(), read only when a trigger asks
         self._map_view: bool | None = None
+
+    def _watches(self, moment: str) -> bool:
+        """Is anything listening for this moment (the "adrift" and "passed" rules run only then): the flight fails
+        on it, or a trigger plays on it or waits for it (Trigger.after_moment)?"""
+        return moment in self.flight.fail_on or any(moment in (t.on, t.after_moment) for t in self.flight.triggers)
 
     @property
     def succeeded(self) -> bool:
@@ -319,6 +379,11 @@ class QuestTracker:
         last call (None: the sim seconds since then)."""
         out: list[StoryEvent] = []
         self._map_view = map_view
+        v = world.vessel
+        self._where = None if v.destroyed else "ground" if v.landed or v.in_contact else "air"
+        if self._chute_watch:
+            chute_state = getattr(world, "chute_state", None)
+            self._chute = chute_state() if callable(chute_state) else None
         self._sim_dt = 0.0 if self._last_time is None else max(0.0, world.time - self._last_time)
         self._frame_dt = max(0.0, float(real_dt)) if real_dt is not None else self._sim_dt
         self._last_time = world.time
@@ -443,6 +508,10 @@ class QuestTracker:
             self._moment("adrift", t, out)
             if self._fail("adrift", t, out):
                 return
+        if self._pass_watch and self._passed(world):
+            self._moment("passed", t, out)
+            if self._fail("passed", t, out):
+                return
         self._timed(world, t, out)
 
     def _timed(self, world, t: float, out: list[StoryEvent]) -> None:
@@ -547,6 +616,21 @@ class QuestTracker:
     def _dips(self, world) -> bool:
         return steps.low_point_dips(world)
 
+    def _passed(self, world) -> bool:
+        """Has the vessel, still in orbit with the engine off, left a landing step in hand's site behind this
+        frame (passing.SitePass, one per step)?"""
+        v = world.vessel
+        hit = False
+        for obj in self.flight.objectives:
+            if obj.kind != "land_near" or not obj.site or not self.is_active(obj):
+                continue
+            site = self.sites.get(obj.site)
+            if site is None or site.body != obj.body or v.body.id != obj.body:
+                continue
+            watch = self._passes.setdefault(obj.id, passing.SitePass())
+            hit = watch.update(v, site.angle, obj.radius, lambda: self._dips(world)) or hit
+        return hit
+
     def _parts_ok(self, obj: Objective, world) -> bool:
         if not obj.parts:
             return True
@@ -561,6 +645,15 @@ class QuestTracker:
             self.finished = True
             out.append(StoryEvent("quest_done", t))
 
+    def fail(self, reason: str, t: float) -> list[StoryEvent]:
+        """End the flight now for `reason` (a FAIL_REASONS reason), from outside the tracker: what a helper that
+        sees the end sooner says (game/scenes/story_climb.py: a dry tank short of orbit, "off_target"). The
+        quest_failed event, as observe() would give it, with no moment and so no radio line; nothing when the
+        flight does not fail for that reason or is already over."""
+        out: list[StoryEvent] = []
+        self._fail(reason, t, out)
+        return out
+
     def _fail(self, reason: str, t: float, out: list[StoryEvent], objective: str | None = None) -> bool:
         if reason not in self.flight.fail_on or self.finished:
             return False
@@ -569,18 +662,31 @@ class QuestTracker:
         out.append(StoryEvent("quest_failed", t, objective=objective, reason=reason))
         return True
 
+    def _heard_by_now(self, moment: str) -> bool:
+        """Has the radio played this clock moment this run, or one after it? A warning is never said once the
+        clock's out has been (a clock that ran down past both in one frame: the out's line, not the warning)."""
+        later = CLOCK_MOMENTS[CLOCK_MOMENTS.index(moment):] if moment in CLOCK_MOMENTS else (moment,)
+        return any(m in self.clock.announced for m in later)
+
     def _moment(self, name: str, t: float, out: list[StoryEvent]) -> None:
         for i, trig in enumerate(self.flight.triggers):
             if trig.on == name:
                 self._fire(i, trig, t, out)
+        self._came.add(name)                  # after its own triggers: after_moment means an earlier one
 
     def _fire(self, i: int, trig: Trigger, t: float, out: list[StoryEvent]) -> bool:
         if (trig.once and i in self._fired) or (trig.unless is not None and trig.unless in self.done) \
                 or (trig.after is not None and trig.after not in self.done):
             return False
-        if trig.on.startswith("clock:") and self.clock is not None and trig.on[6:] in self.clock.announced:
+        if trig.airborne is not None and self._where != ("air" if trig.airborne else "ground"):
+            return False                      # not for where the vessel is: unfired, so the moment waits for it
+        if trig.after_moment is not None and trig.after_moment not in self._came:
+            return False                      # too soon (Red Dust's chute line on a cut before the deorbit): unfired
+        if trig.chute is not None and self._chute != trig.chute:
+            return False                      # not with the chute as it is (that line, the chute armed): unfired
+        if trig.on.startswith("clock:") and self.clock is not None and self._heard_by_now(trig.on[6:]):
             self._fired.add(i)
-            return False                      # already heard this run, in an earlier flight
+            return False                      # already heard this run (in an earlier flight), or overtaken
         self._fired.add(i)
-        out.append(StoryEvent("radio", t, knot=trig.radio))
+        out.append(StoryEvent("radio", t, knot=trig.radio, chute=trig.chute))
         return True

@@ -31,6 +31,8 @@ glyph by glyph from the stencil cache. The scene clears the UI surface, calls
 ``update(dt)`` once per frame and then ``draw(surface, state)``. The flame in
 the jar is NOT drawn here: the scene draws it with GPU particles inside
 ``Hud.lantern_rect``; this module draws the frame, the glass and the wax.
+Who is up among the toasts, who waits and for how long is ``hud_toasts.py``
+(``toast``, ``answering``, ``clear_toasts``).
 """
 from __future__ import annotations
 
@@ -44,23 +46,12 @@ from game.ui import kit, lantern, stencil, style
 from game.ui.attitude import AttitudeRing
 from game.ui.draw import blank, upscale
 from game.ui.hud_draw import HudDrawMixin, brake_height  # noqa: F401  (public here, as before)
+from game.ui.hud_toasts import HudToastsMixin, _Toast
 from game.ui.state import HudState
 
 # Values that ease toward their targets (see style.NUMBER_EASE_RATE). HIGH and LOW are not eased: the same
 # numbers are printed on the trajectory's markers, and the two must agree at every moment of a burn.
 _EASED = ("altitude", "speed", "vertical_speed", "horizontal_speed", "fuel_frac", "throttle", "twr", "delta_v")
-
-
-@dataclass
-class _Toast:
-    surf: pygame.Surface
-    seconds: float
-    age: float = 0.0
-    y: float | None = None        # eased slot position (logical pixels from the stack top)
-    key: tuple[str, str] = ("", "")     # (text, kind): a repeat of a live toast refreshes it instead of stacking
-    lines: tuple[str, ...] = ()   # what it says, wrapped (a toast in the same moment joins these)
-    kind: str = "info"
-    keys: tuple[tuple[str, str], ...] = ()   # every (text, kind) it carries
 
 
 @dataclass
@@ -72,7 +63,7 @@ class _Cell:
     w: int
 
 
-class Hud(HudDrawMixin):
+class Hud(HudDrawMixin, HudToastsMixin):
     """Flight heads-up display. See the module docstring for the layout.
 
     Attributes:
@@ -101,7 +92,7 @@ class Hud(HudDrawMixin):
         self._time = 0.0
         self._shown: dict[str, float | None] = {}
         self._target: dict[str, float | None] = {}
-        self._toasts: list[_Toast] = []
+        self._init_toasts()                         # the toast queue (hud_toasts.py)
         self._hint_show = 0.0
         self._hint_target = 1.0
         self._ruler_show = 0.0
@@ -236,48 +227,6 @@ class Hud(HudDrawMixin):
         return surf
 
     # ------------------------------------------------------------------ public
-    def toast(self, text: str, kind: str = "info", seconds: float = 3.0) -> None:
-        """Show a short message at top centre, pressed on like a decal. kind is one
-        of "info", "good", "warn", "danger", "discovery" (see style.TOAST_KINDS).
-
-        One toast at a time (style.TOAST_MAX): a new one presses on and the one
-        before peels off early. Toasts that arrive in the same moment
-        (style.TOAST_JOIN_S) join into one decal, so a world waking and the count
-        of worlds awake read as one note. The same text and kind as a toast that is
-        still up (and not yet peeling off) restarts that toast's clock instead of
-        adding a second copy."""
-        key = (str(text), kind)
-        seconds = max(0.5, float(seconds))
-        for old in self._toasts:
-            if key in old.keys and old.age < old.seconds - style.TOAST_OUT:
-                old.age = min(old.age, style.TOAST_IN)      # it stays where it is: only its clock restarts
-                old.seconds = seconds
-                return
-        kind = kind if kind in style.TOAST_KINDS else "info"
-        last = self._toasts[-1] if self._toasts else None
-        joining = last is not None and last.age <= style.TOAST_JOIN_S
-        lines = parts.toast_lines(str(text), self._toast_text_w(last.kind if joining else kind))
-        if joining and len(last.lines) + len(lines) <= style.HUD_TOAST_MAX_LINES:
-            last.lines = last.lines + lines             # the same moment: one decal says both
-            last.keys = last.keys + (key,)
-            last.surf = parts.toast_decal(last.lines, last.kind, self.k)
-            last.seconds = max(last.seconds, seconds)
-            return
-        surf = parts.toast_decal(lines, kind, self.k)
-        waiting = self._toasts[style.TOAST_MAX:]        # queued behind the one up: this newer note supersedes them
-        self._toasts = [t for t in self._toasts if t not in waiting]
-        self._toasts.append(_Toast(surf=surf, seconds=seconds, key=key, lines=lines, kind=kind, keys=(key,)))
-        # too many at once: the one up leaves early, peeling off before this one presses on
-        extra = len(self._toasts) - style.TOAST_MAX
-        for old in self._toasts[:max(0, extra)]:
-            old.seconds = min(old.seconds, old.age + style.TOAST_OUT)
-
-    def _toast_text_w(self, kind: str) -> int:
-        """Logical width a toast's text may wrap to, between the corners (and anything reserved)."""
-        lo, hi = self._toast_lane
-        width = max(120, min(style.HUD_TOAST_MAX_W, hi - lo - 2 * style.HUD_GAP))
-        return width - 2 * style.HUD_PAD - 2 - (kit.TICK + 4 if kind != "info" else 0)
-
     def keep_clear(self, rects: list[pygame.Rect], labels: list[pygame.Rect] = ()) -> None:
         """SCREEN rects of what the player is watching on the world: ``rects`` the vessel and its
         trajectory's markers, ``labels`` the markers' labels. Toasts slide along the top edge out of
@@ -323,20 +272,7 @@ class Hud(HudDrawMixin):
         ks = 1.0 - math.exp(-style.HUD_SLIDE_RATE * dt)
         self._hint_show += (self._hint_target - self._hint_show) * ks
         self._ruler_show += (self._ruler_target - self._ruler_show) * ks
-        if self._toasts:
-            slot = 0.0
-            kt = 1.0 - math.exp(-14.0 * dt)
-            for t in self._toasts[:style.TOAST_MAX]:      # the rest wait their turn (age 0)
-                t.age += dt
-                if t.y is None:
-                    t.y = slot
-                t.y += (slot - t.y) * kt
-                slot += t.surf.get_height() // self.k + style.HUD_GAP
-            self._toasts = [t for t in self._toasts if t.age < t.seconds]
-
-    def clear_toasts(self) -> None:
-        """Drop every toast immediately (for scene changes)."""
-        self._toasts.clear()
+        self._advance_toasts(dt)
 
     def snap(self) -> None:
         """Make the eased numbers jump to their targets on the next draw (use

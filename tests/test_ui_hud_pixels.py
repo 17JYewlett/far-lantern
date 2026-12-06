@@ -21,7 +21,7 @@ from game.ui import Hud, HudState, kit, style  # noqa: E402
 
 SIZES = [(1600, 900), (1280, 720), (1024, 576), (1920, 1080)]
 HINTS = [("A  D", "Steer"), ("W  S", "Throttle"), ("Z  X", "Full power, off"), ("Space", "Next stage"),
-         ("T", "Steer help"), (",  .", "Time"), ("M", "Map"), ("R", "Retry"), ("B", "Workshop"), ("F1", "Hide keys")]
+         ("T", "Steer help"), (",  .", "Time"), ("M", "Map"), ("R", "Retry"), ("B", "Workshop"), ("K", "Hide keys")]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -263,6 +263,96 @@ def test_the_title_card_moves_to_another_edge_when_the_vessel_is_there(size):
     assert not hud._title_rect.collidepoint(hud.lw // 2, hud.lh // 2)
 
 
+def _story_panels(hud: Hud, radio_w: int) -> list[pygame.Rect]:
+    """A story's objectives and radio strip (story_overlay), as Hud.reserve gets them: logical, under the tag."""
+    objectives = pygame.Rect(8, hud._tag_bottom + 4, 159, 46)
+    return [objectives, pygame.Rect(8, objectives.bottom + 4, radio_w, 18)]
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_title_card_is_never_under_a_panel_another_layer_draws(size):
+    """The objectives and a wide radio line (reserved) take the left spot, and the vessel's markers sit under the
+    other two: the card goes where no panel covers it (over a marker if it must), still on an edge."""
+    state = _busy(title_text="Marmalade", title_sub="is awake", title_alpha=1.0, show_hints=False)
+    kit.set_window(size)
+    hud = Hud(size)
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    hud.draw(ui, _busy(title_alpha=0.0, show_hints=False))     # lays out the corners
+    k = hud.k
+    panels = _story_panels(hud, min(440, hud.lw - 16))
+    markers = [pygame.Rect((hud.lw - 70) * k, (hud._right_bottom + 12) * k, 24 * k, 24 * k),   # under the right spot
+               pygame.Rect(30 * k, (hud._strip.y - 60) * k, 24 * k, 24 * k)]                 # and the low left one
+    hud.reserve(panels)
+    hud.keep_clear(markers)
+    ui.fill((0, 0, 0, 0))
+    hud.draw(ui, state)
+    t = hud._title_rect
+    assert t is not None and t.collidelist(panels) < 0, (t, panels)
+    assert t.x <= style.HUD_EDGE or t.right >= hud.lw - style.HUD_EDGE
+    assert not t.collidepoint(hud.lw // 2, hud.lh // 2)
+    assert not t.colliderect(hud._strip)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_title_card_steps_aside_when_a_panel_grows_into_it(size):
+    """Placed beside a short radio line, the card stays put until a longer line runs into it; then it moves to a
+    spot clear of the panels (and stays there)."""
+    state = _busy(title_text="Marmalade", title_sub="is awake", title_alpha=1.0, show_hints=False)
+    kit.set_window(size)
+    hud = Hud(size)
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    hud.draw(ui, _busy(title_alpha=0.0, show_hints=False))
+    hud.reserve(_story_panels(hud, 120))
+    hud.draw(ui, state)
+    first = hud._title_rect.copy()
+    hud.draw(ui, state)
+    assert hud._title_rect == first                           # chosen once: it does not wander
+    wide = _story_panels(hud, hud.lw - 16)                    # a long line, as wide as the window lets it be
+    if first.collidelist(wide) < 0:
+        wide = [first.inflate(4, 4)]                          # (it was already clear of the strip: a panel on it)
+    hud.reserve(wide)
+    hud.draw(ui, state)
+    moved = hud._title_rect.copy()
+    assert moved.collidelist(wide) < 0 and moved != first
+    hud.draw(ui, state)
+    assert hud._title_rect == moved
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_title_card_never_covers_what_it_announces(size):
+    """The objectives and the radio line take the left spot and the landing ruler stands under the right one
+    (Warm Ground's descent at 1024x576), so the card went low on the left, over Marmalade erupting there. Kept off
+    her (Hud.keep_title_off, from game/scenes/eruption_flight.py) it goes elsewhere, and moves off her if it was
+    placed before she was there; neither moves the toasts' own lane (only the title is told)."""
+    state = _busy(title_text="Marmalade", title_sub="is awake", title_alpha=1.0, show_hints=False)
+    kit.set_window(size)
+    hud = Hud(size)
+    ui = pygame.Surface(size, pygame.SRCALPHA)
+    hud.draw(ui, _busy(title_alpha=0.0, show_hints=False))
+    hud.reserve(_story_panels(hud, min(440, hud.lw - 16)))
+    hud.draw(ui, state)
+    first = hud._title_rect.copy()
+    her = first.inflate(-first.w // 2, -first.h // 2)           # she stands where the card went
+    hud.keep_title_off([her])
+    hud.draw(ui, state)
+    moved = hud._title_rect.copy()
+    assert not moved.colliderect(her) and moved != first
+    assert moved.x <= style.HUD_EDGE or moved.right >= hud.lw - style.HUD_EDGE
+    assert moved.collidelist(_story_panels(hud, min(440, hud.lw - 16))) < 0
+    assert kit.rect_to_screen(her, hud.k) not in hud.occupied()
+    hud.draw(ui, state)
+    assert hud._title_rect == moved                              # and it stays there
+    fresh = Hud(size)                                            # placed with her known from the start
+    fresh.draw(ui, _busy(title_alpha=0.0, show_hints=False))
+    fresh.reserve(_story_panels(fresh, min(440, fresh.lw - 16)))
+    fresh.keep_title_off([her])
+    fresh.draw(ui, state)
+    assert not fresh._title_rect.colliderect(her)
+    fresh.keep_title_off([])                                     # she is gone: nothing changes by itself
+    fresh.draw(ui, state)
+    assert not fresh._title_rect.colliderect(her)
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_toasts_stay_clear_of_the_world_tag_and_the_clock(size):
     state = _busy(show_hints=False, title_alpha=0.0)
@@ -397,6 +487,29 @@ def test_every_toast_glyph_sits_inside_its_decal(size, toasts):
     assert min(ys) >= 2 and max(ys) <= h - 3, (min(ys), max(ys), h)          # and top and bottom (descenders)
     assert h == style.HUD_TOAST_H + style.HUD_TOAST_LINE * (len(t.lines) - 1)   # as tall as the lines drawn
     assert all(kit.text_width(line) - 1 <= w - 2 * style.HUD_PAD for line in t.lines)
+
+
+# ------------------------------------------------------------------------- the landing ruler's label
+def test_the_rulers_label_fits_inside_its_decal():
+    """2026-12-03: LAND (31 logical px wide) was printed over both edges of a 30 px ruler. Now every column of
+    the edge and of the decal beside it is as it is with no label, and the label's ink keeps inside them."""
+    from game.content import strings
+    hud_parts = parts_mod()
+    labels = {style.LABELS["landing"], strings.HUD_LABELS.get("landing", style.LABELS["landing"])}
+    w = style.HUD_RULER_W
+    for label in labels:
+        assert kit.text_width(label) - 1 + 2 * 2 <= w, label       # the ink, a pixel of decal and the edge each side
+        face = hud_parts.ruler_face(style.HUD_RULER_H[0], label, 1)
+        bare = hud_parts.ruler_face(style.HUD_RULER_H[0], "", 1)
+        ink = kit.role("ink")
+        xs = [x for y in range(kit.CAP + style.HUD_PAD + 2) for x in range(w)
+              if tuple(face.get_at((x, y)))[:3] == ink and tuple(bare.get_at((x, y)))[:3] != ink]
+        assert xs, f"{label!r} drew nothing"
+        assert min(xs) >= 2 and max(xs) <= w - 3, (label, min(xs), max(xs), w)
+        for x in (0, 1, w - 2, w - 1):                              # the edge, unbroken, and decal blue inside it
+            for y in range(face.get_height()):
+                assert face.get_at((x, y)) == bare.get_at((x, y)), (label, x, y)
+        assert bare.get_at((1, 4)) != bare.get_at((0, 4))           # (the decal is not all one colour)
 
 
 # ------------------------------------------------------------------------- empty fuel: a warning, not a fire

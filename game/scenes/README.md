@@ -84,20 +84,31 @@ its own (it needs a run): use `--story`.
 | `controls_rows.py` | Which rows each Controls tab lists, in which group, and which are fixed: `page_rows(tab)`, `owner(...)` (no pygame use) |
 | `key_text.py` | Key words for the device in use: `word(app)` and `fill(app, text)` turn a sentence's `{key:ACTION}` into "Space", "Cross" or "RT" after the run's bindings (`game/content/key_words.py`) |
 | `flight.py` | `FlightScene`: owns the `World` and wires everything together |
-| `flight_controls.py` | Keyboard and mouse for flight: looks each press up as a "flight" action in the run's bindings (`game/input`) and carries it out (`act`); the old key tuples are the defaults, kept for tests and the smokes |
+| `flight_controls.py` | Keyboard and mouse for flight: looks each press up as a "flight" action in the run's bindings (`game/input`) and carries it out (`act`); the old key tuples are the defaults, kept for tests and the smokes. `throttle_cap(scene)` is the most the pilot's keys open the throttle: a story flight's `Flight.max_throttle`, else all of it |
 | `flight_camera.py` | `FlightCamera`: one continuous zoom from the rocket to the solar system |
-| `flight_view.py` | Sprite cache, worlds, orbit circles, trajectory, pad, canopies, the craft |
-| `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out |
-| `flight_effects.py` | `ScreenFeel` (shake, flash, the big title), `EventReactions` (one `on_<kind>` per sim event) and `say` (every flight toast) |
+| `flight_view.py` | Sprite cache, worlds, orbit circles, trajectory, pad, canopies, the craft. `SpriteCache.fixed(key, bake)` keeps any sprite that never changes, baked on first use; `SpriteCache.beside` lists what stands beside a site's base, drawn with it behind the rocket (Marmalade beside Io's camp) |
+| `flight_labels.py` | What is written on the world on the UI layer: world names, HIGH and LOW labels, the opening call-out (and free flight's later steps on the same plate, stepping round the HUD) |
+| `flight_callouts.py` | Free flight's numbered call-outs after the opening's Space: the climb's steps 2 to 4 and the parachute's 5 (`next_step`, `FlightSteps`; below). Pure |
+| `flight_nudges.py` | `CoastNudge`: once a flight, a long safe coast at normal time says how to hurry time (below). Pure |
+| `flight_effects.py` | `ScreenFeel` (shake, a quake, flash, the big title), `EventReactions` (one `on_<kind>` per sim event) and `say` (every flight toast). `ScreenFeel.quake(amount)` shakes as the ground itself shakes: slow to die away, and as strong zoomed out as close up (`QUAKE_MAX_PX`, `QUAKE_DECAY`), where a knock's shake fades with the zoom |
 | `flight_report.py` | `FlightReport`: telemetry, slow motion, the report card, the goal clock |
+| `flight_goals.py` | `GoalToasts`: what free flight's goals say in toasts, and in what order (the goal at liftoff, the splits as one line, the active goal last, the next goal after it) |
 | `hud_feed.py` | `World` to `HudState`, `AudioState`, `LanternInput` and the report's telemetry `Sample`; a `ClockFace` to `HudState` |
 | `presets.py` | The `--preset` situations |
-| `mars_base.py` | The Mars base sprite, drawn where a system has a `base` site |
+| `mars_base.py` | The Mars base sprite, drawn where a system has a `base` site (and Io's camp). Each feature is painted through its own `Canvas.window`, so the first bake takes about 0.14 s, not most of a second |
 | `story.py` | `StoryScene`: a script knot over a backdrop, against the story's clock; the story card |
-| `story_stage.py` | The backdrops story scenes play on, and the boarding animation |
+| `story_stage.py` | The backdrops story scenes play on (with Marmalade beside the Io camp, `Look.volcano`), and the boarding animation |
 | `story_flow.py` | `StoryFlow` (one run across scenes), `start_story`, `StoryFlightScene` |
 | `story_director.py` | `StoryDirector`: runs a story flight inside the flight scene |
+| `story_climb.py` | `Climb`, the director's helps for a taught climb (`StoryDirector.climb`): PROGRADE after the cut, the nose held level at the top, UP if it falls back, a dry tank's own card, the engine off in orbit, and the hand-over ("Let Hale fly it") |
 | `story_overlay.py` | What a story flight draws over the flight scene (radio strip, objectives, call-outs, hint card) and Red Dust's `Storm` |
+| `story_plates.py` | Where the story flight's plates and leaders go: leaders that cross, the landing place's side, the decals kept whole |
+| `eruption.py` | `Marmalade`, Warm Ground's volcano: her stage and heat on the story clock (`stage_for`, `heat_for`, `follow`), her eruption (`wake`, `update`) and her particles (`draw`), and whether a place is on her cone (`on_her`). Pure but for drawing |
+| `eruption_flight.py` | Marmalade in a story flight: the director's hooks (`attach`, `update`, `draw`), what her waking does, the descent lander in the hold (`clock_out`), and her plate and edge tag on the overlay (`draw_marks`) and on the box art (`draw_box_plate`). It keeps the names of the two below (`eruption_flight.PullUp`, `stay_put`, `TAG_PAD`, ...) |
+| `eruption_hold.py` | The descent lander in the hold as she wakes, flown by the game since the pilot's hands are off: `needs_pull_up` (in the air on a path that dips under the low orbit), `PullUp` (the scene's autopilot: nose up, a steady climb, then a lean along its orbit; `can_climb` picks the long or short hold), and, by name, `on_the_ground` and `stay_put` from `story_hold.py` |
+| `story_hold.py` | Any story clock run out mid-flight (DECISIONS entry 86): a rocket touching the ground or standing on it stays put through the hold, as on Warm Ground (`on_the_ground`, `stay_put`: the engine cut, any autopilot let go, the steering help on `STAY_PUT_STEERING`, UP). `clock_out` at the clock-out, `keep` every frame of the hold (one that comes down in the hold stays put too, unless an autopilot is flying it: `flying_itself`, so Warm Ground's pull-up climbs on). The director calls both |
+| `eruption_tag.py` | Where her edge tag goes: at the view's edge when she is off screen, or just past the HUD pieces she is behind, its arrow pointing at her (`spot`), clear of the HUD and of what the overlay has drawn. `behind` has a margin each way (`BEHIND_IN`, `BEHIND_OUT`), so she does not flicker between plate and tag; `stop_short` ends her plate's leader before a piece she is just under |
+| `io_volcano.py` | Marmalade's cone as pixel art, like the rockets: three pictures (asleep, stirring, awake), baked once, stood on the ground (`draw_cone`) |
 | `tuning.py` | The free-flight scenes' numbers: camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop. The menu and story scenes keep theirs in a table at the top of their own file |
 
 ## Controls
@@ -116,7 +127,8 @@ scene). Scenes ask the run's bindings, `bindings.of(app)` (that is
 first: the flight card (`FlightReport.handle_event`) before the flight, a
 story flight's hint card in `StoryDirector.handle_event`. The default keys
 are `game/input/defaults.py`; `tools/controls_table.py --markdown` prints
-these tables from it. Esc, F3 and F12 stay the App's (`App._handle_event`).
+every default, keyboard and pads, from it (pasted at the end of this
+section, [All the defaults](#all-the-defaults)). Esc, F3 and F12 stay the App's (`App._handle_event`).
 
 Since Stage 7.5b a PlayStation or Xbox pad works too (`app.pads`,
 `game/input/pad.py`), and the last device used decides which pictures every
@@ -135,21 +147,50 @@ Menu button is Esc: the key and the button both call `App.press_escape`.
 While the Controls page waits for a key (`scene.capturing`), F3 and F12 go
 to the page instead, which refuses them with a note.
 
-**Esc** goes to the scene's `on_escape()` first. If the scene does not use
-it, `App.escape()` quits on the menu; anywhere else the first Esc shows
-`strings.MENU_ESC_AGAIN` ("Esc again for the menu. Your rocket will wait."),
-or in a story's flight `strings.MENU_ESC_AGAIN_STORY` ("Esc again for the
-menu. The story waits here."), and a second within `ESC_AGAIN_S` (2.5 s)
-goes to the menu, keeping the session. What `on_escape()` does in each
-scene:
+**Esc** goes to the scene's `on_escape()` first (not while paused). If the
+scene does not use it, `App.escape()` decides:
+
+- On the lid (and with no menu scene at all) the first Esc says
+  `strings.MENU_QUIT_AGAIN` ("Esc again to quit. Your progress is saved.";
+  `MENU_QUIT_AGAIN_UNSAVED`, "Esc again to quit.", in a `--fresh` or
+  scripted run, whose saves are kept in memory)
+  and a second within `ESC_AGAIN_S` (2.5 s) quits. The lid's Quit row quits
+  at once.
+- In a flight (free or a story's) it pauses (`game/pause.py`, `app.paused`,
+  DECISIONS entry 71): the App skips `scene.update` and sends the scene no
+  events, so the world and a story's clock wait under the pause plate
+  (`game/ui/pause_plate.py`). The plate's rows are the "flight_card"
+  actions in the device's own caps: any key or pad button carries on (and
+  is used up, so Space does not stage), R / Triangle / Y flies again
+  (`restart()`, or the director's `retry()`; not while the crew fly), B /
+  Circle / B goes to the workshop (free flight only), and Esc or Options /
+  Menu, however late, goes to the menu (a story run is saved and the picker
+  opens). A click on a row does what it says. While held, the sound
+  engine's one-shots wait with the world (`game/pause_sound.py`) and the
+  music plays on; the HUD's toasts finish moving but are not read on
+  (`Hud.settle`), and free flight's step call-out is not drawn. Leaving the
+  window (WINDOWFOCUSLOST, WINDOWMINIMIZED) pauses a flight and pauses the
+  mixer and the music until the window comes back, with no new sound
+  started meanwhile. A free flight with its report
+  card up is not paused (Esc is the card's). A scripted run pauses only when
+  it asks: `AppOptions(pause=True)` for Esc, `pause_away=True` for the
+  window.
+- Anywhere else (the workshop, or a flight with `config.PAUSE` off) the
+  first Esc shows `strings.MENU_ESC_AGAIN` ("Esc again for the menu. Your
+  rocket will wait."), or in a story's flight
+  `strings.MENU_ESC_AGAIN_STORY` ("Esc again for the menu. The story waits
+  here."), and a second within `ESC_AGAIN_S` goes to the menu, keeping the
+  session.
+
+What `on_escape()` does in each scene:
 
 | Scene | Esc |
 |---|---|
-| Menu | the picker goes back to the lid; on the lid, the App quits |
+| Menu | the picker goes back to the lid; on the lid, the App's rule (asked once, then quit) |
 | Workshop | puts the held part away; with nothing held, the App's rule |
-| Flight | puts a landing or adrift card away; from a crash card goes to the workshop; otherwise the App's rule |
+| Flight | puts a landing or adrift card away; from a crash card goes to the workshop; otherwise the App's rule (pause) |
 | Story scene | saves the run and goes to the story picker (one press) |
-| Story flight | the App's rule; the second Esc saves the run and opens the picker (`StoryFlow.to_menu`) |
+| Story flight | the App's rule (pause); the second Esc saves the run and opens the picker (`StoryFlow.to_menu`) |
 | Controls page | cancels a row waiting for a key; otherwise back to the lid, its Controls row chosen |
 
 ### Menu
@@ -196,7 +237,7 @@ number row) picks from the second sprue. Tab (`rename`) is caught by
 | Key | Does |
 |---|---|
 | `A` `D` or `Left` `Right` | Steer (A turns the nose to the left) |
-| `W` `S` or `Shift` `Ctrl` | Throttle up, throttle down (hold). Slow near zero for hovering: the rate is `THROTTLE_RATE` times `max(THROTTLE_FINE_FLOOR, throttle)`, about 3.25 s from off to full |
+| `W` `S`, `Shift` `Ctrl` or `Up` `Down` | Throttle up, throttle down (hold). Slow near zero for hovering: the rate is `THROTTLE_RATE` times `max(THROTTLE_FINE_FLOOR, throttle)`, about 3.25 s from off to full |
 | `Z`, `X` | Full throttle, engine off |
 | `Space` | Light the engine when standing on the ground; otherwise let go of a stage |
 | `T` | Cycle the steering help: hold, prograde, retrograde, up, off (`tuning.SAS_CYCLE`) |
@@ -207,7 +248,7 @@ number row) picks from the second sprue. Tab (`rename`) is caught by
 | mouse wheel, `-` `=` (also `+`, keypad `+` `-`) | Zoom |
 | `R` | Strike a match: back to the pad with the same rocket |
 | `H` | Hide or show the HUD (a note says "H brings it back" for `HUD_HIDDEN_NOTE_SECONDS`, 3 s) |
-| `F1` | Hide or show the key strip. It shows by itself in the first `tuning.HINT_FLIGHTS` (3) flights of a run and folds away `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, never over the map or a card; F1 brings it back and pins it, map view included (`FlightScene.toggle_hints`, `_hints_showing`) |
+| `K` (or `F1`) | Hide or show the key strip. It shows by itself in the first `tuning.HINT_FLIGHTS` (3) flights of a run and folds away `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, never over the map or a card; K brings it back and pins it, map view included (`FlightScene.toggle_hints`, `_hints_showing`). The strip names K, because on a Mac F1 dims the screen unless Fn is held |
 | `B` | Back to the workshop with the rocket that was launched |
 
 The keys are the "flight" actions' (`game/input/defaults.py`); the tuples at
@@ -223,7 +264,7 @@ off"). Which list shows is the scene's choice (`FlightScene._hud_state`):
 the pad keys before the first liftoff, the flight keys after it, and after
 a crash the crash keys, which show in every free flight (not only the
 first three) until the card comes up, and all the time with
-`FLIGHT_REPORT` off. `F1` after a crash puts the crash keys away and
+`FLIGHT_REPORT` off. `K` (or `F1`) after a crash puts the crash keys away and
 brings them back (`FlightScene.crash_keys_hidden`). A story flight shows
 none (`StoryDirector.fill_hud`).
 
@@ -240,13 +281,122 @@ keyboard they also work in the slow motion before the card. The card ignores key
 |---|---|---|
 | Story scene | `Space`, `Enter`, keypad Enter, a click | Finish typing the line, then go on (and skip a `@wait`) |
 | Story scene | `1`-`9` (and the keypad), a click | Pick a choice |
+| Story scene | `Up` `Down`, then `Space` or `Enter` | Light a choice, then pick it. With nothing lit, `Down` lights the first and `Up` the last. Space or Enter picks only a choice the arrows lit (`StoryScene._key_hover`), never one the mouse is resting on; moving the mouse takes the highlight back |
 | Story card | `Enter`, `Space` | Back to the story picker |
 | Story card | `R` | The same story again from its first beat |
 | Story flight | the flight keys | As in free flight, except `B` (swallowed: no workshop) |
 | Story flight | `R` | This flight again from its start; not in a watched flight |
-| Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again; a missed abort also restarts by itself after `AUTO_RETRY_AFTER_S` (3.5 s) |
-| Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight |
+| Story flight, hint card up | `R`, `Space`, `Enter` (`RETRY_KEYS`) | Try again. A missed abort, or a landing site gone by in orbit (`passed`, DECISIONS entry 83), also restarts by itself once the card has been read (`AUTO_RETRY_READ_S`, 7 s of card, DECISIONS entry 85; the reasons are `story_director.AUTO_RETRY_REASONS`). The story clock holds while the card is up; its seconds count only into the run's time (DECISIONS entry 82) |
+| Story flight, hint card up | `G` (`SKIP_KEYS`) | Go on without it, on a skippable flight. Where the crew can fly the flight instead (`Flight.hand_over`: Warm Ground's climb, after two failed climbs), the card shows `G` with "Let Hale fly it" beside `R` "Fly it again", and `G` hands it over (`story_climb.py`) |
 | Story flight, countdown or watched | the pilot keys | Swallowed (the crew fly) |
+
+### All the defaults
+
+Every action's default keys and its PlayStation and Xbox buttons, pasted
+from `tools/controls_table.py --markdown` (2026-12-04; paste it again when
+a default changes). A player's own changes on the Controls page win over
+these.
+
+#### Everywhere (the App)
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Esc` | Options | Menu | A scene uses it first (a held part, a card, the picker, the Controls page). In a flight: pause, and Esc again for the menu (a story run is saved and the picker opens). In the workshop (and a flight with the pause off, or a scripted run's): twice within 2.5 s for the menu. In a story's talking scene: save and go to the picker. On the menu: twice within 2.5 s to quit (its Quit row quits at once) |
+| `F3` | - | - | Frame times |
+| `F12` | - | - | Save a PNG into the project's captures/ |
+
+#### Flying
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space` | Cross | A | On the ground with the engine idle: light the engine. Otherwise: let go of a stage |
+| `A`, `Left` | Left stick left, D-pad left | Left stick left, D-pad left | Steer left (the nose turns to the left) |
+| `D`, `Right` | Left stick right, D-pad right | Left stick right, D-pad right | Steer right |
+| `W`, `Left Shift`, `Right Shift`, `Up` | R2 | RT | Throttle up (hold; slow near zero) |
+| `S`, `Left Ctrl`, `Right Ctrl`, `Down` | L2 | LT | Throttle down (hold) |
+| `Z` | Triangle | Y | Full throttle |
+| `X` | Circle | B | Engine off |
+| `T` | Square | X | Cycle the steering help: hold, prograde, retrograde, up, off |
+| `,` | L1 | LB | Slower time |
+| `.` | R1 | RB | Faster time (a refusal says why) |
+| `=`, `+`, `keypad +` | Right stick up | Right stick up | Zoom in (also the mouse wheel) |
+| `-`, `keypad -` | Right stick down | Right stick down | Zoom out |
+| `M` | Create | View | Map view on and off |
+| `E` | D-pad up | D-pad up | Fire the escape tower |
+| `C` | D-pad down | D-pad down | Parachute: opens now if falling through air, otherwise opens itself on the way down |
+| `H` | not set | not set | Hide or show the HUD |
+| `K`, `F1` | L3 | LS | Hide or show the key strip |
+| `R` | not set | not set | Strike a match: back to the pad with the same rocket (in a story: this flight again) |
+| `B` | not set | not set | Back to the workshop with the rocket that was launched (nothing in a story) |
+
+#### The flight card (asked first while it is up)
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space`, `Enter`, `keypad Enter` | Cross | A | After a landing, or adrift: put the card away and carry on |
+| `R` | Triangle | Y | Fly the same rocket again |
+| `B` | Circle | B | Back to the workshop |
+
+#### A story flight's hint card (asked first while it is up)
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `R`, `Space`, `Enter`, `keypad Enter` | Cross | A | Try the flight again |
+| `G` | Square | X | Go on without it (a skippable flight), or let the crew fly it (Warm Ground's climb, after two misses) |
+
+#### The story card
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Enter`, `keypad Enter`, `Space` | Cross | A | Back to the story picker |
+| `R` | Triangle | Y | Play the story again from the top |
+
+#### The workshop
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `1`-`9`, `0` (number row or keypad) | not set | not set | Pick a part on the first sprue (Shift with the number row: the second sprue) |
+| not set | L1 | LB | The previous part on the sprue |
+| not set | R1 | RB | The next part on the sprue |
+| not set | Left stick | Left stick | Move the pointer |
+| not set | Cross | A | Click; hold to drag |
+| not set | Circle | B | Remove the part under the pointer, or put the held part away |
+| `M` | Square | X | Mirror symmetry on and off |
+| `Tab` | Triangle | Y | Roll a new name |
+| `G` | Create | View | The next free-flight goal to be timed against |
+| `Enter`, `keypad Enter` | R2 | RT | LAUNCH, if the design can fly; otherwise the reason shakes |
+
+#### The menu and the story picker
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `0`-`9` (number row or keypad) | not set | not set | Pick the kit with that number (0: LEARN TO FLY, 1: FREE FLIGHT, 2: STORY; on the picker, a story) |
+| `Up`, `W`, `Left` | D-pad up, Left stick up | D-pad up, Left stick up | Move the selection up |
+| `Down`, `S`, `Right`, `Tab` | D-pad down, Left stick down | D-pad down, Left stick down | Move the selection down |
+| `Enter`, `keypad Enter`, `Space` | Cross | A | Do the selected item |
+| `Backspace` | Circle | B | On the picker: back to the lid |
+
+#### The story picker
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `R` | Triangle | Y | When a run is paused: start that story over |
+
+#### Story scenes
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Space`, `Enter`, `keypad Enter` | Cross | A | Show the whole line, then go on |
+| `1`-`9` (number row or keypad) | not set | not set | Pick a choice |
+| `Up` | D-pad up | D-pad up | Highlight the choice above |
+| `Down` | D-pad down | D-pad down | Highlight the choice below |
+
+#### The Controls page
+
+| Keyboard | PlayStation | Xbox | Does |
+|---|---|---|---|
+| `Left` | L1 | LB | The tab to the left |
+| `Right` | R1 | RB | The tab to the right |
 
 ## One frame
 
@@ -354,7 +504,12 @@ The `--seed` given at start is carried across `B`, LAUNCH and the menu
 `MenuScene` draws the lid of a model-kit box (`game/ui/menu.py`) over live
 box art from the real renderer: the rocket FREE FLIGHT will fly, on its pad
 at `t = 0`; on the picker, the highlighted story's last flight with its
-clock decal. Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
+clock decal. Warm Ground's box art is framed wider (`ART_WIDE`), so
+Marmalade stands asleep beside the lander and the camp's domes, her puffs
+already rising (`ART_VOLCANO_SETTLE_S`), with her MARMALADE plate
+(`eruption_flight.draw_box_plate`: clear of the lid's print and the NOW
+PLAYING card's corner, and sliding off with the lid).
+Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
 Tea*, only when `menu_kits.tutorial_on()`: `config.TUTORIAL`, story mode and
 the story itself), FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
 and there is a story), Controls (a small row like Quit, key `C`, only when
@@ -397,8 +552,10 @@ Left / Right or L1 / R1 step through them), open on the device used last
 `app.switch("controls", tab=...)`. The rows (`page_rows(tab)`) are grouped
 Flight, Cards, Workshop, Story and Menus, a key cap or button picture and a
 line from `strings.ACTION_LABELS` each. A tab lists what its device has: the
-keyboard tab the number keys, the pad tabs the pointer, the part steps and
-the choice steps (`KEYBOARD_ONLY`, `PAD_ONLY`). Shown but fixed: the menus'
+keyboard tab the number keys, the pad tabs the pointer and the part steps
+(`KEYBOARD_ONLY`, `PAD_ONLY`); every tab has the choice steps (Up / Down, the
+D-pad), since every action with a key or button has a row there and a swap
+never lands out of sight. Shown but fixed: the menus'
 rows, the numbered rows (one row each for the parts, the choices and the
 kits: the numbers on screen are their keys), the pointer's stick, and the
 game's own keys at the foot of Menus (Esc, F3, F12, C; Options / Menu on a
@@ -411,7 +568,12 @@ key, or on a pad tab a button from any connected pad (`Pads.press_of`), for
 `CAPTURE_S` (5 s), a hazard bar running down. Esc, Options / Menu or a click
 cancels. The game's own inputs are refused with a note, and so is an input
 that a fixed row has (the number keys); an input another action of the same
-context has makes the two swap (`Bindings.rebind`), with a note. With no pad
+context has makes the two swap (`Bindings.rebind`), with a note
+(`CONTROLS_SWAPPED`: the other action has this row's old first key in that
+input's place, which is its cap only if the input was its first). A row with
+nothing to give back (a pad tab's "not set") just takes the input, and the
+note says what the other still has (`CONTROLS_TAKEN_SPARE`) or that it has
+none (`CONTROLS_TAKEN`). With no pad
 plugged in, a pad tab can be read but says "Plug in a controller to change
 these." Every change calls `Session.save_controls()` at once and shows at
 once in the hints, call-outs and key words, which all read the bindings as
@@ -497,6 +659,35 @@ if one was set with `use_clock`, else the goal's stopwatch);
 lantern. Meeting a goal toasts its time and tier and saves a new best in
 `session.records`.
 
+**What the goals say** (`flight_goals.GoalToasts`, one per `FlightReport`).
+The HUD shows one toast at a time, and a newer one waits until the one up
+has been read for `style.TOAST_MIN_READ_S` (2.5 s). A waiting toast with
+news (`style.TOAST_KEEP`: the waking line, "made it") keeps its turn; a
+plain note waiting gives way to a newer toast (`Hud.toast`). So the order
+matters:
+
+- At the first liftoff of a timed free flight whose goal has no best yet,
+  `strings.GOAL_LIFTOFF` ("The goal: Get into orbit round Earth.") and then
+  `GOAL_LIFTOFF_PAR` ("Par 01:00.", a line of its own) join the "Liftoff."
+  toast: a first-time player starts on the pad and has not seen the
+  workshop's goal sheet. Where the goal wraps to three lines the par does
+  not fit, and comes up next by itself.
+- Goals met on the way in the same moment are one line,
+  `strings.GOAL_SPLITS` ("On the way: Land on the Moon and wake a world in
+  01:42."), in the goals' table order; a goal alone keeps `GOAL_SPLIT`.
+- The active goal's "made it" (and its new best) is said last, so it is the
+  toast left up.
+- `GOAL_NEXT_AFTER_S` (3 s) after the active goal is met,
+  `strings.GOAL_NEXT` names the goal the next flight will time ("Next: Home
+  again. Up above the air, then back down by the pad."; `goals.next_goal`).
+  Only when that is a new goal: a goal picked in the workshop with `G` stays
+  picked, so then nothing is said. It waits while a card is up and is
+  forgotten when a new flight begins.
+
+Story flights say none of this. On the card, the goal's `QUICKER` hint
+(`strings.GOAL_HINTS`) shows only when the goal was met over par
+(`report.goal_card`); an unmet goal's card says nothing about speed.
+
 ## The opening
 
 - A plain `python main.py` opens the menu. FREE FLIGHT asks
@@ -518,6 +709,48 @@ lantern. Meeting a goal toasts its time and tier and saves a new best in
   one (`EventReactions.on_atmo_exit`, `strings.TITLE` from `config.TITLE`;
   where it goes is in [game/ui/README.md](../ui/README.md#flight-hud)).
 - The first liftoff sets `seen_opening`.
+- After liftoff the same plate carries on, one step at a time, numbered on
+  from the Space call-out (`flight_callouts.py`, words in
+  `strings.FLIGHT_STEPS`, numbers `tuning.STEP_*`): **2** `A D` "Lean over a
+  little" (1.5 s after liftoff, until the pilot has steered 0.5 s or 8 s
+  pass), **3** `X` "Engine off" (from the "High enough!" toast until the
+  engine is cut), **4** for the whole coast up to a high point above the
+  air, the low point still in it: `A D` "Turn the nose flat", then "Coast
+  to the top" with no key, then `Z` "Burn flat at the top" (3 s before the
+  high point; pressed while it burns flat above the air, the nose's plate
+  again if the nose wanders off flat, none if it burns back in the air),
+  then `X` "In orbit. Engine off" (or `X` "Engine off" if the burn goes on
+  past orbit onto a path that leaves). Steps 2 to 4 come only on the run's
+  first free flight from the pad (`session.flights` still 0); **5** `C`
+  "Parachute" on any free flight, falling with a packed parachute where it
+  can open (or above the air of a world that has air, on the way down,
+  where C arms it; never toward the Moon, Mercury, Io or Europa, where it
+  would never open). Never in a story (the director has its own
+  call-outs), with an autopilot, a flight card or the key hints hidden
+  (K, or F1). A key on a plate means press it now. The plate points at the rocket
+  up and to its right, or steps round the HUD, the HIGH and LOW labels and
+  the rocket's path (down and right, then the left, then a plate further
+  out: `STEP_CALLOUT_STEPS`), taking first a spot whose leader crosses no
+  decal, else the one whose leader crosses least
+  (`flight_labels._callout_spot`). It keeps its spot while that is as
+  clear as the best (`FlightSteps.spot`, a `PlateSpot`; a new step number
+  forgets it): it moves at once when its plate is covered, and after
+  `STEP_CALLOUT_PATIENCE_S` (0.5 s) when only its leader is crossed. When
+  it moves, it goes where it stays clear longest as the rocket goes on
+  moving across the screen (`STEP_CALLOUT_AHEAD_S`), then where it has
+  `STEP_CALLOUT_ROOM` round it. Where it goes it settles for
+  `STEP_CALLOUT_SETTLE_S` (0.3 s) whatever runs into it (never a move on two
+  frames in a row, never chasing a toast still finding its place), and a
+  plate that has changed side keeps to that side for `STEP_CALLOUT_SIDE_S`
+  (1 s). It gives way to the toasts, which keep
+  their place; the toasts are unchanged. A call to act (a toast that names
+  a key, DECISIONS entry 80) and the title card are hard: a plate never
+  sits over one past its settle. With every spot open to it over one, it
+  stands aside, not drawn, for at least `STEP_CALLOUT_ASIDE_S` (0.3 s) and
+  until its spot is clear, then comes back there (`flight_labels._aside`;
+  DECISIONS entry 77). A pilot who does only what the
+  plates say reaches orbit in the Starter
+  (`tests/test_scenes_flight_callouts.py`).
 
 ## Flight toasts worth knowing
 
@@ -545,10 +778,20 @@ rules in `FlightScene.update`:
 | "On course to meet the Moon. X keeps it." (`strings.MEET_AHEAD`) | once per moon per flight, burning from an orbit, when the path first enters a moon's pull | `FlightScene._meet_hint` |
 | "This stage is dry. Space lets it go." (`strings.FUEL_OUT_STAGE`) | again every `STAGE_REMINDER_SECONDS` (8) while a dry stage is carried with the throttle open and another stage waits, never while a card is busy | `FlightScene._stage_reminder` |
 | "HUD hidden. H brings it back." (`strings.HUD_HIDDEN`; the key is a key word, so it follows the bindings and the device) | a note for `HUD_HIDDEN_NOTE_SECONDS` (3), then gone (nothing fades) | `FlightControls.key_down`, drawn in `FlightScene.draw` |
+| "The full stop key hurries time, the comma key slows it." (`strings.COAST_HINT`, topic `coast`; key words) | once per flight, free flight with the key hints on, after `COAST_HINT_SECONDS` (8) coasting at normal time with the engine off, in orbit or on a path that meets a moon; never on a coast up to a high point, nor once warp has been used that flight | `flight_nudges.CoastNudge` |
 | The parachute and escape answers (`strings.CHUTE_RESULT`, ...) | after `C` or `E` | `FlightControls.parachute`, `FlightControls.escape` |
 
 A toast with the same text and kind as one still showing restarts that
-toast's clock instead of stacking a copy (`Hud.toast`). `EventReactions` has
+toast's clock instead of stacking a copy (`Hud.toast`). A line that names
+a key ("High enough! X now", "You are leaving Earth for good. X cuts the
+engine.") is a call to act: `flight_effects.say` sends it to `Hud.urge`,
+and it is up on the frame it is said. A toast that answers the player's
+own press comes up at once, ahead of any toast waiting: `FlightReport` sees every flight press first and marks the HUD
+(`Hud.answering`) when the flight will answer it, and when Esc is not used
+by a card, so "Esc again for the menu" and the steering help's mode are
+read at once (the queue's rules: `game/ui/hud_toasts.py`). In a story
+flight each newer toast replaces the one up at once, as before
+(`FlightReport.use_clock` sets `Hud.read_s` to 0). `EventReactions` has
 no handlers for the parachute, escape, failure and break-up events; their
 feedback comes from the keys' own toasts and, in stories, the director.
 
@@ -582,16 +825,19 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   `allows_toast`, `wants_opening_hint`, `on_escape`, `exit`; listed in its
   docstring, with `own_callout()`). It spends the story clock in sim seconds
   (real seconds in a flight with `Flight.warp_spends_clock` False, as the
-  tutorial's are; the hold after a flight ends spends none), tells the tracker each frame whether the map is open
+  tutorial's are; the hold after a flight ends spends none, and so does a
+  failure's hint card, DECISIONS entry 82), tells the tracker each frame whether the map is open
   (`map_view`, read off the camera) and how many real seconds passed (for
   the `stalled:<id>` helper lines), stops faster time just before the high
-  point in the tutorial's climb and whenever the engine is lit there
-  (`WARP_TO_HIGH_POINT`), puts the steering help on HOLD as the canopy
+  point in the tutorial's climb and Warm Ground's, and whenever the engine
+  is lit there (`WARP_TO_HIGH_POINT`), puts the steering help on HOLD as the canopy
   opens on the tutorial's way home (`CHUTE_STEERING`), plants the seal leak
   at liftoff, ticks objectives, plays radio lines without pausing (a step
   with its own call-out that ticks has its next line replace the strip at
   once), shows a kind hint card on a failure (worded for the step in hand
-  when `QUEST_FAIL_HINTS` has a `"<reason>:<step>"` line) and restarts the
+  when `QUEST_FAIL_HINTS` has a `"<reason>:<step>"` line; a dry tank on a
+  taught climb shows the quest's `"dry:<step>"` line instead, which only
+  `story_climb.DRY_HINT` picks) and restarts the
   attempt, counts down and
   flies crewed launches with the autopilot, and keeps the landed lander for
   the climb home, refitted as `R` would start it: the engine off, the tanks
@@ -619,7 +865,106 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   False), so there is never more than one. Call-out plates keep clear of
   the HUD's pieces on the window's edges (the clock, HIGH/LOW and warp
   decals, the strip, the jar, the key strip) as well as the overlay's own
-  decals, and prefer a spot whose leader crosses neither decal.
+  decals, and prefer a spot whose leader crosses neither decal; a leader
+  that has to cross one passes under it (`story_plates.Keep` puts the
+  objectives and the radio line back over it). The landing place's plate
+  goes on the far side of the place from the lander, its leader clear of
+  the lander and of the lander's own (`story_plates.py`). A descent from
+  orbit (Warm Ground's, Red Dust's: `tuning.DESCENTS`) is taught on its
+  landing plate key by key, as the radio says
+  (`game/content/story/descent.py`; `step_callout` passes the story's
+  sites).
+- **`story_climb.py`** holds `Climb`, the director's helps for a taught
+  climb (`StoryDirector.climb`). Today only Warm Ground's climb from Io
+  (quest `io_up`) asks for them; it is taught in two burns, one plate at a
+  time, and the top's "W Burn sideways" plate shows just before the top,
+  with Hale's nudge in time to act on. The director calls `begin()` as each
+  attempt begins and `after_step(world, sim_dt)` each frame once the
+  tracker has seen it. When the X at HIGH 40 ticks, the steering help turns
+  to PROGRADE by itself (`PROGRADE_AFTER_CUT`), so the burn at the top is
+  sideways; if the lander then falls back past its top with no thrust,
+  short of orbit, it turns to UP (`FALL_GUARD_S`), so it comes down on its
+  legs (a retry), never nose first (on this climb a crash is the lost
+  ending). Neither turn happens while an autopilot flies. While the burn
+  at the top is the step in hand, the nose is held level once the path
+  bends below it (`LEVEL_AT_TOP`; the steering help still reads PROGRADE),
+  so a burn just past the top still goes sideways, never at the ground.
+  The engine stops
+  by itself the moment the orbit ticks (`ENGINE_STOPS_IN_ORBIT`), the
+  crew's autopilot with it. A missed burn at the top that tips the lander over has its own hint card,
+  and a dry tank short of orbit after the X, off the ground, ends the
+  attempt at once, as a retry (`DRY_REASON`) with its own card
+  (`DRY_HINT`: the quest's `"dry:<step>"` line in `text.QUEST_FAIL_HINTS`;
+  "dry:orbit" asks for the X right at HIGH 40 and `W` as its plate shows).
+  As that card comes, the steering help turns to UP, so the lander comes
+  down legs first behind it, never nose first. The throttle cap is the flight controls' own: `throttle_cap(scene)`
+  reads the director's `Flight.max_throttle` (25 % on this climb), so `W`
+  stops there and `Z` and `Space` give that much; an autopilot is not
+  capped. After `Flight.hand_over_after` (2) failed climbs
+  (`StoryState.failures_on`), the hint card offers the crew flying it
+  (`offered()`, `offer_label()`: `text.HAND_OVER_LABELS`), on the
+  `story_skip` action (`G`, Square / X on a pad). Taken (`StoryDirector.skip`
+  calls `hand_over()`), the director flies `Flight.hand_over` from the same
+  place: a watched flight, the pilot's keys quiet (`R` too), the crew's
+  `GravityTurnAutopilot` lifting off `HAND_OVER_COUNTDOWN_S` later, ERUPTION
+  IN still on the clock decal. The story goes on as if the pilot had flown
+  it.
+- **Marmalade**, Warm Ground's volcano, stands
+  `story_tuning.IO_VENT_FROM_CAMP_M` (18 m) past Io's camp. She is drawn
+  only, with no ground and no collision, and a climb never starts inside
+  her cone: if the descent came to rest there, the climb starts at the
+  camp (`eruption.on_her`: within half her width, `io_volcano.CONE_M`, and
+  `CONE_CLEAR_M` (2 m) more of her vent, 9 m either side; both
+  `StoryDirector._kept_world` and `landing_place` ask it, so a resumed run
+  starts at the camp too). `io_volcano.py` draws her cone (three pictures, baked once and kept
+  with `SpriteCache.fixed`). `eruption.py` is her logic:
+  `Marmalade.for_story(story_id, sites, system)` (None for a story without
+  her, `VOLCANO_SITES`), `stage_for` and `heat_for` ("asleep" with a lazy
+  puff, "stirring" in the clock's last minute, "awake" at 00:00),
+  `follow(clock)` (True on the call she wakes), `wake(forward_s, blast)`,
+  `update(dt, zoom)` and `draw` (her particles: the `MARMALADE_*` tables in
+  [game/render/README.md](../render/README.md#marmalades-tables)).
+  `eruption_flight.attach(director, scene)`, from `StoryDirector.attach`,
+  makes `director.eruption` and adds her cone to `scene.sprites.beside` at
+  the camp, so it is drawn with the base, behind the rocket. The director
+  calls its `update(dt)` every frame in every phase (she erupts on through
+  the hold) and its `draw` from `draw_world`; `Overlay.draw` calls
+  `draw_marks(overlay, pen)` after the hint card: her MARMALADE plate, its
+  letters in the hot red once she erupts, or, off screen or behind a HUD
+  piece, an edge tag clear of the HUD, its arrow pointing at her (paper, hot
+  once she erupts; `eruption_tag.py`).
+- **Her waking** is felt only in the descent (`eruption_flight.LOUD_QUESTS`):
+  a knock, `ScreenFeel.quake`, a warm flash, the big title MARMALADE / is
+  awake (it finds a clear spot at every window size, clear of the story's
+  objectives and radio strip: the title card's order is in
+  [game/ui/README.md](../ui/README.md)) and her rumble, and the
+  flight holds `story_tuning.OUT_HOLD_BY_STORY_S` (7 s) before the cut
+  instead of `OUT_HOLD_S`. If the lander is in the air then, on a path that
+  dips under the low orbit (`eruption_flight.needs_pull_up`),
+  `EruptionFlight.clock_out` sets time back to 1x and makes
+  `eruption_flight.PullUp` the scene's autopilot: it pulls up by itself
+  during the hold, as Lark asks, nose up at a steady 5 m/s climb
+  (`PULL_UP_CLIMB_MS`), then leaning the way it was going round, so it
+  never comes down in the hold. A lander too dry to climb clear
+  (`PullUp.can_climb`) gets the short hold, `OUT_HOLD_S` (3.5 s), instead;
+  it climbs while the tank lasts, and a nearly empty one may set down
+  inside it, softly and upright. One touching the ground or standing on it
+  stays put, with the 7 s hold: the engine cut and the steering help on UP
+  (`stay_put`, as Lark says). The hold's pieces are in `eruption_hold.py`;
+  `stay_put` is `story_hold.py`'s, which every story's clock-out uses
+  (DECISIONS entry 86).
+  On the climb she erupts with no knock, shake, flash,
+  title or first blast (the pilot is flying), a quieter rumble, and her
+  plate hidden once the lander has lifted off; if the clock runs out while
+  Hale flies it, Fenn and Hale have their own lines
+  (`radio_erupts_below_crew`), which ask nothing of the pilot. On the stage,
+  `StoryScene.enter` calls `Backdrop.follow(clock_fn, audio)`, so in a place
+  whose `Look.volcano` is "follow" (the camp) she follows the story clock;
+  if it runs out in the scene (the camp's `erupts`) the world behind the
+  dialogue shakes (`SHAKE_PX`, never the dialogue strip) and she rumbles.
+  The Io story's `marmalade` place (`Look.volcano` "erupting", `Look.aim`,
+  `Look.sail` False) is her golden dome from orbit with the lander held
+  beside it: the escape endings and `sheltered_air`.
 
 ## Presets
 
@@ -693,8 +1038,8 @@ app.shutdown()
   folder>` to test real save files. Never let a script reach the project's
   `saves/`.
 - Posted events work for the one-shot keys (Space, Z, X, T, C, E, `,` `.`,
-  M, R, B, H, F1, Enter, Tab, Esc, the digits) and for mouse clicks. Held
-  keys (A/D, W/S, the zoom keys) need the `get_pressed` stand-in above;
+  M, R, B, H, K, F1, Enter, Tab, Esc, the digits) and for mouse clicks. Held
+  keys (A/D, W/S or Up/Down, the zoom keys) need the `get_pressed` stand-in above;
   writing `scene.steer` does not work, because the controls overwrite it
   every frame. Writing `scene.throttle` does work. To fly a course instead,
   set `vessel.sas_mode = "hold"` and `vessel.hold_angle`, or give the scene
@@ -707,6 +1052,10 @@ app.shutdown()
   story picker.
 - To start a story: `from game.scenes.menu import start_story;
   start_story(app, "frost_morning")`.
+- In a story flight the director is `app.scene.director`. To see Marmalade
+  wake without waiting for Warm Ground's clock, set
+  `app.scene.director.state.clock.left = 0.1` and step on: the clock runs
+  out in flight and she erupts (`tests/test_scenes_eruption.py` does this).
 - In the workshop, `app.scene.builder.part_rect(part_id)` and
   `button_rect(button_id, name)` give click targets; post `MOUSEMOTION`,
   `MOUSEBUTTONDOWN` and `MOUSEBUTTONUP` with `pos=` their centre (`click` in
@@ -758,6 +1107,8 @@ a longer example that also goes to the menu and starts a story.
 | Drop the lantern or the waking worlds | `HOOK_LANTERN`, `HOOK_AWAKEN` in `game/config.py` | scenes (they already cope with both off; pytest and `tools/smoke.py` stay green) |
 | Swap the hook | `game/content/`, then every call site listed by file and function in `game/content/README.md`, "Swapping the hook" | camera, controls |
 | Add a preset | see "Presets" above | the sim |
+| Move Marmalade, or take her out | `IO_VENT_FROM_CAMP_M` in `game/content/story/tuning.py` (190 puts her off screen); remove `"io_eruption"` from `eruption.VOLCANO_SITES` for no volcano anywhere (the flight, the backdrops and the box art all ask `Marmalade.for_story`). A quiet descent: take `"io_down"` out of `eruption_flight.LOUD_QUESTS` | the sim (she is drawn only) |
+| Stop a climb's helps | empty `story_climb.PROGRADE_AFTER_CUT` (`LEVEL_AT_TOP`, the fall guard and the dry tank's stop go with it: they wait for PROGRADE) and `ENGINE_STOPS_IN_ORBIT`; drop `max_throttle`, `hand_over` and `hand_over_after` from the climb's `Flight` (`game/content/story/stories/io_eruption.py`) | the director |
 | Add a second vessel | `World.vessel` becomes a list; give `FlightScene` a focus index and loop `draw_craft` | camera maths (it only needs a position) |
 
 ## Measured cost
@@ -778,6 +1129,15 @@ re-enters on every hand-back from a flight (a new backdrop, about 40 ms).
 The smoke's menu stage, which holds the run's very first frames, shows a
 worst frame of about 0.4 s.
 
+Marmalade (2026-12-01, 1600x900, measured while a story smoke ran
+alongside, so a little noisy): her eruption costs about 0.8 to 1.0 ms a
+frame (her `update` and three particle draws). The descent's 7 s hold
+after 00:00, with about 2400 particles, runs at a median 4.6 ms a frame.
+Her three pictures bake once, about 50 ms, when a Warm Ground flight or
+camp scene opens (and when the menu first shows Warm Ground's box art),
+and each sprite cache uploads all three on its first draw of her, so the
+moment she wakes never waits for one.
+
 ## Known limits
 
 - One window size per run. Widgets are laid out once; there is no live resize.
@@ -793,7 +1153,8 @@ worst frame of about 0.4 s.
 - The vacuum plume is kept tighter than physics says
   (`tuning.EXHAUST_AIR_FLOOR`) because the full vacuum fan reads as brown
   smoke at icon scale.
-- There is no pause key and no window resize.
+- Esc (or leaving the window) pauses only a flight (DECISIONS entry 71);
+  there is no live window resize.
 - `B` and `R` act at once, with no confirmation, even mid-flight.
 - Reaching orbit shows a toast, not a card; its "first" appears on the next
   card.

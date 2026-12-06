@@ -67,10 +67,10 @@ THROTTLE_RATE = 0.9               # throttle per second while W / S is held, at 
 THROTTLE_FINE_FLOOR = 0.15        # ... W / S move the throttle at THROTTLE_RATE times max(this, the current setting):
                                   # fine control near a moon hover (about 5 to 15 % throttle)
 SAS_CYCLE = ("hold", "prograde", "retrograde", "up", "off")
-HINT_FLIGHTS = 3                  # key hints stay up for this many flights of a run; F1 (listed in the hints) hides
-                                  # them sooner or brings them back later
+HINT_FLIGHTS = 3                  # key hints stay up for this many flights of a run; K (listed in the hints; F1 too)
+                                  # hides them sooner or brings them back later
 HINT_FOLD_SECONDS = 20.0          # ... and in each of those flights they fold away this long after liftoff (and never
-                                  # cover the map); F1 brings them back to stay
+                                  # cover the map); K (or F1) brings them back to stay
 HIGH_ENOUGH_ORBITS = 2.0          # free flight: still burning with the high point past this many low-orbit heights
                                   # (the low point still in the air): "X now, then burn flat at the top", once
 STAGE_REMINDER_SECONDS = 8.0      # a dry stage with another waiting and the throttle open: say "Space" again this often
@@ -84,6 +84,9 @@ SHAKE_DECAY = 1.7                 # trauma lost per second
 SHAKE_ENGINE_PX = 1.1             # steady rumble at full throttle in thick air, close up
 SHAKE_FULL_ZOOM = 6.0             # px per metre at which shake is at full strength (it fades when zoomed out)
 FLASH_DECAY = 2.4                 # flash lost per second
+QUAKE_MAX_PX = 10.0               # a quake (ScreenFeel.quake: the ground itself shaking, Warm Ground's volcano) at 1:
+QUAKE_DECAY = 0.45                # its own amount lost per second; it does not fade as the view zooms out, so it is
+                                  # felt from orbit (shake from knocks, at the whole-moon zoom, is a third as strong)
 TITLE_SECONDS = (0.9, 3.2, 1.6)   # big title: fade in, hold, fade out
 BURST_ICON_GAIN = 0.55            # bursts grow by this fraction of the vessel's icon scale when zoomed out
 BURST_MAX_SCALE = 14.0
@@ -136,3 +139,33 @@ BUILD_GHOST_ALPHA = (0.80, 0.36)  # the part that follows the mouse: where it ca
 BUILD_GHOST_FREE_ALPHA = 0.62     # ... and while it is off the grid
 BUILD_NOTE_SECONDS = 3.2          # how long a one-line message stays up
 BUILD_FLASH = 0.20                # the match-strike flash when the workshop opens after a flight
+
+# --------------------------------------------------------------------------
+# Free flight's climb call-outs (flight_callouts.py) and the coast nudge (flight_nudges.py)
+# --------------------------------------------------------------------------
+STEP_LEAN_FROM_S = 1.5            # 2 "Lean over a little" shows this many real seconds after liftoff ...
+STEP_LEAN_UNTIL_S = 8.0           # ... until this many have passed ...
+STEP_LEAN_STEER_S = 0.5           # ... or the pilot has steered this long in all
+STEP_TOP_BURN_S = 3.0             # 4: the whole coast up says "Turn the nose flat" (turning while coasting is free), then
+                                  # the burn's Z from this many sim seconds before the high point (a short burn, centred on it)
+STEP_FLAT_DEG = 20.0              # the nose within this many degrees of the horizon ahead is flat ...
+STEP_FLAT_SLACK_DEG = 12.0        # ... and stays flat until this many more (the horizon turns as the rocket goes round)
+STEP_CHUTE_FALL_MS = 3.0          # 5 "Parachute": falling faster than this (m/s) with a packed parachute
+STEP_CALLOUT_STEPS = 2            # the plate tries its four spots round the rocket, then each this many plates further
+                                  # out, before it settles for the spot that covers the HUD least (flight_labels.py)
+STEP_CALLOUT_PATIENCE_S = 0.5     # the plate keeps its spot while it is clear; when only its leader is crossed, it moves
+                                  # once a clearer spot has been on offer this many real seconds (a covered plate moves at once)
+STEP_CALLOUT_ROOM = 8             # logical pixels: when the plate moves, a spot with this much clear room round it ...
+STEP_CALLOUT_AHEAD_S = 0.3        # ... now and over this many real seconds more of the rocket's motion on screen ...
+STEP_CALLOUT_LOOKS = 6            # ... (looked at this many times) beats one that is only just clear: it stays there
+STEP_CALLOUT_SETTLE_S = 0.3       # a plate that has just taken a spot stays there this many real seconds whatever runs
+                                  # into it (a toast pressed on, or sent to the bottom by the rocket): it never moves
+                                  # on two frames in a row, and never chases a toast still finding its place
+STEP_CALLOUT_SIDE_S = 1.0         # a plate that has changed side of the rocket keeps to that side this long: moving
+                                  # again, it takes the best spot there, or the one that covers least (no hop and back)
+STEP_CALLOUT_ASIDE_S = 0.3        # a plate never sits over a call to act or the title card past its settle: with no spot
+                                  # open to it clear of them it stands aside (not drawn) at least this long, so it does
+                                  # not blink, and until its spot is clear again
+COAST_HINT_SECONDS = 8.0          # a safe coast at normal time this long (an orbit, a moon met ahead): ". hurries
+                                  # time, , slows it", once a flight, while the key hints are on ...
+COAST_HINT_TOAST_S = 6.0          # ... on a toast up this many seconds

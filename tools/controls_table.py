@@ -58,7 +58,7 @@ DOES = {
     "card_again": "Fly the same rocket again",
     "card_workshop": "Back to the workshop",
     "story_retry": "Try the flight again",
-    "story_skip": "Go on without it (only where a flight is skippable)",
+    "story_skip": "Go on without it (a skippable flight), or let the crew fly it (Warm Ground's climb, after two misses)",
     "story_end_menu": "Back to the story picker",
     "story_end_again": "Play the story again from the top",
     "part": "Pick a part on the first sprue (Shift with the number row: the second sprue)",
@@ -95,8 +95,12 @@ PAD_NAMES = {
 }
 STICK_NAMES = {"lstick": "left stick", "rstick": "right stick", "dpad": "D-pad"}
 APP_ROWS = [  # (keys, PlayStation, Xbox, does): the App's own, not actions (game/app.py)
-    ("`Esc`", "Options", "Menu", "A scene uses it first (a held part, a card, the picker). On the menu: quit. "
-                                 "In flight or the workshop: twice within 2.5 s for the menu"),
+    ("`Esc`", "Options", "Menu", "A scene uses it first (a held part, a card, the picker, the Controls page). "
+                                 "In a flight: pause, and Esc again for the menu (a story run is saved and the "
+                                 "picker opens). In the workshop (and a flight with the pause off, or a scripted "
+                                 "run's): twice within 2.5 s for the menu. In a story's talking scene: save and go "
+                                 "to the picker. On the menu: twice within 2.5 s to quit (its Quit row quits at "
+                                 "once)"),
     ("`F3`", "", "", "Frame times"),
     ("`F12`", "", "", "Save a PNG into the project's captures/"),
 ]

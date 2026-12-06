@@ -67,6 +67,7 @@ See it without running the game:
 | `state.py` | The dataclasses scenes fill: `HudState`, `BuilderState`, `PartInfo`, and `BuilderAction` coming back |
 | `hud.py` | `Hud`: layout, baking, easing, toasts, `keep_clear`, `reserve`, sliding in (`reveal`) and aside (`aside`) |
 | `hud_parts.py` | The HUD's baked pieces: the strip, the world tag, the clock decal, the key strip (`key_strip`, `key_rows`), toasts, the title card |
+| `hud_toasts.py` | The toast queue (`HudToastsMixin`, which `Hud` inherits): `toast(text, kind, seconds, now=False, urgent=False)`, `urge(...)`, `answering()`, `settle(dt)`, `clear_toasts()`, `read_s`; who is up, who waits, and for how long |
 | `hud_draw.py` | The HUD's per-frame drawing (`HudDrawMixin`): the strip, the tag, the clock column, the key strip, the ruler; and `brake_height` |
 | `hud_place.py` | Where the toasts and the title card go, and drawing them (`HudPlaceMixin`, which `HudDrawMixin` inherits) |
 | `attitude.py` | `AttitudeRing`: the attitude roundel in the bottom strip |
@@ -201,10 +202,20 @@ from local up, counter-clockwise positive: exactly
   counted.
 - **Toasts.** `kind` is `"info"`, `"good"`, `"warn"`, `"danger"` or
   `"discovery"` (`style.TOAST_KINDS`). One decal shows at a time
-  (`style.TOAST_MAX` = 1): a newer toast waits for the one up to peel off.
+  (`style.TOAST_MAX` = 1): a newer toast waits for the one up to peel off,
+  once it has been read (`Hud.read_s`, `style.TOAST_MIN_READ_S`, 2.5 s).
+  A toast that answers the player's own press (`now=True`, or said while
+  `hud.answering()` holds, until the next `update`) comes up at once: the
+  one up peels off now. A call to act (`hud.urge`, or `urgent=True`: free
+  flight's lines that name a key, "High enough! X now") is up on the frame
+  it is said, the toast up giving way with no peel. News
+  (`style.TOAST_KEEP`), answers and calls to act keep their turn while they
+  wait; a plain note waiting gives way to a newer toast. While the game is
+  held, `settle(dt)` stands in for `update`: toasts finish moving but spend
+  no reading time.
   Toasts that arrive within `TOAST_JOIN_S` (0.25 s) join one decal of up to
   `HUD_TOAST_MAX_LINES` (4) lines; a repeat of a live toast refreshes it
-  instead of stacking. A toast is pressed on (it drops `HUD_TOAST_DROP`
+  instead of stacking. The rules in full are in `hud_toasts.py`. A toast is pressed on (it drops `HUD_TOAST_DROP`
   pixels) and peels off from the bottom up over `TOAST_OUT` (0.35 s); there
   is no alpha fade.
 - **Where a toast goes** (`hud_place.py`). It is placed once, when it comes
@@ -214,12 +225,19 @@ from local up, counter-clockwise positive: exactly
   spots), wrapping its words narrower if it must (down to `HUD_TOAST_MIN_W`).
   With no stretch wide enough it rests just above the bottom strip (or the
   key strip). After that it moves only if the vessel or a ring runs into it.
-- **The title card** is pressed onto an edge, chosen once when it starts:
-  the left edge under the world tag, else the right edge under the clock
-  column, else the left edge above the bottom strip, the first that is clear
-  of the vessel and its rings, the HUD's pieces, reserved rects and the
-  toasts. It never covers the frame's centre. Its letters arrive one by one;
-  `occupied()` includes it.
+- **The title card** is pressed onto an edge, chosen when it starts
+  (`_title_spot`): the left edge under the world tag, else the right edge
+  under the clock column, else the left edge above the bottom strip, the
+  first that is clear of the vessel and its rings, the HUD's pieces,
+  reserved rects (`hud.reserve`: a story's objectives and radio strip) and
+  the toasts. With none clear, it takes the first of those spots clear of
+  the HUD's pieces and the reserved rects only (a ring may pass under it,
+  and the toasts step round it); then a spot slid along its edge past them;
+  last, the spot the reserved rects cover least, then the HUD's pieces (it
+  may sit over the landing ruler, which leaves once the fall stops). It
+  stays put unless a reserved rect runs into it (a longer radio line): then
+  it is placed again, slid along its own edge first. It never covers the
+  frame's centre. Its letters arrive one by one; `occupied()` includes it.
 - **The key strip** (`hud_parts.key_strip`) rides on top of the bottom strip,
   from right of the jar to the window's right edge: paper with an ink-soft
   rule on its top and left edges and a notched corner, the keys in boxes
@@ -241,7 +259,10 @@ from local up, counter-clockwise positive: exactly
   showing it later does not hitch), `hud.reserve(rects)` (logical rects
   another layer draws over, such as a story's objectives and radio strip;
   toasts keep clear of them and `occupied()` includes them; the story
-  overlay calls it every frame), `hud.keep_clear(rects, labels=())` (SCREEN
+  overlay calls it every frame), `hud.keep_title_off(rects)` (logical rects
+  the title card must never cover, such as Marmalade erupting; for the
+  title card only they count as reserved rects; called every frame by
+  `game/scenes/eruption_flight.py`), `hud.keep_clear(rects, labels=())` (SCREEN
   rects of the vessel and its marker rings, and the marker labels, every
   frame before `draw`), `hud.occupied()` (screen rects the HUD covered last
   frame, the title card included), `hud.reveal` (0 to 1: the pieces sliding

@@ -155,8 +155,9 @@ def goal_card(result: GoalResult | None, splits: Iterable[GoalResult] = ()) -> d
     Keys: id, name, met, time, par, best, best_before (seconds, best ones may be None), time_text,
     par_text, best_text, new_best, tier (0..3), tier_name, epithet (the speed epithet, "" unless met),
     line (one sentence), best_line (the new-best moment, or how close it came), hint (a real tip for
-    a quicker flight, "" when the goal was met in time), rows ((label, value) pairs), and splits (the
-    other goals met on the way, as (name, time_text, tier_name)).
+    a quicker flight, only when the goal was met over par: "" when it was met in time, and "" when it was
+    not met, where the card's recommendation already says how to get there), rows ((label, value) pairs),
+    and splits (the other goals met on the way, as (name, time_text, tier_name)).
     """
     if result is None:
         return None
@@ -178,14 +179,14 @@ def goal_card(result: GoalResult | None, splits: Iterable[GoalResult] = ()) -> d
     rows = [(label["time"], time_text), (label["par"], fmt_clock(result.par)), (label["best"], fmt_clock(result.best))]
     if result.met:
         rows.append((label["tier"], tier_name))
-    in_time = result.met and result.tier > 0
+    over_par = result.met and result.tier == 0          # QUICKER: only for a goal met, but slowly
     return {
         "id": result.goal_id, "name": result.name, "met": result.met,
         "time": result.time, "par": result.par, "best": result.best, "best_before": result.best_before,
         "time_text": time_text, "par_text": fmt_clock(result.par), "best_text": fmt_clock(result.best),
         "new_best": bool(result.met and result.new_best), "tier": result.tier if result.met else 0,
         "tier_name": tier_name, "epithet": speed_epithet(result), "line": line, "best_line": best_line,
-        "hint": "" if in_time else strings.GOAL_HINTS.get(result.goal_id, ""),
+        "hint": strings.GOAL_HINTS.get(result.goal_id, "") if over_par else "",
         "rows": rows,
         "splits": [(s.name, fmt_clock(s.time), strings.GOAL_TIER_NAMES[max(0, min(s.tier, 3))])
                    for s in splits if s.met and s.goal_id != result.goal_id],

@@ -21,6 +21,7 @@ import pytest  # noqa: E402
 
 import game.app as app_mod  # noqa: E402
 from game import config  # noqa: E402
+from game import pause as app_pause  # noqa: E402
 from game.content import strings  # noqa: E402
 from game.content.story import stories as story_list  # noqa: E402
 
@@ -117,6 +118,7 @@ def bare_app(**options) -> app_mod.App:
     app._classes = {}
     app.scene, app.scene_name = None, ""
     app.esc_offered = 0.0
+    app.pause = app_pause.Pause(*app_pause.wanted(app.options))
     return app
 
 
@@ -140,7 +142,8 @@ def test_free_flight_is_the_cold_open_first_then_the_workshop(monkeypatch):
     assert bare_app().free_flight_scene() == "build"
 
 
-def test_esc_offers_the_menu_and_a_second_esc_goes_there():
+def test_esc_offers_the_menu_and_a_second_esc_goes_there(monkeypatch):
+    monkeypatch.setattr(config, "PAUSE", False)    # the rule a flight had before pausing (tests/test_app_pause.py)
     app = bare_app()
     seen: list = []
     app.switch = lambda name, **kw: seen.append(("switch", name))
@@ -162,10 +165,73 @@ def test_esc_offers_the_menu_and_a_second_esc_goes_there():
     app.escape()                               # in a story: the run is kept and the picker opens
     assert seen == [("note", strings.MENU_ESC_AGAIN_STORY), ("to_menu",)]
     app.session.story = None
+
+
+def test_esc_on_the_lid_asks_once_before_quitting():
+    app = bare_app()
+    seen: list = []
+    app.switch = lambda name, **kw: seen.append(("switch", name))
+    app._notify = lambda text, kind="info": seen.append(("note", text))
+    app.quit = lambda: seen.append(("quit",))
+    for name in ("menu", "stories"):                # the lid, opened as itself or from --scene stories
+        seen.clear()
+        app.scene_name, app.esc_offered = name, 0.0
+        app.escape()
+        assert seen == [("note", strings.MENU_QUIT_AGAIN_UNSAVED)] and app.esc_offered > 0.0
+        app.escape()                               # a second within ESC_AGAIN_S quits
+        assert seen[-1] == ("quit",)
     seen.clear()
-    app.scene_name = "menu"                    # Esc on the lid quits
+    app.esc_offered = 0.0                          # too late: asked again, not quit
     app.escape()
-    assert seen == [("quit",)]
+    assert seen == [("note", strings.MENU_QUIT_AGAIN_UNSAVED)]
+    assert strings.MENU_QUIT_AGAIN.startswith("{key:esc} again to quit")
+    assert strings.MENU_QUIT_AGAIN_UNSAVED.startswith("{key:esc} again to quit")
+
+
+def test_the_quit_note_says_the_progress_is_saved_only_when_it_is(tmp_path):
+    from game import saves
+
+    app = bare_app()                               # --fresh and scripted runs keep their saves in memory
+    notes: list = []
+    app._notify = lambda text, kind="info": notes.append(text)
+    app.scene_name = "menu"
+    assert not app.session.store.persistent
+    app.escape()
+    assert notes == [strings.MENU_QUIT_AGAIN_UNSAVED] and "saved" not in notes[0]
+    app.session = Session.start(saves.SaveStore(tmp_path), seed=1)     # a run that writes its saves
+    app.esc_offered = 0.0
+    app.escape()
+    assert notes[-1] == strings.MENU_QUIT_AGAIN and "saved" in notes[-1]
+
+
+def test_three_quick_escs_from_a_flight_never_quit(monkeypatch):
+    """Esc, Esc, Esc from a free flight: pause, the menu, a note on the lid (or with no pausing: a note, the
+    menu, a note)."""
+    for pause in (True, False):
+        monkeypatch.setattr(config, "PAUSE", pause)
+        app = bare_app()
+        quits: list = []
+        app.quit = lambda: quits.append(True)
+        app._notify = lambda text, kind="info": None
+        held = types.SimpleNamespace(report=types.SimpleNamespace(showing=False), director=None,
+                                     restart=lambda: None, to_workshop=lambda: None)
+        app.scene, app.scene_name = held, "flight"
+
+        def to_menu(name, **kw):
+            app.scene_name, app.esc_offered = name, 0.0      # what App.switch does
+            app.pause.release()
+        app.switch = to_menu
+        for _ in range(3):
+            app.escape()
+        assert app.scene_name == "menu" and not quits
+
+
+def test_enter_on_the_quit_row_still_quits_at_once():
+    app = FakeApp()
+    scene = make_menu(app)
+    scene.selected = next(j for j, it in enumerate(scene.items()) if it.id == "quit")
+    press(scene, pygame.K_RETURN)
+    assert app.quitted
 
 
 # ----------------------------------------------------------------------------

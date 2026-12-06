@@ -164,7 +164,8 @@ def test_the_adrift_card_waits_a_few_seconds_and_comes_once():
 def liftoff(session: Session) -> None:
     design = session.current_design()
     report = SimpleNamespace(flight_no=0, _open=False, phase="idle", report=None,
-                             scene=SimpleNamespace(session=session, design=design))
+                             scene=SimpleNamespace(session=session, design=design),
+                             words=SimpleNamespace(liftoff=lambda: None))      # the goal's toast: flight_goals.py
     report._number = lambda: setattr(report, "flight_no", session.logbook.begin_flight())
     FlightReport._on_liftoff(report)
     assert report.flight_no == 1 and report._open
@@ -342,7 +343,7 @@ def test_hiding_the_hud_leaves_a_note_that_says_how_to_get_it_back():
 
 def test_the_key_hints_say_how_to_hide_them_and_find_them_again():
     for hints in (strings.HINTS_PAD, strings.HINTS_FLIGHT, strings.HINTS_CRASHED):
-        assert any(key == "F1" for key, _ in hints)
+        assert any(key == "K" for key, _ in hints)          # K, not F1: on a Mac F1 dims the screen
     assert tuning.HINT_FLIGHTS >= 2                         # one flight can be over in eighteen seconds
 
 
@@ -368,15 +369,16 @@ def test_the_key_hints_fold_away_after_liftoff_and_never_cover_the_map_or_the_ca
         assert not FlightScene._hints_showing(hints_stub(**change)), change
 
 
-def test_f1_brings_the_key_hints_back_to_stay_and_hides_them_again():
+@pytest.mark.parametrize("key", [pygame.K_k, pygame.K_F1])     # K on the strip; F1 still works
+def test_k_brings_the_key_hints_back_to_stay_and_hides_them_again(key):
     scene = hints_stub(hint_clock=tuning.HINT_FOLD_SECONDS + 5.0, cam=SimpleNamespace(map_mode=True))
     assert not FlightScene._hints_showing(scene)
-    FlightControls(scene).key_down(pygame.K_F1)
+    FlightControls(scene).key_down(key)
     assert scene.hints_on and scene.hints_pinned and FlightScene._hints_showing(scene)   # asked for: the map too
     scene.report.showing = True
     assert not FlightScene._hints_showing(scene)             # ... but never over the flight card
     scene.report.showing = False
-    FlightControls(scene).key_down(pygame.K_F1)
+    FlightControls(scene).key_down(key)
     assert not scene.hints_on and not FlightScene._hints_showing(scene)
 
 

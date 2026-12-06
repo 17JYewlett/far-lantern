@@ -145,6 +145,26 @@ def test_hot_plug_with_a_fake_pad_tells_the_player_and_hands_back_to_the_keyboar
     assert said[-1] == strings.PAD_GONE and fake.tracker.current == "keyboard" and fake.pads.connected == 0
 
 
+def test_options_on_the_lid_asks_once_before_quitting():
+    """A pad's Options / Menu is Esc: on the lid one press only says so (in the pad's own words), a second
+    within ESC_AGAIN_S quits. Pressing Start on a title is a reflex; it must not close the game."""
+    app = App.__new__(App)
+    app.options = SimpleNamespace(scripted=True, seed=None)
+    app.session = SimpleNamespace(bindings=Bindings())
+    app.pads, app.tracker = Pads(), input_device.Device()
+    app.pads.handle(added("Xbox Series X Controller", iid=5))
+    notes: list[str] = []
+    app.scene = SimpleNamespace(notify=lambda text, kind="info": notes.append(text), on_escape=lambda: False,
+                                handle_event=lambda event: None)
+    app.scene_name, app.esc_offered, app.running = "menu", 0.0, True
+    app._classes = {}
+    App._handle_event(app, button("start", iid=5))
+    assert app.running and notes == ["The Menu button again to quit."]     # (a scripted run saves nothing)
+    App._handle_event(app, button("start", down=False, iid=5))
+    App._handle_event(app, button("start", iid=5))
+    assert not app.running
+
+
 def test_the_workshop_pointer_hands_its_own_events_over_without_posting_them():
     pads = Pads()
     feed(pads, added("Xbox Controller"))

@@ -83,15 +83,15 @@ Audited by reading the code and running the game hidden on 2026-11-28.
 
 | User's item | Status | What exists, and where | What is missing |
 |---|---|---|---|
-| (a) Tutorial | Partly: the flying lessons exist, as a story | **Round Before Tea** (DECISIONS entry 46), the menu's kit 0 (`config.TUTORIAL`, `game/scenes/menu_kits.py`), highlighted for a first-time player: a third short story on the story engine whose two flights are the lessons, one key a step with its own call-out, ticked on the real state (`game/content/story/steps.py`), a radio helper line when a step stalls (`stalled:<id>`), the hint card and `R` after a crash, faster time that stops itself before the high point, and a clock that counts real seconds. Section 4.1 has the detail. Also: the cold open: a first-time player's FREE FLIGHT starts on the pad with one call-out, "Space: Light the engine" (`FlightScene._opening`, `flight_view.draw_opening_callout`, `strings.OPENING_HINT`). The key strip on the bottom edge for the first `HINT_FLIGHTS` = 3 flights of a run, F1 to hide it or pin it back (`game/scenes/tuning.py`, `strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`); it folds away `HINT_FOLD_SECONDS` = 20 s after liftoff and stays off the map unless pinned (DECISIONS entry 39). The flight card's cause and real hint (`game/content/report.py`). The workshop's numbered notes with leaders to the parts they mean (`game/scenes/build_info.py`). Story flights' call-outs for throttle, steering, the tower (E), the parachute (C) and the landing site, and the hint card after a miss (`game/scenes/story_overlay.py`, `Overlay._callouts`, `Overlay._card`) | Nothing teaches the workshop, staging, the map, a trip to a moon or the escape tower. No blinking key on a stall, no "Watch it once", no skipping a step, no index page or sheet stamps (section 4.1). In free flight the C and E keys are never shown, even on a rocket that carries those parts (`strings.HINT_CHUTE` and `HINT_ESCAPE` are used only by `story_overlay.py`) |
+| (a) Tutorial | Partly: the flying lessons exist, as a story | **Round Before Tea** (DECISIONS entry 46), the menu's kit 0 (`config.TUTORIAL`, `game/scenes/menu_kits.py`), highlighted for a first-time player: a third short story on the story engine whose two flights are the lessons, one key a step with its own call-out, ticked on the real state (`game/content/story/steps.py`), a radio helper line when a step stalls (`stalled:<id>`), the hint card and `R` after a crash, faster time that stops itself before the high point, and a clock that counts real seconds. Section 4.1 has the detail. Also: the cold open: a first-time player's FREE FLIGHT starts on the pad with one call-out, "Space: Light the engine" (`FlightScene._opening`, `flight_view.draw_opening_callout`, `strings.OPENING_HINT`), and since 2026-12-04 the same plate carries on through the climb, numbered steps 2 to 4 (lean, engine off, nose flat, coast, burn flat at the top, in orbit: `game/scenes/flight_callouts.py`, `strings.FLIGHT_STEPS`, DECISIONS entry 77), and step 5, `C` Parachute, on any free flight falling with a packed parachute toward a world with air. A long safe coast says once a flight that time can be hurried (`strings.COAST_HINT`, `game/scenes/flight_nudges.py`, DECISIONS entry 78). The key strip on the bottom edge for the first `HINT_FLIGHTS` = 3 flights of a run, K (or F1) to hide it or pin it back (`game/scenes/tuning.py`, `strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`); it folds away `HINT_FOLD_SECONDS` = 20 s after liftoff and stays off the map unless pinned (DECISIONS entry 39). The flight card's cause and real hint (`game/content/report.py`). The workshop's numbered notes with leaders to the parts they mean (`game/scenes/build_info.py`). Story flights' call-outs for throttle, steering, the tower (E), the parachute (C) and the landing site, and the hint card after a miss (`game/scenes/story_overlay.py`, `Overlay._callouts`, `Overlay._card`) | Nothing teaches the workshop, staging, the map, a trip to a moon or the escape tower. No blinking key on a stall, no "Watch it once", no skipping a step, no index page or sheet stamps (section 4.1). In free flight the E key is never shown, even on a rocket that carries an escape tower (`strings.HINT_ESCAPE` is used only by `story_overlay.py`); `C` shows only as step 5's plate |
 | (a) About page | Missing | The only mention of the real event is the dedication at the end of Frost Morning, the `credits` knot of `game/content/story/scripts/frost_morning.story`, under its `# DEDICATION` comment (approved 2026-11-29) | An About page; credits for the font and the tools |
-| (b) Controller | Built (Stage 7.5b), cut down | PlayStation and Xbox pads, plugged in at any time (`game/input/pad.py`, `app.pads`); the last device used decides every key hint's pictures and every key word (`game/input/device.py`, `game/ui/glyphs.py`, `game/content/key_words.py`); the workshop on a pad (`game/scenes/build_pad.py`); `config.CONTROLLER`; `tools/pad_smoke.py`. Section 5 | Rumble, the light bar, the touchpad, a pause sheet, the Options page's controller settings, a grid-cell pointer. Nothing tried on a real pad |
-| (c) Controls pane | Built (Stage 7.5c), cut down | The Controls page (`game/scenes/controls.py`, `game/ui/controls.py`): C on the lid; every control in Keyboard, PlayStation and Xbox tabs, changed in place (a clash swaps), Button pictures, Reset; saved in `saves/controls.json`. One table of controls behind it (F3, `game/input/`) | Opening it from a pause sheet (there is none); a generated page of the same tables for the README (`tools/controls_table.py --markdown` prints them) |
-| (d) Music | Partly | The mixer already has a "music" group: the `pad` ambience and the orbit tones that resolve into a chord when the orbit closes (`game/audio/tuning.py` `LAYERS`, `WORLD_LAYERS`; `game/audio/mixing.py` `LayerMixer`). Pause and warp duck it (`DUCK_PAUSED`, `DUCK_WARP`), though nothing sets `paused` today | Tracks, playlists by context, crossfades, ducking under dialogue and the engine, any volume setting except the master |
-| (e) Now playing | Missing | Toasts exist only in the flight HUD (`Hud.toast` in `game/ui/hud.py`). The menu has a caption strip (`MenuScene.notify`) and the workshop has its own notes (`BuilderUI.notify`). Nothing draws above every scene | All of it |
-| (f) Sound effects | Partly | 15 synthesised one-shots (`game/audio/oneshots.py` `builders()`: `click`, `place`, `remove`, `error`, `launch`, `stage`, `booster_drop`, `touchdown_soft`, `touchdown_hard`, `crash`, `awaken`, `toast`, `relight`, `snuff`, `tick`) and the story murmur (`game/audio/murmur.py`), played from about 50 call sites | Many moments are silent or borrow a sound that does not fit; the table in section 9 lists them. In free flight the parachute, the escape tower, a leak, a break-up and falling debris make no sound of their own: `game/scenes/flight_effects.py` has no `on_chute_open`, `on_chute_torn`, `on_escape_fired`, `on_escape_jettisoned`, `on_failure` or `on_breakup` |
-| (g) Saving | Partly | Two small JSON files, `saves/last_design.json` and `saves/progress.json`, written atomically and never raising (`game/saves.py` `SaveStore`); read leniently, so a bad part is left out (`Session.start`). Story progress has its own version number inside its slot (`game/content/story/records.py` `SAVE_VERSION = 1`, `game/content/story/state.py` `SAVE_VERSION = 2`). Scripted runs and `--fresh` keep saves in memory (DECISIONS entry 19) | A version on each file and migrations. A damaged file is skipped and then overwritten at the next save, so its contents are lost; there is no backup. No settings file. Only one paused story run across both stories: starting the other story replaces it (`story_flow.start_story` and `StoryProgress.current`). Saves sit beside the code, which breaks once packaged |
-| (g) Fluid menus | Partly | The lid slides off and the camera eases into free flight; the workshop and the flight ease into each other; Esc twice reaches the menu from flight or the workshop (`App.escape`, `ESC_AGAIN_S` = 2.5 s); the story picker can resume a paused run or start it over (`MenuScene`, `RESTART_KEY`) | No pause. Menu to story is a cut. Story scenes and story flights hand over with cuts. Esc leaves a story scene in one press but needs two elsewhere. No "Continue". No single place to see your progress |
+| (b) Controller | Built (Stage 7.5b), cut down | PlayStation and Xbox pads, plugged in at any time (`game/input/pad.py`, `app.pads`); the last device used decides every key hint's pictures and every key word (`game/input/device.py`, `game/ui/glyphs.py`, `game/content/key_words.py`); the workshop on a pad (`game/scenes/build_pad.py`); `config.CONTROLLER`; `tools/pad_smoke.py`. Section 5 | Rumble, the light bar, the touchpad, the Options page's controller settings, a grid-cell pointer (the pause exists: Options holds a flight, `game/pause.py`, DECISIONS entry 71). Nothing tried on a real pad |
+| (c) Controls pane | Built (Stage 7.5c), cut down | The Controls page (`game/scenes/controls.py`, `game/ui/controls.py`): C on the lid; every control in Keyboard, PlayStation and Xbox tabs, changed in place (a clash swaps), Button pictures, Reset; saved in `saves/controls.json`. One table of controls behind it (F3, `game/input/`) | Opening it from the pause plate (it has no Controls or Options row); a generated page of the same tables for the README (`tools/controls_table.py --markdown` prints them) |
+| (d) Music | Partly: bundled tracks, by the person's plan | Six bundled MP3 tracks (`assets/music`), streamed one at a time: which plays where is `pick_track` in `game/music.py` (the menu, workshop and free flight, each story, a failed flight, Frost Morning's ending and dedication, a lost ending); `game/music_player.py` plays them and carries a track on where it was left when the game comes straight back to it within two minutes (DECISIONS entry 76). Music on or off on the lid (M). The synthesised sounds are tuned to the tracks' key, E flat (DECISIONS entry 75). While a flight is paused (DECISIONS entry 71) the App sets the mixer's `paused`, which ducks the ambience and the orbit tones (`DUCK_PAUSED`); the streamed track plays on through an Esc pause and pauses only when the window is left (`App.step`). | Crossfades (a change is a cut and a 1.2 s fade in), ducking under dialogue, the engine and the orbit tones, volume sliders. Nobody has listened to the mix |
+| (e) Now playing | Built, cut down | `game/ui/now_playing.py`: a pixel plate with the track's art, drawn over every scene in the top right and placed clear of each scene's own pieces (`now_playing_space` in `game/music.py`; the workshop's sheet, sprue and mat since 2026-12-03). Shown when a new track starts, not when a track resumes; a notice for a track that has stopped slides away | The two-note sound, the decal sliding off its backing, waiting for a quiet moment, the controller notice on the same plate. At 1280x720, 1024x576 and 1920x1080 the workshop has no room for it, so it is not shown there |
+| (f) Sound effects | Partly | 21 synthesised one-shots (`game/audio/oneshots.py` `builders()`: `click`, `place`, `remove`, `error`, `launch`, `stage`, `booster_drop`, `touchdown_soft`, `touchdown_hard`, `crash`, `awaken`, `toast`, `relight`, `snuff`, `tick`, `rumble`, and from `oneshots_flight.py` `chute_open`, `escape_fire`, `escape_jettison`, `fuel_out`, `leak`) and the story murmur (`game/audio/murmur.py`), played from about 55 call sites. The parachute, the escape tower, a dry tank, Frost Morning's seal leak and an abandoned stack's break-up have sounds (`EventReactions` in `game/scenes/flight_effects.py`, DECISIONS entry 76) | Many moments are still silent or borrow a sound that does not fit; the table in section 9 lists them. A torn chute only errs from the key; falling debris is silent. Nobody has listened to any of it |
+| (g) Saving | Partly | Two small JSON files, `saves/last_design.json` and `saves/progress.json`, written atomically and never raising (`game/saves.py` `SaveStore`); read leniently, so a bad part is left out (`Session.start`). Story progress has its own version number inside its slot (`game/content/story/records.py` `SAVE_VERSION = 1`, `game/content/story/state.py` `SAVE_VERSION = 2`). Scripted runs and `--fresh` keep saves in memory (DECISIONS entry 19). A packaged build keeps them, its F12 pictures and its crash notes in the player's application data folder (`game/paths.py`, DECISIONS entry 74) | A version on each file and migrations. A damaged file is skipped and then overwritten at the next save, so its contents are lost; there is no backup. No settings file. Only one paused story run across both stories: starting the other story replaces it (`story_flow.start_story` and `StoryProgress.current`) |
+| (g) Fluid menus | Partly | The lid slides off and the camera eases into free flight; the workshop and the flight ease into each other; Esc twice reaches the menu from flight or the workshop (`App.escape`, `ESC_AGAIN_S` = 2.5 s); the story picker can resume a paused run or start it over (`MenuScene`, `RESTART_KEY`); a flight pauses on its first Esc or when the window is left, under a plate of choices (`game/pause.py`, DECISIONS entry 71); Esc on the lid asks once before quitting (entry 72) | No pause in the workshop or a story's talking scene (no clock runs there), and the pause plate has no Controls or Options row. Menu to story is a cut. Story scenes and story flights hand over with cuts. Esc leaves a story scene in one press but needs two elsewhere. No "Continue". No single place to see your progress |
 
 ## 3. Foundations that several features share
 
@@ -413,7 +413,7 @@ The actions, with today's keys (checked against the code):
 | Flight | `map` | M |
 | Flight | `zoom_in`, `zoom_out` | `=`, `+`, keypad `+`; `-`, keypad `-`; mouse wheel |
 | Flight | `restart`, `workshop` | R; B |
-| Flight | `hud`, `hints` | H; F1 |
+| Flight | `hud`, `hints` | H; K, F1 (K since 2026-12-04, DECISIONS entry 79) |
 | Flight | `parachute`, `escape_tower` | C; E |
 | Card | `card_carry_on`, `card_again`, `card_workshop` | Space, Enter, keypad Enter; R; B |
 | Workshop | `part_1` .. `part_10`, `part2_1` .. `part2_4` | 1-9, 0 (and keypad); Shift + 1-4 for the second sprue |
@@ -469,6 +469,17 @@ card, saved progress and a smoke run. The story, its numbers and every step
 are in [STORY.md](../STORY.md#story-3-round-before-tea-the-tutorial-about-3-minutes);
 the player's view is [explanation.md](explanation.md) section 11.6.
 
+Free flight teaches a little too, since 2026-12-04. After the cold open's
+Space, the same numbered plate carries on through the climb on the run's
+first free flight from the pad: 2 lean over a little, 3 engine off,
+4 turn the nose flat, coast to the top, burn flat at the top, in orbit,
+engine off; and 5, the parachute (`C`), on any free flight falling with a
+packed parachute toward a world with air
+(`game/scenes/flight_callouts.py`, [DECISIONS.md](../DECISIONS.md) entry
+77). A long safe coast at normal time says once a flight that time can be
+hurried (`strings.COAST_HINT`, entry 78). Both keep to the key hints'
+switch (`K`, or `F1`).
+
 What of the plan below now exists, and where:
 
 | Planned | As built |
@@ -515,7 +526,8 @@ story engine, which now has the kinds and the call-outs for them.
 #### Why
 
 Judges play with no instructions read (PRODUCT.md, "Operating Context"), and
-the cold open only teaches one key. Reaching orbit needs a lean, a coast to
+the cold open only taught one key when this was written (it now carries on
+through the climb: above). Reaching orbit needs a lean, a coast to
 the high point and a prograde burn; landing needs retrograde and the landing
 bar; the workshop's markers explain stability only if someone points at
 them. The user asked for a tutorial that is helpful and comprehensive, but
@@ -1169,9 +1181,12 @@ Agent: 3 to 4 hours for v1; 5 to 7 more for v2 with remapping. Depends on F1
 
 #### Status today
 
-Partly: see the audit. The orbit tones are a score of a kind ("the orbit is
-the instrument", [game/audio/README.md](../../game/audio/README.md)), but
-there is no music.
+Partly: see the audit. The person chose bundled tracks (option B below)
+over synthesised music: six MP3s in `assets/music`, played by
+`game/music.py` and `game/music_player.py` by the person's plan, and the
+synthesised sounds were retuned to their key (DECISIONS entries 75 and 76).
+The plan below for synthesised music was not built; its ducking and
+crossfades are still to come.
 
 #### Why
 
@@ -1193,7 +1208,7 @@ sliders: Soundtrack, Sound, Voices (and the master).
 
 | Option | For | Against |
 |---|---|---|
-| **A. Synthesised in code** (recommended) | Keeps the project's rule that every sound is made by code (DECISIONS entry 9). Every track can be tuned to the same D root in just intonation (`config.AUDIO_ROOT_HZ` = 146.83 Hz) as everything else, so the music can never clash with the orbit chord or the one-shots. No licences, no files, no approval needed. Deterministic | Nobody on the team can hear what the agent composes; quality is the risk. Needs a person's listening pass. More work |
+| **A. Synthesised in code** (recommended) | Keeps the project's rule that every sound is made by code (DECISIONS entry 9). Every track can be tuned to the same root in just intonation (`config.AUDIO_ROOT_HZ`, D3 when this was written; E flat 3 since 2026-12-03, to match the bundled tracks) as everything else, so the music can never clash with the orbit chord or the one-shots. No licences, no files, no approval needed. Deterministic | Nobody on the team can hear what the agent composes; quality is the risk. Needs a person's listening pass. More work |
 | B. Bundled open-licence tracks (CC0 or CC-BY) | Human-made music, likely better | Breaks DECISIONS entry 9 (only one exception was approved, for the font). Needs the user's approval per file with name, source, size and licence, and the jam's rules on pre-made assets, which are unread (ROADMAP section 1). Tracks will be in other keys and fight the orbit tones. Size. Attribution on the About page |
 | C. Both | A loader that takes either kind (a track's `source` is `"synth"` or a file name) | The work of both |
 
@@ -1231,8 +1246,9 @@ such as "Music for Model Rockets".
 
 How it sounds against the rest:
 
-- Every note comes from the D root in just intonation, as the pad and the
-  orbit tones do.
+- Every note comes from the root in just intonation, as the pad and the
+  orbit tones do (`AUDIO_ROOT_HZ`: D when this was written, E flat since
+  2026-12-03, the key of the bundled tracks).
 - Ducking: under dialogue (story scenes while a line types), to 0.5; under
   the engine, by `1 - 0.5 x throttle x air`; while the orbit's uneasy
   intervals sound (`orbit_upper_*` above zero), to 0.3; paused, to 0.35 (the
@@ -1323,7 +1339,8 @@ volume settings (the engine can ship with the defaults first). Needed by (e).
 
 #### Status today
 
-Missing. See the audit.
+Built, cut down: see the audit. `game/ui/now_playing.py` draws the plate and
+`game/music.py` places it; what follows is the fuller design.
 
 #### Why
 
@@ -1437,19 +1454,26 @@ track changes (it can be built and captured before music exists).
 
 #### Status today
 
-Partly. The audit of every one-shot and where it plays:
+Partly. The audit of every one-shot and where it plays (the parachute, the
+escape tower, a dry tank, a leak and a break-up were given sounds on
+2026-12-03: DECISIONS entry 76 and `game/audio/README.md`):
 
 | One-shot | Played from |
 |---|---|
-| `click` | Menu moves (at 0.5) and page changes; workshop part pick, mirror, name roll, goal and other buttons (`BuildScene._apply`); SAS cycle, map toggle, warp step, parachute armed or opened by key (`FlightControls`); dismissing a card; a story choice |
+| `click` | Menu moves (at 0.5) and page changes; workshop part pick, mirror, name roll, goal and other buttons (`BuildScene._apply`); SAS cycle, map toggle, warp step, parachute armed by key (`FlightControls`); dismissing a card; a story choice |
 | `place` | Workshop part placed; the lid opening a kit (`MenuScene.activate`) |
 | `remove` | Workshop part removed |
 | `error` | Workshop refused placement or launch; nothing to stage; warp refused; parachute torn or none; no tower (`FlightControls`) |
 | `launch` | `on_liftoff` |
-| `stage` | `on_staged`; also the escape tower fired by key (`FlightControls.escape`), which borrows it |
+| `stage` | `on_staged` |
 | `booster_drop` | `on_booster_dropped` |
 | `touchdown_soft` | `on_landed` |
-| `touchdown_hard` | `on_touchdown` when not safe, `on_tipped_over`, `on_part_destroyed` |
+| `touchdown_hard` | `on_touchdown` when not safe, `on_tipped_over`, `on_part_destroyed`; `on_breakup` of an abandoned stack (0.6) |
+| `chute_open` | `on_chute_open`, by key or by itself (an opening by itself also toasts in free flight) |
+| `escape_fire` | `on_escape_fired` |
+| `escape_jettison` | `on_escape_jettisoned` |
+| `fuel_out` | `on_fuel_out` |
+| `leak` | `on_failure` (Frost Morning's seal leak), a 3.6 s one-shot that lasts to the break-up |
 | `crash` | `on_crash` |
 | `awaken` | `EventReactions.announce` (a world wakes) |
 | `toast` | `on_orbit_reached`, `on_soi_change` (0.7), the "on course" line when the path first meets a moon (`FlightScene._meet_hint`), a goal met (`FlightReport`), the card appearing (0.6), a story objective done (0.5) |
@@ -1462,8 +1486,8 @@ Partly. The audit of every one-shot and where it plays:
 
 "Every action answers back" is a roadmap goal (ROADMAP section 3, hours
 18 to 22). Several important moments are silent, and several borrow a sound
-that says the wrong thing (the escape tower plays the decoupler's latch; the
-lid opening plays a part being placed).
+that says the wrong thing (the lid opening plays a part being placed; the
+escape tower no longer borrows the decoupler's latch).
 
 #### What is missing, and how to make each
 
@@ -1475,15 +1499,15 @@ Priorities: 1 is needed for the jam, 2 is a clear gain, 3 is polish.
 
 | New sound | Moment and trigger | How to synthesise | Peak | Priority |
 |---|---|---|---|---|
-| `chute_open` | Parachute opens, by key or by itself: `on_chute_open` **(new)** in `flight_effects.py` | A cloth "fwump": a noise burst band-passed 200 to 1200 Hz, fast attack, 0.15 s decay, then a short flutter (the same noise with 12 Hz amplitude wobble) | 0.45 | 1 |
+| `chute_open` (**built**, 2026-12-03) | Parachute opens, by key or by itself: `on_chute_open` in `flight_effects.py` | A cloth "fwump": a noise burst band-passed 200 to 1200 Hz, fast attack, 0.15 s decay, then a short flutter (the same noise with 12 Hz amplitude wobble) | 0.45 | 1 |
 | `chute_torn` | `on_chute_torn` **(new)** | A rip: high-passed noise with a 40 Hz on-off pattern (a zip) over 0.25 s, falling in brightness | 0.40 | 1 |
 | `chute_armed` | C pressed with the canopy armed (today `click`) | A soft latch: two small ticks 30 ms apart | 0.25 | 3 |
-| `escape_fire` | `on_escape_fired` **(new)**; stop borrowing `stage` | A sharp crack (fast sweep 2000 to 600 Hz, 20 ms) into a bright hiss, 0.6 s | 0.70 | 1 |
-| `escape_jettison` | `on_escape_jettisoned` **(new)** | A small pop (sweep down) and a whoosh that dulls | 0.40 | 2 |
-| `leak` (a loop, not a one-shot) | While a joint leaks (`failure` event until `breakup` or abort): a new layer in `tuning.LAYERS`, gain from a new `AudioState.leak` field | Hissing noise band-passed 1.5 to 6 kHz with a slow sputter | loop RMS 0.06 | 1 (Frost Morning's key moment) |
-| `breakup` | `on_breakup` **(new)** with `on_vessel` False (pieces only); the vessel's own break-up already gets `crash` | A crunchier `crash`: more mid noise, shorter | 0.60 | 2 |
+| `escape_fire` (**built**: 1.6 s, the rush lasts the burn) | `on_escape_fired`; `E` no longer borrows `stage` | A sharp crack (fast sweep 2000 to 600 Hz, 20 ms) into a bright hiss, 0.6 s | 0.70 | 1 |
+| `escape_jettison` (**built**) | `on_escape_jettisoned` | A small pop (sweep down) and a whoosh that dulls | 0.40 | 2 |
+| `leak` (**built as a one-shot**: 3.6 s, 700 to 2200 Hz, growing over the ramp to the break-up, peak 0.30; the loop below was not needed, as the leak always lasts `SIM_LEAK_BREAKUP_S`) | While a joint leaks (`failure` event until `breakup` or abort): a new layer in `tuning.LAYERS`, gain from a new `AudioState.leak` field | Hissing noise band-passed 1.5 to 6 kHz with a slow sputter | loop RMS 0.06 | 1 (Frost Morning's key moment) |
+| `breakup` (**built** with the existing `touchdown_hard` at 0.6, not a new sound) | `on_breakup` with `on_vessel` False (pieces only); the vessel's own break-up already gets `crash` | A crunchier `crash`: more mid noise, shorter | 0.60 | 2 |
 | `debris_thud` | `on_debris_impact` (silent today) | A distant low thump, quieter with distance from the vessel | 0.25 | 3 |
-| `fuel_out` | `on_fuel_out` (silent today) | An engine sputter: three dull pops slowing down | 0.35 | 2 |
+| `fuel_out` (**built**) | `on_fuel_out` | An engine sputter: three dull pops slowing down | 0.35 | 2 |
 | `engine_cut` | X pressed in flight | A valve "thunk", very short | 0.20 | 3 |
 | `warp_up`, `warp_down` | Warp steps (today `click`) | Two short plucks rising (or falling) a fifth; the second pitch rises with the warp level | 0.22 | 2 |
 | `warp_drop` | `on_warp_dropped` (silent today) | A soft downward glide, 0.2 s | 0.20 | 2 |
@@ -1508,8 +1532,10 @@ Priorities: 1 is needed for the jam, 2 is a clear gain, 3 is polish.
 | `pad_connect`, `pad_disconnect` | Controller plugged, unplugged (section 5) | Two plucks rising or falling | 0.20 | 2 with (b) |
 
 Also wire the existing names better: `tuning.EVENT_SOUNDS` gains entries for
-the new event kinds (`chute_open`, `chute_torn`, `escape_fired`,
-`escape_jettisoned`, `breakup`), so `AudioEngine.play_event` covers them.
+the new event kinds, so `AudioEngine.play_event` covers them (done for
+`chute_open`, `escape_fired`, `escape_jettisoned`, `fuel_out` and `failure`;
+`chute_torn` still errs from the key and `breakup` is handled in
+`EventReactions`).
 
 #### Technical plan
 
@@ -1674,10 +1700,17 @@ Agent: 8 to 10 hours. Depends on nothing; F2 adds the settings file to it.
 
 #### Status today
 
-Missing. Esc offers the menu ("Esc again for the menu. Your rocket stays
-put.", `strings.MENU_ESC_AGAIN`) and a second Esc within 2.5 s goes there
+Partly built, in flights only (2026-12-03, [DECISIONS.md](../DECISIONS.md)
+entry 71). In a flight or a story flight the first Esc (or Options / Menu),
+or leaving the window, pauses: `scene.update` is skipped, so the world, the
+stopwatch and a story's clock stop, and a small PAUSED plate
+(`game/pause.py`, `game/ui/pause_plate.py`) offers carry on (any key), fly
+again (`R`), the workshop (`B`, free flight only) and the menu (Esc). It has
+no Controls, Options, Skip or Quit rows. In the workshop Esc still offers
+the menu with a note ("Esc again for the menu. Your rocket will wait.",
+`strings.MENU_ESC_AGAIN`) and a second Esc within 2.5 s goes there
 (`App.escape`); in a story scene one Esc goes to the picker
-(`StoryScene.on_escape`). Nothing stops the clock.
+(`StoryScene.on_escape`). The plan below is the fuller sheet.
 
 #### What the player experiences
 
