@@ -9,10 +9,15 @@ The middle of the frame belongs to the world, so:
   words narrower if it must, and with no room up there it rests on the bottom strip
   (or the key strip). After that it stays put unless the vessel or a marker runs
   into it, so it never hops about;
-* the title card is pressed onto an edge, chosen once when it starts: the left edge
+* the title card is pressed onto an edge, chosen when it starts: the left edge
   under the world tag, else the right edge under the clock column, else the left
   edge above the bottom strip, whichever is clear of the vessel and its markers, the
-  HUD's pieces and the toasts. Its letters still arrive one by one.
+  HUD's pieces, the panels another layer draws over the HUD (``Hud.reserve``: a
+  story's objectives and radio strip), what it must never cover (``keep_title_off``:
+  the volcano it announces) and the toasts. With none clear, the first
+  clear of the HUD's pieces and those panels (a marker may pass under it), then one
+  slid along its edge past them. It is placed again only if a panel runs into it (a
+  longer radio line), along its own edge first. Its letters still arrive one by one.
 """
 from __future__ import annotations
 
@@ -143,40 +148,112 @@ class HudPlaceMixin:
             self._toast_bottom = max(self._toast_bottom, y + h)
 
     # ------------------------------------------------------------------- title
+    def keep_title_off(self, rects: list[pygame.Rect]) -> None:
+        """LOGICAL rects the title card must never cover: what it announces (Marmalade erupting, from
+        game/scenes/eruption_flight.py). It is placed clear of them as of a reserved panel, and placed again
+        (along its own edge first) if one runs into it; toasts and labels are not told. Replaces the
+        previous set; call every frame (an empty list when there is nothing to keep clear)."""
+        self._title_off = [pygame.Rect(r) for r in rects if r.w > 0 and r.h > 0]
+
+    def _title_panels(self) -> list[pygame.Rect]:
+        """What the title card keeps clear of like a panel: the reserved panels and ``keep_title_off``'s rects."""
+        return list(self._reserved) + list(getattr(self, "_title_off", ()))
+
     def _place_title(self, state: HudState) -> None:
-        """Where the title card goes, chosen once when it starts: pressed onto the left edge under
-        the world tag; if the vessel, its markers, a reserved panel or a toast is there, onto the
-        right edge under the clock column, then the left edge above the bottom strip. Never the
-        middle of the frame. Adds its rect to the occupied list (labels and toasts keep clear)."""
+        """Where the title card goes, chosen when it starts: pressed onto the left edge under the world
+        tag; if the vessel, its markers, a reserved panel or a toast is there, onto the right edge under
+        the clock column, then the left edge above the bottom strip (``_title_spot``). Never the middle
+        of the frame, and never under a panel another layer draws over the HUD (``reserve``): it stays
+        put unless one of those runs into it (a radio line grows), and then it is placed again. Adds its
+        rect to the occupied list (labels and toasts keep clear)."""
         self._title_rect = None
         if state.title_alpha <= 0.05 or not state.title_text:
             self._title_xy = None
             return
-        k, E, G = self.k, style.HUD_EDGE, style.HUD_GAP
+        k = self.k
         card = self._title(state.title_text, state.title_sub)
         cw, ch = card.get_width() // k, card.get_height() // k
-        m = kit.CROSS_ARM + 2                         # the crosses stand just off the decal's corners
-        if self._title_xy is None:
-            bottom = min(self._strip.y, self._frame.top if state.show_lantern else self._strip.y,
-                         self._strip.y if self._keys_top is None else self._keys_top)
-            inset = 2 - m                             # the decal 2 px in from the edge: its crosses on the edge
-            spots = [("left", E + inset, self._tag_bottom + G + 1),
-                     ("right", self.lw - E - cw - inset, self._right_bottom + G + 1),
-                     ("left", E + inset, bottom - G - ch - inset)]
-            window = pygame.Rect(0, 0, self.lw, self.lh)
-            centre = (self.lw // 2, self.lh // 2)
-            avoid = self._occ[1:] + self._reserved + self._clear_hard + list(self._toast_rects)
-            pick = spots[0]
-            for spot in spots:
-                r = pygame.Rect(spot[1], spot[2], cw, ch)
-                if window.contains(r) and not r.collidepoint(centre) and r.collidelist(avoid) < 0:
-                    pick = spot
-                    break
-            self._title_xy = (pick[1], pick[2])
-            self._title_side = pick[0]
+        keep = None
+        if self._title_xy is not None and pygame.Rect(*self._title_xy, cw, ch).collidelist(self._title_panels()) >= 0:
+            keep = (self._title_side, *self._title_xy)    # a panel ran into it: along its own edge first
+        if self._title_xy is None or keep is not None:
+            side, x, y = self._title_spot(state, cw, ch, keep)
+            self._title_xy = (x, y)
+            self._title_side = side
         x, y = self._title_xy
         self._title_rect = pygame.Rect(x, y, cw, ch)
         self._occ.append(self._title_rect)
+
+    def _title_spot(self, state: HudState, cw: int, ch: int,
+                    keep: tuple[str, int, int] | None = None) -> tuple[str, int, int]:
+        """(side, x, y) for a title card cw x ch: the first of the three edge spots clear of everything
+        (the HUD's pieces, the reserved panels, the vessel and its markers, the toasts); else the first
+        clear of the HUD's pieces and the reserved panels only (a marker may pass under it, and the toasts
+        step round it); else a spot slid along its edge past the HUD's pieces and the panels in its way;
+        else the spot (slid or not) that the reserved panels cover least, then the HUD's pieces (the card
+        is drawn over those: the landing ruler, say, which leaves once the fall stops). `keep`: the spot
+        it stands at now, which a panel has run into: slid along its own edge first, if that clears it."""
+        E, G = style.HUD_EDGE, style.HUD_GAP
+        m = kit.CROSS_ARM + 2                         # the crosses stand just off the decal's corners
+        bottom = min(self._strip.y, self._frame.top if state.show_lantern else self._strip.y,
+                     self._strip.y if self._keys_top is None else self._keys_top)
+        inset = 2 - m                                 # the decal 2 px in from the edge: its crosses on the edge
+        spots = [("left", E + inset, self._tag_bottom + G + 1),
+                 ("right", self.lw - E - cw - inset, self._right_bottom + G + 1),
+                 ("left", E + inset, bottom - G - ch - inset)]
+        window = pygame.Rect(0, 0, self.lw, self.lh)
+        centre = (self.lw // 2, self.lh // 2)
+        hud = self._occ[1:]                           # the HUD's own pieces (the bottom strip is under every spot)
+        panels = self._title_panels()
+        soft = self._clear_hard + list(self._toast_rects)
+
+        def clear(r: pygame.Rect, avoid: list[pygame.Rect]) -> bool:
+            return window.contains(r) and not r.collidepoint(centre) and r.collidelist(avoid) < 0
+
+        def rect(spot) -> pygame.Rect:
+            return pygame.Rect(spot[1], spot[2], cw, ch)
+
+        def slid(spot, blocks: list[pygame.Rect], top: int, low: int):
+            """The spot moved along its edge (down from a spot in the top half, up from one in the bottom
+            half) until it is clear of `blocks`, or None when it runs out of edge first."""
+            r = rect(spot)
+            down = r.centery < self.lh // 2
+            for _ in range(8):
+                hits = [b for b in blocks if b.colliderect(r)]
+                if not hits:
+                    return (spot[0], r.x, r.y)
+                if down:
+                    r.y = max(b.bottom for b in hits) + G
+                else:
+                    r.bottom = min(b.top for b in hits) - G
+                if r.y < top or r.bottom > low:
+                    return None
+            return None
+
+        top = min(self._tag_bottom, self._right_bottom) + G + 1
+        if keep is not None:
+            along = slid(keep, hud + panels, top, bottom - G)
+            if along is not None and clear(rect(along), hud + panels):
+                return along
+        for avoid in (hud + panels + soft, hud + panels):
+            for spot in spots:
+                if clear(rect(spot), avoid):
+                    return spot
+        moved = [slid(spot, hud + panels, top, bottom - G) for spot in spots]
+        moved = [s for s in moved if s is not None]
+        for avoid in (hud + panels + soft, hud + panels):
+            for spot in moved:
+                if clear(rect(spot), avoid):
+                    return spot
+        past = [slid(spot, panels, top, bottom - G) for spot in spots]     # over the HUD's pieces, if it must
+        candidates = [s for s in spots + moved + past if s is not None and window.contains(rect(s))
+                      and not rect(s).collidepoint(centre)] or spots
+
+        def covered(spot) -> tuple[int, int]:
+            r = rect(spot)
+            area = [sum(r.clip(b).w * r.clip(b).h for b in blocks) for blocks in (panels, hud)]
+            return area[0], area[1]
+        return min(candidates, key=covered)
 
     def _draw_title(self, surface: pygame.Surface, state: HudState, ea: float = 0.0) -> None:
         """The title card where ``_place_title`` put it: the decal and its crosses, then the letters

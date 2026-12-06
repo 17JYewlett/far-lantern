@@ -2,6 +2,7 @@
 
     Goal          one goal: an id, what counts (a kind and a world), and its times
     GOALS         the table, in the order a goal picker lists them
+    next_goal     what to try next once a goal is met (the first never done)
     ClockFace     what the clock decal shows for one frame, in either mode (hud_feed.fill_clock
                   copies it into HudState)
     Stopwatch     free flight's clock: counts up from liftoff
@@ -96,6 +97,16 @@ def default_goal(records: Records | None, asleep: Iterable[str] = (), chosen: st
         if records is None or records.best(goal_id) is None:
             return goal_id
     return ids[0] if ids else ""
+
+
+def next_goal(records: Records | None, asleep: Iterable[str] = (), met: Iterable[str] = ()) -> str | None:
+    """What to try next once a goal is met: the first goal in table order that can be timed now, has never been
+    done (no best) and was not met this flight (`met`). None when every goal has been done."""
+    met = set(met)
+    for goal_id in available(asleep):
+        if goal_id not in met and (records is None or records.best(goal_id) is None):
+            return goal_id
+    return None
 
 
 def tier_for(times: Times, seconds: float) -> int:

@@ -1,7 +1,7 @@
 """Keyboard and mouse for the flight scene.
 
     A / D  or  Left / Right     steer (A turns the nose to the left)
-    W / S  or  Shift / Ctrl     throttle up / down (hold; gentler near zero, for hovering over a moon)
+    W / S, Shift / Ctrl, Up / Down    throttle up / down (hold; gentler near zero, for hovering over a moon)
     Z, X                        full throttle, engine off
     Space                       light the engine when standing on the ground, otherwise let go of a stage
     T                           cycle the steering help (SAS) mode
@@ -12,11 +12,14 @@
     mouse wheel,  -  and  =     zoom
     R                           strike a match: back to the pad with the same rocket
     H                           hide / show the HUD (a short line says how to get it back)
-    F1                          hide / show the key hints (they fold away by themselves a little after liftoff)
+    K  (F1 still works)         hide / show the key hints (they fold away by themselves a little after liftoff)
     B                           back to the workshop with the same rocket
 
-The App itself keeps Esc (the first press offers the menu, a second within ESC_AGAIN_S goes there),
-F3 (frame times) and F12 (screenshot).
+The App itself keeps Esc (the first press pauses, game/pause.py; with the pause off it offers the menu
+and a second within ESC_AGAIN_S goes there), F3 (frame times) and F12 (screenshot).
+
+A story flight may cap the throttle (`throttle_cap`: its Flight.max_throttle, Warm Ground's climb 25 %):
+W stops there, and Z and Space give that much. An autopilot (the crew's) is not capped.
 
 The controls only write what the player asked for (`scene.throttle`,
 `scene.steer`, the camera's zoom, a warp request); the scene passes those on
@@ -108,7 +111,7 @@ class FlightControls:
         if action in actions.PILOT:
             scene.take_over()
         if action == "full_throttle":
-            scene.throttle = 1.0
+            scene.throttle = throttle_cap(scene)
         elif action == "cut_engine":
             scene.throttle = 0.0
         elif action == "stage":
@@ -151,7 +154,7 @@ class FlightControls:
         if world.vessel.destroyed:
             return
         if world.situation() == "landed" and scene.throttle < 0.05:
-            scene.throttle = 1.0                      # the sim reports the liftoff when thrust beats weight
+            scene.throttle = throttle_cap(scene)      # the sim reports the liftoff when thrust beats weight
         elif world.stage():
             pass                                      # the "staged" event does the rest
         else:
@@ -159,7 +162,8 @@ class FlightControls:
             scene.audio.play("error")
 
     def parachute(self) -> None:
-        """C: open the parachute now if falling through air, otherwise arm it (the sim decides which)."""
+        """C: open the parachute now if falling through air, otherwise arm it (the sim decides which). An
+        opening is heard from its "chute_open" event (flight_effects); arming clicks; a tear or no chute errs."""
         scene = self.scene
         world = scene.world
         safe = world.chute_safe_speed()
@@ -168,7 +172,10 @@ class FlightControls:
             2.5)
         if result == "torn" and safe != float("inf"):
             say(scene, "chute_torn", strings.CHUTE_TORN_HINT.format(speed=safe), "info", 4.0)
-        scene.audio.play("error" if result in ("torn", "none") else "click")
+        if result in ("torn", "none"):
+            scene.audio.play("error")
+        elif result == "armed":
+            scene.audio.play("click")
 
     def escape(self) -> None:
         """E: fire the escape tower; the "escape_fired" event does the rest (particles, sound)."""
@@ -176,7 +183,6 @@ class FlightControls:
         if scene.world.fire_escape():
             scene.throttle = 0.0                          # the pod has no engine; the stack it left is debris
             say(scene, "escape_fired", strings.ESCAPE_FIRED, "warn", 2.5)
-            scene.audio.play("stage")
         else:
             say(scene, "escape_none", strings.ESCAPE_NONE, "info", 2.0)
             scene.audio.play("error")
@@ -217,10 +223,18 @@ class FlightControls:
             # slower near zero: a lander hovers over a moon at 5 to 15 % throttle, a few frames of W otherwise;
             # a trigger moves it at a rate set by how hard it is pulled
             rate = tuning.THROTTLE_RATE * max(tuning.THROTTLE_FINE_FLOOR, scene.throttle)
-            scene.throttle = max(0.0, min(1.0, scene.throttle + rate * dt * net))
+            scene.throttle = max(0.0, min(throttle_cap(scene), scene.throttle + rate * dt * net))
         scene.cam.zoom_input = amount("zoom_in") - amount("zoom_out")
         if getattr(scene, "autopilot", None) is not None and _pad_flying(b) and not _crew_flying(scene):
             scene.take_over()
+
+
+def throttle_cap(scene) -> float:
+    """The most the pilot's keys open the throttle, 0..1: a story flight's Flight.max_throttle (Warm Ground's
+    climb, 25 %), else all of it."""
+    flight = getattr(getattr(scene, "director", None), "flight", None)
+    cap = getattr(flight, "max_throttle", None)
+    return 1.0 if not isinstance(cap, (int, float)) else max(0.0, min(1.0, float(cap)))
 
 
 def _crew_flying(scene) -> bool:

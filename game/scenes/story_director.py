@@ -27,12 +27,15 @@ tracker each frame whether the map is open and how many real seconds passed
 (a "map" step, the "stalled" moments), plants the
 seal leak at liftoff (Flight.failure), plays radio knots without pausing,
 ticks objectives, shows a kind hint card on a failure and restarts the attempt
-(a missed abort goes back to ten seconds before liftoff by itself; the card is
-read at 1x warp), and keeps the landed lander for the climb home (refit: engine
-off, the flight's fuel, the steering help on hold). Coming to rest, a steering
-help that follows the path (retrograde) becomes hold, so a hop never flips the
-rocket. Story flights fly in a sandbox session (StoryFlow.session): free
-flight's logbook, rocket, name, worlds and bests never see them.
+(a missed abort goes back to ten seconds before liftoff by itself, and a landing
+site passed in orbit back to the run-in, once there has been time to read the
+card: AUTO_RETRY_READ_S); the card is read at 1x warp, and the
+clock holds while it is up: the pilot's hands are off), and keeps the landed lander for the climb home (refit: engine
+off, the flight's fuel, the steering help on hold). When the clock runs out mid-flight, a rocket on the ground
+stays put through the hold: the engine cut, the nose held up (story_hold.py, DECISIONS entry 86). Coming to
+rest, a steering help that follows the path (retrograde) becomes hold, so a hop never flips the rocket. Story
+flights fly in a sandbox session (StoryFlow.session): free flight's logbook, rocket, name, worlds and bests never
+see them.
 
 The story's own turns (all opt-in, in the story module):
 
@@ -55,8 +58,8 @@ The story's own turns (all opt-in, in the story module):
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Callable
 
 import pygame
 
@@ -73,6 +76,8 @@ from game.input import bindings as input_bindings
 from game.input import pad as input_pad
 from game.input.defaults import KEYBOARD as _DEFAULT_KEYS
 from game.scenes import key_text
+from game.scenes import story_climb
+from game.scenes import story_hold
 from game.sim import missions
 from game.sim import orbit as sim_orbit
 from game.sim.autopilot import GravityTurnAutopilot
@@ -92,11 +97,16 @@ RADIO_CHARS_PER_S = 16.0      # ... plus its text, read at this pace
 RADIO_CUT_S = 0.8             # a newer message cuts the line on screen to at most this much more
 RADIO_MAX_LINES = 32          # a radio knot longer than this is a script bug: stop reading it
 FAIL_CARD_AFTER_S = 1.0       # after a failure the hint card waits this long (the puff of smoke first)
-AUTO_RETRY_AFTER_S = 3.5      # a missed abort: the card stays this long, then the countdown starts by itself
+AUTO_RETRY_READ_S: dict[str, float] = {   # failures that restart by themselves (and on R), unless a route takes
+    "missed": 7.0,            # them: no key needed, so a pad's player is never stuck on a card. The card is up this
+    "passed": 7.0,            # long (after FAIL_CARD_AFTER_S), its bar running down, then the flight restarts by
+}                             # itself: the reason's longest hint at the radio's pace (line_seconds), on any device.
+# Frost Morning's last-chance abort card reads in 6.9 s ("D-pad up"), Red Dust's base gone by in 7.0 s ("Triangle")
+# (tests/test_story_auto_retry.py checks every hint). They were up 2.5 s, before anyone could read them.
+AUTO_RETRY_REASONS = tuple(AUTO_RETRY_READ_S)
 DONE_HOLD_S = 2.5             # a flight done: the tick and the last radio line have this long
 OUT_HOLD_S = 3.5              # the clock ran out mid-flight: its radio line has this long
 COUNTDOWN_S = 5.0             # a crewed launch counts down from this (a retry from Flight.retry_rewind)
-AUTO_RETRY_REASONS = ("missed",)          # failures that restart by themselves (and on R), unless a route takes them
 ROUTED_HOLD_S = 0.3           # a failure a route takes (Beat.on_fail): the flight is left this soon. Under the half
                               # second between a missed abort (3 s after the leak) and the break-up (3.5 s), so the
                               # loss is told in the next scene, never seen
@@ -110,7 +120,7 @@ EXTRA_CARGO_KG: dict[str, tuple[str, float]] = {
 START_STEERING: dict[str, str] = {"down": "retrograde", "up": "hold"}   # steering help already set (quest id).
 # The climb is "hold" (straight up, A and D lean it), never the descent's retrograde: retrograde of a climb
 # is straight down, so the lander would flip over as it lifted off.
-WARP_TO_HIGH_POINT = frozenset({"first_up"})   # quests (id) whose faster time stops itself before the high point:
+WARP_TO_HIGH_POINT = frozenset({"first_up", "io_up"})   # quests (id) whose faster time stops before the high point:
 HIGH_POINT_SLOW_S = story_tuning.TOP_KEY_S     # ... this many sim seconds before it, so a first pilot burns there at
                               # 1x (Round Before Tea's step "Faster time to the top"), and as soon as the engine is lit
                               # (a burn is never flown faster). The slowing is the cue, and the Z call-out shows its key
@@ -150,11 +160,16 @@ class RadioLine:
     mood: str | None
     text: str
     seconds: float                # how long it stays up
+    still: Callable[[], bool] | None = field(default=None, repr=False, compare=False)
+                                  # None, or: spoken only if this is still true as it comes up (a line kept
+                                  # waiting behind another, up to RADIO_CUT_S, may be out of date by then:
+                                  # Red Dust's "Then C for the chute", the chute armed meanwhile; Trigger.chute)
 
 
 class Radio:
     """The one-line strip: lines play in turn without pausing anything. The newest message wins: it
-    replaces whatever was waiting and cuts the line on screen short."""
+    replaces whatever was waiting and cuts the line on screen short. A line whose `still` is false by the
+    time it would come up is left out, unheard, and a line it cut short gets its time back."""
 
     def __init__(self) -> None:
         self.queue: list[RadioLine] = []
@@ -162,6 +177,8 @@ class Radio:
         self.left = 0.0
         self.age = 0.0                # seconds the current line has been up
         self.heard: list[RadioLine] = []
+        self.cut_back = 0.0           # seconds a newer message cut from the line on screen: given back to it if
+                                      # that message is left out as it would come up (its `still` false)
 
     def play(self, lines: list[RadioLine], now: bool = False) -> None:
         """Play these lines next. `now`: replace the line on screen at once (it is out of date), rather than
@@ -172,7 +189,9 @@ class Radio:
         if self.line is None or now:
             self._next()
         else:
-            self.left = min(self.left, RADIO_CUT_S)
+            cut = min(self.left, RADIO_CUT_S)
+            self.cut_back += self.left - cut
+            self.left = cut
 
     def update(self, dt: float) -> None:
         if self.line is None:
@@ -185,8 +204,15 @@ class Radio:
     def clear(self) -> None:
         self.queue.clear()
         self.line = None
+        self.cut_back = 0.0
 
     def _next(self) -> None:
+        while self.queue and self.queue[0].still is not None and not self.queue[0].still():
+            self.queue.pop(0)         # out of date while it waited (the chute armed meanwhile): left out ...
+        if not self.queue and self.line is not None and self.cut_back > 0.0:
+            self.left, self.cut_back = self.left + self.cut_back, 0.0     # ... and the line it cut short
+            return                                                    # stays its time
+        self.cut_back = 0.0
         self.line = self.queue.pop(0) if self.queue else None
         self.left = self.line.seconds if self.line is not None else 0.0
         self.age = 0.0
@@ -196,6 +222,22 @@ class Radio:
 
 def line_seconds(line_text: str) -> float:
     return RADIO_HOLD_S + len(line_text) / RADIO_CHARS_PER_S
+
+
+def auto_retry_after(reason: str | None) -> float | None:
+    """Seconds after a failure when its flight restarts by itself (the puff of smoke, then the hint card for its
+    reading time: AUTO_RETRY_READ_S), or None when the card waits for a key."""
+    read = AUTO_RETRY_READ_S.get(reason) if reason is not None else None
+    return None if read is None else FAIL_CARD_AFTER_S + read
+
+
+def auto_retry_left(reason: str | None, timer: float) -> float | None:
+    """The hint card's countdown bar, `timer` seconds after the failure: the share of its reading time still to
+    run (1.0 as the card shows, 0.0 as the flight restarts by itself), or None when the card waits for a key."""
+    after = auto_retry_after(reason)
+    if after is None:
+        return None
+    return min(1.0, max(0.0, (after - timer) / (after - FAIL_CARD_AFTER_S)))
 
 
 def impact_certain(world: "World", lookahead_s: float) -> bool:
@@ -248,9 +290,11 @@ class StoryDirector:
         self.outcome: str | None = None           # how this flight ended: done, failed, skipped, interrupted
         self.next_beat = None
         self.storm = None             # story_overlay.Storm on Red Dust
+        self.eruption = None          # eruption_flight.EruptionFlight on Warm Ground: Marmalade, next door to the camp
         self._overlay = None
         self._cut_radio = False       # a step with its own call-out just ticked: its next line replaces the strip
         self._cut_now = False         # a route took a crash in its impact frame: the next scene is drawn this frame
+        self.climb = story_climb.Climb(self)      # a taught climb's helps and the hand-over (story_climb.py)
 
     # ------------------------------------------------------------------ set-up
     def build_world(self) -> "World":
@@ -268,7 +312,7 @@ class StoryDirector:
 
     def _kept_world(self) -> "World | None":
         """The rocket the previous flight left, for a landed start: standing on this flight's world (a
-        rocket still flying, gone, or on another world is not kept), else None."""
+        rocket still flying, gone, on another world, or on the story's volcano is not kept), else None."""
         start = self.flight.start
         kept = self.run.kept_world
         if start.kind != "landed" or kept is None:
@@ -276,14 +320,30 @@ class StoryDirector:
         v = kept.vessel
         if v.destroyed or not v.landed or v.body.id != start.body:
             return None
+        if self._on_volcano(v.body.id, v.up_angle(), kept):
+            return None                               # rested on Marmalade's cone: the climb starts at the camp
         return kept
+
+    def _on_volcano(self, body_id: str, angle: float, world: "World") -> bool:
+        """Is this place (body, world angle) on the story's volcano (eruption.on_her: Warm Ground's
+        Marmalade, her cone and a little more)? A landed start is never made there."""
+        from game.scenes import eruption              # (only Warm Ground has one: VOLCANO_SITES)
+        if eruption.site_of(self.story.id, self.story.sites) is None:
+            return False
+        try:
+            radius = world.system.get(body_id).radius
+        except KeyError:
+            return False
+        return eruption.on_her(self.story.id, self.story.sites, body_id, angle, radius)
 
     def landing_place(self, world: "World") -> tuple[str, float]:
         """(body, world angle) a landed start stands at: with where="last", where the run's last flight came
-        to rest (StoryState.rest, on this flight's world); else, or before any has, its site."""
+        to rest (StoryState.rest, on this flight's world, and not on the story's volcano); else, or before
+        any has, its site."""
         start = self.flight.start
         rest = self.state.rest
-        if start.where == "last" and rest is not None and rest[0] == start.body:
+        if (start.where == "last" and rest is not None and rest[0] == start.body
+                and not self._on_volcano(rest[0], rest[1], world)):
             return rest
         site = self.story.sites.get(start.site) if start.site else None
         if site is not None:
@@ -332,6 +392,8 @@ class StoryDirector:
             scene.hints_on = False                    # nothing to press until the tower call-out says so
         self._overlay = story_overlay.Overlay(self)
         self.storm = story_overlay.Storm.for_story(self.story, scene.system)
+        from game.scenes import eruption_flight       # Marmalade (Warm Ground): her cone, her clock, her eruption
+        self.eruption = eruption_flight.attach(self, scene)
         self._begin_attempt(first=True)
 
     def _begin_attempt(self, first: bool) -> None:
@@ -357,6 +419,7 @@ class StoryDirector:
         steering = START_STEERING.get(self.quest.id, f.steering)
         if steering is not None:
             world.vessel.sas_mode = steering
+        self.climb.begin()                            # handed over: the crew's flight, watched (story_climb.py)
 
     # ------------------------------------------------------------------ frames
     def update(self, dt: float, sim_dt: float, events: list[SimEvent]) -> bool:
@@ -364,11 +427,17 @@ class StoryDirector:
         scene = self.scene
         if scene is None:
             return False
+        if self.eruption is not None:
+            self.eruption.update(dt)                  # Marmalade follows the clock, and erupts on while the flight holds
         if self.phase == "leaving":
             return self._leaving(dt)
         world = scene.world
-        # sim seconds: warp spends the clock faster, unless this flight teaches warp (real seconds then)
-        self.state.spend(sim_dt if self.flight.warp_spends_clock else dt)
+        # sim seconds: warp spends the clock faster, unless this flight teaches warp (real seconds then). The hint
+        # card holds it, as talk does (DECISIONS entry 48): the pilot's hands are off, so only the run's time counts
+        if self.phase == "failed":
+            self.state.pass_time(dt)
+        else:
+            self.state.spend(sim_dt if self.flight.warp_spends_clock else dt)
         if self.phase == "countdown":
             self.countdown -= sim_dt
             if self.countdown <= 0.0:
@@ -393,6 +462,7 @@ class StoryDirector:
             return False
         for se in self.tracker.observe(events, world, map_view=self.map_view, real_dt=dt):
             self._on_story_event(se)
+        self.climb.after_step(world, sim_dt)          # PROGRADE after the X; the engine off in orbit (story_climb.py)
         if self._cut_now:
             self.run.go()                             # it has hit: the next scene is drawn this frame, not the wreck
             return True
@@ -404,15 +474,22 @@ class StoryDirector:
         if self.storm is not None:
             self.storm.update(dt, sim_dt, self.state.clock, world.time)
         if self.phase != "leaving" and story_flow.interrupted(self.state):
-            self._leave("interrupted", OUT_HOLD_S)
+            hold = story_tuning.OUT_HOLD_BY_STORY_S.get(self.story.id, OUT_HOLD_S)
+            if self.eruption is not None:             # Warm Ground's descent: a low lander pulls up through the hold
+                hold = self.eruption.clock_out(hold, OUT_HOLD_S)
+            story_hold.clock_out(scene)               # a rocket on the ground stays put through it (story_hold.py)
+            self._leave("interrupted", hold)
         elif self.phase == "failed":
             self.timer += dt
-            if self.fail_reason in AUTO_RETRY_REASONS and self.timer >= AUTO_RETRY_AFTER_S:
+            after = auto_retry_after(self.fail_reason)
+            if after is not None and self.timer >= after:
                 self.retry()
         return False
 
     def _leaving(self, dt: float) -> bool:
         self.timer += dt
+        if self.outcome == "interrupted":
+            story_hold.keep(self.scene)               # the clock's hold: on the ground (or come down since), it stays
         self.radio.update(dt)
         self.state.pass_time(dt)                      # the run's time; the clock holds once the flight is over
         if self.timer < self.hold:
@@ -444,7 +521,11 @@ class StoryDirector:
     def _on_story_event(self, se) -> None:
         scene = self.scene
         if se.kind == "radio":
-            self.radio.play(self.radio_lines(se.knot), now=self._cut_radio)
+            lines = self.radio_lines(se.knot)
+            chute = getattr(se, "chute", None)        # a Trigger.chute line: still so as each line comes up
+            if chute is not None:
+                lines = [replace(line, still=lambda: self._chute_is(chute)) for line in lines]
+            self.radio.play(lines, now=self._cut_radio)
             self._cut_radio = False
         elif se.kind == "objective_done":
             scene.audio.play("toast", 0.5)
@@ -468,7 +549,7 @@ class StoryDirector:
             self.timer = 0.0
             input_pad.latch(getattr(self.run, "app", None))     # a button held as the hint card opens: not pressed
             scene.hud.clear_toasts()                  # the hint card speaks now, and only it
-            scene.world.set_warp(0)                   # the card is read at 1x: warp would spend the clock
+            scene.world.set_warp(0)                   # the card is read at 1x (and the clock holds meanwhile)
             self.fail_reason = se.reason
             hints = text.QUEST_FAIL_HINTS.get(self.quest.id, {})
             step = self.step_in_hand()
@@ -477,6 +558,11 @@ class StoryDirector:
             if se.reason == "missed" and self.state.get("abort_misses") >= story_tuning.HINT_AFTER_MISSES:
                 hint = text.FAIL_HINT_AGAIN
             self.fail_hint = hint
+
+    def _chute_is(self, word: str) -> bool:
+        """Is the flight's chute `word` now (World.chute_state(): "packed", "armed", ...)?"""
+        chute_state = getattr(self.scene.world, "chute_state", None) if self.scene is not None else None
+        return callable(chute_state) and chute_state() == word
 
     def _routed(self, reason: str, hit: bool = False) -> None:
         """A failure a route takes (Beat.on_fail): no hint card, no retry, no line left on the radio, and the
@@ -541,7 +627,7 @@ class StoryDirector:
             self.state.set_rest(None)
 
     def retry(self) -> None:
-        """Fly this flight again: the same rocket at its start, a new tracker (the clock keeps running)."""
+        """Fly this flight again: the same rocket at its start, a new tracker (the clock goes on where it was)."""
         scene = self.scene
         if scene is None or self.phase == "leaving":
             return
@@ -560,8 +646,11 @@ class StoryDirector:
         self._begin_attempt(first=False)
 
     def skip(self) -> None:
-        """Go on without this flight (a skippable flight, from the hint card): no rewards."""
-        if self.beat.skippable and self.phase == "failed":
+        """Go on without this flight (a skippable flight, from the hint card): no rewards. Where the card offers
+        the crew flying it instead (Flight.hand_over), they fly it (story_climb.py)."""
+        if self.climb.offered():
+            self.climb.hand_over()
+        elif self.beat.skippable and self.phase == "failed":
             self._leave("skipped", 0.0)
 
     # -------------------------------------------------------------- input
@@ -582,7 +671,7 @@ class StoryDirector:
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.retry()
                 return True
-            if card == "story_skip" and self.beat.skippable:
+            if card == "story_skip" and (self.beat.skippable or self.climb.offered()):
                 if self.timer >= FAIL_CARD_AFTER_S:
                     self.skip()
                 return True
@@ -689,6 +778,8 @@ class StoryDirector:
     def draw_world(self, renderer: Any) -> None:
         if self.storm is not None and self.scene is not None:
             self.storm.draw(renderer, self.scene.world.time)
+        if self.eruption is not None and self.scene is not None:
+            self.eruption.draw(renderer)                  # Marmalade's puffs, glow and eruption
 
     def draw(self, ui: pygame.Surface) -> None:
         if self._overlay is not None:

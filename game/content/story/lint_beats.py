@@ -15,6 +15,9 @@ line):
 - loadouts (Flight.loadouts): each variable is a variable name that the script sets (@set or @add)
   somewhere, its value a whole number, its fuel 0..1 (or None), its cargo_kg not below 0
 - Flight.crew is a whole number, not below 0; Flight.steering a steering help mode (SAS_MODES)
+- each flight's steps and triggers as steps.check_quest says: known kinds and moments, call-outs
+  text.py has, a throttle cap (Flight.max_throttle) and a throttle step's mark within 0..1, and a
+  crew's flight (Flight.hand_over) that flies the same rocket from the same start, with its card words
 - a "lap" step's world is a world of the flight's system
 - Story.lost_endings are the story's endings; the meeting rule names only the story's evidence
 """
@@ -22,6 +25,7 @@ from __future__ import annotations
 
 import math
 
+from game.content.story import steps
 from game.content.story.lint import Report, commands_in
 from game.content.story.model import Beat, Story
 from game.content.story.quests import FAIL_REASONS, START_WHERE, Flight
@@ -50,6 +54,8 @@ def check_beats(rep: Report, story: Story) -> None:
         if quest is not None and quest.id not in checked:
             checked.add(quest.id)
             _check_flight(lambda m, q=quest.id: rep.add(1, f"flight '{q}': {m}"), flight, story, set_vars)
+            for problem in steps.check_quest(quest, story.sites):
+                rep.add(1, f"flight '{quest.id}': {problem}")
     for ending in story.lost_endings:
         if ending not in story.endings:
             rep.add(1, f"lost ending '{ending}' is not one of the story's endings ({', '.join(story.endings)})")

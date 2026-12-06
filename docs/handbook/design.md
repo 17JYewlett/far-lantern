@@ -532,9 +532,11 @@ over" row (`R`) under a story that was put down.
 Picking a kit opens the box. The lid slides off in 0.45 s (`SLIDE_S`) while
 the camera eases onto the flight's opening framing in 0.6 s (`EASE_S`). A
 first-time player lands on the pad with a rocket ready and one call-out (the
-cold open); a returning player lands in the workshop. In flight or the
-workshop, the first Esc offers the menu and a second within 2.5 s
-(`ESC_AGAIN_S` in `game/app.py`) goes there. `--scene`, `--preset` and
+cold open), which carries on through the climb as numbered steps (DECISIONS
+entry 77); a returning player lands in the workshop. In the workshop, the
+first Esc offers the menu and a second within 2.5 s (`ESC_AGAIN_S` in
+`game/app.py`) goes there; in a flight the first Esc pauses, and a second
+goes to the menu (DECISIONS entry 71). `--scene`, `--preset` and
 `--story` skip it.
 
 **Why.** The first design had no menu at all: the game booted onto the pad
@@ -930,8 +932,12 @@ the lines point at the marks. The call ends: "When the base is just ahead, Z
 for full power." and "The purple line shows the way down. X when the
 touchdown mark reaches the base." As the low point first dips into the air,
 `radio_deorbit` says "Keep burning. X when the touchdown mark reaches the
-base." and "Then C for the chute. Thin air, and only 90 metres of it." When
-the chute opens: "Chute's out! It can't do it alone. W to brake on the
+base." When the engine is first cut after that, Juno says "Then C for the
+chute. Thin air, and only 90 metres of it." (`radio_deorbit_chute`, a
+trigger with `after_moment="deorbit"`, so a cut in orbit before the burn
+plays nothing, and only while the chute is still packed, `chute="packed"`,
+so a pilot who has already pressed C, whose plate shows no C, does not hear
+it; DECISIONS 81). When the chute opens: "Chute's out! It can't do it alone. W to brake on the
 engine." The advice was flown in the pure sim before it was written: full
 power with the base 10 to 30 degrees ahead, then the cut as the mark reaches
 the base, came down 8 to 56 m from the base; burning much earlier lands 150
@@ -1333,18 +1339,20 @@ other" in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 **Chosen.** Every sound is synthesised with numpy when the game starts (the
 whole bank takes about 0.3 s), and the bank's pitched sounds are tuned from
-one note, D3 (`AUDIO_ROOT_HZ` = 146.83). The headline idea is that **the orbit is the
+one note, E flat 3 (`AUDIO_ROOT_HZ` = 155.56), the key the six music tracks share
+(it was D3 until 2026-12-03; DECISIONS entry 75). The headline idea is that **the orbit is the
 instrument**: while the ship is sub-orbital a drone plays with an uneasy note
 above it, and as a burn raises the low point the upper note climbs (a minor
 second up to a fifth). The moment the orbit clears the air, drone and fifth
-melt into a D major chord. You can hear that you made orbit.
+melt into an E flat major chord. You can hear that you made orbit.
 
 Story characters speak in a **murmur**: quick syllable chirps while a line
 types out, pitched and paced per character (`Voice` in
 `game/content/story/cast.py`) and nudged by mood (`game/audio/murmur.py`).
 The same line always makes the same chirps (seeded from the line's id). Radio
 voices are band-limited to 450 to 2400 Hz and lightly driven; the narrator is
-silent. There is no music track yet ([tocome.md](tocome.md)).
+silent. The music is six bundled tracks, picked by `game/music.py` and played by
+`game/music_player.py` (DECISIONS entries 75 and 76).
 
 **Why.** There is no sound designer and nothing is downloaded, so synthesis is
 the only sound the game can have. Making it from the flight itself turns sound

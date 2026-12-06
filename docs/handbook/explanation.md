@@ -34,6 +34,10 @@ where that rule lives in the code.
   joint test and the meeting Sconce opens, Red Dust's landing coaching and
   Pip's rock in both endings, and the tutorial's lines. Lines are quoted as
   the keyboard reads them.
+- **Updated 2026-12-01 for Warm Ground** (sections 2.3, 3.2, 3.4, 3.9, 11.3,
+  11.7, 13.6 and 16): its climb, taught one plate at a time with "Let Hale fly it" after
+  two misses, and Marmalade, the volcano next door to the camp, who erupts
+  on the clock.
 
 ## Contents
 
@@ -120,7 +124,7 @@ flowchart TD
     menu[Menu: the kit-box lid] -- "1 Free flight" --> ff{launched before?}
     menu -- "0 Learn to fly" --> storyrun
     menu -- "2 Story" --> picker[Story picker]
-    menu -- "Esc Quit" --> quit([quit])
+    menu -- "Esc twice, or Quit" --> quit([quit])
     menu -- "C Controls" --> controls[Controls page]
     controls -- "Esc or Backspace" --> menu
     picker -- "0 / 1 / 2" --> storyrun[Story run: beats in order]
@@ -141,9 +145,9 @@ flowchart TD
     scard -- "Enter" --> picker
     scard -- "R" --> storyrun
 
-    flight -- "Esc twice" --> menu
+    flight -- "Esc (pause), then Esc" --> menu
     workshop -- "Esc twice, or MENU" --> menu
-    scenes -- "Esc (once in a scene, twice in a flight)" --> picker
+    scenes -- "Esc (once in a scene; in a flight it pauses, then Esc)" --> picker
 ```
 
 ### 2.2 Boot
@@ -157,7 +161,7 @@ window and OpenGL context, builds the `Renderer`, sets the UI's pixel grid
 | Asked for | Opens |
 |---|---|
 | `--story NAME` | that story, through `game.scenes.menu.start_story` (it resumes a run that was put down) |
-| `--scene NAME` | that scene: `flight`, `build`, `menu`, `stories` (the picker), `story` (a new run of the first story, Frost Morning), `controls` (the Controls page). `story_flight` is listed but needs a run in progress: use `--story` |
+| `--scene NAME` | that scene: `flight`, `build`, `menu`, `stories` (the picker), `story` (a new run of the first story, Frost Morning), `controls` (the Controls page). `story_flight` is listed, but `main.py` refuses it (it needs a run in progress): use `--story` |
 | `--preset NAME` | the flight scene in that situation (section 18.2) |
 | nothing | the menu |
 
@@ -181,7 +185,7 @@ free flight will fly, standing on its pad (`MenuScene._make_art`).
 | Up / `W` / Left, Down / `S` / Right / Tab | move the selection |
 | Enter, keypad Enter, Space | do the selected item |
 | `C`, or click Controls | open the Controls page (a small row above Quit; section 5.1) |
-| Esc | quit |
+| Esc | "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`; a `--fresh` or scripted run, whose saves are in memory, shows only "Esc again to quit.", `strings.MENU_QUIT_AGAIN_UNSAVED`); a second Esc within 2.5 s quits. Enter on the Quit row quits at once |
 
 On a controller the D-pad or the left stick moves the selection, Cross (A on
 Xbox) does the item, Circle (B) goes back from the picker and Options (Menu)
@@ -223,7 +227,9 @@ The box art follows the highlighted story: its last flight's rocket at its
 time of day, with the story's clock decal and blurb; for a story whose last
 flight starts landed on another world (Warm Ground), the rocket stands there
 instead of on the home pad (the Tinderbox at Saffron Camp on Io, with the
-camp's domes; `_away_site` in `game/scenes/menu.py`). With four stories and
+camp's domes; `_away_site` in `game/scenes/menu.py`). Warm Ground's frame is
+wider (`ART_WIDE`) to hold Marmalade, the volcano next door, puffing, with
+her MARMALADE plate (section 11.7). With four stories and
 full records the picker packs tighter (`game/ui/menu_layout.py` `FITS`); at
 1024x576 the last resort shows each card's key, note and name only and puts
 the chosen kit's small print on a sticker under the box's clock decal
@@ -236,7 +242,9 @@ one run can be paused at a time: starting a different story replaces it
 ### 2.4 Free flight, round and round
 
 A first-timer lands on the pad with one call-out pointing at the rocket:
-**SPACE, Light the engine**. Everyone else lands in the workshop with their
+**SPACE, Light the engine**. After liftoff the same plate teaches the climb,
+one numbered step at a time (lean over, engine off, the nose flat, the burn
+at the top; section 3.4). Everyone else lands in the workshop with their
 last rocket. From there the loop is: build, press Enter (LAUNCH), fly, end in
 a crash, a landing or drifting away, read the card, then `R` (the same rocket
 on the pad again at once) or `B` (back to the workshop). Section 5 has every
@@ -248,16 +256,46 @@ Esc is handled first by the scene's `on_escape()`, then by `App.escape()`:
 
 | Where | First Esc | Second Esc |
 |---|---|---|
-| Menu lid | quit | - |
-| Story picker | back to the lid | quit |
+| Menu lid | the note "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`; "Esc again to quit." in a `--fresh` or scripted run, `MENU_QUIT_AGAIN_UNSAVED`) | within `ESC_AGAIN_S` (2.5 s): quit |
+| Story picker | back to the lid | as for the lid |
 | Workshop holding a part | put the part away | as below |
-| Workshop, flight | a note (a toast in flight, a line under the name in the workshop): "Esc again for the menu. Your rocket will wait." (`strings.MENU_ESC_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): the menu, session kept |
+| Workshop | a line under the name: "Esc again for the menu. Your rocket will wait." (`strings.MENU_ESC_AGAIN`) | within `ESC_AGAIN_S` (2.5 s): the menu, session kept |
+| Flight | the game pauses (below) | the menu, session kept, however long the pause was |
 | Flight with a crash card up | to the workshop | - |
 | Flight with a landing or adrift card up | put the card away | as for a flight |
 | Story scene (dialogue) | save the run and go to the story picker | - |
-| Story flight | the toast "Esc again for the menu. The story waits here." (`strings.MENU_ESC_AGAIN_STORY`) | the run is saved (`StoryFlow.to_menu`) and the picker opens |
+| Story flight | the game pauses, the story clock with it | the run is saved (`StoryFlow.to_menu`) and the picker opens |
 | Story card | to the story picker | - |
 | Controls page | cancel a row that waits for a key; otherwise back to the lid, its Controls row chosen | - |
+
+**The pause** (`game/pause.py`, `config.PAUSE`; DECISIONS entry 71). In a
+flight or a story flight the first Esc holds the game: nothing reaches the
+scene's update, so the rocket, the world, the candle and a story's clock all
+stop, and the engine's sounds fade (`AudioState(paused=True)`, `DUCK_PAUSED`)
+while the music track plays on; a hiss or a rush already playing waits, and
+goes on with the flight. Free flight's numbered call-out steps aside while
+the game is held. A small paper plate titled PAUSED
+(`game/ui/pause_plate.py`) sits in a clear spot as near the top of the frame
+as it can, away from the HUD strips, the story's call-outs and their leaders,
+and the rocket, a gap from each, with one row per choice
+(`strings.PAUSE_ROWS`):
+
+| Key (pad) | Does |
+|---|---|
+| Space or Enter (Cross / A), or any other key | carry on |
+| `R` (Triangle / Y) | fly again: `restart()`, or in a story `director.retry()`; not offered while a story flight is being watched or is leaving |
+| `B` (Circle / B) | back to the workshop; free flight only |
+| Esc (Options / Menu) | the menu, as in the table above |
+
+A click on a row does the same. A modifier on its own, a system shortcut
+(Cmd or Ctrl with a key), a click off the plate and the mouse wheel do not
+carry on. Leaving the window (it loses focus or is minimised) pauses too,
+and coming back keeps the plate up until a key is pressed. No pause is
+offered while a free flight's report card is up (the card has its own
+keys), in the workshop, or in a story's talking scene, where no clock runs.
+Scripted runs (`--frames`, `--hidden`, the smokes) never pause unless a
+test asks with `AppOptions(pause=True)`; with `config.PAUSE` off, Esc in a
+flight shows the old note and a second Esc goes to the menu.
 
 A controller's Options (PlayStation) or Menu (Xbox) button is Esc: the key
 and the button both call `App.press_escape`.
@@ -310,7 +348,7 @@ whatever is burning or acting now (`.impeccable/surfaces/game-ui.md`).
 | FAR LANTERN, "a model rocket kit" | the title (`strings.TITLE`, `MENU_TAGLINE`) |
 | Kit cards, numbered 0, 1 and 2 | LEARN TO FLY ("First flight, by radio", "About 3 min"), FREE FLIGHT ("Kit No. 1") and STORY ("Kit No. 2"); the selected one is filled. Without the tutorial (`config.TUTORIAL` off) only 1 and 2 |
 | `C` Controls | a small row above Quit: the Controls page (only when the App has the `controls` scene) |
-| `ESC` Quit | quit |
+| `ESC` Quit | quit (choosing the row quits at once; the Esc key asks once first, section 2.5) |
 | "In the box:" | `14 parts, 7 worlds` (counted from `parts.PALETTE_ORDER` and the non-star bodies of the home system) and "1 small flame (keep lit)" when `HOOK_LANTERN` is on. Left out when the kits leave no room for it: with three kits it was absent at all three window sizes (a first-launch lid, 2026-11-28) |
 | Box-art window | the free-flight rocket on its pad at sim time 0, with a call-out naming it ("Tidy Button Mk I"); while LEARN TO FLY is highlighted, the tutorial's box instead: the Teaspoon on Earth's pad by day, a call-out circled 0, the TEA IN 03:30 decal and the story's blurb as the caption |
 | 1:72 badge, "Ages 8 to 108 / Batteries not included" | box-lid jokes (`MENU_SCALE`, `MENU_STICKER`; the sticker gives way to the blurb on the tutorial's box) |
@@ -327,8 +365,10 @@ row came (Stage 7.5c) the title also drops to the medium stencil there.
 
 STORY, "Pick a kit. Mind the clock.", one card per story (section 2.3), and a
 box-art window showing the highlighted story's last flight (the Long Lantern on
-Earth's pad at dawn for Frost Morning; the lander at the Mars base for Red Dust)
-with its clock decal at full time (DAWN IN 02:30, STORM IN 03:45) or the paused
+Earth's pad at dawn for Frost Morning; the lander at the Mars base for Red Dust;
+the Tinderbox at Saffron Camp, with Marmalade and her plate beside it, for Warm
+Ground) with its clock decal at full time (DAWN IN 02:30, STORM IN 03:45,
+ERUPTION IN 03:00) or the paused
 time, and the story's blurb from `story/text.py` `STORY_BLURBS`; for Round
 Before Tea, the Teaspoon on Earth's pad by day with TEA IN 03:30. The contents
 list reads "3 stories, 3 clocks" (two without the tutorial) and "Spare time
@@ -372,13 +412,13 @@ to the flight scene on a frame where both draw the same picture.
 | Where | Element | Meaning |
 |---|---|---|
 | top left | world tag | the world whose pull you are in (EARTH), the situation ("Landed", "In flight", "Coasting", "In orbit", "Leaving", "Resting" after a crash; `ui/style.py` `SITUATIONS`; "In flight" also while the engine burns on a path that comes back down) and an IN AIR chip only while flying inside the air, never standing on the ground (`style.LABELS["atmosphere"]`) |
-| top edge | toasts | short messages pressed on as decals and peeled off from the bottom up after a few seconds; kinds info, good, warn, danger, discovery. One is up at a time (`style.TOAST_MAX` = 1): toasts that arrive in the same moment share one decal, a newer one waits for the one before to peel off, and a toast with the same text as one still showing restarts it instead of stacking (`Hud.toast`). A toast takes the clear stretch of the top edge nearest the middle, keeping off the rocket, a stretch just past its nose, its marker rings and their labels, and wraps narrower if it must; with no room up there it rests just above the bottom strip. Once placed it moves only if the rocket or a ring runs into it |
-| an edge | big title | a stencil title card: FAR LANTERN the first time a flight leaves the air in a run, and "THE MOON is awake" when a world wakes. It is pressed onto the left edge under the world tag, or, if the rocket or its markers are there, the right edge under the clock, or the left edge above the bottom strip; never the middle. Its letters arrive one by one |
+| top edge | toasts | short messages pressed on as decals and peeled off from the bottom up after a few seconds; kinds info, good, warn, danger, discovery. One is up at a time (`style.TOAST_MAX` = 1): toasts that arrive in the same moment share one decal, and a newer one waits until the one up has been shown for 2.5 s (`style.TOAST_MIN_READ_S`). While it waits, news (good, discovery, danger) keeps its turn, and a plain note gives its place to a newer toast. A toast that answers the player's own key (the Esc note, the steering help's mode) comes up at once (`Hud.toast(now=True)`, `game/ui/hud_toasts.py`; DECISIONS entry 80). A toast with the same text as one still showing never stacks: it restarts that one's clock, unless others are waiting (`Hud.toast`). A toast takes the clear stretch of the top edge nearest the middle, keeping off the rocket, a stretch just past its nose, its marker rings and their labels, and wraps narrower if it must; with no room up there it rests just above the bottom strip. Once placed it moves only if the rocket or a ring runs into it |
+| an edge | big title | a stencil title card: FAR LANTERN the first time a flight leaves the air in a run, and "THE MOON is awake" when a world wakes. It is pressed onto the left edge under the world tag, or, if the rocket, its markers, the HUD's pieces, a toast or a story's objectives or radio strip are there, the right edge under the clock, or the left edge above the bottom strip; never the middle. With none of those clear, it takes the first clear of the HUD's pieces and the story's panels (a marker may pass under it, and toasts step round it), then a spot slid along its edge past them, and last the spot the story's panels cover least, then the HUD's pieces (`game/ui/hud_place.py`). It moves only if a story panel grows into it (a longer radio line), along its own edge first. Its letters arrive one by one |
 | top right | clock decal | free flight: `T+` time since liftoff with `PAR mm:ss` and the goal's name under it; it turns hazard yellow at 80 % of par (`ui/style.HUD_CLOCK_NEAR`) and hot red past par. Story mode: the countdown (DAWN IN, STORM IN) or a launch countdown `T-` |
 | under it | warp tag, HIGH / LOW decal | the time-warp level ("1X"), and the predicted high and low points of the path in metres above the world's base radius (its sea level; LOW is negative when the path dips inside the world) with the time to each ("in 00:19"); "away" when the path escapes |
 | right edge | landing aid | a ruler that appears while descending below 300 m (`LANDING_AID_ALTITUDE`) faster than 0.5 m/s: the ground at the bottom, the craft's line, and a dashed mark at the height where full-power braking has to begin |
 | bottom left | the lantern jar | the flame instrument, standing on its candle (section 6), framed as part No. 1 of the kit |
-| on the bottom strip | key hints | a strip of instruction sheet riding on top of the readout strip, from right of the jar to the window's right edge: the keys in boxes (or a controller's button pictures, when a pad was used last) and what they do (`strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`), in one to three rows (the ten flight keys take two). Shown for the first `HINT_FLIGHTS` (3) flights of a run. They fold away, sinking down behind the strip, `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, and never cover the map or show under the flight card; `F1` hides them, or brings them back to stay, map view included (`FlightScene.toggle_hints`) |
+| on the bottom strip | key hints | a strip of instruction sheet riding on top of the readout strip, from right of the jar to the window's right edge: the keys in boxes (or a controller's button pictures, when a pad was used last) and what they do (`strings.HINTS_PAD`, `HINTS_FLIGHT`, `HINTS_CRASHED`), in one to three rows (the ten flight keys take two). Shown for the first `HINT_FLIGHTS` (3) flights of a run. They fold away, sinking down behind the strip, `HINT_FOLD_SECONDS` (20 s, counted while off the ground) after liftoff, and never cover the map or show under the flight card; `K` (or `F1`) hides them, or brings them back to stay, map view included (`FlightScene.toggle_hints`). The strip names `K`: on a Mac `F1` dims the screen unless Fn is held (DECISIONS entry 79) |
 | bottom strip | 12 ALTITUDE | metres above the ground directly below (0 when standing), with vertical speed under it |
 | | 13 SPEED | m/s relative to the world you are around, with horizontal speed under it |
 | | 14 FUEL | hazard-striped bar and percentage of what the running stage can reach, with the delta-v left (`Δv`) under it |
@@ -388,10 +428,37 @@ to the flight scene on a frame where both draw the same picture.
 Before the first liftoff of a flight scene, while hints are on, the key strip
 is replaced by **call-out No. 1**: a leader pointing at the rocket with a
 blinking SPACE key and "Light the engine" (capture `extra/pad_first_boot_fresh.png`).
-It is the whole tutorial for the first seconds; while it is up the "ready on
-the pad" toast is not said. After `R` it does not return. In a story flight
-it shows only where the director says lighting the engine is the next step
-(`StoryDirector.wants_opening_hint`).
+While it is up the "ready on the pad" toast is not said. After `R` it does
+not return. In a story flight it shows only where the director says lighting
+the engine is the next step (`StoryDirector.wants_opening_hint`).
+
+**The climb's call-outs** (`game/scenes/flight_callouts.py`,
+`strings.FLIGHT_STEPS`; DECISIONS entry 77). On the run's first free flight,
+flown from the pad, the same plate carries on after liftoff, one numbered
+step at a time, each a key to press now:
+
+| No. | Key | Words | When |
+|---|---|---|---|
+| 2 | `A D` | Lean over a little | 1.5 s after liftoff, until the pilot has steered 0.5 s, or 8 s have passed |
+| 3 | `X` | Engine off | from the "High enough!" toast until the engine is cut |
+| 4 | `A D` | Turn the nose flat | on the coast up, while the nose is more than 20 degrees off the horizon ahead |
+| | none | Coast to the top | the nose flat, the top still a way off |
+| | `Z` | Burn flat at the top | from 3 s before the high point; drawn pressed while it burns flat above the air |
+| | `X` | In orbit. Engine off | the low point clear of the air with the engine still lit (or "Engine off" if the burn goes on past orbit onto a path that leaves) |
+| 5 | `C` | Parachute | any free flight: falling faster than 3 m/s with a packed parachute, toward a world with air (never toward the Moon, Mercury, Io or Europa, where it would never open) |
+
+None shows in a story, with an autopilot or a card up, or with the key
+hints off. The plate steps round the HUD, the HIGH and LOW labels and the
+rocket's path, and stays where it is while that spot stays clear. The
+toasts say the same as before.
+
+**A long coast** (`game/scenes/flight_nudges.py`; DECISIONS entry 78). In
+free flight with the key hints on, after 8 s of coasting at normal time
+where hurrying is safe (in orbit, or a moon met ahead), a toast says once a
+flight "The full stop key hurries time, the comma key slows it."
+(`strings.COAST_HINT`, in the device's own words). Never on a coast that
+comes back down, never in a story, and not once warp has been used that
+flight.
 
 When the flight card comes up, the whole HUD slides off its edges in whole
 pixels over 0.2 s (`HUD_CARD_SLIDE`), and slides back when the card goes;
@@ -399,7 +466,8 @@ nothing fades.
 
 `H` hides the whole HUD; a single pill says "HUD hidden. H brings it back." for
 3 s. `F3` draws a frame-time line; `F12` saves a PNG into the project's
-`captures/` folder.
+`captures/` folder (in a packaged build, the `captures` folder beside the
+saves, section 15.4).
 
 ### 3.5 In the world (captures `free/ascent.png`, `free/orbit.png`, `free/map.png`)
 
@@ -433,7 +501,7 @@ has the rules that fill it):
 | top right | the world's roundel and name, and the flight number ("No. 001") |
 | step 1 | PROBABLE CAUSE (crash, adrift) or HOW IT WENT (landing) |
 | step 2 | RECOMMENDATION or WHAT NEXT: a real hint |
-| a third step | the goal's speed tip, when the goal was missed or met over par |
+| a third step | the goal's speed tip, only when the goal was met over par (an unmet goal's card says nothing about speed; DECISIONS entry 80) |
 | goal block | the goal with a tick box, TIME, PAR and BEST in stencil, the speed tier with its speed epithet, a line about the best, and other goals met on the way |
 | numbered stats | Time aloft, Highest point, Top speed, Arrival speed (not for adrift), Fuel left, Parts still attached |
 | firsts | ticked lines such as "First liftoff", "First landing on the Moon" (at most four) |
@@ -464,10 +532,11 @@ The free-flight HUD, plus (`game/scenes/story_overlay.py`):
 |---|---|
 | objectives decal (under the world tag) | the quest's title and its objectives as numbered steps with tick boxes |
 | radio strip | the current radio line, with the speaker's name plate; lines play without pausing the flight |
-| call-outs | the one key the current step needs, pointing at the rocket: SPACE to light, `E` Escape tower (hot red, with one pip per second left of the abort window), `C` Parachute, `W S` Throttle when landing, `A D` Steer when climbing; a step that names its own call-out shows that one instead (the tutorial's: `Space` Light the engine, `A D` Lean over, `X` Engine off, `T` Until PROGRADE or Until RETRO, `.` Faster time, `Z` Full power or Burn, `C` Parachute, `W` Until it ticks, and on the landing `S` Less throttle or `W` A touch more; `text.CALLOUTS`), with its key only once the key is due: before that the plate has no key and says what it waits for ("Wait for HIGH 240", "Coast to the top", "Nose coming round", "Opens in the air", "Wait for 40 m", "Gently down", and Frost Morning's joint test's "Up past 140 m" and "Soaking in the cold", which never show a key: `text.CALLOUT_WAITS`), and a key at work is drawn pressed; and "The pad" or "The base" pointing at the landing site. Never more than one key call-out at a time; they keep clear of the HUD's decals on the edges and of the radio strip |
-| hint card | after a failure: a kind line, `R` Fly it again, and for a skippable flight `G` Go on without it; for a missed abort a bar counts down to the automatic retry |
+| call-outs | the one key the current step needs, pointing at the rocket: SPACE to light, `E` Escape tower (hot red, with one pip per second left of the abort window), `C` Parachute, `W S` Throttle when landing, `A D` Steer when climbing; a step that names its own call-out shows that one instead (the tutorial's: `Space` Light the engine, `A D` Lean over, `X` Engine off, `T` Until PROGRADE or Until RETRO, `.` Faster time, `Z` Full power or Burn, `C` Parachute, `W` Until it ticks, and on the landing `S` Less throttle or `W` A touch more; Warm Ground's climb adds `W` To 25%, `A D` Lean a little and `W` Burn sideways; `text.CALLOUTS`), with its key only once the key is due: before that the plate has no key and says what it waits for ("Wait for HIGH 240", or "Wait for HIGH 40" on Io, "Coast to the top", "Coasting to the top", "Nose coming round", "Opens in the air", "Wait for 40 m", "Gently down", and Frost Morning's joint test's "Up past 140 m" and "Soaking in the cold" and Warm Ground's "Hale is flying", which never show a key: `text.CALLOUT_WAITS`), and a key at work is drawn pressed; and "The pad" or "The base" pointing at the landing site. Never more than one key call-out at a time; they keep clear of the HUD's decals on the edges and of the radio strip |
+| hint card | after a failure: a kind line, `R` Fly it again, and for a skippable flight `G` Go on without it; after two missed climbs on Warm Ground, `G` Let Hale fly it (section 11.7); for a missed abort a bar counts down to the automatic retry |
 | clock decal | the story countdown; once it has stopped, the launch clock (`T-` counting down, `T+` after liftoff) |
 | the storm (Red Dust) | dust in the world, lines on the map, and a STORM tag at the edge of the view while it is off screen |
+| Marmalade (Warm Ground) | the volcano next door to the camp, her puffs, glow and eruption in the world; a MARMALADE paper plate with a leader to her caldera, once she reads apart from the camp on screen or once she erupts (its words hot red then; hidden once the climb has lifted off), and an edge tag while she is off screen (hot once she erupts; `game/scenes/eruption_flight.py`); when she wakes in the descent, the title MARMALADE / is awake (section 11.7) |
 | the base (Red Dust's landing) | a paper plate naming the place, with a leader; while it is off screen, an edge tag with an arrow pointing the way (the same tag as the storm's, in paper), so a landing short of it can hop over |
 | the landing guide (any "land near" step: Mars Base, the pad) | since Stage 5 (`Overlay._landing_guide`): a tall beacon mast with a diamond head rising from the exact spot, visible from orbit; `[ ]` brackets on the ground at the zone's edges (100 m either side of the base); a mark where the current path meets the ground, which lights up inside the zone; and a faint dashed purple approach curve from low orbit down to the site (`theme` role `guide_line`), hidden once low over the strip |
 
@@ -647,7 +716,7 @@ them; see the end of this section):
 | Key | Does |
 |---|---|
 | `A` `D` or Left Right | steer; A turns the nose to the left |
-| `W` `S` or Shift Ctrl | throttle up and down while held |
+| `W` `S`, Shift Ctrl, or Up Down | throttle up and down while held |
 | `Z`, `X` | full throttle; engine off |
 | Space | standing on the ground with the engine idle: light the engine (throttle to full). Otherwise: let go of a stage |
 | `T` | cycle the steering help: hold, prograde, retrograde, up, off |
@@ -659,8 +728,8 @@ them; see the end of this section):
 | `R` | strike a match: the same rocket back on the pad |
 | `B` | back to the workshop with the rocket that was launched |
 | `H` | hide or show the HUD |
-| `F1` | hide or show the key strip (it folds away by itself about 20 s after liftoff in the first three flights; F1 brings it back to stay, map view too) |
-| `F3`, `F12`, Esc | frame times, save a PNG into `captures/`, the menu (section 2.5); these three belong to the App |
+| `K` (or `F1`) | hide or show the key strip (it folds away by itself about 20 s after liftoff in the first three flights; K brings it back to stay, map view too) |
+| `F3`, `F12`, Esc | frame times, save a PNG into `captures/`, the pause and then the menu (section 2.5); these three belong to the App |
 
 Any steering, throttle, Space, `T`, `C` or `E` key also takes over from an
 autopilot (`PILOT_KEYS`), which happens in the `ascent` preset and in Frost
@@ -675,9 +744,10 @@ are pulled, Cross (A) lights the engine or stages, Triangle (Y) is full
 power, Circle (B) cuts the engine, Square (X) the steering help, L1 and R1
 (LB and RB) slower and faster time, Create (View) the map, the right stick
 zooms, D-pad up the escape tower and D-pad down the parachute. `R` and `B`
-have no pad button by default (the cards have them). The root
-[README](../../README.md#controls) has every table, printed by
-`tools/controls_table.py --markdown`.
+have no pad button by default (the cards and the pause plate have them:
+Triangle / Y flies again, Circle / B goes to the workshop). The scenes
+README's [All the defaults](../../game/scenes/README.md#all-the-defaults)
+has every table, printed by `tools/controls_table.py --markdown`.
 
 **The last device used wins.** A button, or a stick or trigger pushed past
 half (`SWITCH_AXIS`, 0.5), switches every hint to that pad's button pictures:
@@ -880,6 +950,11 @@ time to brake), changing sphere of influence, or opening the throttle. A
 landed vessel may warp: it rides along with its world. Warp counts toward goal
 times and spends story clocks, because warp is a way of being quick.
 
+The warp keys are on the key strip, which folds away 20 s after liftoff. So
+in free flight, with the key hints on, a long safe coast (8 s at 1x with the
+engine off, in orbit or with a moon met ahead) says once a flight that time
+can be hurried (`strings.COAST_HINT`; section 3.4, DECISIONS entry 78).
+
 ### 5.10 The camera
 
 One continuous camera (`game/scenes/flight_camera.py`): close on the pad, it
@@ -1051,8 +1126,16 @@ not timed.
 
 Meeting the active goal: "Round Earth in 00:37. Nippy!" (or "... Par is 01:00,
 but you got there."). Another goal met on the way: "On the way: Land on the
-Moon in 11:40." A new best that beats an earlier one: "A new best for Round
-Earth!"
+Moon in 11:40."; two in the same moment share one line ("On the way: Land on
+the Moon and wake a world in 01:42.", `strings.GOAL_SPLITS`). A new best that
+beats an earlier one: "A new best for Round Earth!"
+
+At the first liftoff of a timed free flight whose goal has no best yet, the
+"Liftoff." toast also says the goal and its par ("The goal: Get into orbit
+round Earth." then "Par 01:00.", `strings.GOAL_LIFTOFF`, `GOAL_LIFTOFF_PAR`).
+3 s after the active goal is met, `strings.GOAL_NEXT` names the goal the next
+flight will time, unless the player picked one in the workshop
+(`game/scenes/flight_goals.py`; DECISIONS entry 80).
 Bests are kept per goal in `session.records` (`Records` in
 `game/content/logbook.py`) and saved; a new best must beat the old one by more
 than `GOAL_BEST_MARGIN` (0.05 s). The first time always counts as a best.
@@ -1238,7 +1321,8 @@ A story is a list of **beats** (`Beat` in `story/model.py`), each a `scene`
 
 **Only flights spend the clock** (since Stage 3, [DECISIONS.md](../DECISIONS.md)
 entry 48). While people talk (a story scene, the hold after a flight) it
-holds, and its decal shows the time left. The one exception is a scene's
+holds, and so it does while a failed flight's hint card is up (entry 82);
+its decal shows the time left. The one exception is a scene's
 `@spend SECONDS`, a game command for time that passes in the story (a
 search, a walk, a detour): it takes that much off the clock at once and a
 note says what went ("STORM IN -00:45", `text.CLOCK_SPENT`); a script can
@@ -1267,7 +1351,8 @@ reached only by a routed failure (below) and told afterwards
 ### 11.2 How a run moves (`story/flow.py`)
 
 Each beat finishes with an outcome (`flow.OUTCOMES`): `done`, `failed` (a
-flight: play it again, the clock still running, unless a route takes it),
+flight: play it again, unless a route takes it; the clock holds while the
+hint card is up),
 `skipped` (a skippable flight left unfinished, with no rewards),
 `interrupted` (the clock ran out during a flight that the clock cuts short)
 or `off_target` (a flight with `Beat.on_off_target` came to rest softly away
@@ -1305,7 +1390,9 @@ and a resumed run starts its beat again from the top.
   `Objective.angle` degrees off straight up), `steering` (the steering help
   on `Objective.sas`, and for PROGRADE or RETRO the nose come round to it),
   `engine_off` (flying with the engine cut and the high point
-  `HIGH_POINT_CLEAR_M`, 100 m, above the air), `cut` (the engine cut,
+  `HIGH_POINT_CLEAR_M`, 100 m, above the air; on Io, HIGH 40,
+  `ENGINE_OFF_HIGH_BY_WORLD`), `throttle` (the throttle at least
+  `Objective.throttle`: Warm Ground's "W to 25%"), `cut` (the engine cut,
   wherever the high point is), `warp` (time sped up, or the top reached
   without it), `map` (the map open, a flag the director passes in),
   `deorbit` (the low point dipped into the air) and `ease` (under the open
@@ -1316,24 +1403,37 @@ and a resumed run starts its beat again from the top.
   `too_fast` (touched down faster than the objective allows, even before its
   turn), `landed_early` (came to rest at the landing place, gently, before
   the steps before it were done), `missed` (an objective's deadline passed),
-  `adrift` (leaving the world, or in orbit with a dry tank; only the
-  tutorial's flights use it).
+  `adrift` (leaving the world, or in orbit with a dry tank; the tutorial's
+  and Warm Ground's flights use it).
 - **The hint card** comes 1 s after a failure with a kind line from
   `story/text.py` `FAIL_HINTS` (or the quest's own line in
   `QUEST_FAIL_HINTS`: Red Dust's lost engine; a `"<reason>:<step>"` line
-  when that step was in hand, as the tutorial's are). When it comes up the toasts are
+  when that step was in hand, as the tutorial's are; on Warm Ground's climb a
+  tank run dry short of orbit has its own, `"dry:<step>"`,
+  `story_climb.DRY_HINT`). When it comes up the toasts are
   cleared. `R`, Space or Enter fly it again (a new
   attempt: the rocket back at its start, with the flight's own fuel
-  (`Flight.fuel`), the clock still running). A skippable flight also offers
-  `G`, "Go on without it". A missed abort retries by itself after 3.5 s.
+  (`Flight.fuel`); the clock held while the card was up, DECISIONS entry
+  82). A skippable flight also offers
+  `G`, "Go on without it". A flight the crew can fly instead
+  (`Flight.hand_over`, Warm Ground's climb) offers `G` with its own words
+  once `Flight.hand_over_after` attempts have failed ("Let Hale fly it",
+  `text.HAND_OVER_LABELS`; section 11.7). A missed abort, or a landing
+  site gone by in orbit with no burn (`passed`, Warm Ground's and Red
+  Dust's descents; DECISIONS entry 83), retries by itself after 3.5 s
+  (`story_director.AUTO_RETRY_REASONS`).
 - **The steering help** can start already set (`START_STEERING`: Red Dust's
   descent on retrograde, its climb on hold). Coming to rest, a steering help
   that follows the path (prograde, retrograde) becomes hold
   (`GROUND_STEERING`), so a hop never flips the rocket nose-down; in the
   tutorial's flight home it becomes hold as the canopy opens
-  (`CHUTE_STEERING`), so a touch of throttle cannot flip it either.
-- **A kept landing.** The climb home starts where the descent came to rest,
-  refitted as `R` would start it: the engine off, the tanks at the flight's
+  (`CHUTE_STEERING`), so a touch of throttle cannot flip it either. On
+  Warm Ground's climb it turns to PROGRADE by itself as the `X` ticks, and
+  to UP if the lander then falls back with no thrust or a dry tank's card
+  comes up (`story_climb.py`, section 11.7).
+- **A kept landing.** The climb home starts where the descent came to rest
+  (on Warm Ground, at the camp instead if it rested on Marmalade's cone:
+  `eruption.on_her`, section 11.7), refitted as `R` would start it: the engine off, the tanks at the flight's
   fill (`Flight.fuel`) and the steering help from `START_STEERING`
   (`StoryDirector.refit`).
 - **The SPACE call-out** of free flight's opening shows in a story only
@@ -1347,7 +1447,7 @@ and a resumed run starts its beat again from the top.
   `delay` real seconds (time warp does not set it off, and neither does
   waiting for a nose to come round or a chute to open: `steps.key_due`).
 - **Faster time stops itself** just before the high point in the tutorial's
-  climb (`WARP_TO_HIGH_POINT`, 2 sim seconds before it,
+  climb and Warm Ground's (`WARP_TO_HIGH_POINT`, 2 sim seconds before it,
   `HIGH_POINT_SLOW_S`), and whenever the engine is lit, so every burn is
   made at normal speed.
 - **Radio** knots play into the radio strip without pausing, triggered by
@@ -1480,8 +1580,8 @@ A step whose key has been due, and not pressed, brings one radio line that
 says how: after 13 s for `Space`, 4 s for the lean, 1.5 s for the climb's `X`
 (the high point runs away fast), 3 s for its other keys and the `X` home, 8 s for the `T` and `Z` home, 6 s for `C`, 2 s for
 the `W` (the `TEA_*_STALL_S` numbers). Every failure shows the hint card,
-and `R`, Space or Enter fly that flight again from its start, with the clock
-still running. Both flights spend the clock in real seconds. If the
+and `R`, Space or Enter fly that flight again from its start; the clock
+holds while the card is up. Both flights spend the clock in real seconds. If the
 tea is poured mid-flight, `radio_tea_poured` plays, the flight ends
 (`Beat.interrupt`) and the run goes to `ending_tea`.
 
@@ -1499,14 +1599,15 @@ script `scripts/io_eruption.story`; the plan and the numbers are in
 the picker; its music is *Seven Stars and You*.
 
 **Synopsis.** Io, 2071, all invented but Io and Jupiter. Below your lander, a
-survey camp; beside it, a volcano that has slept for years, which Fenn the
-volcanologist calls Marmalade, is waking: ERUPTION IN 03:00. Lark, the ship
+survey camp; next door to it, a volcano that has slept for years, which Fenn
+the volcanologist calls Marmalade, is waking: ERUPTION IN 03:00. Lark, the ship
 in high orbit, and Hale, the calm camp chief, talk you down: a gentle burn,
 never full power (on Io the Tinderbox's thrust to weight is about 24), then a
 touch of `W` near the ground. At the camp two choices spend the clock: let
 Fenn fetch three years of readings (40 s), and go straight up through the
 ash (less fuel) or fill up and go round the plume (30 s). Then the climb with
-three aboard. Up in time, with the readings or without: **Every Tremble** or
+three aboard, which Hale talks you through one step at a time; after two
+misses, Hale can fly it. Up in time, with the readings or without: **Every Tremble** or
 **Lifted Clear**. If she wakes before the crew are aboard, everyone shelters
 in the old lava tube: **Sheltered**, the camp lost. A crash on the climb is
 final: the game cuts away, and **A Light Left On** tells it afterwards from
@@ -1524,19 +1625,117 @@ orbit (approved by the person on 2026-11-30).
 | Beat | Kind | What happens |
 |---|---|---|
 | `call` | scene | Io from orbit (`@backdrop io_orbit day`). Lark: the volcano is waking; Hale: three of us, our ride isn't due till Thursday; Fenn: "She's called Marmalade."; Lark: "Your gauge reads nearly empty. On Io, nearly empty is plenty."; Wren: "Please, never full power. It's a very small moon."; Hale: "At 30 metres out, W to 25%. X when the touchdown mark reaches us." Then `down`, or `ending_sheltered` if the clock is out |
-| `down` | flight | Quest `io_down`, *Down to the Camp*: the Tinderbox from a 40 m orbit of Io, a quarter of a lap short of the camp, steering help on retrograde. Land within 100 m of Saffron Camp under 5 m/s; the landing step's call-out asks for `W` near the ground. The camp's domes are drawn in flight (`story_director.BASE_SITES`), and "near:camp" fires at Io's own distance (`tuning.NEAR_BY_WORLD`). Every failure (a crash, the engine knocked off, too far, too fast, drifting off) is a hint card and `R`. The eruption mid-flight ends it (`radio_erupts`) and goes to `ending_sheltered` |
-| `camp` | scene | Saffron Camp (`@backdrop camp day`). Fenn's case ("Three years of Marmalade, every tremble. It's in the far dome."): **Go, Fenn. Quickly.** (`@spend 40`, `case` 1) or **Leave it. We go now.** The way up: **Straight up through the ash.** (`plume` 1; with the case Hale warns "it's tight") or **Fill up. Round the plume.** (`@spend 30`). A spend that runs the clock out goes to `erupts` ("Too late to lift"). The boarding demo; Hale: "Lift off on W, gently. There's no second go this time." Then `up`, or `ending_sheltered` |
-| `up` | flight | Quest `io_up`, *Up Before She Wakes*: from where the descent stopped (`where="last"`), three crew aboard (`Flight.crew`), steering on hold; "Lift off gently" (plate "W Until it ticks"), then the 40 m orbit. The tank at the camp's last fuel: 12 %, or 9 % through the ash (`Loadout("plume", 1, fuel=...)`); the case adds 120 kg (`Loadout("case", 1, cargo_kg=...)`). A soft landing back or drifting off retries; a crash or the engine knocked off goes to `ending_ash` (`Beat.on_fail`). The clock running out now only makes Marmalade erupt below. Then `ending_lifted_data` with the case (`Beat.branch`), else `ending_lifted`; stops the clock |
-| `ending_lifted_data` | scene | From orbit: Marmalade wakes at last, fire and gold where the camp was; Fenn has every tremble in her lap; Hale's last week, all three flying home; Wren's last line by the way up ("Mum will love this bit", or "Let's not tell Mum"). **Every Tremble** |
-| `ending_lifted` | scene | The same, but Fenn's readings stayed under the ash: "Nobody will know what she said first." Hale: "Then we come back and listen again." **Lifted Clear** |
-| `ending_sheltered` | scene | From the air, or from inside the old lava tube with all four (Wren brought the biscuits; with the case, Fenn has her readings). By morning the camp is under the ash and everyone is safe. **Sheltered** |
+| `down` | flight | Quest `io_down`, *Down to the Camp*: the Tinderbox from a 40 m orbit of Io, a quarter of a lap short of the camp, steering help on retrograde. Land within 100 m of Saffron Camp under 5 m/s. The landing step's plate follows Hale's plan key by key (`game/content/story/descent.py`; DECISIONS entry 81): "Burn at 30 m out", `W` To 25%, `X` Engine off just before the mark reaches the camp, "Gently down", then `W`, `S` or `X` near the ground. The camp's domes are drawn in flight (`story_director.BASE_SITES`), and "near:camp" fires at Io's own distance (`tuning.NEAR_BY_WORLD`). Every failure (a crash, the engine knocked off, too far, too fast, drifting off) is a hint card and `R`; the camp gone by in orbit with no burn (`passed`) is a card, "Past the camp", that flies the run-in again by itself (DECISIONS entry 83). The eruption mid-flight ends it: Marmalade wakes (below), the flight holds 7 s (`radio_erupts`, or on the ground Lark's "Stay put, pilot. Engine off.", `radio_erupts_landed`) and goes to `ending_sheltered` |
+| `camp` | scene | Saffron Camp (`@backdrop camp day`), Marmalade beside the domes at her stage on the clock. Fenn's case ("Three years of Marmalade, every tremble. It's in the far dome."): **Go, Fenn. Quickly.** (`@spend 40`, `case` 1) or **Leave it. We go now.** The way up: **Straight up through the ash.** (`plume` 1; with the case Hale warns "it's tight") or **Fill up. Round the plume.** (`@spend 30`). A spend that runs the clock out goes to `erupts` ("The ground jumps. Marmalade is awake."; the backdrop shakes; "Too late to lift"). The boarding demo; Hale: "All aboard. I'll talk you up, one step at a time." and "Just never bring her down hard. With us aboard, there's no second go at that." Then `up`, or `ending_sheltered` |
+| `up` | flight | Quest `io_up`, *Up Before She Wakes*: from where the descent stopped (`where="last"`; at the camp instead if that was on Marmalade's cone, `eruption.on_her`), three crew aboard (`Flight.crew`), steering on hold, the throttle capped at 25 % (`Flight.max_throttle`). Five boxes, one plate at a time (below). The tank at the camp's last fuel: 12 %, or 9 % through the ash (`Loadout("plume", 1, fuel=...)`); the case adds 120 kg (`Loadout("case", 1, cargo_kg=...)`). A soft landing back, drifting off, the engine knocked off or a dry tank short of orbit retries, with a hint card for the step in hand; after two, the card offers "Let Hale fly it". A crash goes to `ending_ash` (`Beat.on_fail`). The clock running out now only makes Marmalade erupt below, quietly. Then `ending_lifted_data` with the case (`Beat.branch`), else `ending_lifted`; stops the clock |
+| `ending_lifted_data` | scene | From orbit (`@backdrop marmalade afternoon`: her gold fountain dome, the lander hanging beside it): Marmalade wakes at last, fire and gold where the camp was; Fenn has every tremble in her lap; Hale's last week, all three flying home; Wren's last line by the way up ("Mum will love this bit", or "Let's not tell Mum"). **Every Tremble** |
+| `ending_lifted` | scene | The same, over the same fountain, but Fenn's readings stayed under the ash: "Nobody will know what she said first." Hale: "Then we come back and listen again." **Lifted Clear** |
+| `ending_sheltered` | scene | From the air (`@backdrop marmalade dawn`: her fountain from orbit), or from inside the old lava tube with all four (`@backdrop camp night`, Marmalade erupting beside the domes; Wren brought the biscuits; with the case, Fenn has her readings). By morning the camp is under the ash and everyone is safe. **Sheltered** |
 | `ending_ash` | scene | Later, from orbit at night, the orbit empty: the Lark goes round; on the camp's mast a little light blinks on its battery; Lark keeps four bunks made up and the kettle on; each pass, she blinks her own light back. **A Light Left On**, a lost ending (`Story.lost_endings`: the failure track plays); marked `# LOST ENDING` (approved by the person on 2026-11-30) |
 | `card` | card | The ending, the time, the best (NEW BEST only for Every Tremble) |
 
-**How long it takes.** Measured on 2026-11-30: 2:34 to Every Tremble round
-the plume, 2:35 to Lifted Clear through the ash, 2:39 to Every Tremble
-through the ash (the tight climb); a slow pilot whose clock runs out at the
-camp, 3:54 to Sheltered. The picker plans 4:00. Nobody has flown it by hand.
+**Up Before She Wakes** is taught the tutorial's way, in two burns, one
+plate at a time, because one steady burn cannot work on Io: a full tank is
+more than Io's escape speed, so a burn either falls back or leaves Io's
+pull. Five boxes tick in order, each with its own call-out, which shows its
+key only when pressing it now is right:
+
+| Step | Box | Plate | Ticks when |
+|---|---|---|---|
+| `lift` | Lift off gently | `W` Until it ticks | the liftoff |
+| `power` | W to 25% | `W` To 25% | the throttle reaches 25 %, where the cap stops it (`Z` and Space give 25 % too) |
+| `lean` | Lean over a little | `A D` Lean a little | the nose 10 degrees over (`IO_LEAN_DEG`); either side reaches orbit |
+| `off` | Engine off at HIGH 40 m | "Wait for HIGH 40", then `X` Engine off | the engine cut with the high point at HIGH 40 or more (`ENGINE_OFF_HIGH_BY_WORLD`) |
+| `orbit` | Burn sideways up top | "Coasting to the top", then `W` Burn sideways, just before the top | the orbit closes round Io |
+
+Some things happen by themselves (`game/scenes/story_climb.py`). As the `X`
+ticks, the steering help turns to PROGRADE (a toast says so), so the nose
+comes round to the path while the lander coasts and the burn at the top
+goes sideways. If the lander then falls back past its top with no thrust,
+short of orbit, the steering help turns to UP, so it comes down on its legs
+(a retry), never nose first. While the burn at the top is in hand, the nose
+never goes below level, though the steering help still reads PROGRADE
+(`LEVEL_AT_TOP`): past Io's slow top the path bends down fast, and held
+level, a late burn still goes sideways. Faster time stops itself near the top and
+whenever the engine is lit. The engine stops itself the moment the orbit
+ticks.
+
+The radio walks it through, one line a step, as the keyboard reads them:
+
+| Moment | Line |
+|---|---|
+| the start | Hale: "A full tank, the camp's last fuel. Hold W until we lift." (through the ash: "Three quarters of the camp's last fuel. ...") |
+| liftoff | Hale: "We're up. Keep W on. She stops at 25% by herself." (with the case: "Heavy with the case. ...") |
+| 25 % | Hale: "That's 25%. Now lean a little, A or D." |
+| the lean ticks | Hale: "Good. Watch HIGH. When it reads 40, X." |
+| `X` late | Hale: "X now, pilot. HIGH is past 40." |
+| the engine is off | Hale: "Engine off. The nose turns sideways by itself. Coast up." and "Just before the top, W, and burn sideways." |
+| `W` late, just before the top | Hale: "Nearly at the top. W now, sideways." |
+| in orbit | Lark: "I have you all. Orbit. The kettle's on." |
+
+Hale's nudges come in time to act on. Every miss shows the hint card with
+the mistake for the step in hand (`QUEST_FAIL_HINTS["io_up"]`): back on the
+ground, keep `W` on to 25 %, keep the engine on until HIGH reads 40, or hold
+`W` as soon as its plate shows, just before the top; off past Io's pull,
+lean a little first, cut the engine sooner, or press `W` as its plate shows,
+just before the top. A missed burn at the top that tips the lander has its
+own card. A tank that runs dry short of orbit after the `X`, while the
+lander is still in the air, ends the attempt at once, a retry, rather than
+skimming along Io (a lander already down has landed back, with that step's
+card). Its card has its own
+key, `"dry:orbit"` (`story_climb.DRY_HINT`), and asks for both fixes: "Out
+of fuel, short of orbit. Save fuel: X right at HIGH 40, then W as its plate
+shows." As it comes, the steering help turns to UP, so the lander comes
+down on its legs behind the card.
+
+**Let Hale fly it.** After two missed climbs (`IO_HAND_OVER_AFTER`; a crash
+is the lost ending, never a card) the hint card shows a third key beside
+`R` Fly it again: `G` Let Hale fly it (Square on a PlayStation pad, X on an
+Xbox pad; the `story_skip` action). Taken, the climb starts again from the
+same place with the crew flying (`Flight.hand_over`). Hale: "I have her,
+pilot. Hands off, and watch. Up in three." One box, "Hale flies you up", has
+a plate with no key, "Hale is flying"; three seconds later the crew's
+gravity-turn autopilot lifts off. The pilot's keys and `R` do nothing, and
+the clock decal keeps ERUPTION IN. If the clock runs out while Hale flies,
+Fenn and Hale have their own lines (`radio_erupts_below_crew`), which ask
+nothing of the pilot. In orbit Lark says the same line, and the story goes
+on as if the pilot had flown it: the case still picks Every Tremble.
+
+**Marmalade** stands next door, 18 m past the camp
+(`IO_VENT_FROM_CAMP_M`), on the far side from where descents come to rest
+(an `X` on the mark rests about 2 m short of the camp):
+a pixel-art toy volcano about 14 m wide and 6 m tall, marmalade orange with
+rust stripes and a sulphur crust on her rim (`game/scenes/io_volcano.py`).
+She is drawn only, with no ground and no collision. A descent that rests on
+her cone (an `X` a little early) still lands, but the climb then starts at
+the camp: a landed start is never made within 9 m of her vent
+(`eruption.on_her`: half her 14 m width and `CONE_CLEAR_M`, 2 m). She is in frame as the
+lander comes in to land, beside the domes in the camp scenes, at the start
+of the climb, in the endings and on the box art. She follows the story clock
+(`game/scenes/eruption.py`): a lazy sulphur puff now and then; in the last
+minute her caldera glows, with harder puffs and embers; at 00:00 she erupts,
+with a shock ring, lava bombs on slow arcs thrown away from the camp, a
+column and a gold fountain dome that keeps going.
+
+| Where she wakes | What the player sees |
+|---|---|
+| the descent | a knock, a warm flash, the title MARMALADE / is awake on an edge, clear of the objectives and the radio strip (section 3.4), her rumble, a quake that keeps its size zoomed out, and a tall first blast. The flight holds 7 s before the cut (`OUT_HOLD_BY_STORY_S`; 3.5 s in other stories) while Lark and Hale say `radio_erupts`. If the lander is in the air on a path that comes down, it pulls up by itself during the hold (`eruption_flight.PullUp`), at 1x, as Lark asks, and climbs away, so it never touches down or crashes on screen. One whose tank cannot lift it clear gets the short hold, 3.5 s, instead; one standing on the ground stays where it is. The whole dome takes longer than the hold to form |
+| the climb | nothing that shakes: no knock, quake, flash, title or first blast; a softer rumble, and her edge tag turns hot. The climb goes on |
+| the camp (`erupts`) | the backdrop shakes (the world only, never the dialogue strip) and she rumbles |
+| after 00:00 | a scene or flight that opens later finds her erupting already. Every Tremble, Lifted Clear and Sheltered from the air show her dome from orbit (the `marmalade` place); A Light Left On keeps its empty orbit at night, as before |
+
+**How long it takes.** The story smoke's scripted pilot flies the climb by
+its plates. Measured on 2026-12-01 and again on 2026-12-04: 2:51 to Every
+Tremble round the plume, 3:04 to Lifted Clear through the ash, 2:56 to Every
+Tremble through the ash (the tight climb), and 2:56 to Every Tremble with two
+missed climbs and Hale flying the third. A slow pilot who lets the camp go
+by three times (three "Past the camp" cards, each flying the run-in again by
+itself) and lands with 00:26 left, so Fenn's case runs the clock out at the
+camp, takes 4:26 to Sheltered (`io_late`, measured on 2026-12-05, after each
+card was given time to be read); the eruption forced as the legs
+first touch, 1:41 (`io_grounded`). The picker plans 4:00, and the climb's reading budget is 60 s
+(`BEAT_BUDGET_S`). The person played the old climb and failed it five
+times; nobody has flown the taught climb by hand.
 
 ---
 
@@ -1757,7 +1956,7 @@ back damaged. Both are drawn on one axis from -6 to 30 °C with a marker for
 | Objectives, in order | 1 "Fire the escape tower" within 3 s of the leak (`ABORT_WINDOW_S`, counted from the sim's `failure` event); 2 "Open the parachute"; 3 "Land the crew pod slower than 6 m/s" (anywhere on Earth, the pod aboard) |
 | What the player does | watch the boosters; at the plume, `E` (the call-out turns hot red with three pips); then `C`; then wait for the pod to come down. Measured with a hidden sim script on 2026-11-28 (the crew's gravity-turn autopilot, the leak at T+2, the chute armed a second after the tower): firing 0.3 to 2.5 s after the leak landed the pod 23 to 33 s after liftoff; firing at 2.95 s, the very end of the window, lifted it to about 255 m and landed it about 44 s after liftoff. `tools/sim_report.py --fly --missions`, re-run on 2026-11-29, lands the pod 24.5 s after liftoff with the tower fired 0.5 s after the leak, 31.9 s at 1.5 s and 54.9 s at 3 s. (The "pod thrown to 800 m" in the `SEAL_LEAK_AFTER_LIFTOFF_S` comment was a leak at T+6, before it moved to T+2) |
 | Radio | liftoff (Votive: "Off the pad. Watch the boosters."), the leak (Tallow: "That's the seal. E, now."), the tower fired (Votive: "Tower's fired, we're clear! C for the chute."), the pod's canopy, which has its own urgent line since Stage 4 (`radio_abort_chute`: Votive, "Chute's out! We're coming down under it."; Tallow, "Nothing more to press. Let it bring you home."), and the pod down (Votive: "Pod's down. Three flames, all lit."; Tallow: "All lit.") |
-| A miss | The first: 3 s after the leak the objective's deadline passes (`missed`), Tallow's radio says "Back ten seconds. There won't be another chance after this one." and "Watch the booster. Plume, then E.", and the hint card follows (`QUEST_FAIL_HINTS["dawn_launch"]["missed"]`: "Ten seconds back. This is the last chance: ..."); at 3.5 s after the leak the stack breaks up in a puff of smoke (the crash toast is muted in story flights). After `AUTO_RETRY_AFTER_S` (3.5 s) the attempt restarts at T-10 (`RETRY_REWIND_S`) by itself; `R`, Space or Enter retry sooner. **The second miss is the beat's route** (`on_fail=(("missed", 2, "ending_lost"),)`, counted by the engine in `StoryState.failures`): no hint card, the radio's lines cleared, warp back to 1x, and the flight is left 0.3 s later (`ROUTED_HOLD_S`), before the break-up 0.5 s after the deadline, so the loss is never seen. The run goes to `ending_lost`. (`radio_abort_hint` was removed; `FAIL_HINT_AGAIN` and `HINT_AFTER_MISSES` can no longer be reached in Frost Morning) |
+| A miss | The first: 3 s after the leak the objective's deadline passes (`missed`), Tallow's radio says "Back ten seconds. There won't be another chance after this one." and "Watch the booster. Plume, then E.", and the hint card follows (`QUEST_FAIL_HINTS["dawn_launch"]["missed"]`: "Ten seconds back. This is the last chance: ..."); at 3.5 s after the leak the stack breaks up in a puff of smoke (the crash toast is muted in story flights). With the card up 7 s (`AUTO_RETRY_READ_S`: time to read it) the attempt restarts at T-10 (`RETRY_REWIND_S`) by itself; `R`, Space or Enter retry sooner. **The second miss is the beat's route** (`on_fail=(("missed", 2, "ending_lost"),)`, counted by the engine in `StoryState.failures`): no hint card, the radio's lines cleared, warp back to 1x, and the flight is left 0.3 s later (`ROUTED_HOLD_S`), before the break-up 0.5 s after the deadline, so the loss is never seen. The run goes to `ending_lost`. (`radio_abort_hint` was removed; `FAIL_HINT_AGAIN` and `HINT_AFTER_MISSES` can no longer be reached in Frost Morning) |
 | Fails on | `crashed`, `missed`, `too_fast`, `landed_early` |
 
 The tracker only asks that the tower fired, so pressing `E` after liftoff but
@@ -1771,8 +1970,9 @@ per frame, counting each line's estimated reading time into the run's time
 (a scene holds the clock), and fails a timed run over five minutes. Played the
 intended way it took 4:00 (Held; 3:34 before the luck and the fork were
 added), and by the records room 3:42; with the joint test left unfinished,
-the meeting lost for want of the seal and one abort missed, 4:17 (Pulled
-Away); with both aborts missed, 3:56 (Remembered). The full table, for every
+the meeting lost for want of the seal and one abort missed, 4:22 (Pulled
+Away); with both aborts missed, 4:01 (Remembered; both measured again on
+2026-12-05, after the missed abort's card was given time to be read). The full table, for every
 story, is in [docs/STORY.md](../STORY.md#measured-run-times).
 
 ---
@@ -1869,8 +2069,9 @@ flowchart TD
 | What is drawn | the landing guide while this step is in hand ([DECISIONS.md](../DECISIONS.md) entry 54, `Overlay._landing_guide` in `story_overlay.py`): a purple beacon on the base, tall enough to see from orbit, with the distance on its plate; the ±100 m zone in purple with paper posts at its ends; the touchdown mark, an X where the predicted path meets the ground, purple outside the zone and paper in a purple diamond inside it; and a dashed purple guide from low orbit down to the base. While the base is off screen an edge tag points the way |
 | What the player does | what the call said (Stage 8, [DECISIONS.md](../DECISIONS.md) entry 61). The steering help is already on retrograde, so the lines say only when to burn and when to stop: coast until the base is just ahead, then `Z`, full power; keep burning as the predicted low point dips into the air; `X` the moment the touchdown mark reaches the base; then `C`, and `W` to brake on the engine, because in Mars's thin air, 90 m deep, the chute only takes the edge off; touch down under 5 m/s. Below 120 m and falling faster than 8 m/s the call-out says `Z X`, full power, instead of `W S` (`BRAKE_HINT_ALT_M`, `BRAKE_HINT_FALL` in `story_overlay.py`). Flown in the pure sim before the lines were written: full power with the base 10 to 30 degrees ahead (200 to 600 m on the base's plate), `X` as the mark reaches the base, then `C` and `W`, came down 8 to 56 m from the base; burning much earlier lands 150 to 330 m short, which a hop over fixes; with the base only 5 degrees ahead it cannot stop in time. Nobody has flown it by hand |
 | Not failures | coming to rest softly more than 100 m away ends the flight (`Beat.on_off_target`: the radio line plays during a 2.5 s hold, the engine is cut, and the run goes to the `far` scene with the rocket kept where it stands). A hard landing far away ("Down, a long way from us. Hop closer, or R to try again.") or touching down too hard ("Hard bump! Hop up and land softer, or R to try again.") are radio lines only: lift off and land again, or press `R` |
-| Fails on | a crash, or a bump that knocks the engine off (`fail_on = ("crashed", "part_lost")`, `keep_parts` the Wick Engine). The hint card for a lost engine is the quest's own (`text.QUEST_FAIL_HINTS`: "That bump knocked the engine off. Start braking sooner: Z is full power."), and `R` starts the flight again from orbit |
-| Radio | `radio_deorbit` when the predicted low point first dips into the ground or air (Rhee: "Keep burning. X when the touchdown mark reaches the base."; Juno: "Then C for the chute. Thin air, and only 90 metres of it."); chute open (Juno: "Chute's out! It can't do it alone. W to brake on the engine."); near the base, within 600 m along the ground and below 400 m (Rhee: "I see you. Within a hundred metres, under five a second."); landed OK ("Down, and close. Hold the door. We're coming."); landed far and too fast (above); crashed ("Big puff of dust. No harm done. R to try again."); Earth late (25 s after the start); and the storm warning ("Under a minute to the storm. Keep going.") |
+| The plate | the landing step's plate follows the same plan, one key at a time ([DECISIONS.md](../DECISIONS.md) entry 81, `game/content/story/descent.py`): "Burn at 400 m out" with no key, then `Z` Full power once the base is 400 m ahead, `X` Engine off 0.7 s before the touchdown mark reaches 40 m past the base, `C` Parachute, and below 120 m `W` A touch more, `S` Less throttle or `X` Engine off, judged from where the fall is going 2 s on |
+| Fails on | a crash, or a bump that knocks the engine off (`fail_on = ("crashed", "part_lost", "passed")`, `keep_parts` the Wick Engine). The hint card for a lost engine is the quest's own (`text.QUEST_FAIL_HINTS`: "That bump knocked the engine off. Start braking sooner: Z is full power."), and `R` starts the flight again from orbit. The base gone by in orbit with no burn (`passed`, DECISIONS entry 83) has its own card, "Past the base. Back to the run-in, not round again: Z when the base is just ahead.", and the flight starts again by itself after 3.5 s: about 40 s of storm clock instead of a 149 s lap |
+| Radio | `radio_deorbit` when the predicted low point first dips into the ground or air (Rhee: "Keep burning. X when the touchdown mark reaches the base."); `radio_deorbit_chute` when the engine is first cut in the air after that (`after_moment="deorbit"`: a cut in orbit before the burn plays nothing), and only while the chute is still packed (`chute="packed"`, checked again as the line comes up: a pilot who has already pressed C, in orbit or while the line waited behind another, has no C on the plate and hears nothing; Juno: "Then C for the chute. Thin air, and only 90 metres of it."); chute open (Juno: "Chute's out! It can't do it alone. W to brake on the engine."); near the base, within 600 m along the ground and below 400 m (Rhee: "I see you. Within a hundred metres, under five a second."); landed OK ("Down, and close. Hold the door. We're coming."); landed far and too fast (above); crashed ("Big puff of dust. No harm done. R to try again."); Earth late (25 s after the start); and the storm warning ("Under a minute to the storm. Keep going.") |
 
 ### 13.5 Up (quest `up`)
 
@@ -1879,8 +2080,8 @@ flowchart TD
 | Rocket | the same lander, with three crew aboard (3 x `CREW_MASS_KG` = 240 kg of cargo, `CREW_BOARDING` in `story_director.py`) |
 | Start | where the last flight came to rest (`Start("landed", "mars", site="base", where="last")`: the descent's or the hop's): the director keeps that `World` (`StoryFlow.kept_world`), so its spot and the sky carry on, and refits it as `R` would start it, however the landing went (`StoryDirector.refit`): the engine off, the tanks at `CLIMB_FUEL` (40 %, through `Flight.fuel`; 70 % with the spare tank, `TANK_FUEL`) and the steering help on hold (`START_STEERING`), never the descent's retrograde, which on a climb points straight down. After a resume, which has no kept world, it starts where the save noted the rocket stood (`StoryState.rest`), else at the base site in the afternoon (`Flight.time`). `R` starts it again at the same place |
 | Cargo | the boarding's choice, as loadouts (`Flight.loadouts`, applied at the start and on each retry): Juno's engine adds 400 kg (`ENGINE_KG`), the samples 120 kg (`SAMPLES_KG`), the spare tank fills to 70 %. With the engine aboard, the liftoff line goes on: "She's heavy with my engine. Don't waste a drop." On the autopilot the heavy climb reached orbit with 0.114 of the tank left, the samples' with 0.155 |
-| Objective | "Climb back to orbit" (the situation becomes `orbiting` round Mars: a low point above the 90 m air top and the hills) |
-| What the player does | Space; lean over early (`A` `D`) and burn sideways; orbit is above the storm's dust (which reaches 100 m) |
+| Objectives | "Lift off on full power" (a `liftoff` step whose plate shows `Z` Full power on the ground; DECISIONS entry 83), then "Climb back to orbit" (the situation becomes `orbiting` round Mars: a low point above the 90 m air top and the hills) |
+| What the player does | `Z` (or Space); lean over early (`A` `D`) and burn sideways; orbit is above the storm's dust (which reaches 100 m) |
 | Fails on | tipping over and losing the engine (`part_lost`; hint: "She tipped and lost her engine. Lean over gently: tap A or D, a little at a time.") retries. **A crash is final**: the beat's route goes to `ending_silence` at once, with no hint card, and the game cuts away before anything is seen |
 | Radio | liftoff (Rhee: "Lean over early, burn sideways. Orbit's above the storm."), orbit (Rhee: "Orbit. Four aboard, all counted."; Juno: "Someone tell Earth. In twenty minutes, they'll know."), Earth late (10 s after liftoff), the storm warning and the storm hitting (Juno: "That's the storm. I'd hold on to something."; Rhee: "We sit it out. Storms pass.") |
 
@@ -1910,15 +2111,15 @@ Take your time!" (Rhee: "Please don't."), then Pip noting they are still
 catching up.
 
 **Measured run times.** The story smoke (`tools/story_smoke.py`) now plays
-26 runs, one module per story in `tools/story_runs/`; the full table, with
+25 runs, one module per story in `tools/story_runs/`; the full table, with
 every run's path, ending, run time and clock left, is in
 [docs/STORY.md](../STORY.md#measured-run-times). The scripted reader spends
 the lint's reading estimate for each line, counted into the run time but not
 on the clock, which a scene holds. A run time is the run's elapsed time plus
 10 s for reading the card (`CARD_S`); the TIME on the story card itself
-leaves those 10 s out. Measured on 2026-11-30, Red Dust's intended run
-(`red_rescued`) took 2:55 (2:40 before the cargo and the longer boarding),
-the heavy climb 2:59, the hop 3:48 and the walk 3:21; Frost Morning's
+leaves those 10 s out. Measured again on 2026-12-04, Red Dust's intended run
+(`red_rescued`) took 2:56 (2:40 before the cargo and the longer boarding),
+the heavy climb 3:03, the hop 3:48 and the walk 3:23; on 2026-11-30, Frost Morning's
 intended run 4:00 and the tutorial's 1:53 (2:07 with the dare). Every timed
 run passed inside the five-minute rule. A real first run is slower than a
 script, which is why the planned run times are 4:30, 4:00, 4:00 and 3:00.
@@ -2071,7 +2272,7 @@ dust, the storm a week indoors).
 
 `game/saves.py` keeps three JSON documents in `saves/` in the project folder
 (`config.SAVES_DIR`; the `FAR_LANTERN_SAVES` environment variable overrides
-it). Writes are atomic (written to `.json.tmp`, then replaced); a missing,
+it; a packaged build keeps them in the player's own folder, section 15.4). Writes are atomic (written to `.json.tmp`, then replaced); a missing,
 unreadable or wrongly shaped file is treated as absent and never stops the
 game.
 
@@ -2123,6 +2324,32 @@ player edits it), and `story` (the run being played).
 To start over as a player, delete the `saves/` folder. There is no in-game
 reset, and no save slot choice.
 
+### 15.4 The packaged build's folder
+
+A packaged build (PyInstaller, `paths.is_frozen()`) never writes inside the
+app. Everything it writes goes to one per-user folder, `paths.user_data_dir()`:
+
+| Computer | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/Far Lantern/` |
+| Windows | `%APPDATA%\Far Lantern\` |
+| Linux | `$XDG_DATA_HOME/far-lantern/`, else `~/.local/share/far-lantern/` |
+
+In it:
+
+| What | Where | Written |
+|---|---|---|
+| The three save files | `saves/` | as in section 15.1 |
+| `F12` pictures | `captures/` | on `F12` |
+| A crash note | `crash_<date>_<time>.txt` (`paths.crash_note_path`) | when the game stops on an error: the traceback, the scene and frame it was in, the computer, Python and the flags. A box ("Far Lantern had to stop", `strings.CRASH_TITLE`) names the file. When no OpenGL 3.3 window could be opened, the box says so instead (`strings.CRASH_NO_GL`) |
+| `faulthandler.log` | (`paths.fault_log_path`) | only if Python itself falls over (a hard crash with no Python error) |
+
+A run from source writes no crash note: it prints the error in the terminal
+and the box says so (`strings.CRASH_NOTE_TERMINAL`). A scripted run
+(`--frames`, `--hidden`) lets the error through, as a tool expects
+(`main.py`; DECISIONS entry 74). To start over in a packaged build, delete
+that folder's `saves/`.
+
 ---
 
 ## 16. Sound
@@ -2134,20 +2361,27 @@ spectrograms.
 - **One-shots** (`oneshots.py`): click, place, remove, error, launch, stage,
   booster_drop, touchdown_soft, touchdown_hard, crash, awaken (a rising
   arpeggio), toast, relight (a match strike), snuff (the flame going out),
+  rumble (Warm Ground's Marmalade waking: a deep thump and a long low roll),
   tick (a story clock threshold in a talking scene, and the optional landing
-  tick, `config.AUDIO_LANDING_TICK`, off by default).
+  tick, `config.AUDIO_LANDING_TICK`, off by default), and the flight's later
+  moments (`oneshots_flight.py`): chute_open (a canopy catching the air),
+  escape_fire and escape_jettison (the escape tower), fuel_out (an engine
+  running dry) and leak (Frost Morning's seal, a hiss to the break-up).
 - **Continuous layers** (`loops.py`), mixed every frame from `AudioState`:
   the engine and its hull rumble, the wind (dynamic pressure), a quiet warm
   ambience (`pad`), and the orbit sound: an uneasy interval while sub-orbital
   that resolves into a chord once the low point clears the air
-  (`config.AUDIO_ORBIT_RESOLVE`). Every pitch is tuned from D3
-  (`AUDIO_ROOT_HZ` = 146.83 Hz).
+  (`config.AUDIO_ORBIT_RESOLVE`). Every pitch is tuned from E flat 3
+  (`AUDIO_ROOT_HZ` = 155.56 Hz), the key the six music tracks share.
 - **Murmur voices** (`murmur.py`): story dialogue chirps a syllable every few
   characters as the line types, pitched and paced per speaker and mood,
   deterministic per line id.
 
-There is no music, no volume setting in the game and no mute key; `--no-audio`
-silences a run, and hidden runs are always silent.
+The music is six bundled tracks, picked by `game/music.py` (the menu,
+workshop and free flight play *Lanterns in the Drift*; each story its own; a
+failed flight and Frost Morning's ending *Drift Toward Stillness*), with M on
+the lid for music on or off. There is no volume setting in the game;
+`--no-audio` silences a run, and hidden runs are always silent.
 
 ---
 
@@ -2234,12 +2468,12 @@ from `game.content.story`.
 
 | Flag | Does |
 |---|---|
-| `--scene NAME` | open `flight`, `build`, `menu`, `stories`, `story` or `controls` (`story_flight` needs a run in progress; use `--story`) |
-| `--story NAME` | start `frost_morning`, `red_dust` or `round_before_tea` at once (resumes a paused run) |
+| `--scene NAME` | open `flight`, `build`, `menu`, `stories`, `story` or `controls` (`story_flight` needs a run in progress, so `main.py` refuses it; use `--story`) |
+| `--story NAME` | start `frost_morning`, `red_dust`, `io_eruption` (Warm Ground) or `round_before_tea` at once (resumes a paused run) |
 | `--preset NAME` | jump to a flight situation: `pad`, `ascent` (the autopilot flies a gravity turn; touch a key to take over), `orbit` (200 m round Earth), `moon` (60 m round the Moon, Explorer, lower stage dropped), `landed` (standing on the Moon, which wakes), `map` (in orbit, map view), `crash` (falling toward the pad with dry tanks; run 480 frames to see the card) |
-| `--design NAME` | Starter, Explorer or Hopper (shown, not saved until edited) |
+| `--design NAME` | Starter, Explorer or Hopper (shown, not saved until edited); another name is a usage error before the game starts |
 | `--seed N` | solar-system seed (default 7) |
-| `--size WxH` | window size (default 1600x900, `config.WINDOW_SIZE`; at least 320x200) |
+| `--size WxH` | window size, at least 320x200. Without it a played run opens at 1600x900 (`config.WINDOW_SIZE`), or the largest of `config.WINDOW_SIZES` that fits the screen (`game/window_size.py`, DECISIONS entry 73); a scripted run is never fitted to the screen: 1600x900 unless `--size` says otherwise |
 | `--frames N` | run N fixed 1/60 s frames, then exit and print timings |
 | `--screenshot PATH` | save a PNG of the last frame (needs `--frames`) |
 | `--hidden` | no visible window, silent (needs `--frames`) |
@@ -2289,9 +2523,9 @@ The live list is in [AGENTS.md](../../AGENTS.md) section 11.
 So that nobody looks for them: the tutorial (Round Before Tea) teaches
 flying only, so nothing teaches the workshop, staging, the map or a trip to a
 moon; no about page; no rumble, light bar or touchpad on a controller (no
-real controller has been tried yet); no music; no settings, pause, volume or
-window resize; no in-game way to reset saves or pick a save slot; no
-confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for
+real controller has been tried yet); no settings, volume or
+window resize; no pause outside a flight; no in-game way to reset saves or
+pick a save slot; no confirmation before `R`, `B` or Esc-Esc; names cannot be typed. Plans for
 these are in [tocome.md](tocome.md).
 
 ---

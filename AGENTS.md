@@ -32,7 +32,7 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
 
 - The game opens on a **menu** drawn as the lid of a model-kit box:
   `0` LEARN TO FLY (the tutorial, highlighted for a first-time player),
-  `1` FREE FLIGHT, `2` STORY, a small `C` CONTROLS row, `Esc` quits.
+  `1` FREE FLIGHT, `2` STORY, a small `C` CONTROLS row, `Esc` twice quits.
 - **Free flight.** Build a rocket in the workshop, which is the launch pad
   itself, then fly real orbits at toy scale round a pocket-sized Solar
   System: the Sun, Mercury, Earth and the Moon, Mars, and Jupiter with Io
@@ -65,7 +65,7 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   pytest. Desktop only, OpenGL 3.3 core. Developed on macOS (Apple silicon);
   no other machine has been tried.
 - **Status.** The whole game runs and is checked by scripts and hidden
-  screenshots: about 1289 tests (the count grows), an end-to-end smoke, a
+  screenshots: about 1800 tests (the count grows), an end-to-end smoke, a
   story smoke that plays all four stories to every ending, and a pad smoke
   that plays with a synthetic controller. No person has played it, listened
   to it or tried a real controller.
@@ -104,8 +104,8 @@ In this order, before changing anything:
 9. For new features: [docs/handbook/tocome.md](docs/handbook/tocome.md)
    (section 9 below says how to pick an item up).
 
-[README.md](README.md) says how to run and check the game, what works today
-and what is rough. Section 11 lists the documents known to lag the code.
+[README.md](README.md) says only how to run the game. Section 11 lists the
+documents known to lag the code.
 
 ## 3. Set up
 
@@ -131,7 +131,7 @@ also running, so treat them as rough.
 ### Play (for a person)
 
 ```bash
-.venv/bin/python main.py                      # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY, C CONTROLS, Esc quits
+.venv/bin/python main.py                      # the menu: 0 LEARN TO FLY, 1 FREE FLIGHT, 2 STORY, C CONTROLS, Esc twice quits
 .venv/bin/python main.py --fresh              # play as a first-time player; saves are neither read nor written
 .venv/bin/python main.py --story red_dust     # start a story at once: frost_morning, red_dust, io_eruption or round_before_tea
 .venv/bin/python main.py --scene build        # open the workshop
@@ -146,9 +146,9 @@ runs them like this; add `--hidden --frames N` (below).
 | `--scene NAME` | Open a scene: `flight`, `build` (the workshop), `menu`, `stories` (the menu on its story picker), `story`, `controls` (the Controls page). Default: the menu |
 | `--story NAME` | Start a story: `frost_morning`, `red_dust`, `io_eruption` (Warm Ground) or `round_before_tea` (the tutorial; it starts with `TUTORIAL` off too). Cannot be combined with `--scene` or `--preset` |
 | `--preset NAME` | A flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
-| `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper` |
+| `--design NAME` | A starter rocket: `Starter`, `Explorer`, `Hopper`. Another name is refused before the game starts; an error after the flags are checked is a crash (a box, and a crash note in a packaged build; DECISIONS entry 74) |
 | `--seed N` | Solar-system seed (default `config.DEFAULT_SEED`, 7) |
-| `--size WxH` | Window size, default 1600x900 (`config.WINDOW_SIZE`), at least 320x200 |
+| `--size WxH` | Window size, at least 320x200. Default 1600x900 (`config.WINDOW_SIZE`), or for a person playing on a smaller screen the largest of `config.WINDOW_SIZES` that fits (`game/window_size.py`, DECISIONS entry 73); a scripted run is never fitted to the screen: 1600x900 unless `--size` says otherwise |
 | `--frames N` | Run N frames at a fixed 1/60 s each, then exit and print timings |
 | `--screenshot PATH` | Save a PNG of the last frame (needs `--frames`) |
 | `--hidden` | No visible window, no sound (needs `--frames`) |
@@ -159,11 +159,11 @@ runs them like this; add `--hidden --frames N` (below).
 
 | Command | What it does | Success prints | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (59 test files) | `1289 passed in 44.49s` (the count grows) | 30 to 60 s |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (80 test files) | `134 failed, 1674 passed` on 2026-12-05 (the count grows). The 134 are stale tests that fail on `main` too: in `test_story_lint.py`, `test_story_lint_words.py`, `test_story_lint_meeting.py`, `test_story_round_before_tea.py`, `test_story_director.py` (2), `test_story_ui.py` (2), `test_story_runner.py`, `test_ui_report.py` and `test_menu_tutorial.py`. Any other failure is yours | 30 to 90 s (93 s on 2026-12-04 beside a story smoke) |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
-| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All four stories to every ending with scripted players: 26 runs, one module per story in `tools/story_runs/` (`RUNS`; a new story adds its own `<story id>.py` and nothing else). Frost Morning: `frost_held`, `frost_records`, `frost_pulled`, `frost_too_late`, `frost_lost`, `frost_lost_moss`. Red Dust: `red_rescued`, `red_heavy`, `red_hop`, `red_walk`, `red_apart`, `red_hop_storm`, `red_snug`, `red_silence`. Warm Ground: `io_data`, `io_lifted`, `io_tight`, `io_sheltered`, `io_late`, `io_ash`. The tutorial: `tea_home`, `tea_twice`, `tea_out`, `tea_twice_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | about 8 to 15 min (estimated from each story's runs on 2026-11-30, not timed in one go); `--only NAME` for one run |
-| `.venv/bin/python tools/pad_smoke.py --out $OUT/pad` | The game played with a synthetic PlayStation pad from posted controller events only, in one hidden window at 1280x720: the menu, lighting the engine and steering, the crash card, placing a part in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 11 PNGs with the pad's pictures. `--style xbox` plugs in an Xbox pad, `--size WxH` changes the window | A line per stage, `N frames` (994 by default), `PAD SMOKE OK`. On failure: `PAD SMOKE FAILED in stage '...'` and exit 1 | 7 s |
-| `.venv/bin/python tools/controls_table.py --markdown` | The controls tables, read from the default bindings (`game/input/defaults.py`): every action's keys and its PlayStation and Xbox buttons. Without `--markdown`, plain text | The tables, ready to paste into README.md's "Controls" | instant |
+| `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All four stories to every ending with scripted players: 27 runs, one module per story in `tools/story_runs/` (`RUNS`; a new story adds its own `<story id>.py` and nothing else). Frost Morning: `frost_held`, `frost_records`, `frost_pulled`, `frost_too_late`, `frost_lost`, `frost_lost_moss`. Red Dust: `red_rescued`, `red_heavy`, `red_hop`, `red_walk`, `red_apart`, `red_hop_storm`, `red_snug`, `red_grounded` (W held to the ground as the storm comes: it stays put), `red_silence`. Warm Ground: `io_data`, `io_lifted`, `io_tight`, `io_sheltered`, `io_grounded` (she wakes as the legs touch, the pilot's W still on: "Stay put", and every frame of the hold checks the lander stays put), `io_late` (the camp let go by three times, each card flying the run-in again by itself), `io_ash`, `io_hale`. The tutorial: `tea_home`, `tea_twice`, `tea_out`, `tea_twice_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | about 8 to 15 min (estimated from each story's runs on 2026-11-30); all 26 then in one go took 30 min on 2026-12-05 with `--no-shots`, beside pytest and other agents; `--only NAME` for one run |
+| `.venv/bin/python tools/pad_smoke.py --out $OUT/pad` | The game played with a synthetic PlayStation pad from posted controller events only, in one hidden window at 1280x720: the menu, lighting the engine and steering, pausing with Options and carrying on with Cross, the crash card, placing a part in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 12 PNGs with the pad's pictures. `--style xbox` plugs in an Xbox pad, `--size WxH` changes the window | A line per stage, `N frames` (1029 by default), `PAD SMOKE OK`. On failure: `PAD SMOKE FAILED in stage '...'` and exit 1 | 7 s |
+| `.venv/bin/python tools/controls_table.py --markdown` | The controls tables, read from the default bindings (`game/input/defaults.py`): every action's keys and its PlayStation and Xbox buttons. Without `--markdown`, plain text | The tables, ready to paste into `game/scenes/README.md`'s "Controls" | instant |
 | `.venv/bin/python tools/story_lint.py` | Parse and lint every `.story` script (or the files given) | `story lint: 4 script(s), no problems`. Problems print as `file:line: message`, exit 1 | instant |
 | `.venv/bin/python tools/shots.py --out $OUT/shots` | One PNG per preset plus the workshop, the menu and the story picker, each through the real `main.py` in its own hidden process, and `sheet.png` | One `ok NAME ...` line per shot, `contact sheet: ...`, `average CPU per frame across presets: N ms (target: under 8 ms)` | 35 s |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot $OUT/shot.png` | One situation, one frame saved | `saved PATH`, then `frames 110 (after 10 warm-up)  update ... ms  draw ... ms ...` | 3 s |
@@ -189,7 +189,7 @@ variable: `FAR_LANTERN_SMOKE_OUT` (both smokes, the same folder),
 
 ### The feature switches
 
-Eight switches in [game/config.py](game/config.py) turn the theme- and
+Nine switches in [game/config.py](game/config.py) turn the theme- and
 hook-dependent features off:
 
 | Switch | Off means |
@@ -202,6 +202,7 @@ hook-dependent features off:
 | `STORY_MODE` | The menu offers no STORY (and so no LEARN TO FLY) |
 | `TUTORIAL` | No kit 0 (LEARN TO FLY) on the lid and no tutorial on the story picker: the menu as it was. The story itself, `--story round_before_tea`, the story smoke and the tests still have it. It needs `STORY_MODE` |
 | `CONTROLLER` | The keyboard and mouse only: no controller code starts and no pad is read, so the hints keep to the keyboard's keys |
+| `PAUSE` | Nothing pauses: the first Esc in a flight shows the note again, and leaving the window keeps the flight and the sound running |
 
 The aim is that pytest and the smoke stay green with any switch off, alone or
 together. Measured again on 2026-11-28, after the tutorial was added (1133
@@ -376,7 +377,10 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     posted as a keyboard or mouse event: it becomes an action inside the App
     and the scene. Esc, F3, F12 and the lid's `C` are the App's or the
     menu's own keys, not actions; the pad's Options / Menu button reaches
-    the same Esc entry point (`App.press_escape`).
+    the same Esc entry point (`App.press_escape`): in a flight it pauses
+    (DECISIONS entry 71), and on the lid it asks once before quitting
+    (entry 72). While paused, `game/pause.py` takes every key and button
+    through the `flight_card` actions, and the scene gets none.
 
 ## 6. Checking visual work
 
@@ -454,7 +458,8 @@ for _ in range(30):
 held.clear()
 pygame.key.get_pressed = real_get_pressed
 
-# Esc twice (within 2.5 s) goes to the menu; once only shows a note
+# Esc twice (within 2.5 s) goes to the menu; once only shows a note (a scripted run pauses on Esc only when
+# it asks: AppOptions(pause=True); then one Esc pauses a flight and a second goes to the menu)
 for _ in range(2):
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode=""))
     app.step(1 / 60)
@@ -623,7 +628,7 @@ teaching (the flying tutorial exists), music,
 track-change notifications with album art, general sound effects, proper
 saving, and smoother menus and progression. Controllers and the Controls
 page were built in Stage 7.5, cut down for the jam; what was left out is
-still there (rumble, the light bar, a pause sheet). The plan the late
+still there (rumble, the light bar; the pause plate has no Controls or Options row). The plan the late
 stages followed is [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md);
 the older plan and the review
 backlog are in [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -644,7 +649,8 @@ To pick an item up:
 
 **Done means all of these:**
 
-- `.venv/bin/python -m pytest tests -q` passes, with your new tests.
+- `.venv/bin/python -m pytest tests -q` passes, with your new tests (no
+  failure beyond the stale ones named in section 4's pytest row).
 - `tools/smoke.py` prints `SMOKE OK` and `tools/story_smoke.py` prints
   `STORY SMOKE OK`. If you touched a script or `game/content/story/`,
   `tools/story_lint.py` is clean.
@@ -653,10 +659,9 @@ To pick an item up:
   1280x720, 1024x576 and 1920x1080 (section 6), and fixed what was wrong.
 - The documents say what the code now does: the module README, the
   controls tables if keys changed (paste `tools/controls_table.py
-  --markdown` into README.md; `game/scenes/README.md` too),
-  ARCHITECTURE section 4 if an interface changed, README "What works
-  today", the handbook document that describes the feature, and the item's
-  entry in `tocome.md`.
+  --markdown` into `game/scenes/README.md`), ARCHITECTURE section 4 if an
+  interface changed, the handbook document that describes the feature, and
+  the item's entry in `tocome.md`.
 - A [docs/DECISIONS.md](docs/DECISIONS.md) entry if you changed a choice
   (decision, why, how to reverse it).
 - Nothing written to `saves/` or `captures/`, no stray files in the project,
@@ -670,7 +675,7 @@ most:
 
 | Document | For |
 |---|---|
-| [README.md](README.md) | How to run and check the game; what is rough |
+| [README.md](README.md) | How to run the game |
 | [docs/handbook/explanation.md](docs/handbook/explanation.md) | The game's structure and every story, in detail |
 | [docs/handbook/architecture_advanced.md](docs/handbook/architecture_advanced.md) | How every major system works |
 | [docs/handbook/design.md](docs/handbook/design.md) | Every design choice and why |
@@ -698,22 +703,38 @@ most:
   cannot be combined with `--scene` or `--preset`. `--scene story_flight`
   exits with "a story flight needs the run's StoryState": start a story with
   `--story NAME`.
-- **Esc.** In flight and the workshop the first Esc shows a note
+- **Esc.** In a flight (free or a story's) the first Esc pauses
+  (`game/pause.py`, `app.paused`; DECISIONS entry 71): `scene.update` is
+  skipped, so the world and a story's clock wait under the pause plate, and
+  nothing reaches the scene; any key carries on (and is used up), R flies
+  again, B goes to the workshop (free flight only), and a second Esc, however late, goes to the
+  menu (a story run is saved and the picker opens). While paused, the
+  engine's one-shots (a leak's hiss, the tower's rush) wait with the world
+  (`game/pause_sound.py`) and the music plays on; the toasts finish sliding
+  in or peeling off (`Hud.settle`) but spend no reading time. Leaving the
+  window pauses a flight too, and the sound. A scripted run pauses only when it
+  asks (`AppOptions(pause=True)`, `pause_away=True`), so the smokes keep the
+  old rule: with no pause, and in the workshop, the first Esc shows a note
   (`strings.MENU_ESC_AGAIN`, "Esc again for the menu. Your rocket will
   wait."; in a story flight `MENU_ESC_AGAIN_STORY`, "... The story waits
   here.") and a second within 2.5 s (`ESC_AGAIN_S` in `game/app.py`) goes
-  to the menu, keeping the session; Esc quits only from the lid (on the
-  story picker it goes back to the lid first). In a story's talking scene
-  one Esc saves the run and goes to the story picker; in a story flight the
-  two-press rule applies and the run is saved. A scene can use Esc first
-  through `on_escape()` (a held part, a card). The Controls page goes back
-  to the lid on Esc, Backspace or Circle / B (its `on_escape`). A pad's Options /
-  Menu button is Esc everywhere (`App.press_escape`).
+  to the menu, keeping the session. On the lid the first Esc says "Esc
+  again to quit" (`strings.MENU_QUIT_AGAIN`) and a second within 2.5 s
+  quits (on the story picker Esc goes back to the lid first; the lid's
+  Quit row quits at once). In a story's talking scene one Esc saves the run
+  and goes to the story picker. A scene can use Esc first through
+  `on_escape()` (a held part, a card), except while paused. The Controls
+  page goes back to the lid on Esc, Backspace or Circle / B (its
+  `on_escape`). A pad's Options / Menu button is Esc everywhere
+  (`App.press_escape`).
 - **Story flights filter toasts.** Every flight toast goes through
   `flight_effects.say(scene, topic, ...)`; a story director lets through
   only the topics in `STORY_TOASTS` (`game/scenes/story_director.py`). A
   new toast needs a topic, and calling `scene.hud.toast` directly skips
-  the filter.
+  the filter. A line that names a key (`{key:ACTION}`) is a call to act:
+  `say` puts it up on the frame it is said (`Hud.urge`), in place of the
+  toast up, unless that one is a call to act too or came in the same
+  moment (`game/ui/hud_toasts.py`).
 - **Key hints are strings, and short.** `strings.HINTS_FLIGHT` must stay
   two rows deep on the key strip at 1024x576
   (`tests/test_ui_hud_pixels.py` checks the real lists fit), and the story
@@ -755,6 +776,13 @@ most:
   Red Dust's or Warm Ground's climb on purpose (the smoke's `Run(crash=...)`)
   ends the story at its lost ending, and Frost Morning's second missed abort
   does too. The count is `StoryState.failures`, saved with the run.
+- **Warm Ground's climb can be handed over.** After
+  `Flight.hand_over_after` missed climbs (two), the hint card's `G`
+  (`story_skip`) lets Hale fly it: the crew's autopilot flies the same
+  lander while the player watches (`game/scenes/story_climb.py`). The story
+  smoke presses `G` when the card offers it (`Run.hand_over`, the run
+  `io_hale`). Marmalade follows the story clock: a script wakes her by
+  setting `app.scene.director.state.clock.left` to about 0.
 - **Number keys follow the screen.** The workshop's `1`-`9`, `0` pick parts
   on the first sprue and `Shift` with a digit the second, in the order the
   categories and `PALETTE_ORDER` give; a new part moves later keys. They

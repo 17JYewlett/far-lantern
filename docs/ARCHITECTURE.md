@@ -437,10 +437,19 @@ class Hud:
     def __init__(self, size: tuple[int, int], labels: dict[str, str] | None = None) -> None
     def update(self, dt: float) -> None
     def draw(self, surface: Surface, state: HudState) -> None
-    def toast(self, text: str, kind: str = "info", seconds: float = 3.0) -> None
-    # extras: clear_toasts(), snap(), prime_title(text, sub), reserve(rects) (logical rects another layer
+    def toast(self, text: str, kind: str = "info", seconds: float = 3.0, now: bool = False,
+              urgent: bool = False) -> None
+                                          # now: an answer to the player's own press, up at once (game/ui/hud_toasts.py)
+                                          # urgent: a call to act (a line that names a key), up on this frame
+    # extras: answering() (every toast until the next update is an answer: comes up at once),
+    #         urge(text, kind, seconds) (toast(..., urgent=True)), settle(dt) (update while the game is held:
+    #         toasts finish moving, no reading time passes),
+    #         read_s (seconds the toast up is read before a newer one takes its place; style.TOAST_MIN_READ_S,
+    #         0 in a story flight), clear_toasts(), snap(), prime_title(text, sub), reserve(rects) (logical rects another layer
     #         draws over), keep_clear(rects, labels=()) (SCREEN rects of the vessel and its marker rings,
     #         and the marker labels: toasts and the title card keep clear; call every frame before draw),
+    #         keep_title_off(rects) (LOGICAL rects the title card never covers, as a reserved panel:
+    #         Marmalade erupting; replaces the last set, call every frame before draw; game/ui/hud_place.py),
     #         occupied() -> list[Rect] (screen rects the HUD covered on its last draw, the title card and
     #         reserved rects included)
 
@@ -504,6 +513,11 @@ class AudioEngine:
 `SOUND_NAMES` (`game.audio`) lists the one-shots. Story mode's murmur is
 built by `game/audio/murmur.py` (pure numpy) and played with `play_murmur`.
 
+The bundled music is not `game/audio`'s: `game/music.py` `pick_track(app) ->
+str` says which track plays now, and `game/music_player.py` `MusicPlayer`
+plays it (`want(track) -> bool`, True when a new track starts and is
+announced; `forget()`, `set_on(on)`, `stop()`; DECISIONS entry 76).
+
 ### 4.6 `game/app` and scenes
 
 ```python
@@ -536,6 +550,8 @@ class App:
     device: str                                              # what the scenes draw for: "keyboard", or a pad
                                                              # family ("playstation", "xbox", "generic"),
                                                              # after the Controls page's Button pictures
+    pause: Pause                                             # the flight pause (game/pause.py)
+    paused: bool                                             # True while a flight is held: no scene update
     def press_escape(self) -> None                           # the Esc key and the pad's Options / Menu:
                                                              # the scene's on_escape first, else escape()
     def escape(self) -> None                                 # Esc that the scene did not use
@@ -543,6 +559,13 @@ class App:
                                                              # one whole frame; returns update, draw, present ms
     def run(self) -> int
     def save_frame(self, path) -> Path                       # the frame just drawn, as a PNG
+
+class AppOptions:                                            # extras added 2026-12-03 (all optional):
+    pause: bool | None; pause_away: bool | None              # Esc / leaving the window pauses a flight;
+                                                             # None: on unless scripted (DECISIONS entry 71)
+    fit_window: bool                                         # open at the largest of config.WINDOW_SIZES
+                                                             # that fits the screen (entry 73; main.py sets it)
+class NoOpenGL(RuntimeError)                                 # no window or no 3.3 context: main.py says so (entry 74)
 ```
 
 **Scenes.** `SCENES` in `game/app.py` maps a name to `"module:Class"`; scenes
@@ -581,23 +604,36 @@ with `App.step`; see "Driving the game from a script" in
 Esc too: both call `App.press_escape`. Esc goes first to the scene's
 `on_escape()` (the story picker and the Controls page use it to go back to
 the lid; a story scene uses it to save the run and open the picker). If the scene does not
-use it, `App.escape()` quits on the menu; elsewhere it shows "Esc again for
-the menu. Your rocket will wait." (in a story flight "Esc again for the
-menu. The story waits here."; `strings.MENU_ESC_AGAIN`,
+use it, `App.escape()` decides. On the lid it shows "Esc again to quit.
+Your progress is saved." (`strings.MENU_QUIT_AGAIN`; a run that keeps its
+saves in memory, `--fresh` or scripted, shows only "Esc again to quit.",
+`strings.MENU_QUIT_AGAIN_UNSAVED`) and quits on a second
+Esc within `ESC_AGAIN_S` (2.5 s); the lid's Quit row quits at once. In a
+flight or a story flight (`config.PAUSE` on) it pauses: `App.step` then
+skips the scene's update, so the world and a story's clock hold, and events
+go to `App.pause` instead of the scene; a second Esc goes to the menu
+(DECISIONS entry 71). Elsewhere, and in a flight with `config.PAUSE` off, it
+shows "Esc again for the menu. Your rocket will wait." (in a story flight
+"Esc again for the menu. The story waits here."; `strings.MENU_ESC_AGAIN`,
 `MENU_ESC_AGAIN_STORY`) and goes to the menu on a second Esc within
-`ESC_AGAIN_S` (2.5 s), keeping the session (a story run being flown is
-saved and the picker opens).
+`ESC_AGAIN_S`. Going to the menu keeps the session (a story run being flown
+is saved and the picker opens). Scripted runs never pause unless asked
+(`AppOptions(pause=True)`; `pause_away` for leaving the window).
 
 Command line (all optional; `main.py`):
 
 ```
 .venv/bin/python main.py
-    --scene {flight,build,menu,stories,story,story_flight,controls}   default: the menu (story_flight needs a run: use --story)
-    --story {frost_morning,red_dust}                    start a story; not with --scene or --preset
+    --scene {flight,build,menu,stories,story,story_flight,controls}   default: the menu (story_flight is refused:
+                                                        it needs a run, so use --story)
+    --story NAME                                        start a story (stories.STORY_ORDER: frost_morning, red_dust,
+                                                        io_eruption, round_before_tea); not with --scene or --preset
     --preset {pad,ascent,orbit,moon,landed,map,crash}   jump straight to a flight situation
-    --design NAME                                       starter design to load: Starter, Explorer, Hopper
+    --design NAME                                       starter design to load: Starter, Explorer, Hopper (another
+                                                        name is refused before the game starts)
     --seed N
-    --size WxH                                          at least 320x200
+    --size WxH                                          at least 320x200; default 1600x900, or the largest of
+                                                        config.WINDOW_SIZES that fits the screen (game/window_size.py)
     --frames N --screenshot PATH                        run N frames, save a PNG, exit
     --hidden                                            do not show the window (needs --frames)
     --no-audio
@@ -605,7 +641,10 @@ Command line (all optional; `main.py`):
 ```
 
 A run with `--frames` or `--hidden` is silent, uses fixed 1/60 s steps and
-keeps its saves in memory. To add a preset, follow "Presets" in
+keeps its saves in memory. Once the flags are checked, an error in a played
+run is a crash: a box, and in a packaged build a crash note
+(`main.report_crash`, DECISIONS entry 74); a scripted run lets the error
+through. To add a preset, follow "Presets" in
 `game/scenes/README.md`; the list above is one of the places that repeat it.
 
 ### 4.7 The session and the save files
@@ -678,7 +717,8 @@ class FlightRecorder:
 
 # report.py
 def classify(summary: FlightSummary) -> str             # a rule id
-def build_report(summary, *, name, flight_no, firsts=(), body_name="", variant=None) -> dict   # for ui.ReportCard
+def build_report(summary, *, name, flight_no, firsts=(), body_name="", variant=None, goal=None, splits=()) -> dict
+                                                        # for ui.ReportCard; goal: the GoalResult, splits: goals met on the way
 
 # logbook.py
 class Logbook:
@@ -693,6 +733,7 @@ class GoalTracker: ...                # watches one flight's SimEvents and runs 
 class Stopwatch: ...                  # free flight's clock: counts up from liftoff off the home pad
 class ClockFace: ...                  # what the clock decal shows for one frame (free flight or a story)
 def default_goal(records, asleep=(), chosen="") -> str
+def next_goal(records, asleep=(), met=()) -> str | None   # the goal the next flight will time (GOAL_NEXT)
 
 # names.py
 class NameTag:                        # base, mark, flown
@@ -723,12 +764,32 @@ flow.next_beat(state, outcome="done", reason=None) -> Beat | None   # the same a
 flow.fail(state, reason) -> Beat | None   # count a failed attempt (StoryState.failures); the beat its
                                       # route goes to (Beat.on_fail), or None: flown again
 flow.route(state, reason) -> Beat | None  # that answer without counting (None once the clock's on_out decides)
+StoryState.failures_on(beat_id) -> int    # a flight beat's failed attempts, whatever the reason (a hand-over offer)
 Beat.targets() -> tuple[str, ...]     # every beat a beat can go to: next, branches, on_out, on_off_target, on_fail
 flow.tracker(state) -> QuestTracker   # watches one flight attempt
 QuestTracker.observe(events, world, *, map_view=None, real_dt=None) -> list[StoryEvent]
                                       # map_view: the map is open; real_dt: real seconds (the stalled moments)
+QuestTracker.fail(reason, t) -> list[StoryEvent]   # end the flight now for a fail_on reason, from outside (story_climb: a dry tank short of orbit)
 steps.done(objective, world, *, lifted, map_view) -> bool   # the teaching steps' rules (steps.py)
 steps.check_quest(quest, sites=None) -> list[str]           # what is wrong with a quest, one sentence each
+steps.callout_now(obj, world, sites=None), key_due(...), key_pressed(...), wait_label(...)
+                                      # the step's plate; given the story's sites, a descent in tuning.DESCENTS
+                                      # is handed to descent.py (DECISIONS entry 81)
+descent.landing_key(world, max_speed) -> str | None   # near the ground: "softer" (W), "slower" (S),
+                                      # "engine_off" (X) or None ("Gently down")
+passing.SitePass().update(v, site_angle, radius, dips) -> bool   # the "passed" rule (DECISIONS entry 83)
+Trigger.airborne                      # optional (quests.py): True only in the air, False only on the ground
+Trigger.after_moment                  # optional (quests.py): plays only once that moment has come earlier in
+                                      # the flight (quests.AFTER_MOMENTS, or an "event:", "objective:" or
+                                      # "missed:" one); skipped, not used up, before it (radio_deorbit_chute)
+Trigger.chute                         # optional (quests.py): plays only while World.chute_state() is this
+                                      # (quests.CHUTE_STATES); skipped, not used up, otherwise. Its event carries
+                                      # it (StoryEvent.chute), and the radio leaves the line out if the chute has
+                                      # changed by the time it comes up (story_director.RadioLine.still; the
+                                      # line it cut short then keeps its time)
+Objective.throttle                    # optional (quests.py): a "throttle" step's mark, 0..1
+Flight.max_throttle, .hand_over, .hand_over_after   # optional: the pilot's throttle cap; the flight the crew
+                                      # fly instead, offered on the hint card once that many attempts have failed
 StoryProgress.from_dict(d), .to_dict(), .finish(state)  # records.py: kept in session.stories
 script.load(path) -> Script           # the .story parser; runner.Runner steps a knot
 
@@ -740,11 +801,31 @@ menu_kits.first_launch(session) -> bool                            # a first-tim
 story_flow.StoryFlow                  # one run across scenes: save(), go(), to_menu(), put_down()
 story_director.StoryDirector          # FlightScene's hooks for a story flight (listed in its docstring),
                                       # among them allows_toast(topic), wants_opening_hint() and
-                                      # own_callout() (the step in hand's Objective.callout, or None)
+                                      # own_callout() (the step in hand's Objective.callout, or None);
+                                      # story_director.AUTO_RETRY_REASONS: the fail reasons whose card flies
+                                      # again by itself ("missed", "passed"); the clock holds while it is up;
+                                      # .climb: story_climb.Climb (a taught climb's helps, the hand-over);
+                                      # .eruption: eruption_flight.EruptionFlight, or None (Warm Ground's volcano)
+EruptionFlight.clock_out(hold, short) -> float   # the clock out mid-flight: a low lander in a loud flight
+                                      # pulls up through the hold (eruption_flight.PullUp); `short` if too dry;
+                                      # one on the ground stays put (PullUp in eruption_hold.py; stay_put
+                                      # in story_hold.py, kept by name in both: DECISIONS entry 86)
+story_hold.clock_out(scene) -> bool; story_hold.keep(scene)   # any story clock out mid-flight: a rocket on
+                                      # the ground stays put through the hold (engine cut, steering UP);
+                                      # keep() leaves one an autopilot flies (flying_itself) alone
+eruption.Marmalade.for_story(story_id, sites, system) -> Marmalade | None   # a story's volcano
+                                      # (eruption.VOLCANO_SITES); her cone is io_volcano.py
+eruption.on_her(story_id, sites, body_id, angle, radius) -> bool   # on her cone (half io_volcano.CONE_M
+                                      # and CONE_CLEAR_M): StoryDirector.landing_place never starts a climb there
+story_stage.Backdrop.follow(clock, audio=None)   # clock(): the story clock a volcano on the stage follows
+                                      # (story_stage.PLACES; the Io story's places: camp, io_orbit, marmalade)
 flight_effects.say(scene, topic, text, kind="info", seconds=3.0)  # every flight toast, by topic
+flight_effects.ScreenFeel.quake(amount)   # the ground shaking, 0..1: as strong zoomed out as close up
 flight_labels.draw_markers(ui, cam, markers, avoid=()) -> list[Rect]   # re-exported by flight_view; the
                                       # rects (drawn and wanted spots) go to Hud.keep_clear
 flight_view.vessel_screen_rect(cam, world, anchor_grid, scale=1.0) -> (x, y, w, h) | None
+flight_view.SpriteCache.fixed(key, bake) -> SpriteHandle   # a sprite that never changes, baked once by bake()
+flight_view.SpriteCache.beside        # (body id, angle) -> drawers stood beside a site's base, behind the rocket
 ```
 
 How they fit together, and the director's hooks, are in

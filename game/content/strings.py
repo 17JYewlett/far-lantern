@@ -39,7 +39,8 @@ HUD_LABELS: dict[str, str] = {}
 # Key hints, shown for the first few flights of a run (HINT_FLIGHTS in game/scenes/tuning.py) on a strip of
 # instruction sheet riding on the bottom strip: (key cap, what it does). Keep the words short: the strip is
 # one to three rows (the fewest that fit), and the flight keys should stay two rows deep at 1024 x 576.
-# The F1 entry is how the player hides them, and F1 brings them back. The story's call-outs borrow the
+# The K entry is how the player hides them, and K brings them back (F1 works too, but on a Mac F1 dims the
+# screen unless Fn is held, so the strip names K). The story's call-outs borrow the
 # A, W and Z entries of HINTS_FLIGHT (game/scenes/story_overlay.py).
 HINTS_PAD: list[tuple[str, str]] = [
     ("Space", "Light the engine"),
@@ -47,7 +48,7 @@ HINTS_PAD: list[tuple[str, str]] = [
     ("W  S", "Throttle"),
     ("T", "Steer help"),
     ("M", "Map"),
-    ("F1", "Hide keys"),
+    ("K", "Hide keys"),
 ]
 HINTS_FLIGHT: list[tuple[str, str]] = [
     ("A  D", "Steer"),
@@ -59,13 +60,13 @@ HINTS_FLIGHT: list[tuple[str, str]] = [
     ("M", "Map"),
     ("R", "Retry"),
     ("B", "Workshop"),
-    ("F1", "Hide keys"),
+    ("K", "Hide keys"),
 ]
 HINTS_CRASHED: list[tuple[str, str]] = [
     ("R", "Strike a match, try again"),
     ("B", "Workshop"),
     ("M", "Map"),
-    ("F1", "Hide keys"),
+    ("K", "Hide keys"),
 ]
 # The very first thing a new player sees: one key, pulsing, in the middle of the screen.
 OPENING_HINT: tuple[str, str] = ("Space", "Light the engine")
@@ -471,7 +472,7 @@ GOAL_EPITHETS: dict[str, tuple[str, str, str]] = {
     "land_mars": ("the Long Hauler", "the Red Rover", "the Planet Hopper"),
 }
 GOAL_EPITHET_SLOW = "the Scenic Route"     # met, but slower than par
-# One real tip per goal for getting there sooner (shown when it was over par, or not met).
+# One real tip per goal for getting there sooner (shown on the card when it was met, but over par).
 GOAL_HINTS: dict[str, str] = {
     "orbit": "Two short burns: up until the high point clears the air, {key:cut_engine}, then flat at the top.",
     "home": "Go straight up, only just past the air, and keep the fuel for the way down.",
@@ -595,7 +596,7 @@ ACTION_LABELS: dict[str, str] = {
     "card_again": "Flight card: fly again",
     "card_workshop": "Flight card: workshop",
     "story_retry": "Hint card: try again",
-    "story_skip": "Hint card: skip it",
+    "story_skip": "Hint card: skip, or crew flies",
     "story_end_menu": "Story card: to the stories",
     "story_end_again": "Story card: play again",
     # the workshop
@@ -661,8 +662,9 @@ CONTROLS_ASK_BUTTON = "Press a button for {action}."
 CONTROLS_ASK_CANCEL: dict[str, str] = {"keyboard": "Esc cancels.", "playstation": "Options cancels.",
                                        "xbox": "Menu cancels."}
 CONTROLS_DONE = "{action}: now {key}."
-CONTROLS_SWAPPED = "{key} was on {other}, so they swapped: {other} is now {old}."
+CONTROLS_SWAPPED = "{key} was on {other}, so they swapped: {other} has {old} in its place."
 CONTROLS_TAKEN = "{key} was on {other}, which has none now."
+CONTROLS_TAKEN_SPARE = "{key} was on {other}, which still has {first}."   # the other keeps its other inputs
 CONTROLS_RESERVED = "{key} belongs to the game itself. Try another."
 CONTROLS_RESERVED_FIXED = "{key} is for {other}, which stays as it is. Try another."
 CONTROLS_TIMED_OUT = "Nothing pressed, so nothing changed."
@@ -718,3 +720,54 @@ PAD_WORDS: dict[str, dict[str, str]] = {
 KEY_WORD_ON_KEYBOARD = "{key} on the keyboard"   # an action the pad has no button for ("R on the keyboard")
 KEY_WORD_ON_PAD = "{key} on a controller"        # ... and one only a pad has (no sentence names one today)
 KEY_WORD_UNSET = "its key"                       # an action with no key or button at all
+
+# --- app-shell ---
+# Pause (game/pause.py, drawn by game/ui/pause_plate.py; DECISIONS entry 71): the first Esc or Options / Menu in a
+# flight, or leaving the window, holds the game. The plate's rows, in order, as (default key cap, words); the caps
+# are swapped for the device in use through the "flight_card" actions (Esc becomes Options / Menu on a pad), and a
+# row that cannot be done now is left out (no workshop in a story, no flying again while the crew fly).
+PAUSE_TITLE = "PAUSED"
+PAUSE_ROWS: dict[str, tuple[str, str]] = {
+    "carry_on": ("Space", "Carry on"),
+    "again": ("R", "Fly again"),
+    "workshop": ("B", "Workshop"),
+    "menu": ("Esc", "Menu"),
+}
+# Esc or Options / Menu on the lid asks once before quitting (App.escape; DECISIONS entry 72)
+MENU_QUIT_AGAIN = "{key:esc} again to quit. Your progress is saved."
+MENU_QUIT_AGAIN_UNSAVED = "{key:esc} again to quit."     # ... in a run that keeps its saves in memory (--fresh, scripted)
+# The box a crash leaves (main.py; DECISIONS entry 74). CRASH_NOTE_SAVED follows the body when a note was written.
+CRASH_TITLE = "Far Lantern had to stop"
+CRASH_BODY = "Something went wrong and the game had to stop. Sorry about that."
+CRASH_NO_GL = ("Far Lantern could not open its window. It needs graphics that can do OpenGL 3.3, "
+               "and this computer did not offer it.")
+CRASH_NOTE_SAVED = "A note about what happened is saved here:\n{path}\nSending it to whoever shared the game helps them mend it."
+CRASH_NOTE_TERMINAL = "The details are in the terminal."
+
+# --- hud-goals-keys ---
+# Be Fast in free flight (game/scenes/flight_goals.py). {goal} is a goal's name (GOAL_NAMES), {blurb} its
+# line (GOAL_BLURBS, which ends with a full stop), {par} and {time} clock readings ("01:00").
+GOAL_SPLITS = "On the way: {goals} in {time}."     # two or more goals met on the way, in the same moment
+GOAL_SPLITS_JOIN = " and "                          # ... their names joined with this
+GOAL_LIFTOFF = "The goal: {blurb}"                  # under "Liftoff.", while the goal has no best yet ...
+GOAL_LIFTOFF_PAR = "Par {par}."                     # ... and its par, said next (a line of its own)
+GOAL_NEXT = "Next: {goal}. {blurb}"                 # once the goal is met: the one the next flight will time
+
+# --- free-flight-teaching ---
+# --------------------------------------------------------------------------
+# Free flight's climb, taught on numbered call-outs after the opening's Space (game/scenes/flight_callouts.py),
+# one plate at a time, pointed at the rocket: (key cap, what it says). The cap is a plain keyboard cap the scene
+# swaps for the device in use; None is a plate with no key (it says what it waits for). A key on a plate means
+# press it now.
+# --------------------------------------------------------------------------
+FLIGHT_STEPS: dict[str, tuple[str | None, str]] = {
+    "lean": ("A  D", "Lean over a little"),          # 2: just after liftoff
+    "engine_off": ("X", "Engine off"),               # 3: from "High enough!"
+    "nose_flat": ("A  D", "Turn the nose flat"),     # 4: coasting up to the high point, the nose not yet flat ...
+    "coast_top": (None, "Coast to the top"),         # ... flat, with the top still a way off
+    "burn_top": ("Z", "Burn flat at the top"),       # ... at the top (drawn pressed while it burns)
+    "in_orbit": ("X", "In orbit. Engine off"),       # ... the low point out of the air, the engine still burning
+    "chute": ("C", "Parachute"),                     # 5: any free flight, falling with a packed parachute
+}
+# A safe coast at normal time (an orbit, or a moon met ahead), once a flight (game/scenes/flight_nudges.py)
+COAST_HINT = "{key:warp_faster} hurries time, {key:warp_slower} slows it."   # short: three lines at most at 1024x576

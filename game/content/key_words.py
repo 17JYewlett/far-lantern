@@ -52,7 +52,7 @@ DEFAULT_CAPS: dict[str, str] = {
     "stage": "Space", "steer_left": "A", "steer_right": "D", "throttle_up": "W", "throttle_down": "S",
     "full_throttle": "Z", "cut_engine": "X", "sas": "T", "warp_slower": ",", "warp_faster": ".",
     "zoom_in": "=", "zoom_out": "-", "map": "M", "escape_tower": "E", "parachute": "C",
-    "hide_hud": "H", "hide_hints": "F1", "restart": "R", "to_workshop": "B",
+    "hide_hud": "H", "hide_hints": "K", "restart": "R", "to_workshop": "B",
     "card_carry_on": "Space", "card_again": "R", "card_workshop": "B",
     "story_retry": "R", "story_skip": "G", "story_end_menu": "Enter", "story_end_again": "R",
     **{f"part_{n}": str(n % 10) for n in range(1, 11)},
@@ -61,6 +61,7 @@ DEFAULT_CAPS: dict[str, str] = {
     "menu_up": "Up", "menu_down": "Down", "menu_choose": "Enter", "menu_back": "Backspace",
     "picker_restart": "R", "story_next": "Space",
     **{f"choice_{n}": str(n) for n in range(1, 10)},
+    "choice_up": "Up", "choice_down": "Down",
     "tab_prev": "Left", "tab_next": "Right",
 }
 

@@ -12,7 +12,8 @@ support. One hidden window, a fixed 1/60 s a frame:
 
     menu        the pad is plugged in (its note shows); the D-pad moves to FREE FLIGHT, Cross / A opens it
     flight      on the pad, Cross / A lights the engine; the left stick steers, LT / L2 eases the throttle;
-                Options / Menu is Esc (the first press offers the menu)
+                Options / Menu is Esc: the first press pauses (the world waits under the pause plate, with the
+                pad's pictures), and Cross / A carries on without staging (config.PAUSE off: it offers the menu)
     card        a crash brings the card; Circle / B goes to the workshop
     workshop    the pointer shows; R1 / RB picks a part, the stick points at the grid, Cross / A places it,
                 Circle / B takes it off again, and again puts the held part away
@@ -197,7 +198,19 @@ def stage_flight(d: Driver) -> None:
     d.frames(1)
     check(scene.throttle < before, "LT / L2 should ease the throttle")
     d.press("start")
-    check(app.esc_offered > 0.0, "Options / Menu should be Esc: the first press offers the menu")
+    if not getattr(config, "PAUSE", True):
+        check(app.esc_offered > 0.0, "Options / Menu should be Esc: the first press offers the menu")
+        return
+    check(app.paused and app.scene is scene, "Options / Menu should be Esc: the first press pauses the flight")
+    held, parts = scene.world.time, len(scene.world.vessel.design.parts)
+    d.frames(30)
+    check(scene.world.time == held, "the world should wait while the flight is paused")
+    d.shot("03b_paused")
+    d.press("south")
+    check(not app.paused, "Cross / A should carry on")
+    check(len(scene.world.vessel.design.parts) == parts, "the press that carries on should not also stage")
+    d.frames(2)
+    check(scene.world.time > held, "the world should go on again")
 
 
 def drop_on_pad(scene) -> None:
@@ -345,8 +358,9 @@ def main() -> int:
         print("config.CONTROLLER is off: no pads to test")
         print("PAD SMOKE OK")
         return 0
+    # pause=True: a scripted run pauses only when it asks (game/pause.py); the window's focus never does here
     app = App(AppOptions(size=(w, h), hidden=True, frames=1, audio=False, saves_dir=str(save_dir),
-                         seed=config.DEFAULT_SEED))
+                         seed=config.DEFAULT_SEED, pause=True, pause_away=False))
     d = Driver(app, out, not args.no_shots, args.style)
     code = 0
     try:

@@ -33,14 +33,17 @@ def say(scene, topic: str, text: str, kind: str = "info", seconds: float = 3.0) 
     the answers to the player's own key presses get through.
 
     Its key words ({key:ACTION}) are said for the device in use ("Space", or
-    "Cross" on a PlayStation pad: game/scenes/key_text.py).
+    "Cross" on a PlayStation pad: game/scenes/key_text.py). A line that
+    names a key asks for it now ("High enough! X now"): it is up on the frame
+    it is said, never behind a plain note (`Hud.urge`, game/ui/hud_toasts.py).
     """
     if not text:
         return
     director = getattr(scene, "director", None)
     if director is not None and not director.allows_toast(topic):
         return
-    scene.hud.toast(key_text.fill(getattr(scene, "app", None), text), kind, seconds)
+    urge = getattr(scene.hud, "urge", None) if "{key:" in text else None
+    (urge or scene.hud.toast)(key_text.fill(getattr(scene, "app", None), text), kind, seconds)
 
 
 class ScreenFeel:
@@ -56,10 +59,17 @@ class ScreenFeel:
         self._title_age: float | None = None
         self._rng = random.Random(seed)
         self._offset = (0.0, 0.0)
+        self.quaking = 0.0            # 0..1: the ground shaking (quake); its shake keeps its size at any zoom
+        self._quake_offset = (0.0, 0.0)
 
     def kick(self, amount: float) -> None:
         """Add a knock (0..1)."""
         self.trauma = min(1.0, self.trauma + max(0.0, amount))
+
+    def quake(self, amount: float) -> None:
+        """Shake as the ground itself shakes (0..1): strong, slow to die away, and as strong zoomed out as
+        close up (a knock's shake fades with the zoom). Warm Ground's volcano waking."""
+        self.quaking = min(1.0, self.quaking + max(0.0, amount))
 
     def flash_to(self, amount: float) -> None:
         """Raise the screen flash to at least `amount` (0..1); it decays by itself."""
@@ -92,11 +102,19 @@ class ScreenFeel:
             self._offset = (self._rng.uniform(-1.0, 1.0) * amp, self._rng.uniform(-1.0, 1.0) * amp)
         else:
             self._offset = (0.0, 0.0)
+        self._quake_offset = (0.0, 0.0)
+        if self.quaking > 0.0:
+            self.quaking = max(0.0, self.quaking - tuning.QUAKE_DECAY * dt)
+            q = self.quaking * self.quaking * tuning.QUAKE_MAX_PX
+            if q > 0.01:
+                self._quake_offset = (self._rng.uniform(-1.0, 1.0) * q, self._rng.uniform(-1.0, 1.0) * q)
 
     def apply(self, renderer: Renderer, zoom: float) -> None:
-        """Hand this frame's shake and flash to the renderer. Shake fades out as the view zooms out."""
+        """Hand this frame's shake and flash to the renderer. Shake fades out as the view zooms out (a quake's
+        does not)."""
         k = max(0.12, min(1.0, zoom / tuning.SHAKE_FULL_ZOOM))
-        renderer.shake = (self._offset[0] * k, self._offset[1] * k)
+        qx, qy = self._quake_offset
+        renderer.shake = (self._offset[0] * k + qx, self._offset[1] * k + qy)
         renderer.flash = self.flash
 
 
@@ -191,7 +209,8 @@ class EventReactions:
         self._burst("dust", foot[0], foot[1], 1.6, up=v.up_angle(), tint=self._dust_tint())
 
     def on_fuel_out(self, e: SimEvent) -> None:
-        """The running stage is dry: say so, and remind the player of Space if there is a stage left."""
+        """The running stage is dry: three dull pops, and remind the player of Space if there is a stage left."""
+        self.scene.audio.play("fuel_out")
         left = int(e.data.get("stages_left", 0))
         say(self.scene, "fuel", strings.FUEL_OUT_STAGE if left > 0 else strings.FUEL_OUT, "warn", 4.0)
 
@@ -213,6 +232,42 @@ class EventReactions:
             self._burst("puff", e.data["x"], e.data["y"], 1.0, moving=True)
         if e.data.get("side", 1) > 0:                 # one toast for the pair
             say(scene, "staged", strings.BOOSTERS_AWAY, "info", 2.5)
+
+    # ------------------------------------------------- parachute, escape tower, failures
+    def on_chute_open(self, e: SimEvent) -> None:
+        """A canopy caught the air. Opened by C, the key's own toast said so; opened by itself, say it here
+        (free flight only: the topic is not one a story lets through)."""
+        scene = self.scene
+        scene.audio.play("chute_open")
+        scene.feel.kick(0.12)
+        if e.data.get("auto", False):
+            say(scene, "chute_auto", strings.CHUTE_AUTO_OPEN, "info", 2.5)
+
+    def on_escape_fired(self, e: SimEvent) -> None:
+        """The escape motor lit: a crack and a rush, a knock, and a puff where the tower is."""
+        scene = self.scene
+        scene.audio.play("escape_fire")
+        scene.feel.kick(0.3)
+        if self._here(e) and "x" in e.data:
+            self._burst("puff", e.data["x"], e.data["y"], 1.0, moving=True)
+
+    def on_escape_jettisoned(self, e: SimEvent) -> None:
+        """The spent tower let go. When the pod still has a parachute to open, say that it is free now."""
+        scene = self.scene
+        scene.audio.play("escape_jettison")
+        chute = getattr(scene.world, "chute_state", None)
+        if callable(chute) and chute() in ("packed", "armed"):
+            say(scene, "escape_jettisoned", strings.ESCAPE_JETTISONED, "info", 2.5)
+
+    def on_failure(self, e: SimEvent) -> None:
+        """An injected failure (a story's seal leak): the hiss that grows until the stack comes apart."""
+        self.scene.audio.play("leak")
+
+    def on_breakup(self, e: SimEvent) -> None:
+        """A leaking stack came apart. The rocket's own break-up is a crash (its sound is the crash's); an
+        abandoned stack's is a thud in the distance."""
+        if not e.data.get("on_vessel", True):
+            self.scene.audio.play("touchdown_hard", 0.6)
 
     def on_atmo_exit(self, e: SimEvent) -> None:
         """Out of the air. The first time, the game's title fades in."""

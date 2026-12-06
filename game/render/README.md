@@ -53,7 +53,7 @@ Without `--out` the pictures go to `$FAR_LANTERN_RENDER_OUT`, else
 |---|---|
 | `renderer.py` | `Renderer`, the public object; `sun_shade()` |
 | `camera.py` | `Camera` (pure Python) |
-| `particles.py` | `ParticleSystem` and the effect recipes (pure numpy, no GL): exhaust, smoke, the `BURSTS` table, Red Dust's `STORM_DUST` |
+| `particles.py` | `ParticleSystem` and the effect recipes (pure numpy, no GL): exhaust, smoke, the `BURSTS` table, Red Dust's `STORM_DUST`, Marmalade's `MARMALADE_*` tables (below) |
 | `frame.py` | where world coordinates become pixels, in double precision |
 | `background_pass.py`, `body_pass.py`, `sprite_pass.py`, `line_pass.py`, `particle_pass.py` | one small class per kind of thing drawn |
 | `post.py` | render targets, bloom, final pass, UI composite |
@@ -66,6 +66,57 @@ Tunable numbers live in `game/config.py` (the "Renderer details" section), in
 
 Users in the game: the flight scene (`game/scenes/flight.py`,
 `flight_view.py`), the workshop and the menu's box art (the same world at the
-pad), story backdrops (`game/scenes/story_stage.py`) and Red Dust's storm
-(`game/scenes/story_overlay.py`). The open parachute is an ordinary lit
+pad), story backdrops (`game/scenes/story_stage.py`), Red Dust's storm
+(`game/scenes/story_overlay.py`) and Marmalade, Warm Ground's volcano
+(`game/scenes/eruption.py`). The open parachute is an ordinary lit
 sprite (`game.art.render_canopy`) placed at each of `World.canopies()`.
+
+## Marmalade's tables
+
+Marmalade, the volcano next door to Warm Ground's camp
+(`game/scenes/eruption.py`), has her own recipes at the top of
+`particles.py`, one list of layers for each stage of the story clock:
+
+- `MARMALADE_ASLEEP`: from the start, a lazy sulphur puff now and then.
+- `MARMALADE_STIRRING`: the clock's last minute: harder puffs, embers and a
+  glow. Their rates rise with her heat, from 35 % to all of it at 00:00.
+- `MARMALADE_WAKES`: once, at 00:00: two shock rings, a flash, a spray of
+  lava bombs and sulphur puffs thrown out low.
+- `MARMALADE_ERUPTION`: then on and on: the first blast (a tall jet that
+  dies away), the column, the gold umbrella, sulphur haze and bombs. Its
+  rates swell and ebb together (`MARMALADE_PULSE`: period 3.1 s, share
+  0.22).
+
+Every particle is born at her caldera and thrown out along her "up" (her
+ground's normal). `eruption.py` pulls it back toward Io's centre each frame
+and stops it just under the ground at her foot, so a fan of equal speeds
+draws the fountain dome. Units are metres (at the camp's framing), m/s,
+seconds and linear RGBA (HDR above 1). A layer's fields:
+
+| Field | Means |
+|---|---|
+| `rate` or `n` | Particles a second, for a layer that streams; `n` particles at once, for a burst (`MARMALADE_WAKES`) |
+| `speed` | (min, max) m/s |
+| `cone` | (min, max) degrees off her up |
+| `life` | (min, max) seconds. With `land=True` it is a share of each particle's own flight, up and back to her foot: under 1 it fades before it lands (a glint), over 1 it splashes and rolls a little (a bomb) |
+| `size` | (start min, start max, end multiplier), in metres at the camp's framing |
+| `gravity` | A multiplier on Io's pull: 1 is a free arc, 0 floats, below 0 rises |
+| `away` | The share thrown to her far side from the camp (0.5 when left out; her bombs 0.75) |
+| `grow` | Which of her three particle systems it joins: `"soft"` (puffs, the column), `"fine"` (dots and glints) or `"fixed"` (the rings, already big) |
+| `delay` | Seconds after she wakes: when a burst fires, or when an eruption layer starts |
+| `ramp` | Seconds an eruption layer takes to reach its full rate |
+| `until` | (fade from, stop at), seconds after she wakes: the layer dies away between them. Only the first blast has it, and a quiet waking (the climb) leaves the first blast out |
+
+The other fields (`c0`, `c1`, `drag`, `additive`, `shape`, `fade_in`,
+`streak`) are passed to `ParticleSystem.emit` and mean what they mean there.
+
+**Sizes and the zoom.** `MARMALADE_SYSTEMS` gives each system a capacity
+(soft 1200, fine 2800, fixed 16) and how its particles grow as the view
+widens: every size is multiplied by `(MARMALADE_REF_ZOOM / zoom) ** grow`,
+held between 1 and `most`. `MARMALADE_REF_ZOOM` is 28 px a metre, the camp
+scene's framing, and `zoom` is the camera's px a metre. Closer in than the
+camp's framing nothing shrinks. Zoomed out, the dots grow most (`fine`: grow
+0.85, at most 14 times), the puffs less (`soft`: 0.60, at most 8) and the
+rings not at all (`fixed`), so she still reads from orbit. Particles already
+in the air are resized when the zoom changes. The systems are drawn soft,
+then fine, then fixed.

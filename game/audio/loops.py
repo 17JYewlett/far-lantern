@@ -122,7 +122,8 @@ def _chorus_loop(n: int, sr: int, notes: tuple[tuple[float, float], ...], rng: n
     return dsp.render_spectrum(spec, n).T
 
 
-# (ratio to root, amplitude). Stacked fifths: D2 A2 D3 A3 D4 E4 A4. No third, so it suits any mood.
+# (ratio to root, amplitude). Stacked fifths: on the E flat root (config.AUDIO_ROOT_HZ), E flat 2, B flat 2,
+# E flat 3, B flat 3, E flat 4, F4, B flat 4. No third, so it suits any mood (and every music track's key).
 _PAD_NOTES: tuple[tuple[float, float], ...] = (
     (0.5, 0.45), (0.75, 0.70), (1.0, 1.00), (1.5, 0.55), (2.0, 0.24), (2.25, 0.15), (3.0, 0.07),
 )
@@ -180,7 +181,7 @@ def orbit_upper(index: int) -> Builder:
     return build
 
 
-# D major, open voicing: D3 A3 D4 F#4 A4 D5 F#5.
+# The root's major chord, open voicing: on E flat, E flat 3, B flat 3, E flat 4, G4, B flat 4, E flat 5, G5.
 _CHORD_NOTES: tuple[tuple[float, float], ...] = (
     (1.0, 1.00), (1.5, 0.75), (2.0, 0.55), (2.5, 0.45), (3.0, 0.26), (4.0, 0.10), (5.0, 0.05),
 )
