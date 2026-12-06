@@ -97,7 +97,7 @@ Always the project venv, never a global Python.
 | `.venv/bin/python main.py --preset orbit` | Jump to a flight situation: `pad`, `ascent`, `orbit`, `moon`, `landed`, `map`, `crash` |
 | `.venv/bin/python main.py --story red_dust` | Start a story at once (`frost_morning`, `red_dust`, `io_eruption`, `round_before_tea`) |
 | `.venv/bin/python main.py --preset orbit --frames 120 --hidden --screenshot /tmp/shot.png` | Run 120 fixed frames unseen, save a PNG, print frame times |
-| `.venv/bin/python -m pytest tests -q` | The headless tests (1692 on 2026-12-04, 134 of them the stale failures AGENTS.md section 4 names, and growing; 30 to 90 s on the build machine, depending on what else is running) |
+| `.venv/bin/python -m pytest tests -q` | The headless tests (1808 on 2026-12-06, all passing, and growing; 30 to 90 s on the build machine, depending on what else is running) |
 | `.venv/bin/python tools/smoke.py --out DIR` | The whole free-flight loop, hidden, end to end; must print `SMOKE OK` |
 | `.venv/bin/python tools/story_smoke.py --out DIR` | Every story to every ending, hidden; must print `STORY SMOKE OK` |
 | `.venv/bin/python tools/story_lint.py` | Lint every `.story` script; exits 1 on a problem |

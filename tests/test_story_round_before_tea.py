@@ -48,23 +48,29 @@ def in_hand(d: sd.StoryDirector) -> str | None:
 
 
 # ============================================================================ the story as data
-def test_it_is_the_third_story_and_the_picker_shows_it_only_with_the_switch(monkeypatch):
+def test_it_is_the_last_story_and_the_picker_shows_it_only_with_the_switch(monkeypatch):
     assert stories.STORY_ORDER[-1] == ID and stories.TUTORIAL == ID and stories.find(ID) is STORY
     monkeypatch.setattr(config, "TUTORIAL", True)
     info = next(i for i in stories.listing() if i.id == ID)
     assert (info.title, info.clock_label, info.run_time_label) == ("Round Before Tea", "TEA IN", "About 3 min")
     monkeypatch.setattr(config, "TUTORIAL", False)
-    assert [i.id for i in stories.listing()] == ["frost_morning", "red_dust"]
+    assert [i.id for i in stories.listing()] == ["frost_morning", "red_dust", "io_eruption"]
     assert stories.get(ID) is STORY and stories.find(ID) is STORY      # still there for --story and the tests
 
 
 def test_the_beats_the_clock_and_the_endings():
-    assert [b.id for b in STORY.beats] == ["morning", "up", "home", "ending_home", "ending_tea", "card"]
+    assert [b.id for b in STORY.beats] == ["morning", "up", "second_round", "home", "ending_twice", "ending_home",
+                                           "ending_tea", "card"]
     assert STORY.clock_seconds == 210.0 and T.CLOCK_WARN_S[ID] == 60.0 and STORY.run_time == 180.0
-    assert all(STORY.beat(b).on_out == "ending_tea" for b in ("morning", "up", "home"))
-    assert STORY.beat("up").interrupt and STORY.beat("home").interrupt and STORY.beat("home").stops_clock
-    assert STORY.ending_knots() == {"home": "ending_home", "tea": "ending_tea"}
+    assert all(STORY.beat(b).on_out == "ending_tea" for b in ("morning", "up", "second_round", "home"))
+    assert all(STORY.beat(b).interrupt for b in ("up", "second_round", "home")) and STORY.beat("home").stops_clock
+    assert STORY.endings == ("twice", "home", "tea") and STORY.lost_endings == ()     # the tutorial loses nobody
+    assert STORY.ending_knots() == {"twice": "ending_twice", "home": "ending_home", "tea": "ending_tea"}
+    # Gauge's dare (the script's `twice`): once more round between the climb and the way home, then Twice Round
+    assert STORY.beat("up").branch == (("twice", "second_round"),) and STORY.beat("second_round").next == "home"
+    assert STORY.beat("home").branch == (("twice", "ending_twice"),)
     assert sum(STORY.budget(b) for b in ("morning", "up", "home", "ending_home", "card")) <= 240.0
+    assert sum(STORY.budget(b) for b in ("morning", "up", "second_round", "home", "ending_twice", "card")) <= 240.0
     assert UP.warp_spends_clock is False and HOME.warp_spends_clock is False      # the warp lesson keeps the tea
 
 
@@ -84,7 +90,10 @@ def test_one_key_a_step_each_with_its_own_call_out():
         assert steps.check_quest(quest, STORY.sites) == []
         assert len(quest.flight.objectives) <= 6                     # the decal stays small at 1024x576
         stalled = {t.on[8:] for t in quest.flight.triggers if t.on.startswith("stalled:")}
-        assert stalled == {o.id for o in quest.flight.objectives} - {"land"}    # a helper for every key step
+        assert stalled == {o.id for o in quest.flight.objectives} - {"land", "lap"}    # a helper for every key step
+    lap = STORY.quests["second_round"].flight                        # the dare's lap has no key, so no helper
+    assert [(o.id, o.kind, o.callout) for o in lap.objectives] == [("lap", "lap", "lap")]
+    assert lap.start == HOME.start and lap.fuel == HOME.fuel and lap.warp_spends_clock is False
     assert UP.fail_on == ("crashed", "off_target", "adrift")
     assert HOME.fail_on == ("crashed", "too_fast", "landed_early", "adrift")
     assert HOME.start.kind == "orbit" and HOME.start.altitude == T.TEA_HOME_ORBIT_M and HOME.fuel == T.TEA_HOME_FUEL

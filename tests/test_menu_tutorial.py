@@ -249,9 +249,9 @@ def test_with_the_switch_off_there_is_no_kit_zero(tutorial, monkeypatch):
     press(scene, pygame.K_0)
     assert scene._leaving is None
     picker = make_menu(page="stories")
-    assert [it.id for it in picker.items()] == ["story:frost_morning", "story:red_dust", "back"]
-    assert [it.key for it in picker.items()][:2] == ["1", "2"] and picker.selected == 0
-    assert picker.view().contents[1] == strings.PICKER_CONTENTS.format(n=2)
+    assert [it.id for it in picker.items()] == ["story:frost_morning", "story:red_dust", "story:io_eruption", "back"]
+    assert [it.key for it in picker.items()][:3] == ["1", "2", "3"] and picker.selected == 0
+    assert picker.view().contents[1] == strings.PICKER_CONTENTS.format(n=3)
     press(picker, pygame.K_0)
     assert picker._leaving is None
     from game.scenes import story_flow                                # the story itself still starts (--story)

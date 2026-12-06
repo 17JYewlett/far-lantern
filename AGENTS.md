@@ -159,7 +159,7 @@ runs them like this; add `--hidden --frames N` (below).
 
 | Command | What it does | Success prints | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (80 test files) | `134 failed, 1674 passed` on 2026-12-05 (the count grows). The 134 are stale tests that fail on `main` too: in `test_story_lint.py`, `test_story_lint_words.py`, `test_story_lint_meeting.py`, `test_story_round_before_tea.py`, `test_story_director.py` (2), `test_story_ui.py` (2), `test_story_runner.py`, `test_ui_report.py` and `test_menu_tutorial.py`. Any other failure is yours | 30 to 90 s (93 s on 2026-12-04 beside a story smoke) |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (80 test files) | `1808 passed` on 2026-12-06 (the count grows). Any failure is yours | 30 to 90 s (92 s on 2026-12-06) |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
 | `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All four stories to every ending with scripted players: 27 runs, one module per story in `tools/story_runs/` (`RUNS`; a new story adds its own `<story id>.py` and nothing else). Frost Morning: `frost_held`, `frost_records`, `frost_pulled`, `frost_too_late`, `frost_lost`, `frost_lost_moss`. Red Dust: `red_rescued`, `red_heavy`, `red_hop`, `red_walk`, `red_apart`, `red_hop_storm`, `red_snug`, `red_grounded` (W held to the ground as the storm comes: it stays put), `red_silence`. Warm Ground: `io_data`, `io_lifted`, `io_tight`, `io_sheltered`, `io_grounded` (she wakes as the legs touch, the pilot's W still on: "Stay put", and every frame of the hold checks the lander stays put), `io_late` (the camp let go by three times, each card flying the run-in again by itself), `io_ash`, `io_hale`. The tutorial: `tea_home`, `tea_twice`, `tea_out`, `tea_twice_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | about 8 to 15 min (estimated from each story's runs on 2026-11-30); all 26 then in one go took 30 min on 2026-12-05 with `--no-shots`, beside pytest and other agents; `--only NAME` for one run |
 | `.venv/bin/python tools/pad_smoke.py --out $OUT/pad` | The game played with a synthetic PlayStation pad from posted controller events only, in one hidden window at 1280x720: the menu, lighting the engine and steering, pausing with Options and carrying on with Cross, the crash card, placing a part in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 12 PNGs with the pad's pictures. `--style xbox` plugs in an Xbox pad, `--size WxH` changes the window | A line per stage, `N frames` (1029 by default), `PAD SMOKE OK`. On failure: `PAD SMOKE FAILED in stage '...'` and exit 1 | 7 s |
@@ -649,8 +649,7 @@ To pick an item up:
 
 **Done means all of these:**
 
-- `.venv/bin/python -m pytest tests -q` passes, with your new tests (no
-  failure beyond the stale ones named in section 4's pytest row).
+- `.venv/bin/python -m pytest tests -q` passes, with your new tests.
 - `tools/smoke.py` prints `SMOKE OK` and `tools/story_smoke.py` prints
   `STORY SMOKE OK`. If you touched a script or `game/content/story/`,
   `tools/story_lint.py` is clean.

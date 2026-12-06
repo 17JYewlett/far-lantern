@@ -211,13 +211,14 @@ def test_the_story_card_is_built_from_the_engine():
     assert held["best_before_text"] == "--:--" and held["time_text"] == "04:12"
     assert held["clock_label"] == text.CLOCK_LABELS["frost_morning"] and held["clock_text"] == "00:41"
     assert held["clock_state"] == "warning"
-    assert held["endings"] == [(text.ENDING_TITLES["held"], True), (text.ENDING_TITLES["pulled_away"], False)]
+    assert held["endings"] == [(text.ENDING_TITLES["held"], True), (text.ENDING_TITLES["pulled_away"], False),
+                               (text.ENDING_TITLES["lost"], False)]      # the lost ending is listed last
 
     snug = _finished("red_dust", "snug", 298.0, 0.0, prior=221.6)
     assert snug["ending_kind"] == "ending_alt" and not snug["new_best"]
     assert snug["clock_label"] == text.CLOCK_OUT_LABELS["red_dust"] and snug["clock_text"] == "00:00"
     assert snug["clock_state"] == "danger" and snug["best_text"] == "03:42"
-    assert [got for _, got in snug["endings"]] == [True, True]
+    assert [got for _, got in snug["endings"]] == [True, False, True, False]    # rescued, apart, snug, silence
 
     quicker = _finished("red_dust", "rescued", 200.0, 70.0, prior=221.6)
     assert quicker["new_best"] and quicker["best_before_text"] == "03:42" and quicker["best_text"] == "03:20"
