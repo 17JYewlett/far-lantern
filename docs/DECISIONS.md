@@ -92,7 +92,7 @@ rewrite history. Dates are when the decision was made.
 | 84 | 2026-12-03 | Leaders pass under the radio line; the landing place's plate goes on the far side | Active |
 | 85 | 2026-12-04 | A card that flies the flight again by itself stays up long enough to read; amends 83 | Active |
 | 86 | 2026-12-05 | A grounded lander stays put when any story clock runs out | Active |
-| 87 | 2026-12-22 | The consistency pass: what the game says matches what it does | Active, not yet run through the tests |
+| 87 | 2026-12-22 | The consistency pass: what the game says matches what it does | Active |
 
 ---
 
@@ -3026,6 +3026,10 @@ during the climb, and the card still said "Up before she woke". The warning
 cut Hale's teaching lines to 0.8 s on a climb the clock does not stop. The
 landing ruler called 5 m/s too fast for a rocket with no legs under a
 parachute, which the sim lands safely.
+
+**Checked** (2026-12-22): 1814 tests, the smoke, the pad smoke and all 27
+story runs; the changed screens looked at in all four window sizes.
+`test_leaving_mars_for_good_fails_the_flight_at_once` holds the first choice.
 
 **Left alone, for a person to decide.** Frost Morning's records say every
 flight under plus nineteen came back sooty, and the shop then waits for plus
