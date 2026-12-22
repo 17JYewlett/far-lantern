@@ -185,6 +185,7 @@ free flight will fly, standing on its pad (`MenuScene._make_art`).
 | Up / `W` / Left, Down / `S` / Right / Tab | move the selection |
 | Enter, keypad Enter, Space | do the selected item |
 | `C`, or click Controls | open the Controls page (a small row above Quit; section 5.1) |
+| `M`, or click Music | music on or off (kept in `progress.json`) |
 | Esc | "Esc again to quit. Your progress is saved." (`strings.MENU_QUIT_AGAIN`; a `--fresh` or scripted run, whose saves are in memory, shows only "Esc again to quit.", `strings.MENU_QUIT_AGAIN_UNSAVED`); a second Esc within 2.5 s quits. Enter on the Quit row quits at once |
 
 On a controller the D-pad or the left stick moves the selection, Cross (A on
@@ -394,7 +395,7 @@ sprite that will fly.
 | on the mat | markers | centre of mass (circle), centre of pressure (diamond), thrust line (arrow), with a legend on the sheet |
 | right | decal sheet | WET MASS (kg), DELTA-V (m/s, all stages, vacuum), THRUST / WEIGHT (with a notched bar), HEIGHT (m), STAGES, NEXT GOAL (goal name, PAR, BEST, blurb; `G` or the arrows change it), NOTES (the design's warnings, numbered; each number is also drawn on the mat at the part it means; "Nothing to worry about." when there are none) |
 | bottom left | STARTER, EXPLORER, HOPPER | load a ready-made rocket (it replaces the design and gets a new name) |
-| bottom right | MIRROR (`M`), CLEAR, LAUNCH (`ENTER`) | symmetry on or off (on by default), empty the grid, launch. LAUNCH is greyed and refuses with the reason while the design cannot fly |
+| bottom right | MIRROR (`M`), CLEAR, LAUNCH (`ENTER`) | symmetry on or off (on by default, and kept between visits), empty the grid, launch. LAUNCH is greyed and refuses with the reason while the design cannot fly |
 
 On an empty grid two call-outs say what to do: (1) "Pick the pod", pointing at
 the pod on the sprue, then (2) "Put it on the pad" (`builder_draw._first_steps`).
@@ -763,7 +764,7 @@ used last. Its rows are grouped Flight, Cards, Workshop, Story and Menus,
 each a key cap or button picture and what it does. Enter (or Cross / A) on a
 row waits 5 s for a new key, or a pad button on a pad tab; a key that another
 action of the same context has makes the two swap, with a note. The menus'
-rows, the number keys and the game's own keys (Esc, F3, F12, C) are shown but
+rows, the number keys and the game's own keys (Esc, F3, F12, C, M) are shown but
 fixed. Each tab ends with *Reset to defaults*, and the pad tabs have *Button
 pictures: Auto / PlayStation / Xbox*. A change is saved at once to
 `saves/controls.json` (section 15.1) and shows at once in every hint. No real

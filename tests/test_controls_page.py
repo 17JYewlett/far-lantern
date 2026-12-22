@@ -263,6 +263,19 @@ def test_a_row_with_nothing_that_takes_a_spare_says_what_the_other_still_has(tab
         assert "swapped" not in note and "none" not in note
 
 
+def test_the_stick_that_moves_the_pointer_cannot_also_press_a_workshop_button():
+    app = FakeApp()
+    plug_in(app)
+    pad = page("playstation", app)
+    before = app.session.bindings.inputs("mirror", "playstation")
+    change(pad, "mirror")
+    assert not pad.take("lstick_left") and pad.capturing
+    assert strings.ACTION_LABELS["move_pointer"] in pad.view().note
+    assert app.session.bindings.inputs("mirror", "playstation") == before
+    change(pad, "steer_left")                                           # in flight the same push is free to use
+    assert pad.take("lstick_up")
+
+
 def test_the_games_own_inputs_and_the_fixed_rows_keys_are_refused():
     app = FakeApp()
     scene = page("keyboard", app)

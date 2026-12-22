@@ -19,8 +19,7 @@ by the same sun that will light it in flight.
     Esc             put the held part away (with nothing held, the App offers the menu: Esc again goes there)
     MENU button     back to the menu (shown when there is a menu scene)
 
-On a pad (build_pad.py): the left stick moves a pointer, Cross / A clicks (hold
-to drag), Circle / B removes a part or puts the held one away, L1 / R1 step
+On a pad (build_pad.py): the left stick moves a pointer, Cross / A clicks, Circle / B removes a part or puts the held one away, L1 / R1 step
 through the parts; mirror, the next goal, a new name and LAUNCH (R2 / RT pulled
 fully) have their own buttons (the "workshop" actions in game/input).
 
@@ -129,7 +128,7 @@ class BuildScene(BaseScene):
         self.state = BuilderState(designs=list(starter_designs()))
         self.selected: str | None = None                # part id held by the cursor
         self.hover: tuple[int, int] | None = None       # footprint origin under the cursor (from the UI)
-        self.symmetry = True
+        self.symmetry = self.session.mirror             # as the player left it (it outlives the scene)
         self._quiet_cell: tuple[int, int] | None = None     # a part was just placed here: no "blocked" shout
         self._ghosts: dict[tuple, pygame.Surface] = {}
         self._save_warned = False
@@ -242,7 +241,7 @@ class BuildScene(BaseScene):
         elif kind == "remove" and action.gx is not None and action.gy is not None:
             self._remove(action.gx, action.gy)
         elif kind == "toggle_symmetry":
-            self.symmetry = not self.symmetry
+            self.symmetry = self.session.mirror = not self.symmetry
             self.audio.play("click")
         elif kind == "reroll_name":
             self._say(strings.BUILD_RENAMED.format(name=self.session.name.reroll(self.session.rng)))
@@ -267,7 +266,7 @@ class BuildScene(BaseScene):
             self._refresh_goals()
         elif kind == "menu" and self.app is not None and self.builder.menu_enabled:
             self.audio.play("click")
-            self.app.switch("menu")
+            self.app.switch("menu", seed=self.system.seed)       # the same worlds, as Esc keeps them
 
     # ----------------------------------------------------------------- editing
     def _place(self, part_id: str, gx: int, gy: int) -> None:

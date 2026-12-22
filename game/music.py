@@ -351,11 +351,13 @@ def now_playing_space(app: Any, lw: int, lh: int, k: int) -> tuple[pygame.Rect |
 
 
 def _retire_stale(app: Any, np_ui: Any) -> None:
-    """A notice for a track that has stopped (a track resumed unannounced took its place) slides away now."""
+    """A notice for a track that has stopped (music turned off, or a track resumed unannounced took its place)
+    slides away now."""
     from game.ui import now_playing
 
-    track = getattr(getattr(app, "music", None), "track", None)
-    if track and np_ui.title != title_of(track):
+    music = getattr(app, "music", None)
+    track = getattr(music, "track", None)
+    if track and (np_ui.title != title_of(track) or not getattr(music, "on", True)):
         np_ui.t = max(np_ui.t, now_playing.SLIDE_S + now_playing.HOLD_S)
 
 

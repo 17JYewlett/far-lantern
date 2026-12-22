@@ -393,6 +393,12 @@ def test_k_brings_the_key_hints_back_to_stay_and_hides_them_again(key):
     assert not scene.hints_on and not FlightScene._hints_showing(scene)
 
 
+def test_k_during_the_opening_call_out_hides_it_and_pins_nothing():
+    scene = hints_stub()
+    scene._opening = lambda: scene.hints_on                  # the Space call-out is up while the hints are on
+    FlightScene.toggle_hints(scene)
+    assert not scene.hints_on and not scene.hints_pinned
+
 
 def test_f1_after_a_crash_puts_the_crash_keys_away_and_back():
     scene = SimpleNamespace(world=SimpleNamespace(vessel=SimpleNamespace(destroyed=True)), crash_keys_hidden=False,

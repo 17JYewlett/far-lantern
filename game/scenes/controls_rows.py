@@ -49,7 +49,8 @@ PAD_ONLY: frozenset[str] = frozenset({"prev_part", "next_part", "move_pointer", 
 STUCK: dict[str, str] = {"move_pointer": strings.CONTROLS_WHY_STICK}  # shown fixed: the pointer is the whole stick
 # The game's own keys at the foot of the Menus group: (strings.CONTROLS_APP_LABELS id, cap). Never actions.
 APP_ROWS: dict[str, tuple[tuple[str, str], ...]] = {
-    "keyboard": (("esc", "Esc"), ("f3", "F3"), ("f12", "F12"), ("controls", strings.MENU_CONTROLS_KEY)),
+    "keyboard": (("esc", "Esc"), ("f3", "F3"), ("f12", "F12"), ("controls", strings.MENU_CONTROLS_KEY),
+                 ("music", strings.MENU_MUSIC_KEY)),
     "pad": (("esc", "pad:start"),),
 }
 

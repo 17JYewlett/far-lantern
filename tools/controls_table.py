@@ -65,7 +65,7 @@ DOES = {
     "prev_part": "The previous part on the sprue",
     "next_part": "The next part on the sprue",
     "move_pointer": "Move the pointer",
-    "pointer_click": "Click; hold to drag",
+    "pointer_click": "Click: pick a part, place it, press a button",
     "remove_part": "Remove the part under the pointer, or put the held part away",
     "mirror": "Mirror symmetry on and off",
     "rename": "Roll a new name",

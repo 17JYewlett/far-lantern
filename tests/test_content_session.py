@@ -63,6 +63,7 @@ def test_a_damaged_file_is_not_fatal(tmp_path):
     assert store.read("progress", {"fresh": True}) == {"fresh": True}
     assert store.last_error
     assert store.read("last_design") is None            # valid JSON, but not an object
+    assert store.write("progress", {"a": 1}) and not store.last_error     # a good write clears it
 
 
 def test_an_unwritable_folder_is_reported_not_raised(tmp_path):

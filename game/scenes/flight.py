@@ -257,8 +257,10 @@ class FlightScene(BaseScene):
         self._met.clear()
         self._stage_wait = 0.0
         self.hint_clock = 0.0
+        self.crash_keys_hidden = False
+        self.cam.map_mode = False       # back on the pad means looking at the pad
         self.flights += 1
-        if self.session.flights >= tuning.HINT_FLIGHTS:
+        if self.session.flights >= tuning.HINT_FLIGHTS and not self.hints_pinned:
             self.hints_on = False
         self.steps.begin(self)
         self.coast.reset()
@@ -536,13 +538,14 @@ class FlightScene(BaseScene):
                 and world.vessel.landed and self.throttle < 0.05 and world.on_pad())
 
     def toggle_hints(self) -> None:
-        """K (F1 still works): hide the key hints if they are showing, else bring them back and keep them up
-        (map view too). After a crash it puts the crash keys away and brings them back."""
+        """K (F1 still works): hide the key hints if they are showing (the opening's one call-out counts), else
+        bring them back and keep them up (map view too). After a crash it puts the crash keys away and brings
+        them back."""
         vessel = getattr(self.world, "vessel", None)
         if vessel is not None and vessel.destroyed:
             self.crash_keys_hidden = not self.crash_keys_hidden
             return
-        if self._hints_showing():
+        if self._hints_showing() or self._opening():
             self.hints_on = self.hints_pinned = False
         else:
             self.hints_on = self.hints_pinned = True
@@ -615,6 +618,8 @@ class FlightScene(BaseScene):
             # Space lights the engine on the ground: before this flight's liftoff (R too), and after a landing
             hints = (strings.HINTS_FLIGHT if not v.landed else
                      strings.HINTS_PAD if self.mission_start is None else strings.HINTS_LANDED)
+            if hints is strings.HINTS_PAD and self.director is None and world.escape_ready():
+                hints = [*hints[:-1], strings.HINT_ESCAPE, hints[-1]]     # a tower aboard (a story has its own plate)
             # while the single pulsing "Space" hint is up it is the only hint on screen
             state.show_hints = self._hints_showing()
         # the caps of the device in use (a rebound key, or a pad's pictures; rows a pad lacks drop out)

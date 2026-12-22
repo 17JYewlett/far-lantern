@@ -197,12 +197,13 @@ What `on_escape()` does in each scene:
 
 | Input | Does |
 |---|---|
-| `0`, `1`, `2` (and the keypad), or a click | Pick a kit: LEARN TO FLY (the tutorial story, started at once), FREE FLIGHT, STORY; on the picker, a story: `0` the tutorial, then `1`, `2` (`DIGITS`) |
+| `0`, `1`, `2` (and the keypad), or a click | Pick a kit: LEARN TO FLY (the tutorial story, started at once), FREE FLIGHT, STORY; on the picker, a story: `0` the tutorial, then `1`, `2`, `3` (`DIGITS`) |
 | Up / `W` / Left, Down / `S` / Right / `Tab` | Move the selection |
 | `Enter`, keypad Enter, `Space` | Do the selected item |
 | `R` | On the picker, with a run paused: start that story over (`RESTART_KEY`) |
 | `Backspace` | On the picker: back to the lid |
 | `C` | On the lid: the Controls page (`CONTROLS_KEY`; not an action, as Esc is not) |
+| `M` | On the lid: music on or off, kept in `progress.json` (`MUSIC_KEY`; not an action either) |
 
 ### Workshop
 
@@ -256,7 +257,8 @@ the top of `flight_controls.py` are their defaults under the old names. Any
 action in `actions.PILOT` (steering, throttle, Space, T, C, E; the keys are
 `PILOT_KEYS`) takes over from an autopilot. The key strip (`strings.HINTS_PAD`, `HINTS_FLIGHT`,
 `HINTS_LANDED`, `HINTS_CRASHED`, short labels so the ten flight keys stay two rows deep at
-1024x576) does not list `C` or `E`; story flights show
+1024x576) does not list `C`, and lists `E` only on the pad, in free flight,
+with an escape tower aboard; story flights show
 `strings.HINT_CHUTE` and `HINT_ESCAPE` as call-outs when the step needs
 them, and their throttle, steering and braking call-outs borrow the `W`,
 `A` and `Z` entries of `HINTS_FLIGHT` (so braking reads "Z X Full /
@@ -361,7 +363,7 @@ these.
 | not set | L1 | LB | The previous part on the sprue |
 | not set | R1 | RB | The next part on the sprue |
 | not set | Left stick | Left stick | Move the pointer |
-| not set | Cross | A | Click; hold to drag |
+| not set | Cross | A | Click: pick a part, place it, press a button |
 | not set | Circle | B | Remove the part under the pointer, or put the held part away |
 | `M` | Square | X | Mirror symmetry on and off |
 | `Tab` | Triangle | Y | Roll a new name |
@@ -514,8 +516,8 @@ PLAYING card's corner, and sliding off with the lid).
 Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
 Tea*, only when `menu_kits.tutorial_on()`: `config.TUTORIAL`, story mode and
 the story itself), FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
-and there is a story), Controls (a small row like Quit, key `C`, only when
-the App has the `controls` scene), Quit. Which kit is highlighted when the lid opens
+and there is a story), Music (a small row, key `M`), Controls (a small row
+like Quit, key `C`, only when the App has the `controls` scene), Quit. Which kit is highlighted when the lid opens
 (`MenuScene._default_selection`): LEARN TO FLY for a first-time player, one
 who has not played it and has not flown (no `seen_opening`, no story
 finished, the tutorial or another, and no tutorial run put down:
@@ -560,7 +562,7 @@ D-pad), since every action with a key or button has a row there and a swap
 never lands out of sight. Shown but fixed: the menus'
 rows, the numbered rows (one row each for the parts, the choices and the
 kits: the numbers on screen are their keys), the pointer's stick, and the
-game's own keys at the foot of Menus (Esc, F3, F12, C; Options / Menu on a
+game's own keys at the foot of Menus (Esc, F3, F12, C, M; Options / Menu on a
 pad). The pad tabs then have *Button pictures: Auto / PlayStation / Xbox*
 (`Bindings.pictures`, which `App.device` applies), and every tab ends with
 *Reset to defaults* (`Bindings.reset(tab)`).

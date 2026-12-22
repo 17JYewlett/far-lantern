@@ -614,7 +614,7 @@ ACTION_LABELS: dict[str, str] = {
     "prev_part": "Previous part",
     "next_part": "Next part",
     "move_pointer": "Move the pointer",
-    "pointer_click": "Click; hold to drag",
+    "pointer_click": "Pick, place or press",
     "remove_part": "Remove a part",
     "mirror": "Mirror",
     "rename": "A new name",
@@ -643,6 +643,7 @@ CONTROLS_APP_LABELS: dict[str, str] = {
     "f3": "Frame times",
     "f12": "Save a screenshot",
     "controls": "This page, from the lid",
+    "music": "Music on or off, on the lid",
 }
 CONTROLS_TITLE = "Controls"
 CONTROLS_TABS: dict[str, str] = {"keyboard": "Keyboard", "playstation": "PlayStation", "xbox": "Xbox"}

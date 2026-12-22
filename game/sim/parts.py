@@ -141,7 +141,7 @@ CATALOG: dict[str, PartDef] = {
             id="escape_tower", name="Escape Tower", category="utility", width=2, height=2, mount=MOUNT_STACK,
             dry_mass=110.0, drag_coefficient=0.35, impact_tolerance=6.0,
             escape_thrust=10000.0, escape_burn=1.5,
-            description="Sits on top of the pod. Pulls it clear of a rocket in trouble.",
+            description="Sits on top of the pod. {key:escape_tower} pulls it clear of a rocket in trouble.",
         ),
     )
 }
