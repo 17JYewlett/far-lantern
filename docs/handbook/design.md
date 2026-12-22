@@ -1374,10 +1374,11 @@ wrote them cannot listen. A human listening pass is still owed
 
 ---
 
-## 18. No bundled assets, except one font
+## 18. No bundled assets, except one font and the music
 
-**Chosen.** Everything on screen is drawn by code and every sound is
-synthesised. There is one bundled file: the Jersey 10 font,
+**Chosen.** The game is drawn by code and every sound effect is
+synthesised. The music came later: six bundled tracks with their covers
+(`assets/music/`, `game/music.py`). The one other bundled file is the Jersey 10 font,
 `assets/fonts/Jersey10-Regular.ttf` (77,732 bytes), with its SIL Open Font
 License beside it in `assets/fonts/Jersey10-OFL.txt`. `PIXEL_FONT` in
 `game/theme.py` puts it first in every font chain; if it is missing, the
@@ -1412,7 +1413,7 @@ asset needs the user's approval with file, source and size first. DECISIONS
 | Recorded voices for the jam | [STORY.md](../STORY.md#voices) |
 | A real-time clock for free flight instead of sim time | Section 8 above |
 | Whether the first rocket should be honestly under-fuelled | DECISIONS [17](../DECISIONS.md#17-adrift-is-an-ending) |
-| A human playtest and listening pass | The root README, "First things for a human to check" |
+| A human playtest and listening pass | [tocome.md](tocome.md), "One human playtest" and "Listening pass" |
 
 Features that are planned but not built (an About page, music, saving and
 progression, more of the tutorial) are in [tocome.md](tocome.md). Controller

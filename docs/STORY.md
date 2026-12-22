@@ -299,7 +299,7 @@ is down far from the base (the far scene, the hop or the walk), to
 | `hop` | flight | 40 | *Hop Over*: from where the lander stands (`Start("landed", ..., where="last")`; `R` starts the hop there again), tanks at 40 % (`HOP_FUEL`), steering on hold: `W` to lift gently, lean towards the beacon, `X` when the touchdown mark reaches the base, `T` to RETRO and `W` to set down soft. The same landing step as the descent; a crash retries | `boarding`; `ending_apart` if the storm comes (it ends the flight) |
 | `walk` | scene | 20 | Three helmets leave the airlock, pulling a loaded sledge; Pip counts steps, Juno teases. Two `@spend 45` (90 s of storm clock in all, `WALK_S`): a pilot down early sees three dusty helmets wave at the window; a slow one sees the dust come down like a curtain, and Rhee turns them back (`walk_caught`) | `boarding`; `ending_apart` if the clock runs out |
 | `boarding` | scene | 30 | Three small figures run to the lander (at the base, or out where it came down if they walked). Rhee: the lander lifts three of us and one thing more. **Choice** (`cargo`): Juno's engine (so the base flies again next season), Pip's year of samples, or the spare tank. Then Pip asks if their first Mars rock can come (`took_rock`, the free, kind choice). "Three aboard, all counted. Go." | `up`; `ending_snug` if the clock is out |
-| `up` | flight | 60 | Three crew aboard (240 kg, plus 5 kg for Pip's rock): climb back to orbit, above the storm's dust. It starts as `R` would start it, however the landing went: engine off, steering help on hold, tanks at 40 % (`CLIMB_FUEL`). Its first step, "Lift off on full power", shows `Z` Full power on the ground (entry 83); then "Climb back to orbit". The cargo rides as a loadout (`Flight.loadouts`): Juno's engine adds 400 kg (`ENGINE_KG`; Juno: "Don't waste a drop"), the samples 120 kg (`SAMPLES_KG`), the spare tank fills to 70 % (`TANK_FUEL`). A tip on the ground that knocks the engine off still retries; **a crash is final**: `on_fail=(("crashed", 1, "ending_silence"),)`. Stops the clock | `ending_rescued`; `ending_snug` if the storm comes first; `ending_silence` on a crash |
+| `up` | flight | 60 | Three crew aboard (240 kg, plus 5 kg for Pip's rock): climb back to orbit, above the storm's dust. It starts as `R` would start it, however the landing went: engine off, steering help on hold, tanks at 50 % (`CLIMB_FUEL`). Its first step, "Lift off on full power", shows `Z` Full power on the ground (entry 83); then "Climb back to orbit". The cargo rides as a loadout (`Flight.loadouts`): Juno's engine adds 400 kg (`ENGINE_KG`; Juno: "Don't waste a drop"), the samples 120 kg (`SAMPLES_KG`), the spare tank fills to 70 % (`TANK_FUEL`). A tip on the ground that knocks the engine off still retries; **a crash is final**: `on_fail=(("crashed", 1, "ending_silence"),)`. Stops the clock | `ending_rescued`; `ending_snug` if the storm comes first; `ending_silence` on a crash |
 | `ending_rescued` | scene | 20 | From orbit, the storm tucks the base in below. Earth's message finally warns of a storm. Rhee: "Still four". A line for what came (`rescued_engine`, `rescued_samples` or `rescued_tank`) and, if the rock came, Pip's "And Four Minutes". Records **Rescued** | `card` |
 | `ending_apart` | scene | 20 | The storm came between you. A week of orange dark with the lander alone in it; if they walked, Pip counted every step, both ways. Juno's radio check on day four; Earth, late: "A storm is coming!"; Rhee: "A few hundred metres, and a week. Then we fly together." Nobody is lost. Records **A Week Apart** | `card` |
 | `ending_snug` | scene | 20 | A week of orange dark inside the lander; everyone is safe and flies when it clears. A line for what was aboard, and the rock's if it came. Records **Snug** | `card` |
@@ -321,11 +321,11 @@ each ending and adds 5 kg (`ROCK_MASS_KG`) to the climb's 240 kg crew cargo
 when `took_rock` is 1 (`EXTRA_CARGO_KG` in `game/scenes/story_director.py`).
 
 The climb's fills were set in the pure sim so the cargo matters. On the
-smoke's gravity-turn autopilot the climb reached orbit with 0.114 of the
-tank left with Juno's engine (22.3 s) and 0.155 with the samples (18.0 s);
-with the spare tank about 0.41 is left. The descent starts at 75 % so the
-climb's 40 % agrees with what a landing leaves (the scripted landing leaves
-about 45 %). Nobody has flown the hop or the heavy climb by hand; `R` during
+smoke's gravity-turn autopilot the climb reaches orbit with 0.19 of the
+tank left with Juno's engine (26 s) and 0.23 with the samples (20 s);
+with the spare tank about 0.41 is left. The descent starts at 75 % and the
+scripted landing leaves about 45 %, near the hop's 40 % (`HOP_FUEL`); the
+base tops the climb up to 50 %. Nobody has flown the hop or the heavy climb by hand; `R` during
 the climb still restarts it, which is an escape before running dry.
 
 ## Story 3: Round Before Tea, the tutorial (about 3 minutes)
@@ -392,7 +392,7 @@ on `twice` at `up` and again at `home`.
 | `home` | flight | 60 | Quest `first_home`, *Down for Tea*: starts in a 280 m circular orbit (`TEA_HOME_ORBIT_M`) with the tank 30 % full (`TEA_HOME_FUEL`); its first radio line is the handover ("Round once. Now home.", or "Twice round. Now home." after the dare). The six steps below. Fails on a crash, a landing over 6 m/s (`too_fast`), a landing before its step (`landed_early`) or a dry tank still in orbit (`adrift`). Stops the clock | `ending_home`, or `ending_twice` with the dare |
 | `ending_twice` | scene | 20 | Back in the shop, Gauge pins up a new chart: "Exactly as my chart said." Tallow, kindly: "Showing off, on a first flight. Very good showing off, mind." and "Quick is good. Quick and careful is better. That was both." Records **Twice Round** | `card` |
 | `ending_home` | scene | 20 | Back in the booster shop, Tallow pours the tea: a proper first flight, drier than his own (the ducks still talk about it). Records **Home for Tea** | `card` |
-| `ending_tea` | scene | 20 | The kettle clicks off and one cup waits on the side: "Come in and have a cup. We'll finish after." After the dare, Gauge owns the hopeful chart and Tallow says twice round can wait (`tea_dare`). Records **Tea First** | `card` |
+| `ending_tea` | scene | 20 | The kettle clicks off and one cup waits on the side: "Come in and have a cup. We'll finish after." After the dare, Gauge owns the hopeful chart and Tallow says charts can wait (`tea_dare`). Records **Tea First** | `card` |
 | `card` | card | 10 | Twice Round, Home for Tea or Tea First, the time, the best | the picker |
 
 The steps, in order. Each shows its own call-out (`Objective.callout`) while

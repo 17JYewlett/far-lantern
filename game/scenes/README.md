@@ -113,8 +113,7 @@ its own (it needs a run): use `--story`.
 
 ## Controls
 
-Every table here is read from the code. The root
-[README](../../README.md#controls) has the same tables for players.
+Every table here is read from the code.
 
 Since Stage 7.5a every key is an **action** (`game/input/actions.py`): a
 named thing the player does (`stage`, `steer_left`, `card_again`,
@@ -846,7 +845,7 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   flies crewed launches with the autopilot, and keeps the landed lander for
   the climb home, refitted as `R` would start it: the engine off, the tanks
   at the flight's fill (`Flight.fuel`; Red Dust's climb uses
-  `story_tuning.CLIMB_FUEL`, 0.7) and the steering help set from
+  `story_tuning.CLIMB_FUEL`, 0.5) and the steering help set from
   `START_STEERING` (`"hold"` for the climb, never the descent's
   retrograde, which points straight down on a climb). Coming to rest, a
   steering help that follows the path becomes `GROUND_STEERING` (`"hold"`),
@@ -1107,7 +1106,7 @@ a longer example that also goes to the menu and starts a story.
 | Make the camera calmer, closer, wider | `CAM_*` in `tuning.py` | `flight_camera.py` logic |
 | Stop the zoom following altitude | `CAM_FOLLOW_ALTITUDE = False` in `tuning.py` | the map |
 | Change what an event looks or sounds like | the matching `on_<kind>` method in `flight_effects.py` | the sim |
-| Reword anything | `game/content/strings.py`; story words in `game/content/story/text.py` and the `.story` scripts (the exceptions are in the root README) | scenes |
+| Reword anything | `game/content/strings.py`; story words in `game/content/story/text.py` and the `.story` scripts (the exceptions are in AGENTS.md section 5, rule 3) | scenes |
 | Drop the lantern or the waking worlds | `HOOK_LANTERN`, `HOOK_AWAKEN` in `game/config.py` | scenes (they already cope with both off; pytest and `tools/smoke.py` stay green) |
 | Swap the hook | `game/content/`, then every call site listed by file and function in `game/content/README.md`, "Swapping the hook" | camera, controls |
 | Add a preset | see "Presets" above | the sim |

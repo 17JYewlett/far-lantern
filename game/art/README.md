@@ -169,8 +169,8 @@ are `PIXEL_RAMPS` and `CYL_BANDS` in `style.py`.
 
 **Add a part.** Add its row to `CATALOG` and its id to `PALETTE_ORDER` in
 `game/sim/parts.py` (and to the `frozen` dict of
-`test_frozen_part_fields_are_untouched`; the root README's "Changing
-direction" table has the whole list), write `draw_<id>(c: Canvas)` in
+`test_frozen_part_fields_are_untouched`; section 20 of
+`docs/handbook/architecture_advanced.md` has the whole list), write `draw_<id>(c: Canvas)` in
 `stack_parts.py`, `side_parts.py` or `safety_parts.py`, and add it to that
 file's `*_DRAWERS` table (or call `art.register_drawer(id, fn)` from
 elsewhere). Until the drawing

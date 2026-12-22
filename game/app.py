@@ -119,7 +119,7 @@ class AppOptions:
     """Everything the command line can ask for (see main.py)."""
 
     size: tuple[int, int] = config.WINDOW_SIZE
-    scene: str | None = None          # "flight" or "build"; None = let the opening decide (see App.opening_scene)
+    scene: str | None = None          # a name in SCENES; None = let the opening decide (see App.opening_scene)
     preset: str | None = None         # a flight situation to jump to; None = the pad
     design: str | None = None         # starter design name; None = the rocket on the workbench (or the preset's default)
     seed: int | None = None           # None = config.DEFAULT_SEED

@@ -356,8 +356,16 @@ RHEE (warm): A few hundred metres, and a week. Then we fly together. Thank you, 
 -> END
 
 === ending_snug
-@backdrop base night
 @ending snug
+@if walked -> snug_far
+@backdrop base night
+-> snug_storm
+
+=== snug_far
+@backdrop far night
+-> snug_storm
+
+=== snug_storm
 NARRATOR: The storm gets there first. A week of orange dark outside.
 MISSION: Base, this is Earth. A storm is coming. Please stay indoors.
 JUNO (warm): Now that, Earth, we can do.

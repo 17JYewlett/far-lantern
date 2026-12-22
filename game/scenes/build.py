@@ -19,9 +19,10 @@ by the same sun that will light it in flight.
     Esc             put the held part away (with nothing held, the App offers the menu: Esc again goes there)
     MENU button     back to the menu (shown when there is a menu scene)
 
-On a pad (build_pad.py): the left stick moves a pointer, Cross / A clicks, Circle / B removes a part or puts the held one away, L1 / R1 step
-through the parts; mirror, the next goal, a new name and LAUNCH (R2 / RT pulled
-fully) have their own buttons (the "workshop" actions in game/input).
+On a pad (build_pad.py): the left stick moves a pointer, Cross / A clicks,
+Circle / B removes a part or puts the held one away, L1 / R1 step through the
+parts; mirror, the next goal, a new name and LAUNCH (R2 / RT pulled fully) have
+their own buttons (the "workshop" actions in game/input).
 
 LAUNCH does not cut: the panels slide off the edges (BuilderUI.reveal) while
 the camera pulls back to the very framing the flight scene starts with, then

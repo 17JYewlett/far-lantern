@@ -69,8 +69,9 @@ section 5, summarised so the plans below make sense):
 
 **Shared files are hot.** Nearly every feature below needs a small edit in
 `game/content/strings.py`, `game/config.py`, `game/app.py`,
-`game/scenes/tuning.py` or `game/ui/style.py`. The project has no version
-control, so two agents editing one file at once can lose work. Follow
+`game/scenes/tuning.py` or `game/ui/style.py`. Two agents
+editing one file, in one checkout or on two branches, can still lose work or
+conflict. Follow
 AGENTS.md section 8 exactly (re-read, then one small unique edit), and see
 section 12 for which items can run together.
 
@@ -90,7 +91,7 @@ Audited by reading the code and running the game hidden on 2026-11-28.
 | (d) Music | Partly: bundled tracks, by the person's plan | Six bundled MP3 tracks (`assets/music`), streamed one at a time: which plays where is `pick_track` in `game/music.py` (the menu, workshop and free flight, each story, a failed flight, Frost Morning's ending and dedication, a lost ending); `game/music_player.py` plays them and carries a track on where it was left when the game comes straight back to it within two minutes (DECISIONS entry 76). Music on or off on the lid (M). The synthesised sounds are tuned to the tracks' key, E flat (DECISIONS entry 75). While a flight is paused (DECISIONS entry 71) the App sets the mixer's `paused`, which ducks the ambience and the orbit tones (`DUCK_PAUSED`); the streamed track plays on through an Esc pause and pauses only when the window is left (`App.step`). | Crossfades (a change is a cut and a 1.2 s fade in), ducking under dialogue, the engine and the orbit tones, volume sliders. Nobody has listened to the mix |
 | (e) Now playing | Built, cut down | `game/ui/now_playing.py`: a pixel plate with the track's art, drawn over every scene in the top right and placed clear of each scene's own pieces (`now_playing_space` in `game/music.py`; the workshop's sheet, sprue and mat since 2026-12-03). Shown when a new track starts, not when a track resumes; a notice for a track that has stopped slides away | The two-note sound, the decal sliding off its backing, waiting for a quiet moment, the controller notice on the same plate. At 1280x720, 1024x576 and 1920x1080 the workshop has no room for it, so it is not shown there |
 | (f) Sound effects | Partly | 21 synthesised one-shots (`game/audio/oneshots.py` `builders()`: `click`, `place`, `remove`, `error`, `launch`, `stage`, `booster_drop`, `touchdown_soft`, `touchdown_hard`, `crash`, `awaken`, `toast`, `relight`, `snuff`, `tick`, `rumble`, and from `oneshots_flight.py` `chute_open`, `escape_fire`, `escape_jettison`, `fuel_out`, `leak`) and the story murmur (`game/audio/murmur.py`), played from about 55 call sites. The parachute, the escape tower, a dry tank, Frost Morning's seal leak and an abandoned stack's break-up have sounds (`EventReactions` in `game/scenes/flight_effects.py`, DECISIONS entry 76) | Many moments are still silent or borrow a sound that does not fit; the table in section 9 lists them. A torn chute only errs from the key; falling debris is silent. Nobody has listened to any of it |
-| (g) Saving | Partly | Two small JSON files, `saves/last_design.json` and `saves/progress.json`, written atomically and never raising (`game/saves.py` `SaveStore`); read leniently, so a bad part is left out (`Session.start`). Story progress has its own version number inside its slot (`game/content/story/records.py` `SAVE_VERSION = 1`, `game/content/story/state.py` `SAVE_VERSION = 2`). Scripted runs and `--fresh` keep saves in memory (DECISIONS entry 19). A packaged build keeps them, its F12 pictures and its crash notes in the player's application data folder (`game/paths.py`, DECISIONS entry 74) | A version on each file and migrations. A damaged file is skipped and then overwritten at the next save, so its contents are lost; there is no backup. No settings file. Only one paused story run across both stories: starting the other story replaces it (`story_flow.start_story` and `StoryProgress.current`) |
+| (g) Saving | Partly | Three small JSON files, `saves/last_design.json`, `saves/progress.json` and `saves/controls.json`, written atomically and never raising (`game/saves.py` `SaveStore`); read leniently, so a bad part is left out (`Session.start`). Story progress has its own version number inside its slot (`game/content/story/records.py` `SAVE_VERSION = 1`, `game/content/story/state.py` `SAVE_VERSION = 2`). Scripted runs and `--fresh` keep saves in memory (DECISIONS entry 19). A packaged build keeps them, its F12 pictures and its crash notes in the player's application data folder (`game/paths.py`, DECISIONS entry 74) | A version on each file and migrations. A damaged file is skipped and then overwritten at the next save, so its contents are lost; there is no backup. No settings file. Only one paused story run across both stories: starting the other story replaces it (`story_flow.start_story` and `StoryProgress.current`) |
 | (g) Fluid menus | Partly | The lid slides off and the camera eases into free flight; the workshop and the flight ease into each other; Esc twice reaches the menu from flight or the workshop (`App.escape`, `ESC_AGAIN_S` = 2.5 s); the story picker can resume a paused run or start it over (`MenuScene`, `RESTART_KEY`); a flight pauses on its first Esc or when the window is left, under a plate of choices (`game/pause.py`, DECISIONS entry 71); Esc on the lid asks once before quitting (entry 72) | No pause in the workshop or a story's talking scene (no clock runs there), and the pause plate has no Controls or Options row. Menu to story is a cut. Story scenes and story flights hand over with cuts. Esc leaves a story scene in one press but needs two elsewhere. No "Continue". No single place to see your progress |
 
 ## 3. Foundations that several features share
@@ -121,7 +122,9 @@ flowchart LR
 Missing. Each scene draws its own UI and ends its `draw` with
 `renderer.end_frame(ui)` (ARCHITECTURE 4.6); the App draws only the F3
 frame-time line, and draws it *before* the scene so the HUD covers it
-(`App._draw_stats`). Nothing can draw on top of every scene.
+(`App._draw_stats`). `App._draw_over` (the
+renderer's `ui_hook`) draws the now-playing notice and the pause plate over
+every scene; a shared layer for other pages is still missing.
 
 #### Why
 
@@ -230,8 +233,8 @@ the About page, and F2's page.
 
 #### Status today
 
-Missing. The only player-adjustable value is the master volume, and only in
-code (`AudioEngine.set_master`; default `config.AUDIO_MASTER_VOLUME` = 0.6).
+Partly. The player can turn music on or off (`M` on the lid) and change every
+control on the Controls page. The volume is set only in code (`AudioEngine.set_master`; default `config.AUDIO_MASTER_VOLUME` = 0.6).
 Switches such as `HOOK_LANTERN` are for developers, not players.
 
 #### Why
@@ -753,10 +756,13 @@ against; they are not part of the copy.
 > jam whose theme was Be Fast. Build a model rocket on the launch pad, fly
 > it round pocket-sized worlds with real orbits, and race the clock.
 >
-> Everything you see is drawn by code and every sound is made by code. The
-> one exception is the typeface, Jersey 10, by The Soft Type Project
-> Authors, used under the SIL Open Font License 1.1. The game is written in
-> Python with pygame-ce, moderngl and numpy.
+> The rockets, the worlds and the interface are drawn by code, and every
+> sound effect is made by code. The typeface is Jersey 10, by The Soft Type
+> Project Authors, used under the SIL Open Font License 1.1. The game is
+> written in Python with pygame-ce, moderngl and numpy.
+>
+> [The music and its covers: who or what made them, and their licence, to be
+> written by the user.]
 >
 > [How it was made, and who made it: to be written by the user, including
 > any statement the jam asks for about AI assistance.]
@@ -1606,9 +1612,9 @@ What is wrong with it:
 5. **One paused story run in all.** `StoryProgress.current` holds one
    `StoryState`; `story_flow.start_story` replaces it when the other story
    is begun, so a paused Frost Morning is lost by starting Red Dust.
-6. **Saves live beside the code** (`saves.default_dir()` is the project
-   folder unless `FAR_LANTERN_SAVES` is set). In a packaged app that folder
-   is inside the bundle and may be read-only.
+6. **Where saves live.** In a development run, the project folder
+   (`saves.default_dir()`, unless `FAR_LANTERN_SAVES` is set); a packaged
+   build uses the player's application data folder (`game/paths.py`).
 7. Nothing is saved on quit; every save point is an event.
 
 #### What the player experiences
@@ -1819,10 +1825,10 @@ From [docs/ROADMAP.md](../ROADMAP.md), checked against the code:
 
 | Item | Status on 2026-11-28 | Plan |
 |---|---|---|
-| One human playtest | Not done. A scripted playtest was running in the fix workflow; no person has played | A person plays the game start to finish with sound (README, "First things for a human to check"); write down the top three confusions |
+| One human playtest | An early build, on Windows, 2026-11-28 ([PLAYTEST_FEEDBACK.md](../PLAYTEST_FEEDBACK.md)); nothing recorded since the stages that answered it | A person plays the game start to finish with sound; write down the top three confusions |
 | Read the jam rules | Not done | Blocks: music option B, recorded voices, the About page's credits, code written before the jam |
 | Version control | Done 2026-11-28: a git repository on branch `main` (AGENTS.md section 8 has the rules) | Parallel lanes in section 12 can each work on their own branch if the user wants; ask before branching or committing |
-| Packaged build on Windows | Not tried | 11.7 |
+| Packaged build on Windows | Built by the `build.yml` workflow; not recorded as run on a Windows machine | 11.7 |
 | Listening pass | Not done | Every sound, the murmur, and the music when it exists |
 | **Slow time** (a must-have in ROADMAP section 4) | Missing: `,` stops at normal time (`strings.WARP_SLOWEST`); the only slow motion is the 1.3 s after a crash (`REPORT_SLOWMO_SECONDS`) | Add slower levels below 1 (0.5 and 0.25) reached with `,`: either levels below 1 in `config.WARP_LEVELS` with an index for normal time, or `World.time_scale` (it exists for the crash slow motion). Goal clocks count sim seconds, so slow time gives no advantage on time. The warp chip shows "1/2X". Check `tests/test_sim_warp.py`. About 3 to 4 hours |
 | Heading hold | Exists (SAS modes, `T`) | |

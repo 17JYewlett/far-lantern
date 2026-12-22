@@ -176,7 +176,7 @@ Warm, gentle, a little funny. Encouraging rather than sarcastic. Short
 sentences. A failed flight is "briefly airborne", not a disaster. Nearly all
 player-facing text lives in `game/content/strings.py` so a writer can edit it
 in one place; the exceptions (part and world names, the workshop's warnings)
-are listed in the README's "Changing direction" table.
+are listed in [AGENTS.md](../AGENTS.md) section 5, rule 3.
 
 ## Scope of the mockup
 
@@ -194,7 +194,7 @@ look and the architecture.
 | Synthesised audio | Save and resume a whole session | |
 | Flight report card | A proper title and ending | |
 
-See the [README](../README.md) for what actually works today.
+See [handbook/explanation.md](handbook/explanation.md) for what actually works today.
 
 ## Open questions
 

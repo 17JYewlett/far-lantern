@@ -14,8 +14,9 @@ contract is
 [.impeccable/surfaces/game-ui.md](../.impeccable/surfaces/game-ui.md), and
 why it looks this way is [handbook/design.md](handbook/design.md) section 14.
 
-Everything on screen is drawn by code: there are no image files. The one
-bundled file is the pixel font (`assets/fonts/Jersey10-Regular.ttf`). The
+Everything on screen is drawn by code, except the six album covers the
+now-playing notice shows (`assets/music/art/`). The pixel font is bundled too
+(`assets/fonts/Jersey10-Regular.ttf`). The
 renderer lives in `game/render/` and is the only part of the game that talks
 to OpenGL.
 Scenes use it through the frozen interface in

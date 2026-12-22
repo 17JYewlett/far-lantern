@@ -75,10 +75,10 @@ comes from the keyboard and mouse or a PlayStation or Xbox controller, read
 through one table of controls (`game/input`). A pure-Python
 **simulation** (`game/sim`) does the physics in fixed steps and reports what
 happened as events. Sound is synthesised with numpy at start-up and played
-through `pygame.mixer`. There are no image or audio files; the one asset
-is a font (`assets/fonts/Jersey10-Regular.ttf`, SIL Open Font License,
-licence beside it). Besides Python, the repository holds GLSL shaders
-(`game/render/shaders/`) and the three plain-text story scripts
+through `pygame.mixer`. The bundled assets are a font
+(`assets/fonts/Jersey10-Regular.ttf`, SIL Open Font License, licence beside
+it) and six music tracks with their covers (`assets/music/`, played by `game/music.py`). Besides Python, the repository holds GLSL shaders
+(`game/render/shaders/`) and the four plain-text story scripts
 (`game/content/story/scripts/*.story`).
 
 Versions in the project venv (checked): Python 3.12.2, pygame-ce 2.5.8,
@@ -172,15 +172,18 @@ every `import` in `game/` with `ast`:
 |---|---|---|---|
 | `game/config.py` | nothing | nothing | everything |
 | `game/visuals.py`, `game/theme.py` | nothing | nothing | everything |
-| `game/saves.py` | `config` | nothing | everything else |
+| `game/paths.py`, `game/window_size.py` | nothing | pygame (`window_size.py`) | everything |
+| `game/saves.py` | `config`, `paths` | nothing | everything else |
+| `game/music.py`, `game/music_player.py` | `paths`, `content.story.stories`, `ui` | pygame | sim, render, art, audio |
+| `game/pause.py`, `game/pause_sound.py` | `config`, `content.strings`, `input`, `ui`, `audio.tuning`, `scenes.flight_view` | pygame | sim, render, art |
 | `game/sim` | `config`, `visuals` | numpy | pygame, moderngl, render, ui, audio, content, scenes |
-| `game/render` | `config`, `visuals` | pygame, moderngl, numpy | sim, ui, art, content, theme (the theme is passed in) |
+| `game/render` | `config`, `paths`, `visuals` | pygame, moderngl, numpy | sim, ui, art, content, theme (the theme is passed in) |
 | `game/art` | `config`, `theme`, `sim.parts` | pygame, numpy | render, ui, content, the rest of sim |
 | `game/audio` | `config` | pygame (only `engine.py`), numpy | everything else |
-| `game/ui` | `config`, `theme`, and `content.story` in two files (below) | pygame, numpy | sim, render, art, audio |
+| `game/ui` | `config`, `paths`, `theme`, and `content.story` in two files (below) | pygame, numpy | sim, render, art, audio |
 | `game/input` | its own package | pygame (not `actions.py` or `tuning.py`) | everything else (the App passes `config.CONTROLLER` in) |
-| `game/content` | `config`, `theme`, `sim.bodies`, `sim.events`, `input.actions` (only `key_words.py`) | nothing | pygame, moderngl, render, ui, audio, scenes, the rest of `input` |
-| `game/content/story` | its own package, `sim.events`, `sim.orbit`, `sim.parts`, `sim.system_gen` | nothing | pygame, moderngl, render, ui, audio, scenes |
+| `game/content` | `config`, `theme`, `sim.bodies`, `sim.events`, `sim.system_gen`, `input.actions` (only `key_words.py`) | nothing | pygame, moderngl, render, ui, audio, scenes, the rest of `input` |
+| `game/content/story` | its own package, `config`, `paths`, `content.key_words`, and the pure sim: `events`, `flight`, `orbit`, `parts`, `prediction`, `system_gen`, `vessel` | nothing | pygame, moderngl, render, ui, audio, scenes |
 | `game/scenes` | everything above | pygame, numpy | `game.app` at run time (only under `TYPE_CHECKING`) |
 | `game/app.py` | `config`, `saves`, `theme`, `audio`, `content.strings`, `input.device`, `input.pad`, `render`, `scenes.base`, `scenes.key_text`, `scenes.presets`, `scenes.session`, `ui` | pygame | the scenes' own modules at import time: they load lazily ([3.2](#32-the-scene-registry)), and `App.begin` imports `scenes.menu.start_story` inside the function for `--story` |
 
@@ -2195,8 +2198,8 @@ the page) remains for the menu's box art, whose sky is known.
 
 ## 12. Audio
 
-`game/audio`. Every sound is synthesised with numpy at start-up; there are no
-audio files. Full notes: [game/audio/README.md](../../game/audio/README.md).
+`game/audio`. Every sound effect is synthesised with numpy at start-up; the
+package has no audio files (the bundled music is `game/music.py`'s). Full notes: [game/audio/README.md](../../game/audio/README.md).
 
 ### 12.1 Shape
 
@@ -2313,9 +2316,10 @@ seven off (AGENTS.md section 4).
 | `STORY_MODE` | the menu offers STORY and `--story` works | no story picker, no LEARN TO FLY; `--story` has no choices |
 | `TUTORIAL` | kit 0, LEARN TO FLY, on the lid and first on the picker (needs `STORY_MODE`) | no kit 0; `stories.listing()` leaves the tutorial out, so the picker and the menu are as before. `--story round_before_tea`, the story smoke and the tests keep it |
 | `CONTROLLER` | PlayStation and Xbox pads, their button pictures and the last-device rule (`game/input`) | the keyboard and mouse only; `Pads` is built disabled and no controller code starts. The Stage 7.5b pull request measured the full suite (1270 passed) and `SMOKE OK` with it off |
+| `PAUSE` | the first Esc in a flight, or leaving the window, holds the game (`game/pause.py`) | nothing pauses: the first Esc shows the note again |
 
 The all-switches-off measurement above was taken before `CONTROLLER`
-existed; it has not been run again with all eight off.
+and `PAUSE` existed; it has not been run again with all nine off.
 
 ### 13.2 The hook: waking worlds and the lantern
 
@@ -2557,7 +2561,8 @@ warning is heard once a run, never again in a retry or a later flight. It never 
 
 ### 14.5 Stories as data: `Story` and `Beat`
 
-`stories.STORY_ORDER == ("frost_morning", "red_dust", "round_before_tea")`;
+`stories.STORY_ORDER == ("frost_morning", "red_dust", "io_eruption",
+"round_before_tea")`;
 `stories.get(id)` (KeyError if unknown), `find(id)` (None), `listing()`
 (`StoryInfo` for the picker; it leaves the tutorial out while
 `config.TUTORIAL` is off). The menu puts the tutorial first on the picker as
@@ -2585,38 +2590,26 @@ the story's quests) or `card` (the end card). Its fields drive the flow:
 | `rewards` | evidence added when this flight succeeds (scripts never add it) |
 | `skippable` | the player may leave this flight unfinished and go on without its rewards |
 | `ending` | this scene is an ending; leaving it records that ending |
+| `out_knot` | a scene the clock can run out in goes on from this knot at its next menu (Frost Morning's meeting) |
+| `on_fail` | `(reason, n, beat id)`: the n-th such failure goes to that beat, with no hint card |
+| `on_off_target` | where a soft landing away from the site goes, instead of the flight carrying on |
 
-The three stories' beats (from `stories/*.py`):
-
-```
-Frost Morning (DAWN IN 02:30)
-  shop (scene) -> cold_soak (flight, skippable, rewards stiff_seal, interrupt) -> meeting (scene, stops the clock)
-     meeting --held--> held (scene) -> afternoon_launch (flight, watched) -> ending_held -> credits -> card
-     meeting -------> launched (scene) -> dawn_launch (flight: leak at T+2, abort, chute) -> ending_pulled_away -> credits -> card
-  clock out before the meeting (shop or cold_soak): too_late (scene, stops the clock) -> launched -> ...
-
-Red Dust (STORM IN 03:45)
-  call (scene) -> down (flight from low orbit to the base, interrupt) -> boarding (scene)
-     -> up (flight from the base to orbit, crew aboard, interrupt, stops the clock) -> ending_rescued -> card
-  clock out at any beat before ending_rescued: ending_snug -> card
-
-Round Before Tea (TEA IN 03:30), the tutorial
-  morning (scene) -> up (flight first_up from Earth's pad, interrupt)
-     -> home (flight first_home from a 280 m orbit, interrupt, stops the clock) -> ending_home -> card
-  clock out at any beat before ending_home: ending_tea -> card
-```
+The four stories' beats are in `stories/*.py`, and told step by step, with every
+route, in each story's chapter of [explanation.md](explanation.md).
 
 ### 14.6 The flow
 
 `flow.py` decides what comes next. Outcomes: `done` (a scene reached END or
-a flight succeeded), `failed` (the same flight again; the clock keeps
-running), `skipped` (a skippable flight left unfinished), `interrupted`
+a flight succeeded), `failed` (the same flight again, unless `on_fail`
+routes it; the clock keeps running), `off_target` (a soft landing away from
+the site, on a beat with `on_off_target`), `skipped` (a skippable flight left unfinished), `interrupted`
 (only when `flow.interrupted(state)`: the clock is out on an `interrupt`
 beat).
 
-`next_beat(state, outcome)`, in priority order: after the card, None; the
+`next_beat(state, outcome, reason=None)`, in priority order: after the card, None; the
 clock out on a beat with `on_out` goes there whatever the outcome; `failed`
-returns the same beat; the beat's `branch` conditions in order; `next`.
+goes where `on_fail` sends this failure, else returns the same beat;
+`off_target` goes to `on_off_target`; the beat's `branch` conditions in order; `next`.
 Outcomes that do not fit (skipping a scene, interrupting with time left)
 raise `FlowError`.
 
@@ -2918,7 +2911,7 @@ Building the world (`build_world`): a flight that starts `landed` takes the
 kept world of the flight before (`run.kept_world`) and `refit`s it, as `R`
 would start it: the throttle closed, warp back to 1x and every tank at
 `start_fuel` (the flight's `Flight.fuel`, else the mission's fill: Red
-Dust's climb uses `CLIMB_FUEL`, 0.7). Otherwise `place` puts a fresh
+Dust's climb uses `CLIMB_FUEL`, 0.5). Otherwise `place` puts a fresh
 mission world's rocket at the start and applies `Flight.fuel`: the mission's
 own start (`missions.start_mission`), then the flight's. A `pad` start for a
 rocket whose mission starts in orbit puts it on the pad (`place_on_pad`:
@@ -3152,7 +3145,7 @@ All in `tools/`, all hidden, none writes into `saves/`.
 | Tool | Does | Done when |
 |---|---|---|
 | `smoke.py --out DIR [--no-shots]` | the whole free-flight loop in one hidden window at fixed 1/60 s: menu (2, Esc, 1, Esc Esc), workshop clicks, launch ease, autopilot ascent, rails warp with the map, a moon landing (the hook and the card), a crash (slow motion, card, R, B), a workshop edit and save reload; per-stage frame times. Saves go to `DIR/saves` | prints `SMOKE OK` (checked: it did, 4602 frames) |
-| `story_smoke.py --out DIR [--only RUN] [--size WxH] [--no-shots]` | seven runs (`RUNS`) through the real scenes with posted keys: `frost_held`, `frost_pulled` (one missed abort), `frost_too_late`, `red_rescued`, `red_snug`, `tea_home` (the tutorial, flown by its call-outs), `tea_out`; reading time spent at the lint's estimate; autopilots stand in for hands where needed | prints `STORY SMOKE OK`; fails a timed run over `RUN_TIME_MAX_S`, and `tea_home` over 4 minutes (`TEA_LIMIT_S`). The latest run times are in [STORY.md](../STORY.md#measured-run-times) |
+| `story_smoke.py --out DIR [--only RUN] [--size WxH] [--no-shots]` | 27 runs, one module per story in `tools/story_runs/` (AGENTS.md section 4 names them), through the real scenes with posted keys; reading time spent at the lint's estimate; autopilots stand in for hands where needed | prints `STORY SMOKE OK`; fails a timed run over `RUN_TIME_MAX_S`, and `tea_home` over 4 minutes (`TEA_LIMIT_S`). The latest run times are in [STORY.md](../STORY.md#measured-run-times) |
 | `story_lint.py [FILES]` | the lint on every script | exit 0 |
 | `shots.py --out DIR [--only ...] [--frames N] [--size WxH]` | every preset, the workshop, menu and picker through `main.py` in its own process, plus a contact sheet and a timing table | look at the PNGs |
 | `sim_report.py [--fly] [--missions] [--markdown] [--seed N]` | the system and part tables for both systems, the designs, flown mission times | paste into PHYSICS.md |
@@ -3161,7 +3154,7 @@ All in `tools/`, all hidden, none writes into `saves/`.
 | `ui_sheet.py --out DIR [--only kit\|hud\|builder\|report] [--bench]` | kit pages and UI sheets at three sizes; HUD cost | look |
 | `audio_check.py [--out DIR] [--listen]` | measures every clip against limits, writes WAVs and a 76 s scripted flight mix; `--listen` plays them (needs a human) | exit 0 |
 | `pad_smoke.py --out DIR [--style xbox] [--size WxH] [--no-shots]` | the game played with a synthetic controller (a `CONTROLLERDEVICEADDED` event with a name, then button and axis events, which take a real pad's path); never starts SDL's controller support | prints `PAD SMOKE OK` (checked 2026-11-29, `--no-shots`: 994 frames) |
-| `controls_table.py [--markdown]` | every action's keys and PlayStation and Xbox buttons from the default `Bindings`, one table per context | the tables; `--markdown` is what the root README's "Controls" holds |
+| `controls_table.py [--markdown]` | every action's keys and PlayStation and Xbox buttons from the default `Bindings`, one table per context | the tables; `--markdown` is what `game/scenes/README.md`'s "Controls" holds |
 
 **Driving the game from a script** (posting keys, holding keys, clicking the
 workshop) is documented with a worked example in `game/scenes/README.md`,
@@ -3189,7 +3182,7 @@ A tunable number never goes inside logic. Where each kind lives:
 
 | File | Owns |
 |---|---|
-| `game/config.py` | the loop (`TITLE`, `WINDOW_SIZE`, `TARGET_FPS`, `PHYSICS_DT`, `MAX_FRAME_DT`, `DEFAULT_SEED`), the grid and terrain (frozen), warp levels, the eight switches, landing rules, render and renderer knobs, every sim constant (`SIM_*`, `CRASH_SPEED`), parachute, escape and failure numbers, `SIM_TIME_OF_DAY`, audio headline knobs, saves folder |
+| `game/config.py` | the loop (`TITLE`, `WINDOW_SIZE`, `TARGET_FPS`, `PHYSICS_DT`, `MAX_FRAME_DT`, `DEFAULT_SEED`), the grid and terrain (frozen), warp levels, the nine switches, landing rules, render and renderer knobs, every sim constant (`SIM_*`, `CRASH_SPEED`), parachute, escape and failure numbers, `SIM_TIME_OF_DAY`, audio headline knobs, saves folder |
 | `game/sim/parts.py`, `game/sim/system_gen.py` | parts and worlds as data rows |
 | `game/sim/*.py` module constants | model constants owned by the sim, e.g. `partgraph.AERO_*`, `ENGINE_CLEARANCE_CELLS`, `flight.FELT_SMOOTHING`, `world.ORBIT_CHECK_STEPS`, `PAD_HALF_WIDTH_M`, `design.THRUST_OFFSET_WARN_M`, `failure.PENDING_BUSY_S` |
 | `game/scenes/tuning.py` | camera, drawing, controls, effects, presets, the report sequence, the opening, the workshop |

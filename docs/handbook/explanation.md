@@ -77,7 +77,7 @@ three kits:
 |---|---|
 | **Learn to fly** (key 0) | The tutorial: **Round Before Tea**, a story of about three minutes that teaches a first flight over the radio, one key a step: lift off, lean over, coast up, steering help on prograde, faster time, full power into orbit; then retrograde, the burn back, the parachute and a soft landing. Highlighted for a first-time player; behind `config.TUTORIAL` (section 11.6). |
 | **Free flight** (key 1) | A sandbox. Build a rocket on a grid in a workshop that is the launch pad itself, then fly it with real orbital mechanics around pocket-sized worlds (the home world, Earth, is 1 km in radius). Every flight is timed against a goal with a par time. Landing on a sleeping world wakes it. |
-| **Story** (key 2) | Three short stories, each played against a countdown and each meant to take at most 4 to 5 minutes: **Round Before Tea**, the tutorial (key 0 on the picker too); **Frost Morning**, a fictional story that carries the real lessons of the 1986 Challenger loss; and **Red Dust**, a rescue on Mars in an invented 2042. |
+| **Story** (key 2) | Four short stories, each played against a countdown and each meant to take at most 4 to 5 minutes: **Round Before Tea**, the tutorial (key 0 on the picker too); **Frost Morning**, a fictional story that carries the real lessons of the 1986 Challenger loss; **Red Dust**, a rescue on Mars in an invented 2042; and **Warm Ground**, a rescue from a camp on Io beside a waking volcano, in an invented 2071. |
 
 Four ideas carry everything:
 
@@ -98,9 +98,10 @@ Four ideas carry everything:
 The look is one visual world, **Sprue and Decals**: pixel art on a single
 integer grid, styled as a plastic model kit (sprue frames, numbered parts,
 waterslide decals, one-ink instruction sheets, hazard tape). Worlds, rockets
-and particles are drawn by shaders and code; every sound is synthesised. The
-only bundled asset is one font, Jersey 10 (SIL Open Font License,
-`assets/fonts/Jersey10-Regular.ttf` with `Jersey10-OFL.txt`).
+and particles are drawn by shaders and code; every sound effect is synthesised.
+The bundled files are one font, Jersey 10 (SIL Open Font License,
+`assets/fonts/Jersey10-Regular.ttf` with `Jersey10-OFL.txt`), and six music
+tracks with their covers (`assets/music/`).
 
 It plays with the keyboard and mouse, or with a PlayStation or Xbox
 controller. The device used last decides which keys or button pictures every
@@ -127,7 +128,7 @@ flowchart TD
     menu -- "Esc twice, or Quit" --> quit([quit])
     menu -- "C Controls" --> controls[Controls page]
     controls -- "Esc or Backspace" --> menu
-    picker -- "0 / 1 / 2" --> storyrun[Story run: beats in order]
+    picker -- "0 / 1 / 2 / 3" --> storyrun[Story run: beats in order]
     picker -- "Esc or Backspace" --> menu
 
     ff -- "no: the cold open" --> flight[Flight on the pad]
@@ -372,7 +373,7 @@ Ground) with its clock decal at full time (DAWN IN 02:30, STORM IN 03:45,
 ERUPTION IN 03:00) or the paused
 time, and the story's blurb from `story/text.py` `STORY_BLURBS`; for Round
 Before Tea, the Teaspoon on Earth's pad by day with TEA IN 03:30. The contents
-list reads "3 stories, 3 clocks" (two without the tutorial) and "Spare time
+list reads "4 stories, 4 clocks" (three without the tutorial) and "Spare time
 not included". With the tutorial listed, the story names on the picker's
 cards are set in the smaller stencil, since "Round Before Tea" does not fit
 the larger one.
@@ -859,9 +860,8 @@ along the nose with 30 % of the push to the side, so the pod climbs off the
 rocket's line. When the motor is spent the tower falls away (the sim's
 `escape_jettisoned` event) and the parachute can open. Toasts: "Escape tower!
 Pulling clear." or "No escape tower to fire." (`FlightControls.escape`).
-`strings.ESCAPE_JETTISONED` ("Tower away. The parachute is free.") exists,
-but no event handler shows it yet: `EventReactions` has no handler for the
-escape, parachute, failure or break-up events.
+`strings.ESCAPE_JETTISONED` ("Tower away. The parachute is free.") shows as
+the tower falls (`EventReactions.on_escape_jettisoned`).
 
 ### 5.7 Air and drag
 
@@ -2054,11 +2054,11 @@ flowchart TD
 | `far` | scene | 20 | Rhee: "Down safe, but past the ridge. The beacon says how far." Juno: hop over, or we walk to you. Rhee: "On foot, a minute and a half. A hop is quicker, if you land it." **Hop over to them.** (`walked` 0) or **Wait. They'll walk to you.** (`walked` 1) | `hop`, or `walk` when `walked`; `ending_apart` if the storm is out |
 | `hop` | flight | 40 | *Hop Over* (quest `hop`): from where the lander stands (`Start(where="last")`; `R` starts there again), tanks at 40 % (`HOP_FUEL`), steering on hold. The radio: `W` to lift gently, lean towards the beacon; `X` when the touchdown mark reaches the base; `T` until RETRO, then `W` to set down soft. The descent's landing step; a crash or a lost engine retries | `boarding`; `ending_apart` if the storm arrives (it ends the flight) |
 | `walk` | scene | 20 | Three helmets leave the airlock, pulling a loaded sledge. `@spend 45`; Pip counts steps ("Two hundred and two"); Juno: "Pip, if you count all the way there, I'm carrying you." `@spend 45` again (`WALK_S`, 90 s in all). In time: three dusty helmets wave at your window. Too late: "The dust comes down like a curtain", and Rhee turns them back to the base (`walk_caught`) | `boarding`; `ending_apart` if the clock runs out |
-| `boarding` | scene | 30 | `@demo boarding`: the three crew run to the lander. Rhee: "We can lift three of us and one thing more. Engine, samples, or our spare tank." Juno: fix the engine at home and the base flies again next season; Pip: my whole first year. **The cargo** (`cargo`: 1 the engine, 2 the samples, 3 the tank), then Pip's rock (`took_rock`): **Bring the rock.** ("I've named it Four Minutes.") or **No time, Pip!** ("Bye, rock. You were a good rock."). "Three aboard, all counted. Go." | `up`; `ending_snug` if the storm is out |
+| `boarding` | scene | 30 | `@demo boarding`: the three crew run to the lander, at the base, or out where it came down if they walked (`boarding_far`). Rhee: "We can lift three of us and one thing more. Engine, samples, or our spare tank." Juno: fix the engine at home and the base flies again next season; Pip: my whole first year. **The cargo** (`cargo`: 1 the engine, 2 the samples, 3 the tank), then Pip's rock (`took_rock`): **Bring the rock.** ("I've named it Four Minutes.") or **No time, Pip!** ("Bye, rock. You were a good rock."). "Three aboard, all counted. Go." | `up`; `ending_snug` if the storm is out |
 | `up` | flight | 60 | Climb back to orbit with the cargo (13.5); a crash is the beat's route (`on_fail=(("crashed", 1, "ending_silence"),)`) | `ending_rescued`; `ending_snug` if the storm arrives mid-flight; `ending_silence` on a crash. Stops the clock |
 | `ending_rescued` | scene | 20 | From orbit: "Below you, the storm tucks the base in like a red blanket. Up here, the sun is out." Mission finally warns of a storm; Rhee: "Counted again, to be sure. Still four. Thank you, pilot." What came and what stayed (`rescued_engine`, `rescued_samples`, `rescued_tank`), then Pip's rock if it came ("And Four Minutes. The first rock ever rescued from Mars."). Records ending `rescued` | `card` |
 | `ending_apart` | scene | 20 | The base at night: "For a week the world outside is orange and dark. Your lander waits alone in it." If they walked, Pip: "I counted every step. Both ways." Juno's radio check on day four; Mission: "A storm is coming! Please stay indoors."; Rhee: "A few hundred metres, and a week. Then we fly together. Thank you, pilot." Nobody is lost. Records ending `apart` (**A Week Apart**) | `card` |
-| `ending_snug` | scene | 20 | The base at night: "The storm gets there first. A week of orange dark outside." Mission says to stay indoors; Juno: "Now that, Earth, we can do."; Pip: "Snowed in by dust. It's quite snug." A line for what was aboard (`snug_engine`, `snug_samples`, `snug_tank`), Rhee's "Everyone's safe. When it clears, we fly.", and the rock's line if it came. Records ending `snug` | `card` |
+| `ending_snug` | scene | 20 | The base at night (or the lander out where it stands, if they walked: `snug_far`): "The storm gets there first. A week of orange dark outside." Mission says to stay indoors; Juno: "Now that, Earth, we can do."; Pip: "Snowed in by dust. It's quite snug." A line for what was aboard (`snug_engine`, `snug_samples`, `snug_tank`), Rhee's "Everyone's safe. When it clears, we fly.", and the rock's line if it came. Records ending `snug` | `card` |
 | `ending_silence` | scene | 20 | Only the narrator and Mission speak. "The lander never reaches orbit, and nobody comes home from the climb." Mission, late: "We saw you lift off. Lovely flying!" "In the empty base, the light is still on." One small thing waits: the rock by the airlock (if it stayed), Pip's samples on the shelf (if the engine went), or Juno's engine in tidy pieces. Mission: "Tell us when you're all aboard. We're listening." Records ending `silence` (**Still Calling**). Every knot is marked `# LOST ENDING` (approved by the person on 2026-11-30) | `card` |
 | `card` | card | 10 | Rescued, A Week Apart, Snug or Still Calling, the time, the best to that ending (NEW BEST only for Rescued) | the picker |
 
@@ -2081,8 +2081,8 @@ flowchart TD
 | | |
 |---|---|
 | Rocket | the same lander, with three crew aboard (3 x `CREW_MASS_KG` = 240 kg of cargo, `CREW_BOARDING` in `story_director.py`) |
-| Start | where the last flight came to rest (`Start("landed", "mars", site="base", where="last")`: the descent's or the hop's): the director keeps that `World` (`StoryFlow.kept_world`), so its spot and the sky carry on, and refits it as `R` would start it, however the landing went (`StoryDirector.refit`): the engine off, the tanks at `CLIMB_FUEL` (40 %, through `Flight.fuel`; 70 % with the spare tank, `TANK_FUEL`) and the steering help on hold (`START_STEERING`), never the descent's retrograde, which on a climb points straight down. After a resume, which has no kept world, it starts where the save noted the rocket stood (`StoryState.rest`), else at the base site in the afternoon (`Flight.time`). `R` starts it again at the same place |
-| Cargo | the boarding's choice, as loadouts (`Flight.loadouts`, applied at the start and on each retry): Juno's engine adds 400 kg (`ENGINE_KG`), the samples 120 kg (`SAMPLES_KG`), the spare tank fills to 70 %. With the engine aboard, the liftoff line goes on: "She's heavy with my engine. Don't waste a drop." On the autopilot the heavy climb reached orbit with 0.114 of the tank left, the samples' with 0.155 |
+| Start | where the last flight came to rest (`Start("landed", "mars", site="base", where="last")`: the descent's or the hop's): the director keeps that `World` (`StoryFlow.kept_world`), so its spot and the sky carry on, and refits it as `R` would start it, however the landing went (`StoryDirector.refit`): the engine off, the tanks at `CLIMB_FUEL` (50 %, through `Flight.fuel`; 70 % with the spare tank, `TANK_FUEL`) and the steering help on hold (`START_STEERING`), never the descent's retrograde, which on a climb points straight down. After a resume, which has no kept world, it starts where the save noted the rocket stood (`StoryState.rest`), else at the base site in the afternoon (`Flight.time`). `R` starts it again at the same place |
+| Cargo | the boarding's choice, as loadouts (`Flight.loadouts`, applied at the start and on each retry): Juno's engine adds 400 kg (`ENGINE_KG`), the samples 120 kg (`SAMPLES_KG`), the spare tank fills to 70 %. With the engine aboard, the liftoff line goes on: "She's heavy with my engine. Don't waste a drop." On the autopilot the heavy climb reaches orbit with 0.19 of the tank left, the samples' with 0.23 |
 | Objectives | "Lift off on full power" (a `liftoff` step whose plate shows `Z` Full power on the ground; DECISIONS entry 83), then "Climb back to orbit" (the situation becomes `orbiting` round Mars: a low point above the 90 m air top and the hills) |
 | What the player does | `Z` (or Space); lean over early (`A` `D`) and burn sideways; orbit is above the storm's dust (which reaches 100 m) |
 | Fails on | tipping over and losing the engine (`part_lost`; hint: "She tipped and lost her engine. Lean over gently: tap A or D, a little at a time.") or leaving Mars for good (`adrift`; "Off she goes, out past Mars's pull. Lean over early and burn sideways, not straight up.") retries. **A crash is final**: the beat's route goes to `ending_silence` at once, with no hint card, and the game cuts away before anything is seen |
@@ -2246,8 +2246,8 @@ be by the script lint (`game/content/story/lint.py`):
   of what happened and no blame on the apprentice ("This was never yours to
   carry"; Sconce: "I said go, and I will carry it"). It comes nearer the
   real event than anything else in the game, so, like the dedication, its
-  words need a person's approval before it ships ([DECISIONS.md](../DECISIONS.md)
-  entry 63).
+  words were approved by a person (2026-11-30) and never change without one
+  ([DECISIONS.md](../DECISIONS.md) entry 63).
 - **No villain.** The antagonist is pressure: the schedule, a planet watching,
   "it worked last time". Nobody is mocked.
 - **No likenesses and no imitated real voices.** The cast are flames in jars;
@@ -2400,7 +2400,7 @@ game/app.py              window, GL context, main loop, scene registry (SCENES),
 game/config.py           cross-module numbers and the feature switches
 game/theme.py            colour and font roles (Sprue and Decals is ACTIVE)
 game/visuals.py          how a world looks, shared by the sim and the renderer
-game/saves.py            the two JSON save files
+game/saves.py            the three JSON save files
 game/sim/                the simulation: pure Python, no pygame, deterministic, tested headless
 game/render/             moderngl pipeline: HDR scene, worlds, atmospheres, bloom, particles, sprites
 game/art/                procedural rocket-part sprites and the pad
@@ -2414,7 +2414,8 @@ game/content/story/      the story engine, the four stories as data, the .story 
 game/scenes/             where the modules meet: menu, workshop, flight, story scenes and director
 tests/                   pytest, headless
 tools/                   smoke runs, screenshot tools, reports, the script lint
-assets/fonts/            the one bundled font and its licence
+assets/fonts/            the bundled font and its licence
+assets/music/            the six bundled music tracks and their covers
 docs/                    the documents (this handbook is docs/handbook/)
 ```
 
@@ -2466,6 +2467,7 @@ from `game.content.story`.
 | `STORY_MODE` | the menu offers STORY | story mode hidden (and so the tutorial's kit 0); `--story` accepts nothing |
 | `TUTORIAL` | kit 0, LEARN TO FLY, on the lid and first on the picker; highlighted for a first-time player | no kit 0, and the picker lists only Frost Morning, Red Dust and Warm Ground. `--story round_before_tea`, the story smoke and the tests still have the story |
 | `CONTROLLER` | PlayStation and Xbox pads, their button pictures and the last-device rule | the keyboard and mouse only, and no controller code starts |
+| `PAUSE` | the first Esc in a flight, or leaving the window, holds the game | nothing pauses: the first Esc shows the note again |
 
 ### 18.2 The command line (`main.py`)
 
@@ -2513,9 +2515,7 @@ the old clock lengths) have been fixed in those documents. What still lags:
 
 | Where | Says | The code |
 |---|---|---|
-| `main.py` docstring, `game/content/README.md` | two or three stories | four (`stories.STORY_ORDER`) |
-| docstring of `game/scenes/build.py` | Esc with nothing held quits | Esc offers the menu first (section 2.5) |
-| docstring of `game/app.py` `AppOptions.scene` | "flight" or "build" | six scene names (`game.app.SCENES`) |
+| `PRODUCT.md` | principles written before the jam theme | the game as this handbook describes it |
 
 The live list is in [AGENTS.md](../../AGENTS.md) section 11.
 

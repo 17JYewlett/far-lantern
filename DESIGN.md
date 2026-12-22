@@ -133,10 +133,11 @@ two differ, this file follows the code. The machine-readable extras (tonal
 ramps, motion, component snippets) are in `.impeccable/design.json`.
 
 Units. Every size here is a LOGICAL pixel on the kit's grid. The window is
-drawn at about 640 x 360 logical pixels and scaled up by a whole number K
-with nearest-neighbour: `K = max(1, round(window_height / 360))`
-(`game/ui/kit.py`, `LOGICAL_HEIGHT`), so K is 2 at 1280x720 and 1024x576 and 3
-at 1920x1080. Multiply by K for screen pixels. Colours are the roles in
+drawn at 800 x 450 logical pixels at the default 1600x900 and scaled up by a
+whole number K with nearest-neighbour:
+`K = max(1, int(window_height / 380 + 0.5))` (`game/ui/kit.py`,
+`LOGICAL_HEIGHT`), so K is 2 at 1600x900, 1280x720 and 1024x576 and 3 at
+1920x1080. Multiply by K for screen pixels. Colours are the roles in
 `game/theme.py` (`SPRUE_AND_DECALS`, the `ACTIVE` theme); code asks for a role
 by name, never a literal.
 
@@ -259,8 +260,8 @@ sheet (560 wide for the flight card, 440 for the story card, cut to the
 canvas less 8 a side), inset 18, two columns split 48/52 with a 16 gutter.
 
 Responsive behaviour is the grid itself: K grows by whole steps and the
-logical canvas changes shape (640 x 360 at 720p and 1080p, 512 x 288 at
-576p). Layouts read the logical size and drop optional pieces rather than
+logical canvas changes shape (800 x 450 at 1600x900, 640 x 360 at 720p and
+1080p, 512 x 288 at 576p). Layouts read the logical size and drop optional pieces rather than
 shrink them.
 
 **The Centre-Belongs-To-The-World Rule.** No interface box floats in the middle of the flight screen. The opening call-out points at the rocket from beside it; cards are the one full-page exception, shown when flight has stopped.

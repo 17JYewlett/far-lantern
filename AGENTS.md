@@ -58,17 +58,18 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   the player can change on the Controls page.
 - **Look.** The interface is pixel art in one visual world, *Sprue and
   Decals* (plastic model kits), drawn on one integer pixel grid. The worlds
-  and rockets are drawn by a moderngl HDR renderer. Everything is drawn by
-  code and every sound is synthesised; the one bundled file is the font
-  Jersey 10 (SIL Open Font License).
+  and rockets are drawn by a moderngl HDR renderer. The game is drawn by
+  code and its sound effects are synthesised; the bundled files are the font
+  Jersey 10 (SIL Open Font License) and six music tracks with their covers
+  (`assets/music/`).
 - **Stack.** Python 3.12, pygame-ce 2.5.8, moderngl 5.x, numpy 2.x,
   pytest. Desktop only, OpenGL 3.3 core. Developed on macOS (Apple silicon);
-  no other machine has been tried.
+  an early build was played on Windows (docs/PLAYTEST_FEEDBACK.md).
 - **Status.** The whole game runs and is checked by scripts and hidden
   screenshots: about 1800 tests (the count grows), an end-to-end smoke, a
   story smoke that plays all four stories to every ending, and a pad smoke
-  that plays with a synthetic controller. No person has played it, listened
-  to it or tried a real controller.
+  that plays with a synthetic controller. The one playtest on record is of
+  that early build (2026-11-28); no listening pass or real controller is.
 - **Version control.** The project is a git repository (branch `main`, first
   commit 2026-11-28, on GitHub). Work on a branch of your own and open a pull
   request; a person merges into `main` (section 8).
@@ -306,10 +307,12 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
 8. **Units are metres, seconds, kilograms, radians.** World +y is up. A
    vessel with `angle = a` points its nose along `(cos a, sin a)`. Screen
    space is pixels, origin top left, +y down.
-9. **No downloaded assets.** Art is procedural and sound is synthesised. The
-   only bundled file is `assets/fonts/Jersey10-Regular.ttf` with its licence
-   `Jersey10-OFL.txt`; it is first in the font chains in `game/theme.py`
-   (`PIXEL_FONT`), and system fonts are only a fallback. Adding any other
+9. **No new downloaded assets.** Art is procedural and sound effects are
+   synthesised. The bundled files are `assets/fonts/Jersey10-Regular.ttf` with
+   its licence `Jersey10-OFL.txt` (first in the font chains in `game/theme.py`,
+   `PIXEL_FONT`; system fonts are only a fallback) and the person's six music
+   tracks with their covers in `assets/music/` (`game/music.py`; no licence
+   for them is recorded in the project yet). Adding any other
    file (a font, a sound, an image) needs the user's approval first, naming
    the file, its source, its licence and its size.
 10. **Shaders are `#version 330`.** macOS gives OpenGL 4.1 core and rejects
@@ -375,7 +378,7 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     `game.config` and the standard library; `game/ui` never imports it, and
     `game/content` imports only `game/input/actions.py`. A pad press is never
     posted as a keyboard or mouse event: it becomes an action inside the App
-    and the scene. Esc, F3, F12 and the lid's `C` are the App's or the
+    and the scene. Esc, F3, F12 and the lid's `C` and `M` are the App's or the
     menu's own keys, not actions; the pad's Options / Menu button reaches
     the same Esc entry point (`App.press_escape`): in a flight it pauses
     (DECISIONS entry 71), and on the lid it asks once before quitting
@@ -516,6 +519,7 @@ app.step(1 / 60)
   `tools/smoke.py`).
 - The menu: `0` LEARN TO FLY (the tutorial story, started at once), `1`
   FREE FLIGHT, `2` STORY, `C` CONTROLS (the Controls page, at once),
+  `M` music on or off,
   Up/Down and Enter, the mouse. On the story picker
   the tutorial is `0` too, and the other stories are `1`, `2` and `3`
   (Frost Morning, Red Dust, Warm Ground, in `stories.STORY_ORDER`). The
@@ -624,8 +628,7 @@ check, and every request for another owner.
 
 The features still to come are in
 [docs/handbook/tocome.md](docs/handbook/tocome.md): an About page and more
-teaching (the flying tutorial exists), music,
-track-change notifications with album art, general sound effects, proper
+teaching (the flying tutorial exists), general sound effects, proper
 saving, and smoother menus and progression. Controllers and the Controls
 page were built in Stage 7.5, cut down for the jam; what was left out is
 still there (rumble, the light bar; the pause plate has no Controls or Options row). The plan the late
@@ -769,7 +772,7 @@ most:
   `SPEC_ENDINGS`), and so is the picker's list of stories. `Story.radio_knots`
   lists only the knots a flight's triggers play; a radio knot reached by an
   `@if` jump from one (Red Dust's `radio_liftoff_heavy`) is not listed. The full
-  recipes are in the README's "Changing direction" table.
+  recipes are in docs/handbook/architecture_advanced.md section 20.
 - **A routed failure leaves at once.** A flight beat with `Beat.on_fail`
   sends that failure to its target with no hint card: in a script, crashing
   Red Dust's or Warm Ground's climb on purpose (the smoke's `Run(crash=...)`)

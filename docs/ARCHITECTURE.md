@@ -19,7 +19,7 @@ Related docs: [DESIGN.md](DESIGN.md) (the original brief),
 [STORY.md](STORY.md), [DECISIONS.md](DECISIONS.md) (why things are the way
 they are, and how to undo them). Each module also has a README beside its
 code (`game/sim` has none; its notes are PHYSICS.md), and the root
-[README](../README.md) says what works today and how to run it.
+[README](../README.md) says how to run it.
 
 The interfaces below were frozen while the first modules were built in
 parallel. Every module kept to them and added optional extras. Sections 4.6
@@ -65,7 +65,7 @@ and the pixel interface were built.
    `game/content/story/stories/` with their dialogue in `.story` scripts.
    Player-facing text is in `game/content/strings.py` (story labels in
    `game/content/story/text.py`), except the names and sentences listed in
-   the root README's "Changing direction" table. Cross-module numbers and
+   [AGENTS.md](../AGENTS.md) section 5, rule 3. Cross-module numbers and
    the feature switches are in `game/config.py`; each module's own tunables
    are in its `tuning.py` (scenes, content, story, audio), its `style.py`
    (ui, art), or a commented table at the top of the module (for example
@@ -96,18 +96,21 @@ and the pixel interface were built.
 | `game/config.py` | Central tunables and the feature switches | none |
 | `game/visuals.py` | `BodyVisual` and `make_visual` | stdlib |
 | `game/theme.py` | Colour and font roles (`theme.ACTIVE`, the Sprue and Decals theme) | stdlib |
-| `game/saves.py` | `SaveStore`: the small JSON save files | stdlib, `config` |
+| `game/paths.py`, `game/window_size.py` | Where files live, in a development run and in a packaged build; the window size that fits the screen | stdlib, pygame (`window_size.py`) |
+| `game/saves.py` | `SaveStore`: the small JSON save files | stdlib, `config`, `paths` |
+| `game/music.py`, `game/music_player.py` | Which bundled track plays where, and the player that streams it; the now-playing notice's place | pygame, `paths`, `content.story`, `ui` |
+| `game/pause.py`, `game/pause_sound.py` | The pause: the plate, its keys, the sounds that wait with it | pygame, `config`, `content.strings`, `input`, `ui`, `audio.tuning`, `scenes.flight_view` |
 | `game/sim/` | Bodies and the two solar systems, orbits, vessels, the world, parachute, escape tower, injected failures, the world clock, mission rockets, autopilots | stdlib, numpy, `config`, `visuals` |
-| `game/render/` | moderngl pipeline, shaders, camera, particles | pygame, moderngl, numpy, `config`, `visuals` |
+| `game/render/` | moderngl pipeline, shaders, camera, particles | pygame, moderngl, numpy, `config`, `paths`, `visuals` |
 | `game/art/` | Procedural rocket-part sprites, the pad, the open canopy | pygame, numpy, `config`, `theme`, `sim.parts` |
-| `game/ui/` | The pixel kit and fonts, the HUD, the workshop, the flight and story cards, the menu lid, dialogue, portraits, the evidence board, call-outs, the pads' button pictures (`glyphs.py`), the Controls page (`controls.py`) | pygame, numpy, `config`, `theme`; `content.story` in `dialogue.py` and `evidence.py` only |
+| `game/ui/` | The pixel kit and fonts, the HUD, the workshop, the flight and story cards, the menu lid, dialogue, portraits, the evidence board, call-outs, the pads' button pictures (`glyphs.py`), the Controls page (`controls.py`) | pygame, numpy, `config`, `paths`, `theme`; `content.story` in `dialogue.py` and `evidence.py` only |
 | `game/audio/` | Synthesised sound and the story murmur | pygame (`engine.py` only), numpy, `config` |
-| `game/content/` | The hook, the goals and the clock, the flight report rules, the logbook, names, strings, key words (`key_words.py`: `{key:ACTION}` in a sentence) | `config`, `theme`, sim types and events, `input.actions` |
+| `game/content/` | The hook, the goals and the clock, the flight report rules, the logbook, names, strings, key words (`key_words.py`: `{key:ACTION}` in a sentence) | `config`, `theme`, sim types and events, `sim.system_gen`, `input.actions` |
 | `game/input/` | The controls (Stage 7.5): the action ids and their contexts (`actions.py`), every action's default keys and pad buttons and the map from each default key cap to its action (`defaults.py`), `Bindings` (`bindings.py`), the pads read from controller events (`pad.py`), the last device used and the caps to draw for it (`device.py`), pad thresholds (`tuning.py`) | pygame, `config`, stdlib; `actions.py` imports nothing (game/content may import it) |
-| `game/content/story/` | The story engine (script parser, runner, flow, quests, clock, records, lint) and the two stories | its own package, `sim.events`, `sim.orbit`, `sim.parts`, `sim.system_gen`; never pygame |
+| `game/content/story/` | The story engine (script parser, runner, flow, quests, clock, records, lint) and the four stories | its own package, `config`, `paths`, `content.key_words`, and the pure sim (`events`, `flight`, `orbit`, `parts`, `prediction`, `system_gen`, `vessel`); never pygame |
 | `game/scenes/` | The scenes (menu, workshop, flight, story, story flight, the Controls page), the session, the story director, the workshop on a pad (`build_pad.py`), key words for the device in use (`key_text.py`) | everything above |
 | `game/app.py` | Window, GL context, loop, scene registry and switching, Esc, the pads and the last device used | everything above (scene modules are imported lazily) |
-| `assets/fonts/` | Jersey 10 and its licence, the only bundled file | - |
+| `assets/fonts/`, `assets/music/` | The bundled files: Jersey 10 and its licence; six music tracks and their covers | - |
 | `tests/` | pytest, headless | anything. No test opens a window or a sound device (dummy SDL drivers, stand-in objects) and none creates a GL context |
 | `tools/` | Smoke tests, showcases, the story lint, the sim report | anything |
 
@@ -951,7 +954,7 @@ list every file for the common ones.
 | If we decide to... | Touch | Leave alone |
 |---|---|---|
 | Swap the hook | `game/content/`, then every call site and small piece listed by file and function in `game/content/README.md`, "Swapping the hook" (files in `game/scenes/`, plus a line or two in sim, art, ui, audio and render); maybe one new part row | renderer, orbit code |
-| Turn a feature off | its switch in `game/config.py`: `HOOK_AWAKEN`, `HOOK_LANTERN`, `FLIGHT_CLOCK`, `FLIGHT_REPORT`, `COLD_OPEN`, `STORY_MODE`, `TUTORIAL`, `CONTROLLER` | everything else |
+| Turn a feature off | its switch in `game/config.py`: `HOOK_AWAKEN`, `HOOK_LANTERN`, `FLIGHT_CLOCK`, `FLIGHT_REPORT`, `COLD_OPEN`, `STORY_MODE`, `TUTORIAL`, `CONTROLLER`, `PAUSE` | everything else |
 | Add a part | in `game/sim/parts.py` one row in `CATALOG` and its id in `PALETTE_ORDER` (without it the part never shows in the workshop); the same id in the `frozen` dict of `test_frozen_part_fields_are_untouched` (`tests/test_sim_design.py`); a `draw_<id>` in `game/art/` and its entry in `STACK_DRAWERS`, `SIDE_DRAWERS` or `SAFETY_DRAWERS` (optional at first: a placeholder is drawn) | everything else |
 | Add or retune a world | one row in `SYSTEM` or `RED_DUST` in `game/sim/system_gen.py`, parents before children, optionally a kind in `game/visuals.py`; a new world also goes in `test_tree_shape_and_lookup` (`tests/test_sim_system.py`), which lists every name, the Sun's planets and each planet's moons | everything else |
 | Add a solar system | a table and a `SystemDef` in `SYSTEMS` (`game/sim/system_gen.py`); a story `Flight` can name it. Free flight always builds the Solar System, `"sol"` (`FlightScene.enter` and `BuildScene.enter` call `generate_system(seed)`) | the renderer |
