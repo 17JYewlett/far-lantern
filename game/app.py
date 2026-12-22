@@ -119,7 +119,7 @@ class AppOptions:
     """Everything the command line can ask for (see main.py)."""
 
     size: tuple[int, int] = config.WINDOW_SIZE
-    scene: str | None = None          # "flight" or "build"; None = let the opening decide (see App.opening_scene)
+    scene: str | None = None          # a name in SCENES; None = let the opening decide (see App.opening_scene)
     preset: str | None = None         # a flight situation to jump to; None = the pad
     design: str | None = None         # starter design name; None = the rocket on the workbench (or the preset's default)
     seed: int | None = None           # None = config.DEFAULT_SEED
@@ -388,7 +388,8 @@ class App:
                 self.quit()
             else:
                 self.esc_offered = ESC_AGAIN_S
-                saved = getattr(getattr(self.session, "store", None), "persistent", False)   # --fresh, scripted: no
+                store = getattr(self.session, "store", None)     # --fresh, scripted: in memory, so not saved
+                saved = getattr(store, "persistent", False) and not getattr(store, "last_error", "")
                 self._notify(strings.MENU_QUIT_AGAIN if saved else strings.MENU_QUIT_AGAIN_UNSAVED)
         elif pause is not None and pause.on and pause.hold(self):
             self.esc_offered = ESC_AGAIN_S            # (kept as it was, for tools that read it)

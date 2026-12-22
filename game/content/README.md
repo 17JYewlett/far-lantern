@@ -2,7 +2,7 @@
 
 The theme-dependent layer: the hook (the lantern and its candle, waking
 worlds), Be Fast's timed goals and clock, the flight report, rocket names and
-nearly every sentence the player reads. Story mode's engine and its two
+nearly every sentence the player reads. Story mode's engine and its four
 stories live in the subpackage `story/`, which has its own README for
 writers ([story/README.md](story/README.md)); how the engine works is in
 [docs/handbook/architecture_advanced.md](../../docs/handbook/architecture_advanced.md)
@@ -53,7 +53,7 @@ the whole package (and `story/`) runs headless.
 | `names.py` | `NameTag`: generated rocket names with a mark number | none |
 | `key_words.py` | Key words: `fill(text, word)` turns `{key:ACTION}` in a sentence into the key or button the player presses ("Space", "Cross", "RT"); the scene gives the `word` function (`game/scenes/key_text.py`). Pure: it imports only `game/input/actions.py` for the ids | none |
 | `tuning.py` | The hook's, the candle's, the goals' (`GOAL_TIMES`) and the report's numbers | none |
-| `story/` | Story mode: the script parser and runner, flow, quests, clock, records, lint, the three stories (Round Before Tea is the tutorial, also behind `config.TUTORIAL`), their `.story` scripts, `text.py` (story words) and `tuning.py` (story numbers) | `config.STORY_MODE` |
+| `story/` | Story mode: the script parser and runner, flow, quests, clock, records, lint, the four stories (Round Before Tea is the tutorial, also behind `config.TUTORIAL`), their `.story` scripts, `text.py` (story words) and `tuning.py` (story numbers) | `config.STORY_MODE` |
 
 ## The hook, in two halves
 
@@ -69,7 +69,7 @@ the system generator). `Discoveries.on_event` is fed every sim event. On a
 3. returns a `Discovery` (name, toast line, landing angle, progress count).
 
 The scene does the rest in `EventReactions.announce`: the awaken particle
-burst, the sound, the toasts and the big "NIB is awake" title. Any landing
+burst, the sound, the toasts and the big "THE MOON is awake" title. Any landing
 that leaves the craft at rest counts, even a sideways one. A giant that cannot
 be landed on wakes a moment after one of its moons does (an "echo").
 
@@ -205,7 +205,8 @@ Logbook.claim(summary) --> "First orbit", ...                  strings.REPORT_CR
 | `landed_rough` | at rest, minus some parts | the Slightly Shorter |
 | `woke_world` | the landing woke a world (the hook; `recorder.note_woke`) | the Lamplighter |
 | `landed_far` | safe on another world | the Far-Travelled |
-| `home_from_space` | above the air and safely home | the Homecoming |
+| `home_from_orbit` | in orbit, and safely home | the Merry-Go-Round |
+| `home_from_space` | above the air, never in orbit, and safely home | the Homecoming |
 | `hop` | a short safe flight at home (the fallback) | the Careful |
 
 There is one more ending, `adrift` ("Too much rocket, all of it pointing

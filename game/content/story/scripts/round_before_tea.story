@@ -287,5 +287,5 @@ TALLOW: Nobody flies well on an empty cup.
 # Tea First after the dare: Gauge owns the hopeful chart, and nobody minds.
 === tea_dare
 GAUGE (small): My chart was a little hopeful. I'm keeping yours warm.
-TALLOW: Twice round can wait. Nobody flies well on an empty cup.
+TALLOW: Charts can wait. Nobody flies well on an empty cup.
 -> END

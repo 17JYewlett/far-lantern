@@ -13,7 +13,7 @@ code the game runs. If you retune something, run it again and paste the tables.
 .venv/bin/python -m pytest tests/test_sim_*.py -q   # 190 headless tests, about 5 s
 ```
 
-Status: built, and used by free flight and both stories. Numbers marked
+Status: built, and used by free flight and all four stories. Numbers marked
 "measured" were produced with seed 7. The tables in sections 3, 6 and 10
 were re-pasted from `tools/sim_report.py --fly --markdown` on 2026-11-28,
 after the parts and features story mode needed were added (the parachute,
@@ -749,8 +749,8 @@ full tanks; a story flight starts with the fill in `MISSION_STARTS` or the
 quest's own `Flight.fuel` (or a `Loadout`'s fill): the cold soak flies on 10 % (72 kg, about 1.4 s
 of burn; it was 15 % until the scripted playtest of 2026-11-28, when the
 flight climbed to about 500 m and took 38 s). Red Dust's descent starts at
-`DESCENT_FUEL`, 75 %, and its climb at `CLIMB_FUEL`, 40 % (70 % until
-2026-11-30; `TANK_FUEL`, 70 %, when the spare tank is the cargo); Juno's
+`DESCENT_FUEL`, 75 %, and its climb at `CLIMB_FUEL`, 50 % (70 %, then
+40 %, until 2026-11-30; `TANK_FUEL`, 70 %, when the spare tank is the cargo); Juno's
 engine adds 400 kg to the climb (`ENGINE_KG`) and Pip's samples 120 kg
 (`SAMPLES_KG`) (`game/content/story/tuning.py`). The Io lander flies on 12 %
 (`IO_FUEL`, 86 kg): the tank is far bigger than Io needs. With three crew it

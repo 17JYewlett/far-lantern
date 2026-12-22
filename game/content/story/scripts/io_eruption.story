@@ -38,7 +38,7 @@
 #                           crew fly it up (the same radio_orbit, the same ending). A crash cuts
 #                           away to ending_ash before the impact (no radio line plays); the engine
 #                           knocked off (a tip, a hard set-down) is a retry, the hint card's
-#      either flight        radio_warning
+#      the descent only     radio_warning (on the climb it would cut Hale's teaching short)
 #   5. ending_lifted_data (case 1) or ending_lifted (case 0), each with Wren's line by plume
 #      (wren_round, wren_ash); ending_sheltered (at_camp picks the start and the backdrop: the
 #      lander in orbit, or the camp at night; grounded, from radio_erupts_landed, the lander just
@@ -293,7 +293,7 @@ LARK (calm): Under a minute till she goes. Keep going.
 === ending_lifted_data
 @backdrop marmalade afternoon
 @ending lifted_data
-NARRATOR: Below you, Marmalade wakes at last. Fire and gold, where the camp was.
+NARRATOR: Below you, Marmalade is awake at last. Fire and gold, where the camp was.
 FENN (glad): Look at her go. And every tremble that led up to it is here in my lap.
 HALE (warm): My last week on Io, and all three of us flying home. Thank you, pilot.
 @if plume -> wren_ash
@@ -302,7 +302,7 @@ HALE (warm): My last week on Io, and all three of us flying home. Thank you, pil
 === ending_lifted
 @backdrop marmalade afternoon
 @ending lifted
-NARRATOR: Below you, Marmalade wakes at last. Fire and gold, where the camp was.
+NARRATOR: Below you, Marmalade is awake at last. Fire and gold, where the camp was.
 FENN (small): Three years of her readings, under all that. Nobody will know what she said first.
 HALE (warm): Then we come back and listen again, all three of us. Thank you, pilot.
 @if plume -> wren_ash

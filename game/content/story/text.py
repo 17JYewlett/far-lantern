@@ -256,7 +256,8 @@ QUEST_FAIL_HINTS: dict[str, dict[str, str]] = {
              # the base gone by in orbit (quests "passed"): the card flies the run-in again by itself, not a 149 s lap
              "passed": "Past the base. Back to the run-in, not round again: {key:full_throttle} when the base is just ahead."},
     "hop": {"part_lost": "That bump knocked the engine off. Brake sooner: {key:sas} to RETRO, then {key:throttle_up}."},
-    "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap {key:steer_left} or {key:steer_right}, a little at a time."},
+    "up": {"part_lost": "She tipped and lost her engine. Lean over gently: tap {key:steer_left} or {key:steer_right}, a little at a time.",
+           "adrift": "Off she goes, out past Mars's pull. Lean over early and burn sideways, not straight up."},
     "first_up": {         # numbers: tuning.TEA_HIGH_POINT_M (a test checks)
         "crashed": "A puff of smoke, and nobody hurt. After {key:cut_engine}: {key:sas}, {key:warp_faster}, then {key:full_throttle} at the very top.",
         "crashed:lean": "A puff of smoke, and nobody hurt. Lean a little: let go of {key:steer_left} or {key:steer_right} as the box ticks.",
@@ -320,15 +321,13 @@ ENDING_LINES: dict[str, str] = {
     "twice": "Twice round Earth on Gauge's dare, and still home before the tea was poured.",
     "home": "Once round Earth and down again before the tea was poured. A proper first flight.",
     "tea": "The tea was poured first, so Tallow called you in. You will finish after.",
-    "lifted_data": "Up before she woke, all three aboard, and every tremble she made on the way.",
-    "lifted": "Up before she woke, all three aboard. Her readings stayed behind in the ash.",
-    "sheltered": "She woke first. Everyone waited it out in the old lava tube. The camp is under the ash.",
+    "lifted_data": "Up and clear of Marmalade, all three aboard, with every tremble she made on the way.",
+    "lifted": "Up and clear of Marmalade, all three aboard. Her readings stayed behind in the ash.",
+    "sheltered": "She woke first, and the old lava tube kept the crew safe. The camp is under the ash.",
     # LOST ENDING: wording approved by a person (2026-11-30); never change without one
     "ash": "The Tinderbox did not come back up. Lark keeps four bunks made up, and a light on.",
 }
 ENDING_CARD = "Your ending: {title}"
-CARD_TIME_LABEL = "Time {time}"
-CARD_BEST_LABEL = "Best {time}"
 CARD_NEW_BEST = "New best"
 
 # The stories' own rockets, by game.sim.mission_designs() id (stories/, Flight.design).
@@ -386,10 +385,7 @@ DEMO_CAPTIONS: dict[str, tuple[str, str, str]] = {
 # --------------------------------------------------------------------------
 # The chart (evidence.FLIGHTS)
 # --------------------------------------------------------------------------
-CHART_TITLE_DAMAGED = "Seal damage, damaged flights only"
-CHART_TITLE_ALL = "Seal damage, every flight"
 CHART_X_LABEL = "Launch morning (°C)"
-CHART_Y_LABEL = "Seal damage"
 CHART_FORECAST_LABEL = "Tomorrow at dawn"
 CHART_FLIGHT_LABEL = "Flight {n}"
 DAMAGE_LABELS: tuple[str, ...] = ("Clean", "Sooty", "Scorched", "Badly scorched")

@@ -83,7 +83,8 @@ class SaveStore:
         return data
 
     def write(self, name: str, data: dict) -> bool:
-        """Store a document. Returns False (and sets `last_error`) if the file could not be written."""
+        """Store a document. Returns False (and sets `last_error`) if the file could not be written; a good write
+        clears it."""
         self._memory[name] = copy.deepcopy(data)
         path = self.path(name)
         if path is None:
@@ -95,6 +96,7 @@ class SaveStore:
                 json.dump(data, fh, indent=2, sort_keys=True)
                 fh.write("\n")
             os.replace(tmp, path)               # all or nothing: a crash mid-write cannot leave half a file
+            self.last_error = ""                # saving works (again)
         except (OSError, TypeError, ValueError) as err:
             self.last_error = f"{path.name}: {err}"
             return False

@@ -92,6 +92,7 @@ rewrite history. Dates are when the decision was made.
 | 84 | 2026-12-03 | Leaders pass under the radio line; the landing place's plate goes on the far side | Active |
 | 85 | 2026-12-04 | A card that flies the flight again by itself stays up long enough to read; amends 83 | Active |
 | 86 | 2026-12-05 | A grounded lander stays put when any story clock runs out | Active |
+| 87 | 2026-12-22 | The consistency pass: what the game says matches what it does | Active |
 
 ---
 
@@ -2989,3 +2990,57 @@ when the clock runs out, still climbs through the hold as before.
 `stay_put` through `eruption_flight.clock_out`. Delete
 `tests/test_story_hold.py` and the `red_grounded` run (with
 `GROUNDED_RUNS` and `_grounded` in `tools/story_runs/red_dust.py`).
+
+## 87. The consistency pass: what the game says matches what it does
+
+**Decision** (2026-12-22). A read-through of the code, the scripts and the
+documents for things that did not make sense. The choices it changed:
+
+- **Leaving Mars for good fails the flight.** Red Dust's descent, hop and
+  climb have `"adrift"` in `fail_on`: the climb has its own hint
+  (`QUEST_FAIL_HINTS["up"]["adrift"]`), the others the general one.
+- **Boarding happens where the lander stands.** After the walk (`walked` 1)
+  Red Dust's `boarding` plays at the `far` backdrop (`boarding_far`), and
+  the crew bring their loads on a sledge. *Snug* follows them there too
+  (`snug_far`).
+- **Lark's one-minute warning is the descent's only.** Warm Ground's two
+  climbs no longer list `clock:warning`.
+- **Warm Ground's *Lifted* cards do not say when she woke**, and
+  *Sheltered* does not put the pilot in the lava tube.
+- **The landing card knows a pilot back from orbit** (rule
+  `home_from_orbit`), and says so when no world is left asleep.
+- **The landing aid follows the canopy.** Under an open parachute the ruler
+  and the flame call 6 m/s safe (`SAFE_LANDING_SPEED_CHUTE`), as the sim does.
+- **The key strip on the ground says what Space does there**: "Engine on"
+  after a landing (`HINTS_LANDED`), the pad's keys after `R`; and `E` on the
+  pad when an escape tower is aboard.
+- **`R` closes the map**, and keeps key hints the player pinned with `K`.
+- **MIRROR is kept between workshop visits** (`Session.mirror`, not saved).
+- **The stick that moves the workshop's pointer cannot also be a workshop
+  button** on the Controls page.
+
+**Why.** Each was the game telling the player something untrue, or a choice
+that undid itself. A lander off past Mars's pull drifted until the storm and
+was then told it had sat the storm out, snug at the base. Marmalade can wake
+during the climb, and the card still said "Up before she woke". The warning
+cut Hale's teaching lines to 0.8 s on a climb the clock does not stop. The
+landing ruler called 5 m/s too fast for a rocket with no legs under a
+parachute, which the sim lands safely.
+
+**Checked** (2026-12-22): 1814 tests, the smoke, the pad smoke and all 27
+story runs; the changed screens looked at in all four window sizes.
+`test_leaving_mars_for_good_fails_the_flight_at_once` holds the first choice.
+
+**Left alone, for a person to decide.** Frost Morning's records say every
+flight under plus nineteen came back sooty, and the shop then waits for plus
+thirteen, a morning on which flight 3 was scorched; the approved lost ending
+names plus thirteen too. And `R` during the abort's three seconds starts the
+launch again without counting a miss.
+
+**To reverse.** Each is one small edit: take `"adrift"` out of the three
+`fail_on` lists in `stories/red_dust.py`; drop the first line of `boarding`;
+add `+ WARNING` back to the two climbs in `stories/io_eruption.py`; delete the
+`home_from_orbit` rule with its wording; drop the open-parachute line in
+`hud_feed.safe_landing_speed`; drop the `map_mode` line in
+`FlightScene.restart`; set `self.symmetry = True` in `BuildScene`; drop the
+`lstick` check in `ControlsScene.take`.

@@ -1,10 +1,12 @@
 """Every player-facing string in the game, in one place.
 
 A writer can edit this file without reading any code. Nothing else in the
-project should contain text the player reads (the two exceptions are the part
-names and world names, which are data rows in game/sim/parts.py and
-game/sim/system_gen.py, and the UI's own default labels in game/ui/style.py,
-which the scenes can override with HUD_LABELS below).
+project should contain text the player reads. The exceptions: part names and
+descriptions and world names, which are data rows in game/sim/parts.py and
+game/sim/system_gen.py; the workshop's ready-made sentences in
+game/sim/design.py; the UI's own default labels in game/ui/style.py, which the
+scenes can override with HUD_LABELS below; and the stories, which have their
+own scripts and labels in game/content/story/.
 
 Tone: warm, gentle, a little funny. Short sentences. A failed flight is
 "briefly airborne", never a disaster.
@@ -48,6 +50,7 @@ HINTS_PAD: list[tuple[str, str]] = [
     ("W  S", "Throttle"),
     ("T", "Steer help"),
     ("M", "Map"),
+    ("B", "Workshop"),
     ("K", "Hide keys"),
 ]
 HINTS_FLIGHT: list[tuple[str, str]] = [
@@ -62,6 +65,8 @@ HINTS_FLIGHT: list[tuple[str, str]] = [
     ("B", "Workshop"),
     ("K", "Hide keys"),
 ]
+# Down on a world after a flight: the flight keys, but Space lights the engine again (flight_controls.launch_or_stage).
+HINTS_LANDED: list[tuple[str, str]] = [(cap, "Engine on" if cap == "Space" else words) for cap, words in HINTS_FLIGHT]
 HINTS_CRASHED: list[tuple[str, str]] = [
     ("R", "Strike a match, try again"),
     ("B", "Workshop"),
@@ -97,7 +102,7 @@ HIGH_ENOUGH = "High enough! {key:cut_engine} now, then burn flat at the top."   
 ESCAPING = "You are leaving {body} for good. {{key:cut_engine}} cuts the engine."
 MEET_AHEAD = "On course to meet {body}. {{key:cut_engine}} keeps it."      # once per moon per flight, burning from an orbit
 SOI_ENTER = "Now in {body}'s keeping."
-SOI_EXIT = "Leaving {old}. Back in {body}'s keeping."
+SOI_EXIT = "Leaving {old}. Now in {body}'s keeping."    # home from a moon, or out to the Sun for the first time
 HARD_TOUCHDOWN = "Oof. That was a firm one."
 LANDED = "Down safe on {body}."
 LANDED_PAD = "Back on the pad, safe and sound."
@@ -136,6 +141,7 @@ WARP_REFUSED: dict[str, str] = {
     "soi_exit": "About to leave this world's pull. Hold on.",
     "soi_enter": "About to arrive somewhere new. Hold on.",
     "destroyed": "There is nothing left to hurry.",
+    "motor": "Something else is still pushing. Let it finish first.",
     "range": "Time will not go any faster than that.",
 }
 WARP_DROPPED: dict[str, str] = {
@@ -145,6 +151,7 @@ WARP_DROPPED: dict[str, str] = {
     "ground": "Getting close to the ground. Back to normal time.",
     "soi_exit": "Leaving this world's pull.",
     "soi_enter": "Arriving somewhere new.",
+    "motor": "Something is pushing. Back to normal time.",
 }
 WARP_SLOWEST = "This is already normal time."
 
@@ -202,9 +209,7 @@ NAME_WITH_MARK = "{base} Mk {mark}"
 # The workshop
 # --------------------------------------------------------------------------
 # Overrides for the builder's built-in labels (keys are in game/ui/style.LABELS).
-BUILDER_LABELS: dict[str, str] = {
-    "build_hint": "Left click places, right click removes. Tab rolls a new name.",
-}
+BUILDER_LABELS: dict[str, str] = {}
 BUILD_NEW_MARK = "Changed since it last flew. Now {name}."
 BUILD_LOADED = "{design} is on the pad, christened {name}."
 BUILD_CLEARED = "A clean pad. Start with a pod."
@@ -297,7 +302,7 @@ REPORT_CRASH: dict[str, dict] = {
     "fell_back": {
         "cause": ("Went up, saw the stars, and came straight back down.",
                   "A fine arc. Staying up needs one more push at the top."),
-        "hint": "At the high point, press {{key:sas}} for 'prograde' and burn until LOW POINT climbs out of the air.",
+        "hint": "At the high point, press {{key:sas}} for 'prograde' and burn until LOW climbs out of the air.",
         "epithet": "the Boomerang",
     },
     "no_brakes": {
@@ -337,7 +342,8 @@ REPORT_LANDED: dict[str, dict] = {
     "woke_world": {
         "cause": ("Set down softly on {body}, and {body} woke up.",
                   "A gentle landing, and {body} opened its eyes."),
-        "hint": "Other worlds are still asleep. The map ({{key:map}}) shows who is waiting.",
+        "hint": "Other worlds are still asleep. The map ({{key:map}}) shows where they are.",
+        "hint_all_awake": "That was the last one sleeping. Every light in the sky is yours now.",
         "epithet": "the Lamplighter",
     },
     "landed_far": {
@@ -345,6 +351,12 @@ REPORT_LANDED: dict[str, dict] = {
                   "Safe and sound on {body}. Quite a trip."),
         "hint": "There is more sky to see. {{key:card_carry_on}} carries on from here.",
         "epithet": "the Far-Travelled",
+    },
+    "home_from_orbit": {
+        "cause": ("Round {body} and home again, in one piece.",
+                  "Up into orbit, and down again in time for tea."),
+        "hint": "Next, go further: from orbit, burn along your path until the map ({{key:map}}) says MEET.",
+        "epithet": "the Merry-Go-Round",
     },
     "home_from_space": {
         "cause": ("Up past the air and home again, in one piece.",
@@ -491,7 +503,6 @@ GOAL_NEW_BEST_TOAST = "A new best for {goal}!"
 GOAL_CARD_ROWS: dict[str, str] = {"goal": "Goal", "time": "Time", "par": "Par", "best": "Best", "tier": "Speed"}
 GOAL_CARD_MET = "{goal} in {time}."
 GOAL_CARD_NOT_YET = "{goal}: not yet. {time} on the clock."
-GOAL_CARD_NEW_BEST = "New best!"
 GOAL_CARD_FIRST = "Your first time. Now it is the one to beat."
 GOAL_CARD_FASTER = "{gap} quicker than your old best."
 GOAL_CARD_SLOWER = "{gap} behind your best. So close."
@@ -517,7 +528,6 @@ CHUTE_AUTO_OPEN = "The parachute caught the air."
 ESCAPE_FIRED = "Escape tower! Pulling clear."
 ESCAPE_NONE = "No escape tower to fire."
 ESCAPE_JETTISONED = "Tower away. The parachute is free."
-LEAK = "A plume at the side of the {part}!"
 CRASH_BREAKUP = "It came apart in a puff of smoke. The flame blew out."
 CRASH.setdefault("breakup", CRASH_BREAKUP)      # the sim's crash cause when a failing stack breaks up
 
@@ -542,7 +552,6 @@ MENU_FREE_AGAIN = "Back to your workshop"     # anyone who has launched before
 MENU_STORY = "Story"                      # kit 2 (key 2); hidden when config.STORY_MODE is off
 MENU_STORY_NOTE = "Kit No. 2"
 MENU_STORY_LINE = "Short stories, against the clock"   # no count: the picker's grows (stories.STORY_ORDER)
-MENU_STORY_LINE_TUTORIAL = "Short stories, against the clock"   # ... while kit 0 is offered: the picker holds it too
 MENU_QUIT = "Quit"
 MENU_QUIT_KEY = "Esc"
 PICKER_TITLE = "Story"
@@ -605,7 +614,7 @@ ACTION_LABELS: dict[str, str] = {
     "prev_part": "Previous part",
     "next_part": "Next part",
     "move_pointer": "Move the pointer",
-    "pointer_click": "Click; hold to drag",
+    "pointer_click": "Pick, place or press",
     "remove_part": "Remove a part",
     "mirror": "Mirror",
     "rename": "A new name",
@@ -634,6 +643,7 @@ CONTROLS_APP_LABELS: dict[str, str] = {
     "f3": "Frame times",
     "f12": "Save a screenshot",
     "controls": "This page, from the lid",
+    "music": "Music on or off, on the lid",
 }
 CONTROLS_TITLE = "Controls"
 CONTROLS_TABS: dict[str, str] = {"keyboard": "Keyboard", "playstation": "PlayStation", "xbox": "Xbox"}

@@ -44,8 +44,9 @@ def brake_decel(world: World) -> float | None:
 
 
 def safe_landing_speed(world: World) -> float:
-    """m/s the vessel can touch down at: more with legs."""
-    return config.SAFE_LANDING_SPEED if world.vessel.has_legs() else config.SAFE_LANDING_SPEED_NO_LEGS
+    """m/s the vessel can touch down at: more with legs, or under an open parachute (World._on_contact's rule)."""
+    limit = config.SAFE_LANDING_SPEED if world.vessel.has_legs() else config.SAFE_LANDING_SPEED_NO_LEGS
+    return max(limit, config.SAFE_LANDING_SPEED_CHUTE) if world.chute_open() else limit
 
 
 def stage_fuel_fraction(world: World) -> float:

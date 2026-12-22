@@ -104,7 +104,7 @@ DOWN = Quest("down", Flight(
         Trigger("event:crash", "radio_crashed"),
         Trigger("after_start", "radio_earth_late", delay=T.EARTH_LATE_AFTER_START_S),
     ) + STORM,
-    fail_on=("crashed", "part_lost", "passed"),     # passed: the base gone by in orbit, back to the run-in
+    fail_on=("crashed", "part_lost", "adrift", "passed"),     # passed: the base gone by in orbit, back to the run-in
     keep_parts=(ENGINE,),
     fuel=T.DESCENT_FUEL,
 ))
@@ -119,7 +119,7 @@ HOP = Quest("hop", Flight(
         Trigger("off_target", "radio_hop_far", once=False), Trigger("too_fast", "radio_too_fast", once=False),
         Trigger("event:crash", "radio_crashed"),
     ) + STORM,
-    fail_on=("crashed", "part_lost"),
+    fail_on=("crashed", "part_lost", "adrift"),
     keep_parts=(ENGINE,),
     fuel=T.HOP_FUEL,
     steering="hold",
@@ -136,7 +136,7 @@ UP = Quest("up", Flight(
         Trigger("event:crash", "radio_crashed"),
         Trigger("after_liftoff", "radio_earth_late", delay=T.EARTH_LATE_AFTER_LIFTOFF_S),
     ) + STORM,
-    fail_on=("crashed", "part_lost"),
+    fail_on=("crashed", "part_lost", "adrift"),     # adrift: off past Mars's pull, not a drift until the storm
     keep_parts=(ENGINE,),
     fuel=T.CLIMB_FUEL,
     loadouts=(

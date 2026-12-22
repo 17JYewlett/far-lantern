@@ -1,8 +1,9 @@
-"""Story mode's engine: two short stories against a clock, told in plain-text scripts.
+"""Story mode's engine: four short stories against a clock, told in plain-text scripts.
 
-Story mode (docs/STORY.md) is the second choice on the menu: Frost Morning
-(one flight before dawn, the meeting, the launch) and Red Dust (a rescue on
-Mars before a dust storm), each at most 4 to 5 minutes. This package is the
+Story mode (docs/STORY.md) is the second choice on the menu: Round Before Tea
+(the tutorial), Frost Morning (one flight before dawn, the meeting, the
+launch), Red Dust (a rescue on Mars before a dust storm) and Warm Ground (a
+rescue on Io beside a waking volcano), each at most 5 minutes. This package is the
 pure half of it, tested headless; the scenes, the dialogue UI, the story
 director and the murmur voices that use it live in game/scenes, game/ui and
 game/audio.
@@ -10,7 +11,7 @@ game/audio.
     stories/      one module per story (its cast, beats, quests, sites, endings, rules) and the registry
     model.py      what a story is: Story, Beat, MeetingRule, FaceRule
     flow.py       what comes next: the beats, the branches, the clock running out, retries, routes on failure
-    clock.py      the countdown (TEA IN 04:00, DAWN IN 03:45, STORM IN 04:30): spent by scenes and flights
+    clock.py      the countdown (tuning.CLOCK_S: DAWN IN 02:30 and so on): spent by flights, and by a scene's @spend
     state.py      one run: the beat, the clock, variables, evidence, quests, the ending; saved as JSON
     records.py    across runs: endings reached, best times, the run in progress
     quests.py     a flight as data, and QuestTracker, which watches a flight's SimEvents

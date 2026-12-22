@@ -60,8 +60,9 @@ the flight card shown after a crash or a landing.
 
 ## Capabilities and Constraints
 
-- Everything on screen is drawn by code and every sound is synthesised. No
-  bundled image or audio files; one bundled font (below).
+- The game is drawn by code and its sound effects are synthesised. The bundled
+  files are one font (below) and six music tracks with their covers
+  (`assets/music/`).
 - **Fonts:** open-licence typeface files may be bundled in the project (agreed
   2026-11-27). Each download is named, with source and size, and confirmed
   first. Jersey 10 (SIL OFL) is bundled in `assets/fonts/` with its licence

@@ -260,7 +260,10 @@ class ControlsScene(BaseScene):
         if inp in reserved:
             self._say(strings.CONTROLS_RESERVED.format(key=self.word(inp)))
             return False
-        other = owner(b, self.tab, actions.context_of(cap.action), inp)
+        context = actions.context_of(cap.action)
+        other = owner(b, self.tab, context, inp)
+        if other is None and context == "workshop" and str(inp).startswith("lstick"):
+            other = "move_pointer"                  # one push of the stick that always moves the pointer
         if other is not None and other != cap.action and (other in SPAN_OF or other in STUCK
                                                           or other in actions.FIXED):
             self._say(strings.CONTROLS_RESERVED_FIXED.format(key=self.word(inp), other=self.label(other)))

@@ -243,8 +243,7 @@ class MenuScene(BaseScene):
         out.append(MenuItem("free", "1", strings.MENU_FREE,
                             (strings.MENU_FREE_FIRST if first else strings.MENU_FREE_AGAIN,), strings.MENU_FREE_NOTE))
         if story_mode_on():
-            line = strings.MENU_STORY_LINE_TUTORIAL if tutorial_on() else strings.MENU_STORY_LINE
-            out.append(MenuItem("story", "2", strings.MENU_STORY, (line,), strings.MENU_STORY_NOTE))
+            out.append(MenuItem("story", "2", strings.MENU_STORY, (strings.MENU_STORY_LINE,), strings.MENU_STORY_NOTE))
         music = getattr(self.app, "music", None)
         if music is not None and self.page == "main":   # the settings row: music on or off (game/music.py)
             out.append(MenuItem("music", strings.MENU_MUSIC_KEY,

@@ -204,6 +204,29 @@ def test_a_trigger_that_waits_for_adrift_or_passed_has_the_tracker_watch_for_it(
     assert QuestTracker(passed)._pass_watch and not QuestTracker(quest_of(obj("land", "land_anywhere")))._pass_watch
 
 
+@pytest.mark.parametrize("quest_id", ["down", "hop", "up"])
+def test_leaving_mars_for_good_fails_the_flight_at_once(quest_id):
+    """Red Dust: off past Mars's pull there is no way back, so the flight is flown again (DECISIONS entry 87).
+    Before, it drifted until the storm and the story said it had sat it out, snug."""
+    from game.content.story import text
+    from game.sim import mission_world
+    world = mission_world("red_dust_lander")
+    world.place_in_orbit("mars", world.system.get("mars").low_orbit_altitude)
+    tracker = tracker_for(RED, quest_id)
+    if quest_id == "down":
+        tracker.observe([], world)
+        assert not tracker.finished                                                # in orbit: still to fly
+    v = world.vessel
+    v.vx *= 2.0
+    v.vy *= 2.0
+    world.invalidate_prediction()
+    world.simulate(DT)
+    tracker.observe(world.drain_events(), world)
+    assert tracker.finished and tracker.failed_reason == "adrift"
+    hint = text.QUEST_FAIL_HINTS.get(quest_id, {}).get("adrift") or text.FAIL_HINTS["adrift"]
+    assert hint and ("Mars" in hint) == (quest_id == "up")
+
+
 def test_an_after_moment_the_tracker_cannot_remember_is_a_problem():
     from game.content.story import steps
     for came in ("clock:out", "near:base", "after_start", "event:no_such_event", "objective:nope"):

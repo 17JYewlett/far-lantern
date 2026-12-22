@@ -56,7 +56,7 @@ anything) and [explanation.md](explanation.md).
 | Working on sound or music | [../../game/audio/README.md](../../game/audio/README.md), then the music and sound items in [tocome.md](tocome.md) |
 | Rewording anything else | [../../game/content/README.md](../../game/content/README.md) and `game/content/strings.py`; the exceptions are in [AGENTS.md section 5](../../AGENTS.md#5-rules-that-are-easy-to-break) |
 | Reviewing or deciding direction | [design.md](design.md), [../DESIGN.md](../DESIGN.md), [../THEME.md](../THEME.md), [../DECISIONS.md](../DECISIONS.md), [../ROADMAP.md](../ROADMAP.md), [tocome.md](tocome.md) |
-| A person about to playtest | [../../README.md](../../README.md) ("Run it" and "First things for a human to check"), then [explanation.md](explanation.md) |
+| A person about to playtest | [../../README.md](../../README.md) (how to run it), then [explanation.md](explanation.md) |
 
 ## Three documents called "design"
 
@@ -85,7 +85,7 @@ raises).
 
 | Document | One line |
 |---|---|
-| [../../README.md](../../README.md) | How to install, run and check the game, the controls, what works, what is rough, and a "Changing direction" table of recipes |
+| [../../README.md](../../README.md) | How to run the game, from the code or from the packaged build |
 | [../../AGENTS.md](../../AGENTS.md) | The canonical instructions for any coding agent: commands, rules, checking visual work, working beside other agents, what done means, gotchas |
 | [../../CLAUDE.md](../../CLAUDE.md) | Imports AGENTS.md for Claude Code, plus a few notes that only apply to Claude Code |
 | [../../PRODUCT.md](../../PRODUCT.md) | Product facts: platform, users, purpose, positioning, constraints, brand commitments |
@@ -131,8 +131,8 @@ raises).
 | `captures/look_options.png` | Five pixel-art looks for the pad screen; the top-left one became Sprue and Decals, and the interface review used it as a reference |
 | `captures/story_be_fast_mockups.png` | Mock-ups of three story-mode moments (a scene with choices, the cold-soak landing, the abort) drawn before story mode was built |
 | `captures/current_game.png` | Six screens of the first mockup's interface, before the pixel redesign: the "before" picture |
-| [../../assets/fonts/Jersey10-OFL.txt](../../assets/fonts/Jersey10-OFL.txt) | The licence of the one bundled file, the Jersey 10 font |
-| `game/content/story/scripts/frost_morning.story`, `red_dust.story`, `round_before_tea.story` | The story scripts themselves: every line of dialogue in story mode |
+| [../../assets/fonts/Jersey10-OFL.txt](../../assets/fonts/Jersey10-OFL.txt) | The licence of the bundled font, Jersey 10 (the other bundled files are the music, `assets/music/`) |
+| `game/content/story/scripts/frost_morning.story`, `red_dust.story`, `io_eruption.story`, `round_before_tea.story` | The story scripts themselves: every line of dialogue in story mode |
 
 ## When documents disagree
 

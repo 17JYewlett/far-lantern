@@ -19,10 +19,10 @@ by the same sun that will light it in flight.
     Esc             put the held part away (with nothing held, the App offers the menu: Esc again goes there)
     MENU button     back to the menu (shown when there is a menu scene)
 
-On a pad (build_pad.py): the left stick moves a pointer, Cross / A clicks (hold
-to drag), Circle / B removes a part or puts the held one away, L1 / R1 step
-through the parts; mirror, the next goal, a new name and LAUNCH (R2 / RT pulled
-fully) have their own buttons (the "workshop" actions in game/input).
+On a pad (build_pad.py): the left stick moves a pointer, Cross / A clicks,
+Circle / B removes a part or puts the held one away, L1 / R1 step through the
+parts; mirror, the next goal, a new name and LAUNCH (R2 / RT pulled fully) have
+their own buttons (the "workshop" actions in game/input).
 
 LAUNCH does not cut: the panels slide off the edges (BuilderUI.reveal) while
 the camera pulls back to the very framing the flight scene starts with, then
@@ -53,6 +53,7 @@ from game.scenes import build_edit as edit
 from game.scenes import build_info as info
 from game.scenes.build_pad import BuildPad
 from game.scenes import flight_view as view
+from game.scenes import key_text
 from game.scenes import tuning
 from game.scenes.base import BaseScene
 from game.scenes.flight_camera import FlightCamera
@@ -111,7 +112,7 @@ class BuildScene(BaseScene):
 
         self.builder = BuilderUI(self.size, art.part_icon, labels=strings.BUILDER_LABELS or None)
         self.builder.set_keys(input_bindings.of(app).context_keys("workshop"))     # its keys, from the bindings
-        self.builder.set_parts(info.part_infos())
+        self.set_parts()
         self.builder.menu_enabled = bool(getattr(app, "has_scene", lambda _n: False)("menu"))
         self.sprites = view.SpriteCache(self.renderer)
         self.sprites.pad()
@@ -128,7 +129,7 @@ class BuildScene(BaseScene):
         self.state = BuilderState(designs=list(starter_designs()))
         self.selected: str | None = None                # part id held by the cursor
         self.hover: tuple[int, int] | None = None       # footprint origin under the cursor (from the UI)
-        self.symmetry = True
+        self.symmetry = self.session.mirror             # as the player left it (it outlives the scene)
         self._quiet_cell: tuple[int, int] | None = None     # a part was just placed here: no "blocked" shout
         self._ghosts: dict[tuple, pygame.Surface] = {}
         self._save_warned = False
@@ -161,6 +162,11 @@ class BuildScene(BaseScene):
     def notify(self, text: str, kind: str = "info") -> None:
         """A message from the App (for example "screenshot saved"), shown as a one-line note."""
         self._say(text)
+
+    def set_parts(self) -> None:
+        """Give the sprue its parts, their descriptions naming the keys of the device in use (build_pad.py
+        calls it again when the device changes)."""
+        self.builder.set_parts(info.part_infos(lambda text: key_text.fill(self.app, text)))
 
     # ------------------------------------------------------------------ camera
     def _workshop_frame(self) -> Frame:
@@ -236,7 +242,7 @@ class BuildScene(BaseScene):
         elif kind == "remove" and action.gx is not None and action.gy is not None:
             self._remove(action.gx, action.gy)
         elif kind == "toggle_symmetry":
-            self.symmetry = not self.symmetry
+            self.symmetry = self.session.mirror = not self.symmetry
             self.audio.play("click")
         elif kind == "reroll_name":
             self._say(strings.BUILD_RENAMED.format(name=self.session.name.reroll(self.session.rng)))
@@ -261,7 +267,7 @@ class BuildScene(BaseScene):
             self._refresh_goals()
         elif kind == "menu" and self.app is not None and self.builder.menu_enabled:
             self.audio.play("click")
-            self.app.switch("menu")
+            self.app.switch("menu", seed=self.system.seed)       # the same worlds, as Esc keeps them
 
     # ----------------------------------------------------------------- editing
     def _place(self, part_id: str, gx: int, gy: int) -> None:

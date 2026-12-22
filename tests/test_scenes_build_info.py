@@ -16,6 +16,9 @@ def test_part_infos_cover_the_palette():
     infos = info.part_infos()
     assert [p.id for p in infos] == list(P.PALETTE_ORDER)
     assert all(p.stat_lines for p in infos)
+    assert not any("{" in p.description for p in infos)         # key words are said, not shown
+    ring = next(p for p in info.part_infos(lambda text: text.replace("{key:stage}", "Cross")) if p.id == "decoupler")
+    assert "Cross" in ring.description
 
 
 def _targets(design: RocketDesign):

@@ -18,6 +18,8 @@ the flight numbers and send every woken world back to sleep.
                             does not jump when the scene changes
     session.flights         flights begun since the game started (the key hints go after the first
                             few, tuning.HINT_FLIGHTS)
+    session.mirror          the workshop's MIRROR switch, kept between visits (not saved)
+    session.music_on        the lid's Music row (game/music.py)
     session.title_shown     the big title has had its moment this run
     session.seen_opening    the player has launched at least once, ever: later boots open the workshop
     session.borrowed        the rocket on the workbench was handed over by `--preset` or `--design`, not
@@ -30,7 +32,7 @@ the flight numbers and send every woken world back to sleep.
 Three small JSON files hold the part that survives quitting (see game/saves.py):
 
     last_design.json    {"design": RocketDesign.to_dict(), "name": NameTag.to_dict()}
-    progress.json       {"seen_opening": bool, "logbook": {...}, "awake": {...},
+    progress.json       {"seen_opening": bool, "music": bool, "logbook": {...}, "awake": {...},
                          "records": Records.to_dict(), "goal": str, "stories": StoryProgress.to_dict()}
     controls.json       Bindings.to_dict(): {"version": 1, "keyboard": {...}, "playstation": {...},
                          "xbox": {...}, "pictures": "auto"}, only the rows changed from the defaults.
@@ -90,9 +92,10 @@ class Session:
     flights: int = 0
     title_shown: bool = False
     seen_opening: bool = False
+    mirror: bool = True             # the workshop's MIRROR switch: kept between visits, not saved
     music_on: bool = True           # the lid's Music row (game/music.py); saved in progress.json
     borrowed: bool = False          # the workbench rocket came from --preset / --design and is not the player's yet
-    records: Records = field(default_factory=Records)     # Be Fast: goal bests, story endings and bests
+    records: Records = field(default_factory=Records)     # Be Fast: the best for each free-flight goal
     goal_id: str = ""               # the free-flight goal being timed ("" = goals.default_goal picks)
     stories: dict = field(default_factory=dict)            # StoryProgress.to_dict(), kept as it is
     story: object | None = None     # the story run being played (story_flow.StoryFlow): not saved; it saves `stories`

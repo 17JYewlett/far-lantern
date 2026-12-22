@@ -116,7 +116,8 @@ def test_the_real_key_hints_fit_their_strip_whole(size):
     kit.set_window(size)
     hud = Hud(size)
     inner = hud.lw - (hud._frame.right + style.HUD_GAP) - 2 * style.HUD_KEYS_PAD[0]
-    for hints in (strings.HINTS_PAD, strings.HINTS_FLIGHT, strings.HINTS_CRASHED):
+    for hints in (strings.HINTS_PAD, [*strings.HINTS_PAD, strings.HINT_ESCAPE], strings.HINTS_FLIGHT,
+                  strings.HINTS_LANDED, strings.HINTS_CRASHED):
         rows = parts.key_rows(tuple(hints), inner)
         assert [i for row in rows for i in row] == list(range(len(hints)))     # all of them, in order
         for row in rows:

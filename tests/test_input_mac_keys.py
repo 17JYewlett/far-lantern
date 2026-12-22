@@ -43,7 +43,7 @@ def test_k_hides_the_key_hints_and_f1_still_does():
     assert b.cap("hide_hints") == "K" == key_words.DEFAULT_CAPS["hide_hints"]
     for context in ("flight_card", "story_hint"):                # asked before the flight's own keys: K is free
         assert b.pressed(keydown(pygame.K_k), context) is None
-    for hints in (strings.HINTS_PAD, strings.HINTS_FLIGHT, strings.HINTS_CRASHED):
+    for hints in (strings.HINTS_PAD, strings.HINTS_FLIGHT, strings.HINTS_LANDED, strings.HINTS_CRASHED):
         assert ("K", "Hide keys") in hints and not any(cap == "F1" for cap, _ in hints)
 
 

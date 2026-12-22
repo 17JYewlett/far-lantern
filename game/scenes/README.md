@@ -113,8 +113,7 @@ its own (it needs a run): use `--story`.
 
 ## Controls
 
-Every table here is read from the code. The root
-[README](../../README.md#controls) has the same tables for players.
+Every table here is read from the code.
 
 Since Stage 7.5a every key is an **action** (`game/input/actions.py`): a
 named thing the player does (`stage`, `steer_left`, `card_again`,
@@ -197,12 +196,13 @@ What `on_escape()` does in each scene:
 
 | Input | Does |
 |---|---|
-| `0`, `1`, `2` (and the keypad), or a click | Pick a kit: LEARN TO FLY (the tutorial story, started at once), FREE FLIGHT, STORY; on the picker, a story: `0` the tutorial, then `1`, `2` (`DIGITS`) |
+| `0`, `1`, `2` (and the keypad), or a click | Pick a kit: LEARN TO FLY (the tutorial story, started at once), FREE FLIGHT, STORY; on the picker, a story: `0` the tutorial, then `1`, `2`, `3` (`DIGITS`) |
 | Up / `W` / Left, Down / `S` / Right / `Tab` | Move the selection |
 | `Enter`, keypad Enter, `Space` | Do the selected item |
 | `R` | On the picker, with a run paused: start that story over (`RESTART_KEY`) |
 | `Backspace` | On the picker: back to the lid |
 | `C` | On the lid: the Controls page (`CONTROLS_KEY`; not an action, as Esc is not) |
+| `M` | On the lid: music on or off, kept in `progress.json` (`MUSIC_KEY`; not an action either) |
 
 ### Workshop
 
@@ -255,13 +255,16 @@ The keys are the "flight" actions' (`game/input/defaults.py`); the tuples at
 the top of `flight_controls.py` are their defaults under the old names. Any
 action in `actions.PILOT` (steering, throttle, Space, T, C, E; the keys are
 `PILOT_KEYS`) takes over from an autopilot. The key strip (`strings.HINTS_PAD`, `HINTS_FLIGHT`,
-`HINTS_CRASHED`, short labels so the ten flight keys stay two rows deep at
-1024x576) does not list `C` or `E`; story flights show
+`HINTS_LANDED`, `HINTS_CRASHED`, short labels so the ten flight keys stay two rows deep at
+1024x576) does not list `C`, and lists `E` only on the pad, in free flight,
+with an escape tower aboard; story flights show
 `strings.HINT_CHUTE` and `HINT_ESCAPE` as call-outs when the step needs
 them, and their throttle, steering and braking call-outs borrow the `W`,
 `A` and `Z` entries of `HINTS_FLIGHT` (so braking reads "Z X Full /
 off"). Which list shows is the scene's choice (`FlightScene._hud_state`):
-the pad keys before the first liftoff, the flight keys after it, and after
+the pad keys until this flight lifts off (after `R` too), the flight keys in
+the air, the same keys on the ground after a landing but with `Space` as
+"Engine on" (`HINTS_LANDED`: that is what it does there), and after
 a crash the crash keys, which show in every free flight (not only the
 first three) until the card comes up, and all the time with
 `FLIGHT_REPORT` off. `K` (or `F1`) after a crash puts the crash keys away and
@@ -359,7 +362,7 @@ these.
 | not set | L1 | LB | The previous part on the sprue |
 | not set | R1 | RB | The next part on the sprue |
 | not set | Left stick | Left stick | Move the pointer |
-| not set | Cross | A | Click; hold to drag |
+| not set | Cross | A | Click: pick a part, place it, press a button |
 | not set | Circle | B | Remove the part under the pointer, or put the held part away |
 | `M` | Square | X | Mirror symmetry on and off |
 | `Tab` | Triangle | Y | Roll a new name |
@@ -512,8 +515,8 @@ PLAYING card's corner, and sliding off with the lid).
 Items: LEARN TO FLY (kit 0, the tutorial story *Round Before
 Tea*, only when `menu_kits.tutorial_on()`: `config.TUTORIAL`, story mode and
 the story itself), FREE FLIGHT, STORY (only when `config.STORY_MODE` is on
-and there is a story), Controls (a small row like Quit, key `C`, only when
-the App has the `controls` scene), Quit. Which kit is highlighted when the lid opens
+and there is a story), Music (a small row, key `M`), Controls (a small row
+like Quit, key `C`, only when the App has the `controls` scene), Quit. Which kit is highlighted when the lid opens
 (`MenuScene._default_selection`): LEARN TO FLY for a first-time player, one
 who has not played it and has not flown (no `seen_opening`, no story
 finished, the tutorial or another, and no tutorial run put down:
@@ -521,8 +524,8 @@ finished, the tutorial or another, and no tutorial run put down:
 kit 1. While LEARN TO FLY is highlighted the lid shows the tutorial's own box
 print (its rocket, clock decal and blurb, `_story_print`). Story flights fly
 in a sandbox session, so finishing a story does not set `seen_opening`; the
-story records are what stop it being highlighted. With kit 0 offered, the
-STORY kit's small print is `strings.MENU_STORY_LINE_TUTORIAL`. The
+story records are what stop it being highlighted. The STORY kit's small
+print is `strings.MENU_STORY_LINE`. The
 picker lists `menu_kits.picker_stories()` (the tutorial first as `0`, then
 `stories.listing()` from `1`) with run times, the best ending reached and the best time to it (`best_ending`), a
 paused run's clock, a "Start over" row under a paused run (item id
@@ -558,7 +561,7 @@ D-pad), since every action with a key or button has a row there and a swap
 never lands out of sight. Shown but fixed: the menus'
 rows, the numbered rows (one row each for the parts, the choices and the
 kits: the numbers on screen are their keys), the pointer's stick, and the
-game's own keys at the foot of Menus (Esc, F3, F12, C; Options / Menu on a
+game's own keys at the foot of Menus (Esc, F3, F12, C, M; Options / Menu on a
 pad). The pad tabs then have *Button pictures: Auto / PlayStation / Xbox*
 (`Bindings.pictures`, which `App.device` applies), and every tab ends with
 *Reset to defaults* (`Bindings.reset(tab)`).
@@ -842,7 +845,7 @@ The engine is pure and lives in `game/content/story/`; these scenes play it.
   flies crewed launches with the autopilot, and keeps the landed lander for
   the climb home, refitted as `R` would start it: the engine off, the tanks
   at the flight's fill (`Flight.fuel`; Red Dust's climb uses
-  `story_tuning.CLIMB_FUEL`, 0.7) and the steering help set from
+  `story_tuning.CLIMB_FUEL`, 0.5) and the steering help set from
   `START_STEERING` (`"hold"` for the climb, never the descent's
   retrograde, which points straight down on a climb). Coming to rest, a
   steering help that follows the path becomes `GROUND_STEERING` (`"hold"`),
@@ -1103,7 +1106,7 @@ a longer example that also goes to the menu and starts a story.
 | Make the camera calmer, closer, wider | `CAM_*` in `tuning.py` | `flight_camera.py` logic |
 | Stop the zoom following altitude | `CAM_FOLLOW_ALTITUDE = False` in `tuning.py` | the map |
 | Change what an event looks or sounds like | the matching `on_<kind>` method in `flight_effects.py` | the sim |
-| Reword anything | `game/content/strings.py`; story words in `game/content/story/text.py` and the `.story` scripts (the exceptions are in the root README) | scenes |
+| Reword anything | `game/content/strings.py`; story words in `game/content/story/text.py` and the `.story` scripts (the exceptions are in AGENTS.md section 5, rule 3) | scenes |
 | Drop the lantern or the waking worlds | `HOOK_LANTERN`, `HOOK_AWAKEN` in `game/config.py` | scenes (they already cope with both off; pytest and `tools/smoke.py` stay green) |
 | Swap the hook | `game/content/`, then every call site listed by file and function in `game/content/README.md`, "Swapping the hook" | camera, controls |
 | Add a preset | see "Presets" above | the sim |

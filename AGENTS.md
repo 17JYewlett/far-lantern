@@ -58,17 +58,18 @@ game for a 48-72 hour game jam. The jam theme is **Be Fast**
   the player can change on the Controls page.
 - **Look.** The interface is pixel art in one visual world, *Sprue and
   Decals* (plastic model kits), drawn on one integer pixel grid. The worlds
-  and rockets are drawn by a moderngl HDR renderer. Everything is drawn by
-  code and every sound is synthesised; the one bundled file is the font
-  Jersey 10 (SIL Open Font License).
+  and rockets are drawn by a moderngl HDR renderer. The game is drawn by
+  code and its sound effects are synthesised; the bundled files are the font
+  Jersey 10 (SIL Open Font License) and six music tracks with their covers
+  (`assets/music/`).
 - **Stack.** Python 3.12, pygame-ce 2.5.8, moderngl 5.x, numpy 2.x,
   pytest. Desktop only, OpenGL 3.3 core. Developed on macOS (Apple silicon);
-  no other machine has been tried.
+  an early build was played on Windows (docs/PLAYTEST_FEEDBACK.md).
 - **Status.** The whole game runs and is checked by scripts and hidden
   screenshots: about 1800 tests (the count grows), an end-to-end smoke, a
   story smoke that plays all four stories to every ending, and a pad smoke
-  that plays with a synthetic controller. No person has played it, listened
-  to it or tried a real controller.
+  that plays with a synthetic controller. The one playtest on record is of
+  that early build (2026-11-28); no listening pass or real controller is.
 - **Version control.** The project is a git repository (branch `main`, first
   commit 2026-11-28, on GitHub). Work on a branch of your own and open a pull
   request; a person merges into `main` (section 8).
@@ -159,7 +160,7 @@ runs them like this; add `--hidden --frames N` (below).
 
 | Command | What it does | Success prints | Time |
 |---|---|---|---|
-| `.venv/bin/python -m pytest tests -q` | Every headless test (80 test files) | `1808 passed` on 2026-12-06 (the count grows). Any failure is yours | 30 to 90 s (92 s on 2026-12-06) |
+| `.venv/bin/python -m pytest tests -q` | Every headless test (80 test files) | `1814 passed` on 2026-12-22 (the count grows). Any failure is yours | 30 to 90 s (94 s on 2026-12-22) |
 | `.venv/bin/python tools/smoke.py --out $OUT/smoke` | The whole free-flight loop in one hidden window: menu, story picker, workshop clicks, launch, autopilot to orbit, warp, a landing that wakes a moon, a crash, R, B, the saved design reloads. 18 PNGs, save files in `$OUT/smoke/saves` | `SMOKE OK`, then a frame-time table per stage. On failure: `SMOKE FAILED in stage '...'` and exit 1 | 25 to 50 s |
 | `.venv/bin/python tools/story_smoke.py --out $OUT/story` | All four stories to every ending with scripted players: 27 runs, one module per story in `tools/story_runs/` (`RUNS`; a new story adds its own `<story id>.py` and nothing else). Frost Morning: `frost_held`, `frost_records`, `frost_pulled`, `frost_too_late`, `frost_lost`, `frost_lost_moss`. Red Dust: `red_rescued`, `red_heavy`, `red_hop`, `red_walk`, `red_apart`, `red_hop_storm`, `red_snug`, `red_grounded` (W held to the ground as the storm comes: it stays put), `red_silence`. Warm Ground: `io_data`, `io_lifted`, `io_tight`, `io_sheltered`, `io_grounded` (she wakes as the legs touch, the pilot's W still on: "Stay put", and every frame of the hold checks the lander stays put), `io_late` (the camp let go by three times, each card flying the run-in again by itself), `io_ash`, `io_hale`. The tutorial: `tea_home`, `tea_twice`, `tea_out`, `tea_twice_out`. A timed run over 5 minutes fails, and `tea_home` over 4 | A line per beat as it plays, then one line per run (ending, run time, clock left, beats, frames, PNGs), `pictures in ...` and `STORY SMOKE OK`. On failure: `STORY SMOKE FAILED: ...` and exit 1 | about 8 to 15 min (estimated from each story's runs on 2026-11-30); all 26 then in one go took 30 min on 2026-12-05 with `--no-shots`, beside pytest and other agents; `--only NAME` for one run |
 | `.venv/bin/python tools/pad_smoke.py --out $OUT/pad` | The game played with a synthetic PlayStation pad from posted controller events only, in one hidden window at 1280x720: the menu, lighting the engine and steering, pausing with Options and carrying on with Cross, the crash card, placing a part in the workshop, a story line and a choice, a story call-out, the story card, unplugging. 12 PNGs with the pad's pictures. `--style xbox` plugs in an Xbox pad, `--size WxH` changes the window | A line per stage, `N frames` (1029 by default), `PAD SMOKE OK`. On failure: `PAD SMOKE FAILED in stage '...'` and exit 1 | 7 s |
@@ -306,10 +307,12 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
 8. **Units are metres, seconds, kilograms, radians.** World +y is up. A
    vessel with `angle = a` points its nose along `(cos a, sin a)`. Screen
    space is pixels, origin top left, +y down.
-9. **No downloaded assets.** Art is procedural and sound is synthesised. The
-   only bundled file is `assets/fonts/Jersey10-Regular.ttf` with its licence
-   `Jersey10-OFL.txt`; it is first in the font chains in `game/theme.py`
-   (`PIXEL_FONT`), and system fonts are only a fallback. Adding any other
+9. **No new downloaded assets.** Art is procedural and sound effects are
+   synthesised. The bundled files are `assets/fonts/Jersey10-Regular.ttf` with
+   its licence `Jersey10-OFL.txt` (first in the font chains in `game/theme.py`,
+   `PIXEL_FONT`; system fonts are only a fallback) and the person's six music
+   tracks with their covers in `assets/music/` (`game/music.py`; no licence
+   for them is recorded in the project yet). Adding any other
    file (a font, a sound, an image) needs the user's approval first, naming
    the file, its source, its licence and its size.
 10. **Shaders are `#version 330`.** macOS gives OpenGL 4.1 core and rejects
@@ -375,7 +378,7 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 1.
     `game.config` and the standard library; `game/ui` never imports it, and
     `game/content` imports only `game/input/actions.py`. A pad press is never
     posted as a keyboard or mouse event: it becomes an action inside the App
-    and the scene. Esc, F3, F12 and the lid's `C` are the App's or the
+    and the scene. Esc, F3, F12 and the lid's `C` and `M` are the App's or the
     menu's own keys, not actions; the pad's Options / Menu button reaches
     the same Esc entry point (`App.press_escape`): in a flight it pauses
     (DECISIONS entry 71), and on the lid it asks once before quitting
@@ -516,6 +519,7 @@ app.step(1 / 60)
   `tools/smoke.py`).
 - The menu: `0` LEARN TO FLY (the tutorial story, started at once), `1`
   FREE FLIGHT, `2` STORY, `C` CONTROLS (the Controls page, at once),
+  `M` music on or off,
   Up/Down and Enter, the mouse. On the story picker
   the tutorial is `0` too, and the other stories are `1`, `2` and `3`
   (Frost Morning, Red Dust, Warm Ground, in `stories.STORY_ORDER`). The
@@ -624,8 +628,7 @@ check, and every request for another owner.
 
 The features still to come are in
 [docs/handbook/tocome.md](docs/handbook/tocome.md): an About page and more
-teaching (the flying tutorial exists), music,
-track-change notifications with album art, general sound effects, proper
+teaching (the flying tutorial exists), general sound effects, proper
 saving, and smoother menus and progression. Controllers and the Controls
 page were built in Stage 7.5, cut down for the jam; what was left out is
 still there (rumble, the light bar; the pause plate has no Controls or Options row). The plan the late
@@ -769,7 +772,7 @@ most:
   `SPEC_ENDINGS`), and so is the picker's list of stories. `Story.radio_knots`
   lists only the knots a flight's triggers play; a radio knot reached by an
   `@if` jump from one (Red Dust's `radio_liftoff_heavy`) is not listed. The full
-  recipes are in the README's "Changing direction" table.
+  recipes are in docs/handbook/architecture_advanced.md section 20.
 - **A routed failure leaves at once.** A flight beat with `Beat.on_fail`
   sends that failure to its target with no hint card: in a script, crashing
   Red Dust's or Warm Ground's climb on purpose (the smoke's `Run(crash=...)`)

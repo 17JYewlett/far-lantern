@@ -139,3 +139,4 @@ class BuildPad:
             default = labels.get(name, ui_style.LABELS.get(name, ""))
             labels[name] = input_device.swap_key(self.app, default, "workshop") or default
         self.scene.builder.set_labels(labels)
+        self.scene.set_parts()               # a part's description may name a key

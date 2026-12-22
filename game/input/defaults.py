@@ -141,7 +141,7 @@ PAD: dict[str, tuple[str, ...]] = {
     "prev_part": ("l1",),
     "next_part": ("r1",),
     "move_pointer": ("lstick",),
-    "pointer_click": ("south",),                   # click, or hold to drag
+    "pointer_click": ("south",),                   # a click: pick a part, place it, press a button
     "remove_part": ("east",),                      # remove the part under the pointer, or put the held one away
     "mirror": ("west",),
     "rename": ("north",),
