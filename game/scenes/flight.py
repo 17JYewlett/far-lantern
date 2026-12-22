@@ -612,7 +612,9 @@ class FlightScene(BaseScene):
         if v.destroyed:
             hints, state.show_hints = strings.HINTS_CRASHED, not (self.report.showing or self.crash_keys_hidden)
         else:
-            hints = strings.HINTS_PAD if (v.landed and self.liftoffs == 0) else strings.HINTS_FLIGHT
+            # Space lights the engine on the ground: before this flight's liftoff (R too), and after a landing
+            hints = (strings.HINTS_FLIGHT if not v.landed else
+                     strings.HINTS_PAD if self.mission_start is None else strings.HINTS_LANDED)
             # while the single pulsing "Space" hint is up it is the only hint on screen
             state.show_hints = self._hints_showing()
         # the caps of the device in use (a rebound key, or a pad's pictures; rows a pad lacks drop out)

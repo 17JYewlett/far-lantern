@@ -96,7 +96,7 @@ BURST_MAX_SCALE = 14.0
 # --------------------------------------------------------------------------
 PRESET_ORBIT_ALTITUDE = 200.0     # metres above the home world
 PRESET_MOON_ALTITUDE = 60.0       # metres above the near moon
-PRESET_MOON_ID = "nib"
+PRESET_MOON_ID = "moon"
 PRESET_LANDED_ANGLE = 1.0         # world angle of the landing site on the moon (radians)
 PRESET_MOON_DESIGN = "Explorer"   # design used by the moon presets unless --design is given
 PRESET_CRASH_ALTITUDE = 120.0     # the crash preset starts this high above the pad ...
@@ -119,9 +119,7 @@ REPORT_ADRIFT_LOB_SECONDS = 60.0  # ... still climbing on dry tanks with the hig
 # --------------------------------------------------------------------------
 # The opening (flight.py)
 # --------------------------------------------------------------------------
-OPENING_HINT_PERIOD = 1.7         # seconds per pulse of the single SPACE hint
 OPENING_HINT_Y = 0.74             # where the hint sits, as a fraction of the window height
-OPENING_HINT_ALPHA = (0.45, 1.0)  # (unused since the call-out: it is shown or not, and its key blinks)
 OPENING_CALLOUT_OFFSET = (34, -46)    # logical pixels from the rocket to the opening call-out's circle (up and right)
 HUD_FADE_IN = 0.6                 # seconds for the HUD to slide in from its edges when arriving from the workshop
 HUD_CARD_SLIDE = 0.2              # seconds for the HUD to slide off its edges when the flight card comes up (and back
@@ -136,7 +134,6 @@ VESSEL_CLEAR_AHEAD_PX = 48.0      # ... and reaches this far past its nose: wher
 BUILD_EASE_IN = 0.8               # seconds for the camera to settle onto the grid when the workshop opens
 BUILD_EASE_OUT = 0.9              # seconds for the camera to pull back to the flight framing on LAUNCH
 BUILD_GHOST_ALPHA = (0.80, 0.36)  # the part that follows the mouse: where it can go, where it cannot
-BUILD_GHOST_FREE_ALPHA = 0.62     # ... and while it is off the grid
 BUILD_NOTE_SECONDS = 3.2          # how long a one-line message stays up
 BUILD_FLASH = 0.20                # the match-strike flash when the workshop opens after a flight
 

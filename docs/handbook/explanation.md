@@ -207,9 +207,9 @@ finished, the tutorial or another, and no tutorial run put down:
 `menu_kits.first_launch`), FREE FLIGHT for everyone else. Story flights fly
 in a sandbox, so finishing a story does not set `seen_opening`; the story
 records are what stop it being highlighted. A first-timer who picks FREE
-FLIGHT instead still gets the cold open. With kit 0 on the lid, the STORY
+FLIGHT instead still gets the cold open. The STORY
 kit's small print reads "Short stories, against the clock"
-(`strings.MENU_STORY_LINE_TUTORIAL`), as the picker holds the tutorial too.
+(`strings.MENU_STORY_LINE`).
 
 The story picker (`--scene stories` opens it directly) lists one kit per story
 (`menu_kits.picker_stories()`): the tutorial first as kit `0`, then the
@@ -837,7 +837,8 @@ An armed canopy opens by itself on the way down, in air, once the dynamic
 pressure is below `SIM_CHUTE_AUTO_Q` (800 Pa), and inflates over 1.2 s. The
 safe opening speed depends on the air: about 45 m/s at Earth's pad, much faster
 where the air is thin (`World.chute_safe_speed`). A touchdown under an open
-canopy counts as safe below `SAFE_LANDING_SPEED_CHUTE` (6 m/s). The canopy only
+canopy counts as safe below `SAFE_LANDING_SPEED_CHUTE` (6 m/s), and the
+landing ruler and the lantern judge the fall by the same number. The canopy only
 works in air: on airless moons it does nothing, and on Red Dust's thin Mars it
 only takes the edge off. Once the vessel comes to rest the canopy collapses for
 good. A parachute with a part on top (an escape tower) cannot open until that
@@ -877,7 +878,7 @@ on air pressure. There is no heating.
 
 One world pulls at a time (patched conics): the vessel feels only the world
 whose **sphere of influence** it is inside. Crossing into a moon's sphere:
-"Now in the Moon's keeping."; leaving: "Leaving the Moon. Back in Earth's
+"Now in the Moon's keeping."; leaving: "Leaving the Moon. Now in Earth's
 keeping." Worlds ride
 fixed circular rails and do not spin.
 
@@ -942,7 +943,7 @@ level, `,` down ("This is already normal time." at 1x).
 | soi_exit / soi_enter | "About to leave this world's pull. Hold on." / "About to arrive somewhere new. Hold on." (the event is under 1.5 s away) |
 | destroyed | "There is nothing left to hurry." |
 | range | "Time will not go any faster than that." |
-| motor | the sim's own sentence: "Not while the escape motor or a leak is pushing." |
+| motor | "Something else is still pushing. Let it finish first." (an escape motor or a leak) |
 
 Rails warp drops back to 1x by itself, with a toast, on reaching the air,
 coming near the ground of an airless world (20 s before the path gets there,
@@ -1194,7 +1195,8 @@ An adrift card uses rule `adrift` ("the Far-Flung"). A landing uses
 `LANDED_RULES`, in order: `landed_tipped` (on its side, "the Sideways"),
 `landed_rough` (lost parts, "the Slightly Shorter"), `woke_world` (woke it, "the
 Lamplighter"), `landed_far` (another world, "the Far-Travelled"),
-`home_from_space` (above the air and home, "the Homecoming"), `hop` (a short
+`home_from_orbit` (in orbit and home, "the Merry-Go-Round"), `home_from_space`
+(above the air and home, never in orbit, "the Homecoming"), `hop` (a short
 safe flight, "the Careful"). Thresholds are in `game/content/tuning.py`; words
 in `strings.py`.
 

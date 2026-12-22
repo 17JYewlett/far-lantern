@@ -1703,8 +1703,8 @@ opened on its picker). The lid of a model-kit box, drawn by
 - The highlight when a page opens (`_default_selection`): on the lid, LEARN
   TO FLY for a first-time player (`first_launch(session)`: no
   `seen_opening`, no story finished, the tutorial or another, and no
-  tutorial run put down), else FREE FLIGHT; on the picker, kit 1. With kit 0
-  offered, the STORY kit's small print is `MENU_STORY_LINE_TUTORIAL`.
+  tutorial run put down), else FREE FLIGHT; on the picker, kit 1. The
+  STORY kit's small print is `MENU_STORY_LINE`.
 - The picker lists one kit per story from `picker_stories()` (the tutorial
   first as `0`, then `stories.listing()` from `1`) with its run time, a paused
   run's clock, the best ending reached (`best_ending`: a story lists its
@@ -2403,7 +2403,7 @@ Logbook.claim(summary) -> firsts                                     strings.REP
   `powered_dive`, `pad_return`, `sideways`, `unstaged`, `dry`, `skid`,
   `late_burn`, `fell_back`, `no_brakes`, then the fallback `unknown`. Landing
   order: `landed_tipped`, `landed_rough`, `woke_world`, `landed_far`,
-  `home_from_space`, `hop`. `adrift` is a separate ending the scene decides.
+  `home_from_orbit`, `home_from_space`, `hop`. `adrift` is a separate ending the scene decides.
   Thresholds are `REPORT_*` in `content/tuning.py`.
 - Wording per rule id is in `strings.REPORT_CRASH` / `REPORT_LANDED`: two
   phrasings of the cause (alternating by flight number), a real hint, an

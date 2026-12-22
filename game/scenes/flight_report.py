@@ -221,7 +221,8 @@ class FlightReport:
         self._open = False
         report = build_report(summary, name=self.scene.design.name, flight_no=self._number(), firsts=firsts,
                               body_name=self.names.get(summary.body_id, summary.body_id),
-                              goal=self.goals.card_result(), splits=self.goals.splits())
+                              goal=self.goals.card_result(), splits=self.goals.splits(),
+                              all_awake=not self._asleep())
         session.save_progress()
         return report
 

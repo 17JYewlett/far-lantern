@@ -109,7 +109,7 @@ CATALOG: dict[str, PartDef] = {
         PartDef(
             id="decoupler", name="Ring Decoupler", category="structure", width=2, height=1, mount=MOUNT_STACK,
             dry_mass=30.0, is_decoupler=True, impact_tolerance=8.0,
-            description="Press Space to let go of everything below it.",
+            description="Press {key:stage} to let go of everything below it.",
         ),
         PartDef(
             id="girder", name="Girder", category="structure", width=2, height=1, mount=MOUNT_STACK,

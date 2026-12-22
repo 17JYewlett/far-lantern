@@ -6,10 +6,10 @@ sheet. build.py calls them; tests call them directly.
 """
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Callable, Iterable
 
 from game import config
-from game.content import goals, strings
+from game.content import goals, key_words, strings
 from game.sim import RocketDesign
 from game.sim import parts as parts_catalog
 from game.sim.design import DesignStats, adjacency, blocked_engines, components
@@ -33,8 +33,9 @@ WARNING_TARGETS: tuple[tuple[str, str], ...] = (
 )
 
 
-def part_infos() -> list[PartInfo]:
-    """The palette: one `PartInfo` per catalogue row, in display order, with tooltip lines."""
+def part_infos(say: Callable[[str], str] = key_words.keyboard) -> list[PartInfo]:
+    """The palette: one `PartInfo` per catalogue row, in display order, with tooltip lines. `say` fills a
+    description's key words (`{key:stage}`) for the device in use; the default is the keyboard's."""
     out = []
     for part_id in parts_catalog.PALETTE_ORDER:
         d = parts_catalog.CATALOG[part_id]
@@ -54,7 +55,7 @@ def part_infos() -> list[PartInfo]:
             lines.append(strings.PART_STAT_DRAG.format(drag=d.drag_coefficient))
         if d.is_leg:
             lines.append(strings.PART_STAT_IMPACT.format(speed=d.impact_tolerance))
-        out.append(PartInfo(d.id, d.name, d.category, d.description, d.width, d.height, lines))
+        out.append(PartInfo(d.id, d.name, d.category, say(d.description), d.width, d.height, lines))
     return out
 
 

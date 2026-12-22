@@ -90,6 +90,7 @@ LANDED_RULES: tuple[Rule, ...] = (
     Rule("landed_rough", lambda s: s.parts_lost > 0, "at rest, minus a few parts"),
     Rule("woke_world", lambda s: s.woke, "the landing woke a world (the hook)"),
     Rule("landed_far", lambda s: not s.at_home, "a safe landing on another world"),
+    Rule("home_from_orbit", lambda s: s.left_atmosphere and s.reached_orbit, "in orbit, and safely home"),
     Rule("home_from_space", lambda s: s.left_atmosphere, "above the air and safely home"),
     Rule("hop", lambda s: True, "a short safe flight on the home world"),
 )
@@ -195,7 +196,7 @@ def goal_card(result: GoalResult | None, splits: Iterable[GoalResult] = ()) -> d
 
 def build_report(summary: FlightSummary, *, name: str, flight_no: int, firsts: Iterable[str] = (),
                  body_name: str = "", variant: int | None = None, goal: GoalResult | None = None,
-                 splits: Iterable[GoalResult] = ()) -> dict:
+                 splits: Iterable[GoalResult] = (), all_awake: bool = False) -> dict:
     """The dict `game.ui.ReportCard.draw` takes, for a flight that crashed or landed.
 
     name        the rocket's full name ("Patient Kettle Mk II")
@@ -205,6 +206,7 @@ def build_report(summary: FlightSummary, *, name: str, flight_no: int, firsts: I
     variant     0 or 1 to force a phrasing (default: alternate by flight number)
     goal        Be Fast: the timed goal the card is about (GoalTracker.card_result()), or None
     splits      every goal met on the flight (GoalTracker.splits())
+    all_awake   no world is left asleep: a rule's "hint_all_awake" is said instead of its "hint"
 
     Besides the keys the card reads, the dict carries "kind" ("crash",
     "landed" or "adrift") and "rule" (the rule id) for the scene and for tests,
@@ -222,6 +224,7 @@ def build_report(summary: FlightSummary, *, name: str, flight_no: int, firsts: I
         "legs": f"{config.SAFE_LANDING_SPEED:g}",
         "bare": f"{config.SAFE_LANDING_SPEED_NO_LEGS:g}",
     }
+    advice = (text.get("hint_all_awake") if all_awake else None) or text.get("hint", "")
     lines = list(firsts)
     stamp, ink = strings.REPORT_STAMPS[stamp_for(summary, len(lines))]
     if landed:
@@ -238,7 +241,7 @@ def build_report(summary: FlightSummary, *, name: str, flight_no: int, firsts: I
         "title": strings.REPORT_TITLE,
         "stats": stat_rows(summary),
         "cause": str(causes[pick % len(causes)]).format(**fill),
-        "recommendation": str(text.get("hint", "")).format(**fill),
+        "recommendation": str(advice).format(**fill),
         "firsts": lines[-tuning.REPORT_MAX_FIRSTS:],
         "stamp": stamp,
         "stamp_kind": ink,

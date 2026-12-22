@@ -385,6 +385,11 @@ def test_landing_rules():
     rec.note(ev("atmo_exit", 9.0, body=HOME))
     assert classify(landed(rec, 300.0)) == "home_from_space"
 
+    rec = new_recorder()                                # it has been in orbit: do not tell it how to reach one
+    rec.note(ev("atmo_exit", 9.0, body=HOME))
+    rec.note(ev("orbit_reached", 40.0, body=HOME))
+    assert classify(landed(rec, 300.0)) == "home_from_orbit"
+
     rec = new_recorder()
     s = landed(rec, 900.0, body="moon")
     assert not s.at_home and classify(s) == "landed_far"
@@ -393,6 +398,10 @@ def test_landing_rules():
     rec.note_woke("moon")
     s = landed(rec, 900.0, body="moon")
     assert s.woke and classify(s) == "woke_world"
+    # "other worlds are still asleep" is not said of the last one to wake
+    some = build_report(s, name="X", flight_no=1, body_name="the Moon")["recommendation"]
+    every = build_report(s, name="X", flight_no=1, body_name="the Moon", all_awake=True)["recommendation"]
+    assert "still asleep" in some and every and "still asleep" not in every
 
     rec = new_recorder()
     rec.note_woke("moon")

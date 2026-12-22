@@ -205,7 +205,8 @@ Logbook.claim(summary) --> "First orbit", ...                  strings.REPORT_CR
 | `landed_rough` | at rest, minus some parts | the Slightly Shorter |
 | `woke_world` | the landing woke a world (the hook; `recorder.note_woke`) | the Lamplighter |
 | `landed_far` | safe on another world | the Far-Travelled |
-| `home_from_space` | above the air and safely home | the Homecoming |
+| `home_from_orbit` | in orbit, and safely home | the Merry-Go-Round |
+| `home_from_space` | above the air, never in orbit, and safely home | the Homecoming |
 | `hop` | a short safe flight at home (the fallback) | the Careful |
 
 There is one more ending, `adrift` ("Too much rocket, all of it pointing

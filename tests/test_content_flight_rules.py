@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
+from game import config
 from game.content import strings
 from game.content.key_words import keyboard as said_on_keys      # a toast's key words, as the keyboard says them
 from game.saves import SaveStore
@@ -207,6 +208,16 @@ def test_the_landing_aid_shows_on_a_direct_arrival_at_a_moon(make_world):
     assert not hud_feed.fill_hud(HudState(), world).landing_aid
 
 
+def test_the_landing_aid_knows_a_parachute_makes_a_faster_touchdown_safe(make_world, monkeypatch):
+    """The ruler and the flame must not cry danger at a speed World._on_contact calls safe."""
+    world = make_world("Starter")
+    legs = world.vessel.has_legs()
+    plain = config.SAFE_LANDING_SPEED if legs else config.SAFE_LANDING_SPEED_NO_LEGS
+    assert hud_feed.safe_landing_speed(world) == plain
+    monkeypatch.setattr(world, "chute_open", lambda: True)
+    assert hud_feed.safe_landing_speed(world) == max(plain, config.SAFE_LANDING_SPEED_CHUTE)
+
+
 # ----------------------------------------------------------------------------
 # toasts raised by the scene itself
 # ----------------------------------------------------------------------------
@@ -342,7 +353,7 @@ def test_hiding_the_hud_leaves_a_note_that_says_how_to_get_it_back():
 
 
 def test_the_key_hints_say_how_to_hide_them_and_find_them_again():
-    for hints in (strings.HINTS_PAD, strings.HINTS_FLIGHT, strings.HINTS_CRASHED):
+    for hints in (strings.HINTS_PAD, strings.HINTS_FLIGHT, strings.HINTS_LANDED, strings.HINTS_CRASHED):
         assert any(key == "K" for key, _ in hints)          # K, not F1: on a Mac F1 dims the screen
     assert tuning.HINT_FLIGHTS >= 2                         # one flight can be over in eighteen seconds
 

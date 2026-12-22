@@ -53,6 +53,7 @@ from game.scenes import build_edit as edit
 from game.scenes import build_info as info
 from game.scenes.build_pad import BuildPad
 from game.scenes import flight_view as view
+from game.scenes import key_text
 from game.scenes import tuning
 from game.scenes.base import BaseScene
 from game.scenes.flight_camera import FlightCamera
@@ -111,7 +112,7 @@ class BuildScene(BaseScene):
 
         self.builder = BuilderUI(self.size, art.part_icon, labels=strings.BUILDER_LABELS or None)
         self.builder.set_keys(input_bindings.of(app).context_keys("workshop"))     # its keys, from the bindings
-        self.builder.set_parts(info.part_infos())
+        self.set_parts()
         self.builder.menu_enabled = bool(getattr(app, "has_scene", lambda _n: False)("menu"))
         self.sprites = view.SpriteCache(self.renderer)
         self.sprites.pad()
@@ -161,6 +162,11 @@ class BuildScene(BaseScene):
     def notify(self, text: str, kind: str = "info") -> None:
         """A message from the App (for example "screenshot saved"), shown as a one-line note."""
         self._say(text)
+
+    def set_parts(self) -> None:
+        """Give the sprue its parts, their descriptions naming the keys of the device in use (build_pad.py
+        calls it again when the device changes)."""
+        self.builder.set_parts(info.part_infos(lambda text: key_text.fill(self.app, text)))
 
     # ------------------------------------------------------------------ camera
     def _workshop_frame(self) -> Frame:

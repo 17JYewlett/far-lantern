@@ -175,7 +175,8 @@ def test_the_workshop_pointer_hands_its_own_events_over_without_posting_them():
                               handle_event=lambda e: got.append(e) or None, act=lambda a: None,
                               set_labels=lambda labels: None)
     app = SimpleNamespace(device="xbox", session=SimpleNamespace(bindings=bindings))
-    scene = SimpleNamespace(app=app, builder=builder, size=(1280, 720), _apply=lambda a: None)
+    scene = SimpleNamespace(app=app, builder=builder, size=(1280, 720), _apply=lambda a: None,
+                            set_parts=lambda: None)
     pad = BuildPad(scene)
     dev = input_device.Device()
     dev.current = "xbox"

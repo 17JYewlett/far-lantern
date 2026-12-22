@@ -1905,7 +1905,7 @@ not covered elsewhere in this document:
 | Two clock classes (`goals.Stopwatch` and the story's countdown `Clock`) share a display contract (`ClockFace`) | Code tidiness | Leave until something needs both |
 | The adrift card uses the crash labels (PROBABLE CAUSE, RECOMMENDATION) | Flight card | `strings.REPORT_LABELS_*`, `FlightReport` |
 | One flight can bring two cards (a landing, then a crash), and the same NEW BEST shows on both | Flight card | `game/content/report.py` `goal_card` |
-| No `breakup` rule in the flight report, and no wording for the warp refusal code `motor` (the sim's own sentence shows) | Content | `game/content/report.py`, `strings.WARP_REFUSED` |
+| No `breakup` rule in the flight report | Content | `game/content/report.py` |
 | With `HOOK_LANTERN` off, the strip keeps an empty space for the jar; during the 0.6 s intro slide the jar does not slide with the strip; the world tag's roundel shows the situation's colour, not the world's | HUD | `game/ui/hud.py`, `hud_parts.py` |
 | The open canopy is drawn at real size, about 15.7 m across a 2 m pod | Art | Decide; `game/art/safety_parts.py` |
 | The free-flight clock stays hot red for the rest of a long flight once past par | HUD | Check against hot-red rationing |

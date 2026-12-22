@@ -255,13 +255,15 @@ The keys are the "flight" actions' (`game/input/defaults.py`); the tuples at
 the top of `flight_controls.py` are their defaults under the old names. Any
 action in `actions.PILOT` (steering, throttle, Space, T, C, E; the keys are
 `PILOT_KEYS`) takes over from an autopilot. The key strip (`strings.HINTS_PAD`, `HINTS_FLIGHT`,
-`HINTS_CRASHED`, short labels so the ten flight keys stay two rows deep at
+`HINTS_LANDED`, `HINTS_CRASHED`, short labels so the ten flight keys stay two rows deep at
 1024x576) does not list `C` or `E`; story flights show
 `strings.HINT_CHUTE` and `HINT_ESCAPE` as call-outs when the step needs
 them, and their throttle, steering and braking call-outs borrow the `W`,
 `A` and `Z` entries of `HINTS_FLIGHT` (so braking reads "Z X Full /
 off"). Which list shows is the scene's choice (`FlightScene._hud_state`):
-the pad keys before the first liftoff, the flight keys after it, and after
+the pad keys until this flight lifts off (after `R` too), the flight keys in
+the air, the same keys on the ground after a landing but with `Space` as
+"Engine on" (`HINTS_LANDED`: that is what it does there), and after
 a crash the crash keys, which show in every free flight (not only the
 first three) until the card comes up, and all the time with
 `FLIGHT_REPORT` off. `K` (or `F1`) after a crash puts the crash keys away and
@@ -521,8 +523,8 @@ finished, the tutorial or another, and no tutorial run put down:
 kit 1. While LEARN TO FLY is highlighted the lid shows the tutorial's own box
 print (its rocket, clock decal and blurb, `_story_print`). Story flights fly
 in a sandbox session, so finishing a story does not set `seen_opening`; the
-story records are what stop it being highlighted. With kit 0 offered, the
-STORY kit's small print is `strings.MENU_STORY_LINE_TUTORIAL`. The
+story records are what stop it being highlighted. The STORY kit's small
+print is `strings.MENU_STORY_LINE`. The
 picker lists `menu_kits.picker_stories()` (the tutorial first as `0`, then
 `stories.listing()` from `1`) with run times, the best ending reached and the best time to it (`best_ending`), a
 paused run's clock, a "Start over" row under a paused run (item id
