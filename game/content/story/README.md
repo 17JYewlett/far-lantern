@@ -458,9 +458,10 @@ the same thing.
 
 **Down far: hop or walk.** A soft landing more than 100 m from the base ends
 the descent (`Beat.on_off_target="far"`), with `radio_landed_far` in the
-hold ("Down, a long way from us. Hop closer, or R to try again"). A hard
+hold ("Down, but a long way from us. A hop would bring you closer"). A hard
 landing away from the base is only that line and the flight goes on, which
-is why the line still offers a hop or R. `far` says the trade aloud, Rhee:
+is why the line still offers a hop; it names no R, which does nothing in the
+soft landing's hold. `far` says the trade aloud, Rhee:
 "On foot, a minute and a half. A hop is quicker, if you land it."
 
 - **Hop** (`hop_go`, `walked` 0): the `hop` flight, from where the lander
@@ -491,7 +492,9 @@ is why the line still offers a hop or R. `far` says the trade aloud, Rhee:
 the ending): the lander alone on bare ground, 530 m short of the base
 (`story_stage.RED_FAR_ANGLE`), where far landings come down.
 
-**The one thing more.** `boarding` opens on the boarding demo, then Rhee: the
+**The one thing more.** `boarding` plays where the lander stands: at the
+base, or, after the walk (`walked` 1), at `@backdrop far` (`boarding_far`);
+the crew bring the loads with them on a sledge. `boarding` opens on the boarding demo, then Rhee: the
 lander lifts the three of them and one thing more. `cargo` is what the climb
 carries (`Flight.loadouts` on `up`) and what every ending reads:
 
@@ -551,7 +554,7 @@ W plate), `radio_chute_open` (the thin
 air's chute needs the engine: W to brake on it), `radio_near_base`,
 `radio_landed_ok`, `radio_landed_far`, `radio_too_fast`, `radio_crashed`.
 Landing far or a little hard is not a failure in Red Dust, so those two lines
-offer a hop as well as R ("Hop closer, or R to try again", "Hop up and land
+offer a hop ("A hop would bring you closer", "Hop up and land
 softer, or R to try again"); a soft far landing goes on to `far`. A bump that
 knocks the engine off is a failure (`fail_on` and `keep_parts` in
 `stories/red_dust.py`): the hint card speaks for it, from
@@ -1200,7 +1203,8 @@ itself; W just before the top), `radio_up_top_stall`, `radio_orbit`, and on
 a failure `radio_landed_back` or `radio_adrift_up`; `radio_erupts_below`.
 The crew's climb: `radio_up_hale_flies`, then `radio_orbit`,
 `radio_landed_back`, `radio_adrift_up` and `radio_erupts_below_crew`.
-Either: `radio_warning`.
+The descent only: `radio_warning` (the clock does not stop the climb, and
+there the warning cut Hale's teaching lines to 0.8 s).
 
 **The lost ending.** `ending_ash` sits under the `# LOST ENDING` mark
 (so do its `text.ENDING_TITLES` and `ENDING_LINES` entries): the person
@@ -1293,4 +1297,4 @@ face.
 
 > Io, 2071. Below you, a survey camp. Beside it, a volcano that has slept for years.
 >
-> Below you, Marmalade wakes at last. Fire and gold, where the camp was.
+> Below you, Marmalade is awake at last. Fire and gold, where the camp was.

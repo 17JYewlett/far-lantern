@@ -120,6 +120,7 @@ CAST = (
     narrator(ID),
 )
 
+# The descent's only: the clock does not stop the climb, and a warning there cut Hale's teaching lines short
 WARNING = (Trigger("clock:warning", "radio_warning"),)
 
 DOWN = Quest("io_down", Flight(
@@ -160,7 +161,7 @@ CLIMB = Flight(
         Trigger("objective:orbit", "radio_orbit"),
         Trigger("off_target", "radio_landed_back"), Trigger("adrift", "radio_adrift_up"),
         Trigger("clock:out", "radio_erupts_below"),
-    ) + WARNING,
+    ),
     fail_on=("crashed", "part_lost", "off_target", "adrift"),
     keep_parts=(ENGINE,),
     fuel=T.IO_CLIMB_FUEL,
@@ -178,7 +179,7 @@ CREW_CLIMB = replace(
         Trigger("start", "radio_up_hale_flies"), Trigger("objective:crew", "radio_orbit"),
         Trigger("off_target", "radio_landed_back"), Trigger("adrift", "radio_adrift_up"),
         Trigger("clock:out", "radio_erupts_below_crew"),          # Hale flying: nothing asked of the pilot
-    ) + WARNING,
+    ),
     max_throttle=None,
     autopilot=True,
 )

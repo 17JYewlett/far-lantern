@@ -275,10 +275,11 @@ def test_red_dust_lands_near_the_base_and_climbs_to_orbit_on_mars():
     assert [(o.id, o.kind, o.callout) for o in up] == [("lift", "liftoff", "full"), ("orbit", "reach_orbit", None)]
     assert [o.label for o in up] == ["Lift off on full power", "Climb back to orbit"]
     assert text.CALLOUTS["full"] == ("Z", "Full power")
-    # landing far or a little hard is a radio line; losing the engine fails it, and so does the base gone by in
-    # orbit on the way down (back to the run-in)
-    assert red.quests["down"].flight.fail_on == ("crashed", "part_lost", "passed")
-    assert red.quests["up"].flight.fail_on == ("crashed", "part_lost")
+    # landing far or a little hard is a radio line; losing the engine fails it, and so do leaving Mars for good
+    # (never a drift until the storm) and the base gone by in orbit on the way down (back to the run-in)
+    assert red.quests["down"].flight.fail_on == ("crashed", "part_lost", "adrift", "passed")
+    assert red.quests["hop"].flight.fail_on == red.quests["up"].flight.fail_on == ("crashed", "part_lost", "adrift")
+    assert "Mars" in text.QUEST_FAIL_HINTS["up"]["adrift"]
     for quest in ("down", "up"):
         assert red.quests[quest].flight.keep_parts == ("engine_s",)
 

@@ -110,9 +110,10 @@ RHEE (glad): Down, and close. Hold the door. We're coming.
 -> END
 
 # Down away from the base. Soft: the flight ends here and the far scene asks (hop or walk);
-# a little hard: the flight goes on, so the line still offers a hop or R.
+# a little hard: the flight goes on, so the line still offers a hop (no key: R does nothing in the
+# soft landing's hold).
 === radio_landed_far
-RHEE: Down, a long way from us. Hop closer, or {key:restart} to try again.
+RHEE: Down, but a long way from us. A hop would bring you closer.
 -> END
 
 === radio_too_fast
@@ -178,7 +179,7 @@ RHEE: Closer, not close. Hop again, or {key:restart} to start over.
 
 === walk
 @backdrop far day
-NARRATOR: Three helmets leave the airlock and set off, one behind the other.
+NARRATOR: Three helmets leave the airlock and set off, pulling a loaded sledge.
 @spend 45
 PIP (small): Two hundred steps. Two hundred and one. Two hundred and two.
 JUNO (bright): Pip, if you count all the way there, I'm carrying you.
@@ -200,8 +201,17 @@ RHEE (calm): Back to the base, all of us. Pilot, stay in the lander. We'll call.
 
 # ---------------------------------------------------------------- 3. boarding
 
+# After the walk the lander still stands where it came down, a long way out; else it is at the base.
 === boarding
+@if walked -> boarding_far
 @backdrop base day
+-> boarding_ask
+
+=== boarding_far
+@backdrop far day
+-> boarding_ask
+
+=== boarding_ask
 @demo boarding
 RHEE (calm): We can lift three of us and one thing more. Engine, samples, or our spare tank.
 JUNO: My engine. Fix it at home, and the base flies again next season.
